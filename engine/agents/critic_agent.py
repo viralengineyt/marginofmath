@@ -2,6 +2,16 @@ from engine.llm_client import generate_json
 
 
 def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tuple[bool, str]:
+    beats = script_data.get("beats", [])
+    if len(beats) < 4:
+        return False, "Script must contain at least 4 structured visual beats (cafe, storm room, pause, explainer)."
+
+    scenes = [b.get("scene") for b in beats]
+    if "living_room_storm" not in scenes:
+        return False, "Missing required 'living_room_storm' consequence beat with red bills and storm window."
+    if "thinking_pause" not in scenes:
+        return False, "Missing required 'thinking_pause' silent beat."
+
     banned = [p.lower() for p in theme_cfg.get("compliance", {}).get("banned_phrases", [])]
     combined = f"{script_data.get('title', '')} {script_data.get('narration_text', '')}".lower()
     for phrase in banned:
@@ -9,15 +19,15 @@ def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tup
             return False, f"Contains restricted phrase '{phrase}'. Keep strictly observational."
 
     word_count = len(script_data.get("narration_text", "").split())
-    if word_count < 55 or word_count > 135:
-        return False, f"Narration word count ({word_count}) outside target ~35s Short range (55-135 words)."
+    if word_count < 45 or word_count > 125:
+        return False, f"Narration word count ({word_count}) outside target ~35s Short range (45-125 words)."
 
     agent_cfg = models_cfg["agents"]["critic"]
     verdict = generate_json(
         prompt=(
-            "Audit this YouTube Short script for US/UK money & career psychology compliance "
-            "(no personalized/regulated financial advice, clear curiosity-gap hook, storm consequence, "
-            f"and thinking pause). Script: {script_data}. Return JSON: {{'approved': bool, 'reason': str}}"
+            "Audit this beat-by-beat YouTube Short script for US/UK money & career psychology compliance "
+            "(no personalized/regulated financial advice, vivid everyday action hook, storm consequence, "
+            f"and natural human pauses). Script: {script_data}. Return JSON: {{'approved': bool, 'reason': str}}"
         ),
         model=agent_cfg["primary"],
         thinking_level=agent_cfg.get("thinking_level"),

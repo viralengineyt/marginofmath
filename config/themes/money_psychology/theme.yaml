@@ -10,11 +10,17 @@ visuals:
   accent_tie_hex: "#2563EB"
   loss_hex: "#E63946"
   gain_hex: "#2A9D8F"
+  font_candidates:
+    - "config/themes/money_psychology/assets/fonts/PlusJakartaSans-Bold.ttf"
+    - "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
+    - "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+    - "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    - "C:/Windows/Fonts/seguisb.ttf"
   safe_zone:
     x_min: 80
     x_max: 1000
-    y_min: 280
-    y_max: 1450
+    y_min: 260
+    y_max: 1480
 
 audio:
   tts_voice: "en-US-AndrewNeural"

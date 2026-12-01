@@ -8,11 +8,18 @@ def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str |
     fb_line = f"\nQA/Critic Revision Required: {feedback}" if feedback else ""
     prompt = (
         f"{prompt_md}\n\nTopic: {topic}\n{fb_line}\n"
-        "Return JSON with keys: title, description, tags (list of 5 strings), "
-        "narration_text, hook_caption, consequence_caption, takeaway_caption, "
-        "thinking_pause_sec (float 1.0-1.3), storm_start_sec (float), storm_end_sec (float)."
+        "Return strict JSON with keys:\n"
+        "- title (string, <= 85 chars)\n"
+        "- description (string, 2 sentences)\n"
+        "- tags (list of 5 strings)\n"
+        "- beats: list of 5 to 6 objects, each with:\n"
+        "    - scene: one of 'cafe', 'living_room_storm', 'thinking_pause', 'explainer'\n"
+        "    - pose: one of 'neutral', 'storm_stressed', 'thinking_tap1', 'explaining_a', 'explaining_b'\n"
+        "    - badge_text: short 2-4 word visual callout (e.g. 'A $7 coffee' or '$2,555 / year')\n"
+        "    - spoken_text: exact lines Finley speaks in this beat (must be '' for 'thinking_pause')\n"
+        "    - pause_after_sec: float between 0.35 and 1.25\n"
     )
-    return generate_json(
+    data = generate_json(
         prompt=prompt,
         model=agent_cfg["primary"],
         thinking_level=agent_cfg.get("thinking_level"),
@@ -20,3 +27,8 @@ def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str |
         fallback_model=agent_cfg.get("fallback"),
         fallback_thinking_level=agent_cfg.get("fallback_thinking_level"),
     )
+    beats = data.get("beats", [])
+    data["narration_text"] = " ".join(
+        b.get("spoken_text", "").strip() for b in beats if b.get("spoken_text", "").strip()
+    )
+    return data

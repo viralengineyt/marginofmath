@@ -1,75 +1,92 @@
+import math
 from pathlib import Path
 import subprocess
-from engine.renderer.audio_mixer import mix_audio_tracks, synthesize_narration
+from engine.renderer.audio_mixer import build_timed_audio_and_timeline
 from engine.renderer.compositor import render_frame
 
 
 def render_short(theme_cfg: dict, script_data: dict, work_dir: Path) -> Path:
     work_dir.mkdir(parents=True, exist_ok=True)
-    vo_mp3 = work_dir / "narration.mp3"
     mixed_aac = work_dir / "audio_mix.aac"
     out_mp4 = work_dir / "final_short.mp4"
 
-    synthesize_narration(
-        text=script_data["narration_text"],
-        voice=theme_cfg["audio"]["tts_voice"],
-        out_mp3=vo_mp3,
-    )
-    mix_audio_tracks(
-        narration_mp3=vo_mp3,
+    beats = script_data.get("beats") or [
+        {
+            "scene": "explainer",
+            "pose": "explaining_a",
+            "badge_text": script_data.get("hook_caption", ""),
+            "spoken_text": script_data.get("narration_text", ""),
+            "pause_after_sec": 0.4,
+        }
+    ]
+
+    total_duration, timed_beats = build_timed_audio_and_timeline(
+        beats=beats,
         theme_cfg=theme_cfg,
         work_dir=work_dir,
         out_aac=mixed_aac,
     )
 
-    fps = theme_cfg["visuals"]["fps"]
-    frames_dir = work_dir / "frames"
-    frames_dir.mkdir(parents=True, exist_ok=True)
+    w, h = theme_cfg["visuals"]["resolution"]
+    fps = int(theme_cfg["visuals"]["fps"])
+    total_frames = max(1, int(math.ceil(total_duration * fps)))
 
-    total_frames = fps * 35
-    for idx in range(total_frames):
-        t = idx / fps
-        progress = idx / max(1, total_frames - 1)
-        storm_active = 2.5 <= t <= 7.5
-        lightning_flash = storm_active and (idx % (fps * 2) in (12, 13))
-
-        if t < 2.5:
-            pose = "neutral"
-            caption = script_data.get("hook_caption", "")
-        elif storm_active:
-            pose = "storm_stressed"
-            caption = script_data.get("consequence_caption", "")
-        elif t < 9.0:
-            pose = "thinking_tap1" if (idx // 8) % 2 == 0 else "thinking_tap2"
-            caption = ""
-        else:
-            pose = "explaining_a" if (idx // 15) % 2 == 0 else "explaining_b"
-            caption = script_data.get("takeaway_caption", "")
-
-        frame = render_frame(
-            theme_cfg=theme_cfg,
-            pose_name=pose,
-            caption_text=caption,
-            progress_ratio=progress,
-            storm_active=storm_active,
-            lightning_flash=lightning_flash,
-            frame_idx=idx,
-        )
-        frame.save(frames_dir / f"frame_{idx:05d}.png")
-
-    subprocess.run(
+    ffmpeg_proc = subprocess.Popen(
         [
             "ffmpeg", "-y",
-            "-framerate", str(fps),
-            "-i", str(frames_dir / "frame_%05d.png"),
+            "-f", "rawvideo", "-vcodec", "rawvideo",
+            "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
+            "-i", "-",
             "-i", str(mixed_aac),
-            "-c:v", "libx264", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast",
             "-c:a", "aac", "-b:a", "192k", "-ar", str(theme_cfg["audio"]["sample_rate"]),
             "-shortest",
             str(out_mp4),
         ],
-        check=True,
+        stdin=subprocess.PIPE,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
+
+    assert ffmpeg_proc.stdin is not None
+    for idx in range(total_frames):
+        t = idx / fps
+        progress = min(1.0, t / max(0.001, total_duration))
+
+        active_beat = timed_beats[-1]
+        for b in timed_beats:
+            if b["start"] <= t <= b["end"]:
+                active_beat = b
+                break
+
+        scene = active_beat["scene"]
+        pose = active_beat["pose"]
+        if scene == "thinking_pause":
+            pose = "thinking_tap1" if (idx // 8) % 2 == 0 else "thinking_tap2"
+        elif scene == "explainer":
+            pose = "explaining_a" if (idx // 14) % 2 == 0 else "explaining_b"
+
+        is_speaking = t <= active_beat["speech_end"]
+        live_caption = ""
+        for chunk in active_beat["caption_chunks"]:
+            if chunk["start"] <= t <= chunk["end"]:
+                live_caption = chunk["text"]
+                break
+
+        frame = render_frame(
+            theme_cfg=theme_cfg,
+            scene_name=scene,
+            pose_name=pose,
+            badge_text=active_beat["badge_text"],
+            caption_text=live_caption,
+            progress_ratio=progress,
+            is_speaking=is_speaking,
+            frame_idx=idx,
+        )
+        ffmpeg_proc.stdin.write(frame.tobytes())
+
+    ffmpeg_proc.stdin.close()
+    ret = ffmpeg_proc.wait()
+    if ret != 0:
+        raise RuntimeError(f"FFmpeg video pipe exited with code {ret}")
     return out_mp4
