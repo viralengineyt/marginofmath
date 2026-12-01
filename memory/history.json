@@ -1,1 +1,17 @@
-[] 
+[
+  {
+    "video_id": "TIWe75MukEY",
+    "title": "The $4,200 'Quiet' Subscription Trap",
+    "publish_at": "2026-12-01T12:45:00Z",
+    "jitter_minutes": 36,
+    "created_at": "2026-12-01T12:09:02.755112+00:00",
+    "bucket": "Hidden Daily Money Leaks",
+    "scenes_used": [
+      "cafe",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "cafe"
+    ]
+  }
+]
