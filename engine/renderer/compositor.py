@@ -147,17 +147,13 @@ def _draw_lower_third_caption(draw, text, font, w, max_width, ink_hex):
         lines.append(current)
     lines = lines[:2]
     line_h = 62
-    y_top = 1525
-    block_h = len(lines) * line_h + 24
-    card_x1 = (w - max_width) // 2 - 22
-    card_x2 = (w + max_width) // 2 + 22
-    draw.rounded_rectangle([(card_x1 + 4, y_top - 6), (card_x2 + 4, y_top + block_h + 4)], radius=22, fill='#0F172A')
-    draw.rounded_rectangle([(card_x1, y_top - 10), (card_x2, y_top + block_h)], radius=22, fill='#FFFFFF', outline='#CBD5E1', width=3)
-    y_cursor = y_top + 2
+    y_cursor = 1535
     for line in lines:
         bbox = draw.textbbox((0, 0), line, font=font)
         lw = bbox[2] - bbox[0]
-        draw.text(((w - lw) // 2, y_cursor), line, font=font, fill=ink_hex)
+        lx = (w - lw) // 2
+        draw.text((lx + 2, y_cursor + 2), line, font=font, fill='#FFFFFF')
+        draw.text((lx, y_cursor), line, font=font, fill=ink_hex)
         y_cursor += line_h
 
 
