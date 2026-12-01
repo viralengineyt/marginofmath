@@ -4,23 +4,28 @@ from pathlib import Path
 
 
 def run_analyst(history_path: Path, learnings_path: Path) -> dict:
-    history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
+    history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     cutoff = datetime.now(timezone.utc) - timedelta(hours=48)
-    mature_entries = []
+    mature = 0
+    measured = 0
     for item in history:
-        published_str = item.get("publish_at") or item.get("created_at")
-        if not published_str:
+        published_at = item.get('publish_at')
+        if not isinstance(published_at, str):
             continue
         try:
-            dt = datetime.fromisoformat(published_str.replace("Z", "+00:00"))
-            if dt <= cutoff:
-                mature_entries.append(item)
+            published = datetime.fromisoformat(published_at.replace('Z', '+00:00'))
         except ValueError:
             continue
+        if published.tzinfo is None or published > cutoff:
+            continue
+        mature += 1
+        if type(item.get('stayed_to_watch_pct')) in (int, float) and 0 <= item['stayed_to_watch_pct'] <= 100:
+            measured += 1
 
     learnings = {
-        "mature_videos_evaluated": len(mature_entries),
-        "notes": "48-hour retention lag guard active; prioritizing curiosity-gap dollar/salary hooks and storm consequence cuts.",
+        'scheduled_dates_older_than_48h': mature,
+        'stayed_to_watch_samples': measured,
+        'notes': 'This pipeline does not import Shorts Feed analytics.',
     }
-    learnings_path.write_text(json.dumps(learnings, indent=2) + "\n", encoding="utf-8")
+    learnings_path.write_text(json.dumps(learnings, indent=2) + '\n', encoding='utf-8')
     return learnings

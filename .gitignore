@@ -7,5 +7,6 @@ client_secret.json
 token.json
 /tmp/
 *.mp4
+!config/themes/*/assets/subscribe-outro.mp4
 *.wav
 *.mp3

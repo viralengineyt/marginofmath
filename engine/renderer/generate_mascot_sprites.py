@@ -1,15 +1,18 @@
+from argparse import ArgumentParser
 from pathlib import Path
-from engine.renderer.finley_rig import POSE_PARAMS, render_finley_rig
 
-OUT_DIR = Path('config/themes/money_psychology/assets/mascot')
+from engine.renderer.finley_rig import POSE_PARAMS, render_finley_rig
 
 
 def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    for pose_name in POSE_PARAMS:
-        sprite = render_finley_rig(pose_a=pose_name, is_speaking=False, frame_idx=0)
-        sprite.save(OUT_DIR / f'{pose_name}.png')
-    print(f'Generated {len(POSE_PARAMS)} reference-matched Finley sprites in {OUT_DIR}')
+    parser = ArgumentParser(description='Export stills of the live Finley rig.')
+    parser.add_argument('--output', type=Path, default=Path('tmp/finley-sprites'))
+    out_dir = parser.parse_args().output
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for pose in POSE_PARAMS:
+        sprite = render_finley_rig(pose, pose, 1.0, False, 0)
+        sprite.save(out_dir / f'{pose}.png')
+    print(f'Exported {len(POSE_PARAMS)} Finley pose stills to {out_dir}')
 
 
 if __name__ == '__main__':

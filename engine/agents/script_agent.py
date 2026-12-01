@@ -1,48 +1,39 @@
+import json
 from pathlib import Path
+
 from engine.llm_client import generate_json
 
 
-def _unwrap_dict(payload: object) -> dict:
-    if isinstance(payload, dict):
-        return payload
-    if isinstance(payload, list) and payload and isinstance(payload[0], dict):
-        return payload[0]
-    return {}
-
-
 def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None) -> dict:
-    prompt_md = Path('config/themes/money_psychology/script_prompt.md').read_text(encoding='utf-8')
+    cfg = theme_cfg['script']
+    prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
     agent_cfg = models_cfg['agents']['script']
-    fb_line = f'\nQA/Critic Revision Required: {feedback}' if feedback else ''
+    revision = f'\nRevision required: {feedback}' if feedback else ''
     prompt = (
-        f'{prompt_md}\n\nTopic: {topic}{fb_line}\n'
-        'Return a single strict JSON object with keys:\n'
-        '- title (string, <= 85 chars)\n'
-        '- description (string, 2 sentences)\n'
-        '- tags (list of 5 strings)\n'
-        '- beats: list of 5 to 6 objects, each with:\n'
-        "    - scene: one of 'cafe', 'living_room_storm', 'checkout_counter', 'office_desk', 'grocery_aisle', 'thinking_pause', 'explainer'\n"
-        "    - pose: one of 'neutral', 'thinking', 'explaining', 'stressed', 'confident', 'pointing_a', 'pointing_b'\n"
-        '    - badge_text: short 2-4 word visual callout\n'
-        "    - spoken_text: exact lines Finley speaks in this beat (must be '' for 'thinking_pause')\n"
-        '    - pause_after_sec: float between 0.35 and 1.3\n'
+        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{revision}\n'
+        'Return a JSON object with title (max 85 characters), description (two sentences), '
+        'tags (3–5 relevant strings) and beats (5–6 objects). Each beat has:\n'
+        '- story_role, spoken_text, badge_text (empty if unused)\n'
+        f"- scene: {', '.join(cfg['scenes'])}\n"
+        f"- pose: {', '.join(cfg['poses'])}\n"
+        f"- camera_motion: {', '.join(cfg['camera_motions'])}\n"
+        f"- pause_after_sec: {cfg['spoken_pause_sec']} after spoken beats, "
+        f"{cfg['hook_pause_sec']} for hook, {cfg['thinking_pause_sec']} for pause\n"
+        '- optional chart: {"side":"left","title":"Total interest","rows":'
+        '[{"label":"3 years","value":"$400"},{"label":"5 years","value":"$700"}]}. '
+        'Use a title at most 22 characters, labels at most 15, and values at most 12. '
+        'Match pose explaining_chart_left or explaining_chart_right to side. '
+        'Omit chart on non-revelation beats.'
     )
-    raw = generate_json(
-        prompt=prompt,
-        model=agent_cfg['primary'],
-        thinking_level=agent_cfg.get('thinking_level'),
-        timeout_sec=agent_cfg.get('timeout_sec', 75),
-        fallback_model=agent_cfg.get('fallback'),
-        fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
-    )
-    data = _unwrap_dict(raw)
-    beats = data.get('beats', [])
-    if isinstance(beats, list):
-        data['narration_text'] = ' '.join(
-            b.get('spoken_text', '').strip()
-            for b in beats
-            if isinstance(b, dict) and b.get('spoken_text', '').strip()
+    try:
+        raw = generate_json(
+            prompt=prompt,
+            model=agent_cfg['primary'],
+            thinking_level=agent_cfg.get('thinking_level'),
+            timeout_sec=agent_cfg.get('timeout_sec', 75),
+            fallback_model=agent_cfg.get('fallback'),
+            fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
         )
-    else:
-        data['narration_text'] = ''
-    return data
+    except json.JSONDecodeError:
+        return {}
+    return raw if isinstance(raw, dict) else {}

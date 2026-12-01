@@ -1,10 +1,13 @@
 theme_id: money_psychology
 channel_handle: "@marginofmath"
-target_audience: "US and UK adults interested in personal finance math and career psychology"
+target_audience: "Global English-speaking adults interested in everyday money math"
 
 visuals:
   resolution: [1080, 1920]
   fps: 30
+  mascot_motion:
+    transition_sec: 0.34
+    pointing_period_sec: 2.4
   background_hex: "#FAF7F0"
   ink_hex: "#1E1E1E"
   accent_tie_hex: "#2563EB"
@@ -18,36 +21,56 @@ visuals:
     - "C:/Windows/Fonts/seguisb.ttf"
   safe_zone:
     x_min: 80
-    x_max: 1000
+    x_max: 900
     y_min: 260
-    y_max: 1480
+    caption_y: 1300
 
 audio:
   tts_voice: "en-US-AndrewNeural"
-  bgm_gain_db_range: [-28.0, -22.0]
+  tts_rate: "+0%"
+  hook_gain_db: 1.0
+  hook_max_sec: 2.0
+  caption_pause_sec: 0.24
+  duration_sec: [30.0, 42.0]
   sample_rate: 44100
+
+outro:
+  video_path: config/themes/money_psychology/assets/subscribe-outro.mp4
+  spoken_text: "Subscribe to Margin of Math for more."
+  transition_sec: 0.36
+  max_duration_sec: 4.5
 
 publishing:
   jitter_min_minutes: 2
   jitter_max_minutes: 180
   contains_synthetic_media: true
   default_category_id: "27"
-
-buckets:
-  - name: "Hidden Daily Money Leaks"
-    playlist_title: "Hidden Money Leaks"
-  - name: "Salary & Career Psychology"
-    playlist_title: "Career & Salary Traps"
-  - name: "Inflation & Compounding Math"
-    playlist_title: "The Math of Wealth"
-  - name: "Consumer & Pricing Traps"
-    playlist_title: "Spending Psychology"
+  schedule_publication: false
+  default_language: en
+  tags: ["Margin of Math"]
+  disclaimer: "Educational content with illustrative examples. Not personalized financial, investment, tax, or legal advice."
 
 compliance:
   banned_phrases:
-    - "financial advice"
     - "guaranteed return"
     - "buy this stock"
     - "invest in"
     - "crypto"
     - "get rich quick"
+
+topic:
+  catalog_path: config/themes/money_psychology/topics.json
+  prompt_path: config/themes/money_psychology/topic_prompt.md
+
+script:
+  prompt_path: config/themes/money_psychology/script_prompt.md
+  critic_prompt_path: config/themes/money_psychology/critic_prompt.md
+  hook_words: [4, 7]
+  word_count: [68, 90]
+  hook_pause_sec: [0.0, 0.15]
+  spoken_pause_sec: [0.1, 0.35]
+  thinking_pause_sec: [0.3, 0.45]
+  scenes: [cafe, living_room_storm, checkout_counter, office_desk, grocery_aisle, thinking_pause, explainer]
+  poses: [neutral, thinking, explaining, stressed, confident, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
+  hook_poses: [neutral, explaining, stressed, confident]
+  camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right]

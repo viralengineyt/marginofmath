@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: "17 19 * * *"
   workflow_dispatch:
+    inputs:
+      preview_only:
+        description: Render a downloadable preview
+        type: boolean
+        default: true
+
+concurrency:
+  group: marginofmath-daily-short
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -11,7 +20,9 @@ permissions:
 jobs:
   generate-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env:
+      PREVIEW_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.preview_only }}
 
     steps:
       - name: Checkout repository
@@ -28,7 +39,22 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg
           pip install -r requirements.txt
 
-      - name: Run 7-Agent Short Pipeline
+      - name: Render preview
+        if: env.PREVIEW_ONLY == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python main.py --preview tmp/margin-of-math-preview.mp4
+
+      - name: Upload preview artifact
+        if: env.PREVIEW_ONLY == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: margin-of-math-preview
+          path: tmp/margin-of-math-preview.mp4
+          if-no-files-found: error
+
+      - name: Generate and upload Short
+        if: env.PREVIEW_ONLY != 'true' && github.ref == 'refs/heads/main'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
@@ -37,6 +63,7 @@ jobs:
         run: python main.py
 
       - name: Commit updated memory safely
+        if: env.PREVIEW_ONLY != 'true' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
@@ -44,6 +71,10 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "chore: update memory logs [skip ci]"
             for i in 1 2 3; do
-              git pull --rebase origin main && git push && break || sleep 3
+              if git pull --rebase origin main && git push; then
+                exit 0
+              fi
+              sleep 3
             done
+            exit 1
           fi

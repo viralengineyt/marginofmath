@@ -1,56 +1,67 @@
+from datetime import datetime, timezone
 import json
 from pathlib import Path
-import shutil
+from shutil import copyfile
+from tempfile import TemporaryDirectory
+
 from engine.agents.analyst_agent import run_analyst
 from engine.agents.critic_agent import critique_script
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_agent import write_script
 from engine.agents.topic_agent import pick_topic
-from engine.agents.uploader_agent import publish_and_cleanup
+from engine.agents.uploader_agent import upload_video
+from engine.renderer.audio_mixer import PacingError
 
 
-def run_pipeline(theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 3) -> None:
-    history_path = Path("memory/history.json")
-    learnings_path = Path("memory/learnings.json")
-    work_dir = Path("/tmp/marginofmath_run")
+def run_pipeline(
+    theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 3, *,
+    preview_path: Path | None = None,
+) -> None:
+    history_path = Path('memory/history.json')
+    learnings_path = Path('memory/learnings.json')
+    if preview_path is None:
+        run_analyst(history_path=history_path, learnings_path=learnings_path)
+    topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path)
 
-    learnings = run_analyst(history_path=history_path, learnings_path=learnings_path)
-    topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path, learnings=learnings)
-
-    script_data: dict | None = None
-    feedback: str | None = None
-    for _ in range(3):
-        candidate = write_script(theme_cfg=theme_cfg, models_cfg=models_cfg, topic=topic, feedback=feedback)
-        approved, reason = critique_script(theme_cfg=theme_cfg, models_cfg=models_cfg, script_data=candidate)
-        if approved:
-            script_data = candidate
-            break
-        feedback = reason
-
-    if script_data is None:
-        script_data = candidate  # type: ignore[possibly-undefined]
-
-    video_path: Path | None = None
+    feedback = None
     for _ in range(max_qa_retries):
-        if work_dir.exists():
-            shutil.rmtree(work_dir, ignore_errors=True)
-        video_path = render_short(theme_cfg=theme_cfg, script_data=script_data, work_dir=work_dir)
-        ok, qa_reason = inspect_video(video_path)
-        if ok:
-            break
-        script_data = write_script(
-            theme_cfg=theme_cfg,
-            models_cfg=models_cfg,
-            topic=topic,
-            feedback=f"Render QA issue: {qa_reason}",
-        )
+        script = write_script(theme_cfg, models_cfg, topic, feedback)
+        approved, reason = critique_script(theme_cfg, models_cfg, script)
+        if not approved:
+            feedback = reason
+            continue
+        with TemporaryDirectory(prefix='marginofmath-') as temp:
+            work_dir = Path(temp)
+            try:
+                video_path = render_short(theme_cfg, script, work_dir)
+            except PacingError as exc:
+                feedback = str(exc)
+                continue
+            ok, reason = inspect_video(video_path, theme_cfg)
+            if not ok:
+                feedback = f'Render QA issue: {reason}'
+                continue
+            if preview_path is not None:
+                preview_path.parent.mkdir(parents=True, exist_ok=True)
+                copyfile(video_path, preview_path)
+                print(f'Preview rendered: {preview_path}')
+                return
+            record = upload_video(video_path, script, theme_cfg)
+        break
+    else:
+        raise RuntimeError(f'No script passed review and render QA: {feedback or "no attempts configured"}')
 
-    assert video_path is not None
-    record = publish_and_cleanup(video_path=video_path, script_data=script_data, theme_cfg=theme_cfg, work_dir=work_dir)
-    record["bucket"] = topic.get("bucket", "")
-    record["scenes_used"] = [b.get("scene", "") for b in script_data.get("beats", []) if b.get("scene")]
-
-    history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
+    record.update(
+        created_at=datetime.now(timezone.utc).isoformat(),
+        topic_id=topic['id'],
+        bucket=topic['bucket'],
+        opening_scene=script['beats'][0]['scene'],
+        opening_hook=script['beats'][0]['spoken_text'],
+        scenes_used=[beat['scene'] for beat in script['beats']],
+    )
+    history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     history.append(record)
-    history_path.write_text(json.dumps(history, indent=2) + "\n", encoding="utf-8")
+    tmp = history_path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(history, indent=2) + '\n', encoding='utf-8')
+    tmp.replace(history_path)

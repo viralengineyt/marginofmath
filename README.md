@@ -1,9 +1,22 @@
 # @marginofmath Automated Shorts Pipeline
 
-Decoupled **Theme vs. Engine** pipeline running on GitHub Actions (`timeout-minutes: 10`), rendering **Finley** (`#FAF7F0` cream paper, round glasses, cobalt-blue tie `#2563EB`) with smooth Bézier poses, storm rain + white lightning consequence visuals, randomized background score gain, and `publishAt` scheduling jitter (`+2` to `+180` minutes).
+The active theme defines the topic catalog, script and critic prompts, visual safe area, pacing targets, and publishing settings. The engine synthesizes narration, draws Finley's rig and captions, checks the rendered video, and uploads approved Shorts.
 
-## Quick Start
-1. Ensure GitHub Secrets (`GEMINI_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`) are set.
-2. Run `python engine/renderer/generate_mascot_sprites.py` to generate Finley's sprite frames in `config/themes/money_psychology/assets/mascot/`.
-3. Add a `.ttf` font in `config/themes/money_psychology/assets/fonts/` (or rely on system DejaVu fonts) and optional `.wav`/`.mp3` files under `assets/bgm/` and `assets/sfx/`.
-4. Test locally or trigger **Daily Automated Short** via `workflow_dispatch` in GitHub Actions.
+## Quick start
+
+1. Install Python dependencies from `requirements.txt` and make `ffmpeg` and `ffprobe` available on PATH.
+2. Set `GEMINI_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` in the local environment or GitHub Actions secrets.
+3. Run `python main.py --preview tmp/margin-of-math-preview.mp4` locally or leave **Render a downloadable preview** selected when running **Daily Automated Short** in GitHub Actions. The manual preview requires only `GEMINI_API_KEY` and appears under **Artifacts** on the run page.
+4. The daily schedule on `main` runs at 19:17 UTC and uploads the approved Short to YouTube as private. To run the upload manually, clear the preview option and select `main`. Set `publishing.schedule_publication` to `true` in the theme to submit a future public release time using the configured jitter range.
+
+Upload history records the opening line and scenario for later comparison. The pipeline does not import Shorts Feed retention metrics.
+
+## Finley animation
+
+The live renderer draws the rig for every frame. Use the theme's mascot motion settings to adjust pose transition speed and the pointing loop period. The editor uses the narration's word timing to drive mouth movement and uses caption timing independently.
+
+Run `python -m engine.renderer.generate_mascot_sprites` to export the live rig's still poses into `tmp/finley-sprites` for comparison.
+
+## Subscribe outro
+
+The theme's optional `outro` section points to the approved video and sets the subscribe line and crossfade length. The line uses the narration voice and starts with the crossfade, after the payoff. The final card holds long enough for the line to finish.

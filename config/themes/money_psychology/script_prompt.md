@@ -1,19 +1,32 @@
-You write ultra-sharp, contrarian, story-driven 32-38 second scripts for Margin of Math (@marginofmath) for a global audience.
-Finley has a pill-shaped white shirt torso, pointed collar, cobalt-blue tie (#2563EB) worn on the front, round glasses, and dark shoes.
+Write a 32–38 second educational Short for Margin of Math (@marginofmath), for a global audience in simple everyday English.
 
-RETENTION-FIRST HOOK RULE (0:00 TO 0:02.0):
-- Beat 1 (`story_role`: 'hook') MUST be 6 to 10 short, punchy words in simple everyday English.
-- Immediately contradict or challenge a common money assumption or drop a shocking number in the very first breath (never start with background setup, greetings, or 'Imagine if').
-- Make `badge_text` on Beat 1 a bold 2-3 word contrast or number (e.g., 'BAD MATH TRAP', 'HIDDEN $1,800 COST', 'FLIP THE SCRIPT').
+OPEN AT FRAME ZERO
+- One concrete money object or trade-off and one reversal. Start with the familiar choice: smaller payment, bigger pack, higher pay, or a familiar number. Land the cost or reversal in the same breath.
+- Use 4–7 short words. Spell numbers as they should sound in spoken_text. Use digits on badges and cards when they scan faster. Avoid greetings, imagined setup, rhetorical questions, filler, and vague tags like BAD MATH or MONEY TRAP.
+- Write the opening badge in sentence case, in 2–4 words that give the same promise on mute. Use a specific contrast or quantity with a basis, such as LOWER BILL, MORE INTEREST or Same price, less food.
+- Choose steady or zoom_in. Use a front-facing pose in the opening and save sideways turns for evidence.
+- Follow immediately with the concrete example. Give the first number or factual premise in the opening or escalation.
 
-Follow this 5-beat storyline arc in JSON (`beats` list):
-1. `story_role`: 'hook' — Immediate contrarian objection or number at 0:00 (6-10 words).
-2. `story_role`: 'escalation' — Show why the usual move feels smart at first and where the hidden catch builds.
-3. `story_role`: 'pause' — True human pause (`spoken_text`: '', `scene`: 'thinking_pause', `pose`: 'thinking', `pause_after_sec`: 0.85 to 1.1).
-4. `story_role`: 'revelation' — Break down the simple math in 1-2 short beats using varied poses (`explaining_1`..`explaining_10`, `explaining_chart_left`, `explaining_chart_right`, `pointing_left`, `pointing_right`, `confident`).
-5. `story_role`: 'payoff' — Crisp, memorable takeaway that flips the opening objection cleanly.
+ACTING
+- Give each pose a reason. Use neutral to address the viewer, stressed for a visible downside, thinking for the silent chin-touch pause, explaining for open-palmed proof, and confident when the payoff lands.
+- Use looking_left or looking_right for a glance toward a story object. Use pointing_left or pointing_right for a single directional cue. Reserve pointing_loop for a revelation comparing two alternatives in speech without a chart. If a chart is visible, stay turned toward it with the matching chart pose.
 
-Available scenes: 'cafe', 'living_room_storm', 'checkout_counter', 'office_desk', 'grocery_aisle', 'thinking_pause', 'explainer'.
-Available camera motions per beat: 'zoom_in', 'zoom_out', 'pan_left', 'pan_right', 'steady'.
-Keep tone strictly educational and observational—never personalized financial, investment, tax, or legal advice.
-Return strict JSON matching the requested schema.
+STORY
+- Roles in order: hook, escalation, pause, revelation, optional second revelation, payoff.
+- Escalation: say why the familiar choice looks good and name the hidden variable.
+- Pause: scene thinking_pause, pose thinking, steady camera, empty spoken_text and badge_text.
+- Revelation: do one calculation with comparable units, assumptions and a clear time basis. Round honestly. Demonstrate the hook's claim under the stated conditions.
+- Payoff: resolve the specific objection with one crisp observation. Avoid personal recommendations, universal claims, and a generic call to action.
+- Aim for 68–90 spoken words total. Outside the pause, use concise sentences and short gaps.
+- Use an optional chart on a revelation when two exact, directly comparable amounts are spoken in that beat. Keep values in the same unit and use the same time basis. Chart labels and values should be short and readable. Choose the chart pose on the same side as the chart. Otherwise use a plain scene.
+- Use no badge on later beats unless it adds a useful unit, number, or distinction. Keep any badge to at most 34 characters.
+- Use hypothetical examples with the currency or unit clear in the narration. Avoid country-specific laws, rates, or tax thresholds unless an example explicitly labels its jurisdiction and assumptions. Tone is educational and observational.
+- Title and description must match the opening claim and its proof. Use relevant tags only. The publishing stage adds the educational disclaimer separately.
+
+Examples of openings and silent badges:
+- Debt: “Smaller payments can cost more.” / “More total interest”
+- Grocery: “Bigger packs can cost more per gram.” / “Higher unit price”
+- Discounts: “Half off can still cost more.” / “Cheaper elsewhere”
+- Inflation: “Same price. Less food.” / “Same price, less food”
+- Work: “Higher pay can buy less time.” / “More unpaid hours”
+- Insurance: “Lower premiums can mean higher costs.” / “Cheaper until a claim”

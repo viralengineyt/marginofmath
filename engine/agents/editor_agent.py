@@ -1,93 +1,130 @@
 import math
-from pathlib import Path
 import subprocess
+
+from PIL import Image
+
 from engine.renderer.audio_mixer import build_timed_audio_and_timeline
 from engine.renderer.compositor import render_frame
 
-EXPLAINING_POOL = [f'explaining_{i}' for i in range(1, 11)]
-MOTION_CYCLE = ['zoom_in', 'pan_right', 'zoom_out', 'pan_left', 'zoom_in']
+
+def _speech_energy(beat, t):
+    windows = beat.get('speech_windows') or ((beat['voice_start'], beat['voice_end']),)
+    energy = 0.0
+    for start, end in windows:
+        if start >= end or t < start - 0.025 or t >= end + 0.055:
+            continue
+        attack = (t - start + 0.025) / 0.065
+        release = (end + 0.055 - t) / 0.085
+        energy = max(energy, min(1.0, attack, release))
+    return energy
 
 
-def _compute_scene_fade(t, beat_start, beat_end, fade_sec=0.22):
-    return min(min(1.0, max(0.0, (t - beat_start) / fade_sec)), min(1.0, max(0.0, (beat_end - t) / fade_sec)))
+def iter_short_frames(theme_cfg, beats, duration):
+    visuals = theme_cfg['visuals']
+    fps = int(visuals['fps'])
+    motion = visuals.get('mascot_motion', {})
+    transition_sec = max(0.04, float(motion.get('transition_sec', 0.32)))
+    active_idx = 0
+    pose_start = beats[0]['start']
+    prior_pose = beats[0]['pose']
+    prior_elapsed = 0.0
+
+    for idx in range(math.ceil(duration * fps - 1e-8)):
+        t = idx / fps
+        while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
+            prior_pose = beats[active_idx]['pose']
+            prior_elapsed = beats[active_idx]['end'] - pose_start
+            active_idx += 1
+            if beats[active_idx]['pose'] != prior_pose:
+                pose_start = beats[active_idx]['start']
+        beat = beats[active_idx]
+        elapsed = t - beat['start']
+        span = beat['end'] - beat['start']
+        first = active_idx == 0
+        target_pose = beat['pose']
+        blend_sec = min(transition_sec, max(0.04, span * 0.64))
+        blend = 1.0 if first or target_pose == prior_pose else min(1.0, elapsed / blend_sec)
+        chart = beat.get('chart')
+        chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
+        yield render_frame(
+            theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
+            badge_text=beat['badge_text'], caption_text=chunk.get('text', ''),
+            is_speaking=beat['voice_start'] <= t < beat['voice_end'], frame_idx=idx,
+            camera_motion='steady' if chart else beat['camera_motion'],
+            beat_progress=elapsed / (0.8 if first else max(0.05, span)),
+            prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
+            previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t),
+            word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
+        )
+
+
+def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps):
+    w, h = outgoing.size
+    transition_frames = max(1, round(transition_sec * fps))
+    frame_size = w * h * 3
+    clip_frame = None
+    with subprocess.Popen(
+        [
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', str(video_path),
+            '-map', '0:v:0', '-an', '-vf', f'scale={w}:{h}:flags=lanczos,fps={fps}',
+            '-frames:v', str(frame_count), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
+        ],
+        stdout=subprocess.PIPE,
+    ) as decoder:
+        assert decoder.stdout is not None
+        try:
+            for index in range(frame_count):
+                pixels = decoder.stdout.read(frame_size)
+                if len(pixels) == frame_size:
+                    clip_frame = Image.frombytes('RGB', (w, h), pixels)
+                elif pixels or clip_frame is None:
+                    raise RuntimeError('Outro video did not produce a complete frame.')
+                # Hold the last card if the narration runs longer than its animation.
+                t = min(1.0, (index + 1) / transition_frames)
+                eased = t * t * (3 - 2 * t)
+                yield clip_frame if t == 1.0 else Image.blend(outgoing, clip_frame, eased)
+        except BaseException:
+            decoder.kill()
+            raise
+        finally:
+            decoder.stdout.close()
+        if decoder.wait():
+            raise RuntimeError(f'FFmpeg outro decoding failed with code {decoder.returncode}.')
 
 
 def render_short(theme_cfg, script_data, work_dir):
     work_dir.mkdir(parents=True, exist_ok=True)
-    mixed_aac = work_dir / 'audio_mix.aac'
+    # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
+    mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'
-    beats = script_data.get('beats') or [{
-        'story_role': 'hook',
-        'scene': 'explainer',
-        'pose': 'explaining_1',
-        'camera_motion': 'zoom_in',
-        'badge_text': script_data.get('hook_caption', ''),
-        'spoken_text': script_data.get('narration_text', ''),
-        'pause_after_sec': 0.4,
-    }]
-    total_duration, timed_beats = build_timed_audio_and_timeline(beats=beats, theme_cfg=theme_cfg, work_dir=work_dir, out_aac=mixed_aac)
+    duration, beats = build_timed_audio_and_timeline(script_data['beats'], theme_cfg, work_dir, mixed_audio)
+    body_duration = beats[-1]['end']
     w, h = theme_cfg['visuals']['resolution']
     fps = int(theme_cfg['visuals']['fps'])
-    total_frames = max(1, int(math.ceil(total_duration * fps)))
-    ffmpeg_proc = subprocess.Popen(
+
+    with subprocess.Popen(
         [
-            'ffmpeg', '-y', '-f', 'rawvideo', '-vcodec', 'rawvideo',
-            '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-', '-i', str(mixed_aac),
+            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
+            '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-', '-i', str(mixed_audio),
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
-            '-c:a', 'aac', '-b:a', '192k', '-ar', str(theme_cfg['audio']['sample_rate']), '-shortest', str(out_mp4),
+            '-c:a', 'copy', '-movflags', '+faststart', '-shortest', str(out_mp4),
         ],
         stdin=subprocess.PIPE,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    assert ffmpeg_proc.stdin is not None
-    last_pose = 'neutral'
-    pose_switch_frame = 0
-    current_pose = 'neutral'
-    for idx in range(total_frames):
-        t = idx / fps
-        progress = min(1.0, t / max(0.001, total_duration))
-        active_idx = len(timed_beats) - 1
-        active_beat = timed_beats[-1]
-        for b_i, b in enumerate(timed_beats):
-            if b['start'] <= t <= b['end']:
-                active_idx = b_i
-                active_beat = b
-                break
-        beat_span = max(0.05, active_beat['end'] - active_beat['start'])
-        beat_progress = (t - active_beat['start']) / beat_span
-        scene = active_beat['scene']
-        desired_pose = active_beat['pose']
-        if scene == 'thinking_pause':
-            desired_pose = 'thinking'
-        elif desired_pose == 'explaining' or (not desired_pose.startswith('explaining_') and scene == 'explainer'):
-            desired_pose = EXPLAINING_POOL[(active_idx + (idx // 24)) % len(EXPLAINING_POOL)]
-        if desired_pose != current_pose:
-            last_pose = current_pose
-            current_pose = desired_pose
-            pose_switch_frame = idx
-        pose_blend = min(1.0, (idx - pose_switch_frame) / 8.0)
-        motion = active_beat.get('camera_motion') or MOTION_CYCLE[active_idx % len(MOTION_CYCLE)]
-        fade_factor = _compute_scene_fade(t, active_beat['start'], active_beat['end'])
-        is_speaking = t <= active_beat['speech_end']
-        live_caption = ''
-        live_words = None
-        for chunk in active_beat['caption_chunks']:
-            if chunk['start'] <= t <= chunk['end']:
-                live_caption = chunk['text']
-                live_words = chunk.get('words')
-                break
-        frame = render_frame(
-            theme_cfg=theme_cfg, scene_name=scene, pose_name=current_pose,
-            badge_text=active_beat['badge_text'], caption_text=live_caption,
-            progress_ratio=progress, is_speaking=is_speaking, frame_idx=idx,
-            fade_factor=fade_factor, camera_motion=motion, beat_progress=beat_progress,
-            prev_pose=last_pose, pose_blend=pose_blend,
-            word_timings=live_words, current_t=t,
-        )
-        ffmpeg_proc.stdin.write(frame.tobytes())
-    ffmpeg_proc.stdin.close()
-    ret = ffmpeg_proc.wait()
-    if ret != 0:
-        raise RuntimeError(f'FFmpeg video pipe exited with code {ret}')
+    ) as proc:
+        assert proc.stdin is not None
+        try:
+            for frame in iter_short_frames(theme_cfg, beats, body_duration):
+                proc.stdin.write(frame.tobytes())
+            if outro_cfg := theme_cfg.get('outro'):
+                remaining_frames = round((duration - body_duration) * fps)
+                for outro_frame in _iter_outro_frames(
+                    outro_cfg['video_path'], frame, remaining_frames, outro_cfg['transition_sec'], fps,
+                ):
+                    proc.stdin.write(outro_frame.tobytes())
+            proc.stdin.close()
+        except BaseException:
+            proc.kill()
+            raise
+        if proc.wait():
+            raise RuntimeError(f'FFmpeg video encoding failed with code {proc.returncode}.')
     return out_mp4

@@ -1,250 +1,361 @@
-import math
+from dataclasses import dataclass, replace
+from math import cos, radians, sin, tau
+
 from PIL import Image, ImageDraw
 
-INK = '#111827'
-SKIN = '#FFFFFF'
+INK = '#17191F'
+SLEEVE = '#353740'
+SHIRT = '#FFFEFC'
+SHIRT_SHADE = '#EEEBE5'
 TIE_BLUE = '#2563EB'
-TIE_DARK = '#1D4ED8'
-TRAP_RED = '#EF4444'
-SMART_GREEN = '#16A34A'
-SWEAT_BLUE = '#38BDF8'
+SWEAT_BLUE = '#53B5E8'
+WIDTH, HEIGHT = 440, 760
+CENTER = WIDTH / 2
+
+Point = tuple[float, float]
 
 
-def _lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * max(0.0, min(1.0, t))
+def _mix(a: float, b: float, t: float) -> float:
+    return a + (b - a) * t
 
 
-def _pose_params(pose_name: str) -> dict:
-    p = (pose_name or 'neutral').lower()
-    base = {
-        'head_dx': 0.0,
-        'head_dy': 0.0,
-        'gaze_dx': 0.0,
-        'gaze_dy': 0.0,
-        'side_turn': 0.0,  # -1.0 looks left toward chart, +1.0 looks right
-        'mouth': 'smile',  # smile, open, worried, smirk
-        'brow': 'calm',    # calm, raised, worried, confident
-        'sweat': False,
-        'left_hand': (145, 345),
-        'right_hand': (275, 345),
-        'left_elbow': (120, 295),
-        'right_elbow': (300, 295),
-        'hip_shift': 0.0,
-        'point_dir': 0,    # -1 left, +1 right, 0 none
-    }
-    if p in ('neutral',):
-        base['left_hand'] = (196, 338)
-        base['right_hand'] = (224, 338)
-        base['left_elbow'] = (152, 300)
-        base['right_elbow'] = (268, 300)
-    elif p in ('thinking', 'thinking_pause'):
-        base['side_turn'] = -0.65
-        base['head_dy'] = -6.0
-        base['gaze_dx'] = -6.0
-        base['gaze_dy'] = -4.0
-        base['brow'] = 'raised'
-        base['mouth'] = 'smirk'
-        base['right_hand'] = (232, 222)  # chin touch
-        base['right_elbow'] = (286, 305)
-        base['left_hand'] = (178, 355)
-        base['left_elbow'] = (146, 305)
-    elif p in ('explaining_chart_left', 'chart_left', 'side_left'):
-        base['side_turn'] = -0.82
-        base['gaze_dx'] = -8.0
-        base['mouth'] = 'open'
-        base['brow'] = 'raised'
-        base['left_hand'] = (78, 225)   # gesturing toward left chart
-        base['left_elbow'] = (125, 285)
-        base['right_hand'] = (285, 295)
-        base['right_elbow'] = (310, 330)
-        base['point_dir'] = -1
-    elif p in ('explaining_chart_right', 'chart_right', 'side_right'):
-        base['side_turn'] = 0.82
-        base['gaze_dx'] = 8.0
-        base['mouth'] = 'open'
-        base['brow'] = 'raised'
-        base['right_hand'] = (342, 225) # gesturing toward right visual
-        base['right_elbow'] = (295, 285)
-        base['left_hand'] = (135, 295)
-        base['left_elbow'] = (110, 330)
-        base['point_dir'] = 1
-    elif p in ('stressed', 'trap_alert'):
-        base['mouth'] = 'worried'
-        base['brow'] = 'worried'
-        base['sweat'] = True
-        base['head_dy'] = 8.0
-        base['left_hand'] = (145, 132)  # hands on temples/head
-        base['right_hand'] = (275, 132)
-        base['left_elbow'] = (108, 215)
-        base['right_elbow'] = (312, 215)
-    elif p in ('confident', 'smart_move'):
-        base['mouth'] = 'smirk'
-        base['brow'] = 'confident'
-        base['hip_shift'] = 8.0
-        base['right_hand'] = (292, 330) # hand on hip
-        base['right_elbow'] = (326, 295)
-        base['left_hand'] = (118, 175)  # raised smart index finger
-        base['left_elbow'] = (135, 265)
-        base['point_dir'] = -1
-    elif p in ('pointing_left', 'loop_a'):
-        base['side_turn'] = -0.45
-        base['mouth'] = 'smile'
-        base['left_hand'] = (72, 255)
-        base['left_elbow'] = (128, 285)
-        base['right_hand'] = (288, 332)
-        base['right_elbow'] = (322, 295)
-        base['point_dir'] = -1
-    elif p in ('pointing_right', 'loop_b'):
-        base['side_turn'] = 0.45
-        base['mouth'] = 'smile'
-        base['right_hand'] = (348, 255)
-        base['right_elbow'] = (292, 285)
-        base['left_hand'] = (132, 332)
-        base['left_elbow'] = (98, 295)
-        base['point_dir'] = 1
+def _ease(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+@dataclass(frozen=True)
+class Arm:
+    elbow: Point
+    hand: Point
+    angle: float
+    palm: float = 0.0
+    point: float = 0.0
+
+    def blend(self, other: 'Arm', t: float) -> 'Arm':
+        return Arm(
+            tuple(_mix(a, b, t) for a, b in zip(self.elbow, other.elbow)),
+            tuple(_mix(a, b, t) for a, b in zip(self.hand, other.hand)),
+            _mix(self.angle, other.angle, t),
+            _mix(self.palm, other.palm, t),
+            _mix(self.point, other.point, t),
+        )
+
+
+@dataclass(frozen=True)
+class Pose:
+    left: Arm
+    right: Arm
+    yaw: float = 0.0
+    look_up: float = 0.0
+    lean: float = 0.0
+    crouch: float = 0.0
+    smile: float = 0.55
+    brow: float = 0.0
+    sweat: float = 0.0
+    gesture: float = 0.0
+
+    def blend(self, other: 'Pose', t: float) -> 'Pose':
+        return Pose(
+            self.left.blend(other.left, t), self.right.blend(other.right, t),
+            _mix(self.yaw, other.yaw, t), _mix(self.look_up, other.look_up, t),
+            _mix(self.lean, other.lean, t), _mix(self.crouch, other.crouch, t),
+            _mix(self.smile, other.smile, t), _mix(self.brow, other.brow, t),
+            _mix(self.sweat, other.sweat, t), _mix(self.gesture, other.gesture, t),
+        )
+
+    def mirrored(self) -> 'Pose':
+        def mirror(arm):
+            return Arm((WIDTH - arm.elbow[0], arm.elbow[1]),
+                       (WIDTH - arm.hand[0], arm.hand[1]), arm.angle, arm.palm, arm.point)
+
+        return replace(self, left=mirror(self.right), right=mirror(self.left),
+                       yaw=-self.yaw, lean=-self.lean)
+
+
+NEUTRAL = Pose(Arm((154, 346), (210, 343), 34), Arm((286, 346), (230, 343), 34))
+POINT_LEFT = Pose(
+    Arm((128, 333), (86, 307), -18, point=1),
+    Arm((290, 336), (251, 352), 32),
+    yaw=-0.48, lean=-0.25, gesture=0.18,
+)
+CHART_LEFT = replace(
+    POINT_LEFT, left=Arm((137, 329), (68, 276), -13, point=1),
+    yaw=-0.86, lean=-0.32, brow=0.25, gesture=0.1,
+)
+POSE_PARAMS = {
+    'neutral': NEUTRAL,
+    'thinking': Pose(
+        Arm((156, 350), (203, 356), 17),
+        Arm((292, 325), (272, 220), -81, point=0.8),
+        yaw=0.96, look_up=0.88, lean=-0.22, smile=0.22, brow=0.5, gesture=0.1,
+    ),
+    'explaining': Pose(
+        Arm((127, 327), (75, 274), -26, palm=1),
+        Arm((313, 327), (365, 273), -30, palm=1),
+        smile=0.73, brow=0.48, gesture=1.0,
+    ),
+    'stressed': Pose(
+        Arm((112, 235), (146, 166), -42, palm=0.4),
+        Arm((328, 234), (294, 165), -44, palm=0.4),
+        lean=-0.28, crouch=38, smile=-0.95, brow=-0.95, sweat=1.0, gesture=0.12,
+    ),
+    'confident': Pose(
+        Arm((150, 360), (173, 367), 13),
+        Arm((306, 308), (320, 234), -83, point=1),
+        lean=-0.52, smile=0.88, brow=0.25, gesture=0.32,
+    ),
+    'pointing_left': POINT_LEFT,
+    'pointing_right': POINT_LEFT.mirrored(),
+    'explaining_chart_left': CHART_LEFT,
+    'explaining_chart_right': CHART_LEFT.mirrored(),
+    'looking_left': replace(NEUTRAL, yaw=-0.76, lean=-0.2, brow=0.28),
+    'looking_right': replace(NEUTRAL, yaw=0.76, lean=0.2, brow=0.28),
+}
+POSE_ALIASES = {
+    'thinking_pause': 'thinking', 'trap_alert': 'stressed', 'smart_move': 'confident',
+    'loop_a': 'pointing_left', 'pointing_a': 'pointing_left',
+    'loop_b': 'pointing_right', 'pointing_b': 'pointing_right',
+    'chart_left': 'explaining_chart_left', 'side_left': 'explaining_chart_left',
+    'chart_right': 'explaining_chart_right', 'side_right': 'explaining_chart_right',
+}
+
+
+def _sample_pose(name: str, elapsed: float, loop_period: float) -> Pose:
+    name = POSE_ALIASES.get(name, name)
+    if name == 'pointing_loop':
+        phase = (max(0, elapsed) / loop_period) % 1
+        # Hold each direction briefly so viewers can follow the gesture.
+        right_weight = _ease((phase - 0.13) / 0.37) if phase < 0.5 else 1 - _ease((phase - 0.63) / 0.37)
+        return POINT_LEFT.blend(POSE_PARAMS['pointing_right'], right_weight)
+    if name.startswith('explaining_') and name.rsplit('_', 1)[1].isdigit():
+        return POSE_PARAMS['explaining']
+    return POSE_PARAMS.get(name, NEUTRAL)
+
+
+def _quadratic(start, control, end):
+    points = []
+    for i in range(13):
+        t = i / 12
+        u = 1 - t
+        points.append(tuple(u * u * a + 2 * u * t * b + t * t * c
+                            for a, b, c in zip(start, control, end)))
+    return points
+
+
+class _Ink:
+    """Draw in rig coordinates at the same resolution throughout a shot."""
+
+    def __init__(self, scale):
+        self.scale = scale
+        self.image = Image.new('RGBA', (WIDTH * scale, HEIGHT * scale))
+        self.draw = ImageDraw.Draw(self.image)
+
+    def _points(self, points):
+        return [(round(x * self.scale), round(y * self.scale)) for x, y in points]
+
+    def curve(self, start, control, end, fill, width):
+        points = _quadratic(start, control, end)
+        self.draw.line(self._points(points), fill=fill, width=max(1, round(width * self.scale)), joint='curve')
+        for x, y in (start, end):
+            self.oval(x, y, width / 2, width / 2, fill)
+
+    def oval(self, x, y, rx, ry, fill, outline=None, width=1):
+        self.draw.ellipse(self._points([(x - rx, y - ry), (x + rx, y + ry)]),
+                          fill=fill, outline=outline, width=max(1, round(width * self.scale)))
+
+    def polygon(self, points, fill, outline=None, width=1):
+        self.draw.polygon(self._points(points), fill=fill, outline=outline,
+                          width=max(1, round(width * self.scale)))
+
+    def pill(self, box, radius, fill, outline=None, width=1):
+        self.draw.rounded_rectangle(self._points(box), radius=round(radius * self.scale),
+                                    fill=fill, outline=outline, width=max(1, round(width * self.scale)))
+
+
+def _draw_leg(ink, side, hip_x, hip_y, crouch, yaw):
+    shoe_x = CENTER + side * (48 + crouch * 0.49) + yaw * 8
+    knee = (shoe_x + side * crouch * 0.54, 565 - crouch * 0.24)
+    top = (hip_x + side * 23, hip_y - 8)
+    ankle = (shoe_x, 685)
+    ink.curve(top, knee, ankle, INK, 18)
+    ink.curve((top[0] - 1, top[1]), (knee[0] - 1, knee[1]), (ankle[0] - 1, ankle[1] - 5), SLEEVE, 8)
+    toe = shoe_x + side * 16 + yaw * 7
+    ink.pill([(min(shoe_x, toe) - 12, 682), (max(shoe_x, toe) + 13, 707)], 12, SLEEVE, INK, 4)
+    ink.curve((shoe_x, 688), ((shoe_x + toe) / 2, 683), (toe, 688), '#67666B', 2.4)
+
+
+def _draw_arm(ink, arm, side, shoulder, move_x, move_y):
+    wrist = (arm.hand[0] + move_x, arm.hand[1] + move_y)
+    elbow = (arm.elbow[0] + move_x * 0.7, arm.elbow[1] + move_y * 0.82)
+    # Aim the curve through the elbow so a bent arm keeps its silhouette.
+    control = tuple(2 * joint - (start + end) / 2 for start, joint, end in zip(shoulder, elbow, wrist))
+    ink.curve(shoulder, control, wrist, INK, 19)
+    ink.curve(shoulder, control, wrist, SLEEVE, 10)
+
+    angle = radians(arm.angle)
+
+    def hand(x, y):
+        return (
+            wrist[0] + side * (x * cos(angle) - y * sin(angle)),
+            wrist[1] + x * sin(angle) + y * cos(angle),
+        )
+
+    x, y = wrist
+    ink.oval(x, y, 12, 10, SHIRT, INK, 3.3)
+    # Finger length grows with the pose blend, leaving no hard swap between hands.
+    reach = 13 + 18 * arm.point + 7 * arm.palm
+    for offset, proportion in ((-6, 1.0), (0, 0.62), (5, 0.48)):
+        extension = reach if offset == -6 else 12 + arm.palm * 12 * proportion
+        start, middle, end = hand(6, offset), hand(extension * 0.76, offset), hand(extension, offset - 2)
+        ink.curve(start, middle, end, INK, 7)
+        ink.curve(start, middle, end, SHIRT, 3.4)
+    thumb_a, thumb_b, thumb_c = hand(-3, -3), hand(0, -9 - 4 * arm.palm), hand(6, -9 - 4 * arm.palm)
+    ink.curve(thumb_a, thumb_b, thumb_c, INK, 3.4)
+
+
+def _draw_shirt(ink, x, y, hip_y, lean, yaw, tie_blue, tie_swing):
+    half_width = 58 - 12 * abs(yaw)
+    ink.pill([(x - half_width, y), (x + half_width, hip_y)], 44, SHIRT, INK, 6)
+    ink.curve((x + half_width - 11, y + 51), (x + half_width - 4, hip_y - 50),
+              (x + half_width - 19, hip_y - 19), SHIRT_SHADE, 6)
+    knot_x = x + 20 * yaw
+    for side in (-1, 1):
+        ink.polygon([(knot_x + side * 5, y + 18), (knot_x + side * 32, y + 13),
+                     (knot_x + side * 25, y + 46)], SHIRT, INK, 3)
+    ink.polygon([(knot_x - 11, y + 21), (knot_x + 11, y + 21),
+                 (knot_x + 7, y + 38), (knot_x - 7, y + 38)], tie_blue, INK, 3)
+    tip_x = knot_x + tie_swing - lean * 12
+    ink.polygon([(knot_x - 6, y + 38), (knot_x + 6, y + 38), (tip_x + 13, y + 114),
+                 (tip_x, y + 133), (tip_x - 13, y + 114)], tie_blue, INK, 3)
+    ink.curve((knot_x - 1, y + 47), (tip_x - 1, y + 80), (tip_x - 3, y + 110), '#6D9BFF', 2.8)
+
+
+def _draw_face(ink, pose, x, y, blink, mouth, t):
+    yaw = pose.yaw
+    turn = abs(yaw)
+    facing = 1 if yaw >= 0 else -1
+    rx = 90 - 5 * turn
+    # The lower face follows the turn while the back of the head retains its round silhouette.
+    contour = []
+    for i in range(72):
+        angle = tau * i / 72
+        horizontal, vertical = cos(angle), sin(angle)
+        jaw = max(0.0, vertical)
+        contour.append((x + horizontal * (rx - 6 * turn * jaw) + yaw * 12 * jaw * jaw,
+                        y + vertical * (89 + 2 * jaw)))
+    ink.polygon(contour, SHIRT, INK, 6)
+
+    eye_y = y - 9 - pose.look_up * 9
+    face_center = x + 35 * yaw
+    lenses = []
+    for side in (-1, 1):
+        inside_turn = side == facing
+        offset = side * (30 - turn * (7 if inside_turn else 3))
+        lens_rx = 24 - turn * (10 if inside_turn else 6)
+        lens_y = eye_y - turn * (3 if inside_turn else 0)
+        lenses.append((face_center + offset, lens_y, lens_rx))
+    (left_x, left_y, left_r), (right_x, right_y, right_r) = lenses
+    bridge_y = (left_y + right_y) / 2 - 2
+    ink.curve((left_x + left_r, left_y - 2), (face_center, bridge_y - 5),
+              (right_x - right_r, right_y - 2), INK, 3.2)
+    temple_x, temple_y, temple_r = lenses[0 if facing > 0 else 1]
+    temple_start = (temple_x - facing * temple_r, temple_y - 2)
+    temple_end = (x - facing * (rx - 9), temple_y + 5)
+    if turn > 0.06:
+        extension = _ease((turn - 0.06) / 0.80)
+        temple_end = tuple(_mix(a, b, extension) for a, b in zip(temple_start, temple_end))
+        ink.curve(temple_start, (temple_end[0], temple_start[1]), temple_end, INK, 2.7)
+    for idx, (lens_x, lens_y, lens_r) in enumerate(lenses):
+        ink.oval(lens_x, lens_y, lens_r, 23, SHIRT, INK, 3.4)
+        pupil_x = lens_x + yaw * 5
+        pupil_y = lens_y + 2 - pose.look_up * 5
+        squint = _ease((pose.smile - 0.76) / 0.12)
+        ink.oval(pupil_x, pupil_y, min(5, lens_r * 0.45), max(0.8, 5 * (1 - blink) - 1.7 * squint), INK)
+        if squint > 0.03:
+            lid = min(11, lens_r * 0.65)
+            lid_y = pupil_y - (1 - squint) * 5
+            ink.curve((pupil_x - lid, lid_y + 1), (pupil_x, lid_y - 1),
+                      (pupil_x + lid, lid_y), INK, max(1, 2.8 * squint))
+        brow_y = lens_y - 29 - 7 * pose.brow
+        slope = (1 if idx == 0 else -1) * abs(pose.brow) * (10 if pose.brow < 0 else 5)
+        span = min(16, lens_r)
+        ink.curve((lens_x - span, brow_y + slope), (lens_x, brow_y - 6),
+                  (lens_x + span, brow_y - slope), INK, 3)
+    nose_x = face_center + yaw * 7
+    nose_y = eye_y + 24
+    ink.curve((nose_x - facing * 4, nose_y - turn * 5), (nose_x + yaw * 11, nose_y + 5),
+              (nose_x + facing * 4, nose_y + turn * 3), INK, 2.8)
+
+    # Opening the mouth moves its lips around the same smile corners.
+    mouth_x = face_center + yaw * 3
+    mouth_y = y + 41 - pose.look_up * 6
+    span = 19 - 2.5 * turn
+    left = (mouth_x - span, mouth_y + pose.smile * 1.4 * yaw)
+    right = (mouth_x + span, mouth_y - pose.smile * 1.4 * yaw)
+    smile_mid = mouth_y + pose.smile * 21
+    opening = _ease(mouth / 0.85)
+    upper = (mouth_x, smile_mid - opening * 15)
+    if opening < 0.035:
+        ink.curve(left, upper, right, INK, 3.8)
     else:
-        # Active explaining palms-up pose matching reference sheet
-        idx_num = 1
-        if '_' in p:
-            tail = p.split('_')[-1]
-            if tail.isdigit():
-                idx_num = int(tail)
-        base['mouth'] = 'open'
-        base['brow'] = 'raised' if (idx_num % 2 == 1) else 'calm'
-        base['side_turn'] = -0.35 if (idx_num % 3 == 0) else (0.35 if (idx_num % 4 == 0) else 0.0)
-        base['left_hand'] = (96, 238 - (idx_num % 3) * 14)
-        base['right_hand'] = (324, 238 - ((idx_num + 1) % 3) * 14)
-        base['left_elbow'] = (126, 296)
-        base['right_elbow'] = (294, 296)
-    return base
+        lower = (mouth_x, smile_mid + opening * 31)
+        lips = _quadratic(left, upper, right) + _quadratic(right, lower, left)
+        ink.polygon(lips, INK)
+        if opening > 0.55:
+            teeth_start = (mouth_x - span * 0.54, mouth_y + pose.smile * 4 - opening * 1.5)
+            teeth_end = (mouth_x + span * 0.54, teeth_start[1])
+            ink.curve(teeth_start, (mouth_x, teeth_start[1] + 0.9), teeth_end, SHIRT,
+                      3.4 * _ease((opening - 0.55) / 0.45))
+
+    if pose.sweat > 0.03:
+        for offset, size in ((3, 11), (26, 6)):
+            dx = x - rx + offset
+            dy = y - 39 + 4 * sin(t * 6 + offset)
+            drop = size * pose.sweat
+            ink.polygon([(dx, dy - drop), (dx + drop * 0.72, dy + drop * 0.22),
+                         (dx + drop * 0.4, dy + drop), (dx - drop * 0.55, dy + drop * 0.72)],
+                        SWEAT_BLUE, '#227CA6', 2)
 
 
-def _blend_params(a: dict, b: dict, t: float) -> dict:
-    s = max(0.0, min(1.0, t))
-    smooth = s * s * (3.0 - 2.0 * s)
-    out = dict(b if smooth >= 0.5 else a)
-    for k in ('head_dx', 'head_dy', 'gaze_dx', 'gaze_dy', 'side_turn', 'hip_shift'):
-        out[k] = _lerp(float(a[k]), float(b[k]), smooth)
-    for pt_k in ('left_hand', 'right_hand', 'left_elbow', 'right_elbow'):
-        ax, ay = a[pt_k]
-        bx, by = b[pt_k]
-        out[pt_k] = (_lerp(ax, bx, smooth), _lerp(ay, by, smooth))
-    return out
+def render_finley_rig(
+    pose_a: str, pose_b: str, blend_t: float, is_speaking: bool, frame_idx: int, *,
+    fps: float = 30, pose_elapsed: float = 0.0, previous_pose_elapsed: float = 0.0,
+    pointing_period: float = 2.4, speech_energy: float | None = None, tie_hex: str = TIE_BLUE,
+) -> Image.Image:
+    t = frame_idx / fps
+    to_pose = _sample_pose(pose_b, pose_elapsed, pointing_period)
+    blend = _ease(blend_t)
+    pose = (_sample_pose(pose_a, previous_pose_elapsed, pointing_period).blend(to_pose, blend)
+            if blend < 1 else to_pose)
+    energy = float(is_speaking) if speech_energy is None else speech_energy
+    breath = sin(tau * t / 3.2)
+    sway = sin(tau * t / 4.4)
+    # The envelope follows speech, with a smaller opening for short syllables.
+    mouth = energy * (0.62 + 0.23 * sin(tau * t * 4.9) + 0.13 * sin(tau * t * 7.2))
+    blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
+    blink = _ease(1 - abs(blink_wave) / 0.092)
+    thought = pose.look_up * sin(tau * t / 2.7)
+    nod = energy * 3.5 + breath * 2.1 - pose.look_up * 8 + thought * 3.1
+    shift = pose.lean * 24 + sway * 3
+    hip_y = 443 + pose.crouch + breath * 2.0
+    shirt_x = CENTER + shift
+    shirt_top = 259 + pose.crouch * 0.54 + breath * 2.4
+    head_x = CENTER + shift * 1.22 + pose.yaw * 17 + thought * 2
+    head_y = 155 + pose.crouch * 0.65 + nod
+    ink = _Ink(scale=2)
 
-
-def render_finley_rig(pose_a: str, pose_b: str, blend_t: float, is_speaking: bool, frame_idx: int) -> Image.Image:
-    w, h = 420, 760
-    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img, 'RGBA')
-
-    pa = _pose_params(pose_a)
-    pb = _pose_params(pose_b)
-    st = _blend_params(pa, pb, blend_t)
-
-    breath = math.sin(frame_idx * 0.16) * 4.0
-    talk_bob = math.sin(frame_idx * 0.55) * 4.5 if is_speaking else 0.0
-    hip_x = 210.0 + st['hip_shift']
-    torso_top_y = 248.0 + breath * 0.4
-    torso_bot_y = 435.0 + breath * 0.4
-
-    # Legs & shoes (smooth curved limbs)
-    for side, leg_dx in ((-1.0, -34.0), (1.0, 34.0)):
-        kx = hip_x + leg_dx * 1.15
-        ky = 555.0 + breath * 0.2
-        fx = hip_x + leg_dx * 1.25
-        fy = 692.0
-        draw.line([(hip_x + side * 22, torso_bot_y - 6), (kx, ky), (fx, fy)], fill=INK, width=14)
-        shoe_x1 = fx - (34 if side < 0 else 18)
-        shoe_x2 = fx + (18 if side < 0 else 34)
-        draw.rounded_rectangle([(shoe_x1, fy - 12), (shoe_x2, fy + 14)], radius=10, fill=INK)
-
-    # Torso (white pill/shirt matching reference sheet)
-    draw.rounded_rectangle(
-        [(hip_x - 46, torso_top_y), (hip_x + 46, torso_bot_y)],
-        radius=42,
-        fill=SKIN,
-        outline=INK,
-        width=7,
-    )
-
-    # Cobalt-blue tie
-    tie_x = hip_x + st['side_turn'] * 8.0
-    draw.polygon([(tie_x - 11, torso_top_y + 18), (tie_x + 11, torso_top_y + 18), (tie_x + 6, torso_top_y + 34), (tie_x - 6, torso_top_y + 34)], fill=TIE_BLUE, outline=INK)
-    draw.polygon([(tie_x - 6, torso_top_y + 34), (tie_x + 6, torso_top_y + 34), (tie_x + 15, torso_top_y + 112), (tie_x, torso_top_y + 132), (tie_x - 15, torso_top_y + 112)], fill=TIE_BLUE, outline=INK)
-
-    # Arms & hands
-    for shoulder_x, elbow_pt, hand_pt, p_dir in (
-        (hip_x - 42, st['left_elbow'], st['left_hand'], -1 if st['point_dir'] == -1 else 0),
-        (hip_x + 42, st['right_elbow'], st['right_hand'], 1 if st['point_dir'] == 1 else 0),
-    ):
-        hx, hy = hand_pt[0] + st['hip_shift'], hand_pt[1] + talk_bob * 0.5
-        ex, ey = elbow_pt[0] + st['hip_shift'], elbow_pt[1] + breath * 0.3
-        draw.line([(shoulder_x, torso_top_y + 26), (ex, ey), (hx, hy)], fill=INK, width=13)
-        if p_dir != 0:
-            # Extended pointer finger
-            tip_x = hx + p_dir * 26
-            draw.line([(hx, hy), (tip_x, hy - 4)], fill=SKIN, width=9)
-            draw.line([(hx, hy), (tip_x, hy - 4)], fill=INK, width=3)
-        draw.ellipse([(hx - 14, hy - 14), (hx + 14, hy + 14)], fill=SKIN, outline=INK, width=5)
-
-    # Head & face (supports smooth side-turn for charts)
-    head_cx = hip_x + st['head_dx'] + st['side_turn'] * 14.0
-    head_cy = 136.0 + st['head_dy'] + talk_bob * 0.45
-    head_rx = 74.0 - abs(st['side_turn']) * 8.0
-    head_ry = 76.0
-    draw.ellipse(
-        [(head_cx - head_rx, head_cy - head_ry), (head_cx + head_rx, head_cy + head_ry)],
-        fill=SKIN,
-        outline=INK,
-        width=7,
-    )
-
-    # Subtle nose profile when turned sideways toward a chart
-    if abs(st['side_turn']) > 0.25:
-        nose_dir = -1.0 if st['side_turn'] < 0 else 1.0
-        nx = head_cx + nose_dir * (head_rx - 2.0)
-        ny = head_cy + 4.0
-        draw.polygon([(nx, ny - 9), (nx + nose_dir * 16, ny + 2), (nx, ny + 9)], fill=SKIN, outline=INK)
-
-    # Glasses & eyes shifted smoothly along side_turn
-    turn_shift = st['side_turn'] * 24.0 + st['gaze_dx']
-    eye_y = head_cy - 6.0 + st['gaze_dy']
-    left_eye_x = head_cx - 26.0 + turn_shift
-    right_eye_x = head_cx + 26.0 + turn_shift
-    draw.ellipse([(left_eye_x - 21, eye_y - 21), (left_eye_x + 21, eye_y + 21)], fill=(255, 255, 255, 190), outline=INK, width=4)
-    draw.ellipse([(right_eye_x - 21, eye_y - 21), (right_eye_x + 21, eye_y + 21)], fill=(255, 255, 255, 190), outline=INK, width=4)
-    draw.line([(left_eye_x + 21, eye_y - 2), (right_eye_x - 21, eye_y - 2)], fill=INK, width=4)
-    draw.ellipse([(left_eye_x - 6, eye_y - 6), (left_eye_x + 6, eye_y + 6)], fill=INK)
-    draw.ellipse([(right_eye_x - 6, eye_y - 6), (right_eye_x + 6, eye_y + 6)], fill=INK)
-
-    # Eyebrows
-    brow_y = eye_y - 28
-    if st['brow'] == 'worried':
-        draw.line([(left_eye_x - 16, brow_y + 6), (left_eye_x + 14, brow_y - 4)], fill=INK, width=4)
-        draw.line([(right_eye_x - 14, brow_y - 4), (right_eye_x + 16, brow_y + 6)], fill=INK, width=4)
-    elif st['brow'] == 'confident':
-        draw.line([(left_eye_x - 16, brow_y + 2), (left_eye_x + 16, brow_y + 2)], fill=INK, width=4)
-        draw.line([(right_eye_x - 16, brow_y - 6), (right_eye_x + 16, brow_y - 2)], fill=INK, width=4)
-    else:
-        draw.arc([(left_eye_x - 18, brow_y - 6), (left_eye_x + 18, brow_y + 10)], start=190, end=350, fill=INK, width=4)
-        draw.arc([(right_eye_x - 18, brow_y - 6), (right_eye_x + 18, brow_y + 10)], start=190, end=350, fill=INK, width=4)
-
-    # Mouth
-    mouth_x = head_cx + st['side_turn'] * 14.0
-    mouth_y = head_cy + 36.0
-    if st['mouth'] == 'worried':
-        draw.arc([(mouth_x - 18, mouth_y - 4), (mouth_x + 18, mouth_y + 18)], start=190, end=350, fill=INK, width=5)
-    elif st['mouth'] == 'open':
-        open_h = 14 + int(abs(math.sin(frame_idx * 0.65)) * 10) if is_speaking else 10
-        draw.rounded_rectangle([(mouth_x - 15, mouth_y - 6), (mouth_x + 15, mouth_y + open_h)], radius=8, fill='#E11D48', outline=INK, width=4)
-    elif st['mouth'] == 'smirk':
-        draw.arc([(mouth_x - 16, mouth_y - 12), (mouth_x + 20, mouth_y + 10)], start=15, end=165, fill=INK, width=5)
-    else:
-        draw.arc([(mouth_x - 18, mouth_y - 12), (mouth_x + 18, mouth_y + 10)], start=15, end=165, fill=INK, width=5)
-
-    if st['sweat']:
-        sw_x = head_cx + head_rx - 8.0
-        sw_y = head_cy - 22.0 + (frame_idx % 12) * 1.5
-        draw.ellipse([(sw_x - 8, sw_y - 10), (sw_x + 8, sw_y + 12)], fill=SWEAT_BLUE, outline=INK, width=3)
-
-    return img
+    for side in (-1, 1):
+        _draw_leg(ink, side, shirt_x, hip_y, pose.crouch, pose.yaw)
+    neck_top = (head_x, head_y + 78)
+    neck_base = (shirt_x + pose.yaw * 13, shirt_top + 15)
+    ink.curve(neck_top, (neck_top[0], neck_base[1]), neck_base, INK, 25)
+    ink.curve(neck_top, (neck_top[0], neck_base[1]), neck_base, SHIRT, 14)
+    _draw_shirt(ink, shirt_x, shirt_top, hip_y, pose.lean, pose.yaw, tie_hex,
+                4 * sin(tau * t / 3.2 - 0.8) + pose.yaw * 5)
+    _draw_face(ink, pose, head_x, head_y, blink, mouth, t)
+    for side, arm in ((-1, pose.left), (1, pose.right)):
+        gesture = pose.gesture * (5 * sin(tau * t / 2.4 + side * 0.8) + 11 * energy)
+        shoulder = (shirt_x + side * (48 - 8 * abs(pose.yaw)), shirt_top + 36)
+        _draw_arm(ink, arm, side, shoulder, shift * 0.65, pose.crouch * 0.5 + breath * 2 + thought * 2 - gesture)
+    return ink.image

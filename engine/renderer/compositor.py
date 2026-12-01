@@ -1,3 +1,4 @@
+from functools import lru_cache
 import hashlib
 import math
 from pathlib import Path
@@ -7,15 +8,20 @@ from engine.renderer.finley_rig import render_finley_rig
 
 
 def _load_font(theme_cfg, size):
-    candidates = theme_cfg.get('visuals', {}).get('font_candidates', []) + [
+    return _cached_font(tuple(theme_cfg['visuals'].get('font_candidates', [])), size)
+
+
+@lru_cache(maxsize=64)
+def _cached_font(candidates, size):
+    candidates += (
         '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-    ]
+    )
     for raw in candidates:
         p = Path(raw)
         if p.exists():
             return ImageFont.truetype(str(p), size=size)
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=size)
 
 
 def _draw_bright_backdrop(draw, w, h, top_rgb, bot_rgb):
@@ -27,37 +33,8 @@ def _draw_bright_backdrop(draw, w, h, top_rgb, bot_rgb):
         draw.rectangle([(0, band), (w, band + 16)], fill=(r, g, b, 255))
 
 
-def _draw_data_chart_card(draw, font, frame_idx, x1=70, y1=365, x2=435, y2=695, mode='bars'):
-    # Crisp white card with bold dark frame so Finley can turn and explain data clearly
-    draw.rounded_rectangle([(x1 + 6, y1 + 8), (x2 + 6, y2 + 8)], radius=24, fill=(15, 23, 42, 75))
-    draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=24, fill='#FFFFFF', outline='#0F172A', width=6)
-    draw.rounded_rectangle([(x1 + 18, y1 + 16), (x2 - 18, y1 + 64)], radius=12, fill='#2563EB')
-    draw.text((x1 + 32, y1 + 24), 'MONEY MATH', font=font, fill='#FFFFFF')
-    if mode == 'trend':
-        pts = [
-            (x1 + 42, y2 - 75),
-            (x1 + 125, y2 - 115),
-            (x1 + 205, y2 - 165),
-            (x1 + 315, y1 + 115 + int(math.sin(frame_idx * 0.14) * 18)),
-        ]
-        draw.line(pts, fill='#EF4444', width=10)
-        for px, py in pts:
-            draw.ellipse([(px - 9, py - 9), (px + 9, py + 9)], fill='#EF4444', outline='#0F172A', width=3)
-    else:
-        pulse = math.sin(frame_idx * 0.16) * 20
-        bars = [
-            (x1 + 48, y2 - 135, '#38BDF8', '$100'),
-            (x1 + 148, y2 - 205 - int(pulse * 0.4), '#22C55E', '$250'),
-            (x1 + 248, y1 + 105 + int(pulse), '#EF4444', '$600'),
-        ]
-        for bx, by, col, lbl in bars:
-            draw.rounded_rectangle([(bx, by), (bx + 66, y2 - 48)], radius=10, fill=col, outline='#0F172A', width=4)
-            draw.text((bx + 6, y2 - 42), lbl, font=font, fill='#0F172A')
-
-
-def _draw_cafe_scene(draw, w, h, frame_idx, chart_font):
+def _draw_cafe_scene(draw, w, h):
     _draw_bright_backdrop(draw, w, h, (255, 251, 235), (253, 230, 138))
-    _draw_data_chart_card(draw, chart_font, frame_idx, mode='bars')
     draw.rectangle([(0, 1235), (w, 1272)], fill='#F59E0B', outline='#0F172A', width=5)
     draw.rectangle([(0, 1272), (w, h)], fill='#D97706')
     cup_x, cup_y = 770, 1118
@@ -65,56 +42,58 @@ def _draw_cafe_scene(draw, w, h, frame_idx, chart_font):
     draw.polygon([(cup_x + 6, cup_y + 34), (cup_x + 76, cup_y + 34), (cup_x + 70, cup_y + 82), (cup_x + 12, cup_y + 82)], fill='#EA580C')
 
 
-def _draw_living_room_storm_scene(draw, w, h, frame_idx, lightning_flash, chart_font):
-    top_c = (254, 249, 195) if lightning_flash else (219, 234, 254)
-    bot_c = (254, 202, 202) if lightning_flash else (191, 219, 254)
-    _draw_bright_backdrop(draw, w, h, top_c, bot_c)
-    _draw_data_chart_card(draw, chart_font, frame_idx, mode='trend')
+def _draw_living_room_storm_scene(draw, w, h, frame_idx):
+    _draw_bright_backdrop(draw, w, h, (219, 234, 254), (191, 219, 254))
     for wx in (640,):
         draw.rectangle([(wx, 390), (wx + 350, 790)], fill='#FFFFFF', outline='#0F172A', width=6)
-        rng = random.Random(frame_idx * 29 + wx)
+        rng = random.Random(wx)
         for _ in range(16):
             rx = rng.randint(wx + 24, wx + 320)
-            ry = rng.randint(410, 750)
+            ry = 410 + (rng.randrange(340) + frame_idx * 10) % 340
             draw.line([(rx, ry), (rx - 10, ry + 28)], fill='#2563EB', width=4)
-    draw.rectangle([(0, 1265), (w, h)], fill='#93C5FD')
-    draw.rounded_rectangle([(135, 980), (945, 1295)], radius=40, fill='#60A5FA', outline='#0F172A', width=5)
+    draw.rectangle([(0, 1090), (w, h)], fill='#CFE0F7')
+    draw.rounded_rectangle([(650, 876), (1025, 1070)], radius=32, fill='#8FB2E1', outline='#426389', width=4)
+    draw.rounded_rectangle([(615, 963), (1045, 1085)], radius=24, fill='#A8C5EA', outline='#426389', width=4)
+    draw.line([(660, 1025), (1010, 1025)], fill='#6F94BF', width=4)
 
 
-def _draw_checkout_scene(draw, w, h, frame_idx, chart_font):
+def _draw_checkout_scene(draw, w, h):
     _draw_bright_backdrop(draw, w, h, (224, 242, 254), (165, 243, 252))
-    _draw_data_chart_card(draw, chart_font, frame_idx, mode='bars')
     draw.rounded_rectangle([(700, 1045), (945, 1260)], radius=22, fill='#0284C7', outline='#0F172A', width=5)
     draw.rectangle([(726, 1072), (919, 1175)], fill='#FEF08A')
     draw.rectangle([(0, 1260), (w, h)], fill='#38BDF8')
 
 
-def _draw_office_scene(draw, w, h, frame_idx, chart_font):
-    _draw_bright_backdrop(draw, w, h, (240, 253, 244), (187, 247, 208))
-    _draw_data_chart_card(draw, chart_font, frame_idx, mode='bars')
-    draw.rounded_rectangle([(695, 1015), (965, 1200)], radius=18, fill='#16A34A', outline='#0F172A', width=5)
-    draw.rectangle([(718, 1038), (942, 1172)], fill='#DCFCE7')
-    draw.rectangle([(0, 1260), (w, h)], fill='#4ADE80')
+def _draw_office_scene(draw, w, h):
+    _draw_bright_backdrop(draw, w, h, (240, 253, 244), (213, 239, 224))
+    draw.rectangle([(0, 1050), (w, h)], fill='#C5E4D4')
+    draw.rectangle([(730, 1005), (750, 1160)], fill='#90B3A3')
+    draw.rectangle([(971, 1005), (991, 1160)], fill='#90B3A3')
+    draw.rounded_rectangle([(710, 986), (1012, 1012)], radius=8, fill='#90B3A3', outline='#597C70', width=3)
+    draw.rounded_rectangle([(764, 876), (955, 983)], radius=12, fill='#597C70', outline='#456259', width=4)
+    draw.rounded_rectangle([(774, 886), (945, 973)], radius=7, fill='#E8F6EC')
 
 
 def _draw_grocery_scene(draw, w, h):
-    _draw_bright_backdrop(draw, w, h, (255, 255, 255), (224, 242, 254))
-    shelf_colors = ['#2563EB', '#F59E0B', '#16A34A', '#EF4444']
-    for idx, sy in enumerate((480, 740, 1000, 1260)):
-        draw.rectangle([(0, sy), (w, sy + 28)], fill='#1E293B', outline='#0F172A', width=4)
-        for ix in range(45, w - 60, 125):
-            col = shelf_colors[(idx + ix // 125) % len(shelf_colors)]
-            draw.rounded_rectangle([(ix, sy - 105), (ix + 88, sy - 4)], radius=12, fill=col, outline='#0F172A', width=4)
-            draw.rectangle([(ix + 14, sy - 78), (ix + 74, sy - 54)], fill='#FEF08A')
+    _draw_bright_backdrop(draw, w, h, (252, 249, 241), (235, 230, 218))
+    packs = [('#9FB6BB', '#526C73'), ('#DCC49A', '#8F7149'), ('#BCC4A6', '#737E62')]
+    for row, shelf in enumerate((620, 910, 1200)):
+        for column, x in enumerate((95, 223, 364, 623, 767, 905)):
+            fill, edge = packs[(column + row) % len(packs)]
+            pack_w = 76 + 10 * ((column + 2 * row) % 3)
+            top = shelf - 98 - 13 * ((column + row) % 3)
+            draw.rounded_rectangle((x, top, x + pack_w, shelf + 1),
+                                   radius=10, fill=fill, outline=edge, width=2)
+            draw.rectangle((x + 2, top + 15, x + pack_w - 2, top + 24), fill=edge)
+            draw.rounded_rectangle((x + 12, top + 43, x + pack_w - 12, top + 76),
+                                   radius=4, fill='#F8F4E9')
+            draw.line((x + 19, top + 56, x + pack_w - 19, top + 56), fill=edge, width=2)
+        draw.rectangle((0, shelf, w, shelf + 14), fill='#CAC0AA')
+        draw.rectangle((0, shelf + 14, w, shelf + 21), fill='#DDD4C2')
 
 
-def _draw_explainer_scene(draw, w, h, frame_idx, chart_font):
-    _draw_bright_backdrop(draw, w, h, (255, 255, 255), (240, 249, 255))
-    for gx in range(0, w + 1, 96):
-        draw.line([(gx, 0), (gx, h)], fill='#E0F2FE', width=3)
-    for gy in range(0, h + 1, 96):
-        draw.line([(0, gy), (w, gy)], fill='#E0F2FE', width=3)
-    _draw_data_chart_card(draw, chart_font, frame_idx, mode='trend')
+def _draw_explainer_scene(draw, w, h):
+    _draw_bright_backdrop(draw, w, h, (251, 249, 244), (240, 237, 229))
 
 
 def _draw_custom_scene(draw, w, h, scene_name):
@@ -124,165 +103,203 @@ def _draw_custom_scene(draw, w, h, scene_name):
     _draw_bright_backdrop(draw, w, h, top_c, bot_c)
 
 
-def _draw_pill_badge(draw, text, font, center_x, top_y, fill_hex):
+def _fit_font(draw, theme_cfg, text, size, max_width):
+    while size > 12 and draw.textlength(text, font=_load_font(theme_cfg, size)) > max_width:
+        size -= 2
+    return _load_font(theme_cfg, size)
+
+
+def _draw_headline(draw, theme_cfg, text, bounds, y, is_hook):
     if not text:
         return
-    bbox = draw.textbbox((0, 0), text, font=font)
-    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
-    pad_x, pad_y = 34, 14
-    x1 = center_x - (tw // 2) - pad_x
-    y1 = top_y
-    x2 = center_x + (tw // 2) + pad_x
-    y2 = top_y + th + (pad_y * 2)
-    draw.rounded_rectangle([(x1 + 5, y1 + 6), (x2 + 5, y2 + 6)], radius=24, fill='#0F172A')
-    draw.rounded_rectangle([(x1, y1), (x2, y2)], radius=24, fill=fill_hex, outline='#0F172A', width=4)
-    draw.text((x1 + pad_x, y1 + pad_y - 4), text, font=font, fill='#FFFFFF')
-
-
-def _draw_karaoke_caption(draw, caption_text, word_timings, current_t, font, w, max_width):
-    if not caption_text:
+    left, right = bounds
+    center = (left + right) // 2
+    max_width = right - left - 72
+    ink = theme_cfg['visuals'].get('ink_hex', '#171B24')
+    accent = theme_cfg['visuals']['accent_tie_hex']
+    if not is_hook:
+        font = _fit_font(draw, theme_cfg, text, 44, max_width)
+        half = round(draw.textlength(text, font=font) / 2) + 27
+        draw.rounded_rectangle((center - half, y, center + half, y + 67),
+                               radius=17, fill='#FDFCF8', outline='#D7D4CF', width=2)
+        draw.text((center, y + 34), text, font=font, fill=ink, anchor='mm')
         return
-    tokens = word_timings if word_timings else [{'word': tok, 'start': -1.0, 'end': -1.0} for tok in caption_text.split()]
-    space_w = draw.textbbox((0, 0), ' ', font=font)[2]
-    lines: list[list[dict]] = []
-    cur_line: list[dict] = []
-    cur_w = 0
-    for item in tokens:
-        wb = draw.textbbox((0, 0), item['word'], font=font)
-        ww = wb[2] - wb[0]
-        extra = ww if not cur_line else (space_w + ww)
-        if cur_w + extra <= max_width:
-            cur_line.append({**item, 'w': ww, 'h': wb[3] - wb[1]})
-            cur_w += extra
-        else:
-            if cur_line:
-                lines.append(cur_line)
-            cur_line = [{**item, 'w': ww, 'h': wb[3] - wb[1]}]
-            cur_w = ww
-    if cur_line:
-        lines.append(cur_line)
-    lines = lines[:2]
 
-    y_cursor = 1415
-    line_h = 78
-    for line in lines:
-        total_line_w = sum(tok['w'] for tok in line) + space_w * max(0, len(line) - 1)
-        x_cursor = (w - total_line_w) // 2
-        for tok in line:
-            is_active = tok['start'] <= current_t <= tok['end']
-            if is_active:
-                pad_x, pad_y = 14, 8
-                draw.rounded_rectangle(
-                    [(x_cursor - pad_x, y_cursor - pad_y), (x_cursor + tok['w'] + pad_x, y_cursor + tok['h'] + pad_y + 6)],
-                    radius=16,
-                    fill='#2563EB',
-                    outline='#0F172A',
-                    width=4,
-                )
-                draw.text((x_cursor, y_cursor), tok['word'], font=font, fill='#FDE047')
-            else:
-                draw.text(
-                    (x_cursor, y_cursor),
-                    tok['word'],
-                    font=font,
-                    fill='#FFFFFF',
-                    stroke_width=6,
-                    stroke_fill='#0F172A',
-                )
-            x_cursor += tok['w'] + space_w
-        y_cursor += line_h
+    words = text.split()
+    font = _load_font(theme_cfg, 72)
+    lines = [text]
+    if draw.textlength(text, font=font) > max_width and len(words) > 1:
+        pairs = [(' '.join(words[:i]), ' '.join(words[i:])) for i in range(1, len(words))]
+        lines = min(pairs, key=lambda pair: max(draw.textlength(line, font=font) for line in pair))
+    widest = max(lines, key=lambda line: draw.textlength(line, font=font))
+    font = _fit_font(draw, theme_cfg, widest, 72 if len(lines) == 1 else 64, max_width)
+    draw.rounded_rectangle((center - 21, y, center + 21, y + 5), radius=2, fill=accent)
+    for i, line in enumerate(lines):
+        draw.text((center, y + 53 + i * 64), line, font=font, fill=ink, anchor='mm')
+
+
+def _draw_comparison(draw, theme_cfg, chart, bounds):
+    left, right = bounds
+    width = min(402, (right - left) // 2)
+    x = left if chart['side'] == 'left' else right - width
+    y = 493
+    bottom = y + 330
+    accent = theme_cfg['visuals']['accent_tie_hex']
+    ink = theme_cfg['visuals'].get('ink_hex', '#171B24')
+    draw.rounded_rectangle((x + 1, y + 7, x + width + 1, bottom + 7), radius=23, fill='#E5E0D6')
+    draw.rounded_rectangle((x, y, x + width, bottom), radius=23, fill='#FDFCF8', outline='#D6D3CC', width=2)
+
+    inner_left, inner_right = x + 25, x + width - 25
+    title = chart['title']
+    font = _fit_font(draw, theme_cfg, title, 39, inner_right - inner_left)
+    draw.text((inner_left, y + 52), title, font=font, fill=ink, anchor='lm')
+    for index, row in enumerate(chart['rows']):
+        row_y = y + 92 + index * 109
+        draw.line((inner_left, row_y, inner_right, row_y), fill='#DEDAD3', width=2)
+        label, value = row['label'], row['value']
+        label_font = _fit_font(draw, theme_cfg, label, 33, width * 0.47 - 25)
+        value_font = _fit_font(draw, theme_cfg, value, 59, width * 0.53 - 40)
+        draw.text((inner_left, row_y + 55), label, font=label_font, fill='#414957', anchor='lm')
+        draw.text((inner_right, row_y + 55), value, font=value_font, fill=accent, anchor='rm')
+
+
+def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, bounds, y):
+    if not text:
+        return
+    left, right = bounds
+    center = (left + right) / 2
+    max_width = right - left - 64
+    tokens = [timing['word'] for timing in timings] if timings else text.split()
+    base_font = _load_font(theme_cfg, 54)
+    widest = max(tokens, key=lambda word: draw.textlength(word, font=base_font))
+    font = _fit_font(draw, theme_cfg, widest, 54, max_width)
+    gap = 16
+    lines = [[]]
+    widths = [0.0]
+    for index, word in enumerate(tokens):
+        width = draw.textlength(word, font=font)
+        if lines[-1] and widths[-1] + gap + width > max_width:
+            lines.append([])
+            widths.append(0.0)
+        widths[-1] += width + (gap if lines[-1] else 0)
+        lines[-1].append((index, word, width))
+
+    visible = []
+    line_height = 70
+    top = y - (len(lines) - 1) * line_height
+    for line_index, (line, line_width) in enumerate(zip(lines, widths)):
+        x = center - line_width / 2
+        baseline = top + line_index * line_height + 44
+        for index, word, width in line:
+            timing = timings[index] if timings and index < len(timings) else None
+            if timing is None or t >= timing['start']:
+                visible.append((word, width, x, baseline, timing))
+            x += width + gap
+    if not visible:
+        return
+
+    plate = (23, 29, 42)
+    draw.rounded_rectangle((
+        min(word[2] for word in visible) - 25,
+        visible[0][3] - 54,
+        max(word[2] + word[1] for word in visible) + 25,
+        visible[-1][3] + 23,
+    ), radius=19, fill=plate)
+    for word, width, x, baseline, timing in visible:
+        active = timing and t < timing['end']
+        age = t - timing['start'] if timing else 1.0
+        entrance = min(1.0, age / 0.11)
+        eased = 1.0 - (1.0 - entrance) ** 2
+        target = (201, 218, 255) if active else (252, 250, 246)
+        color = tuple(round(a + (b - a) * (0.45 + 0.55 * eased)) for a, b in zip(plate, target))
+        draw.text((x, baseline + (1 - eased) * 7), word, font=font, fill=color, anchor='ls')
+        if active:
+            progress = age / (timing['end'] - timing['start'])
+            end_x = x + width * (0.20 + 0.80 * progress)
+            draw.rounded_rectangle((x, baseline + 14, end_x, baseline + 18), radius=2, fill='#799FFF')
 
 
 def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h):
     p = max(0.0, min(1.0, beat_progress))
     ease = p * p * (3.0 - 2.0 * p)
-    cw, ch = canvas.size
+    if motion_name == 'steady':
+        return canvas
     if motion_name == 'zoom_in':
-        zoom = 1.0 + 0.10 * ease
-        pan_x, pan_y = 0.0, -0.015 * ease
+        zoom, bias = 1.0 + 0.045 * ease, 0.5
     elif motion_name == 'zoom_out':
-        zoom = 1.10 - 0.10 * ease
-        pan_x, pan_y = 0.0, 0.01 * (1.0 - ease)
-    elif motion_name == 'pan_left':
-        zoom = 1.08
-        pan_x, pan_y = 0.03 * (1.0 - 2.0 * ease), 0.0
-    elif motion_name == 'pan_right':
-        zoom = 1.08
-        pan_x, pan_y = -0.03 * (1.0 - 2.0 * ease), 0.0
+        zoom, bias = 1.045 - 0.045 * ease, 0.5
     else:
-        zoom = 1.03 + 0.025 * math.sin(ease * math.pi)
-        pan_x, pan_y = 0.0, 0.0
-    crop_w = max(2, int(cw / zoom))
-    crop_h = max(2, int(ch / zoom))
-    max_x = max(0, cw - crop_w)
-    max_y = max(0, ch - crop_h)
-    left = int(max(0, min(max_x, (max_x / 2.0) + pan_x * cw)))
-    top = int(max(0, min(max_y, (max_y / 2.0) + pan_y * ch)))
-    cropped = canvas.crop((left, top, left + crop_w, top + crop_h))
-    return cropped.resize((target_w, target_h), Image.Resampling.LANCZOS)
+        zoom = 1.045
+        bias = ease if motion_name == 'pan_right' else 1.0 - ease
+    crop_w, crop_h = round(target_w / zoom), round(target_h / zoom)
+    left = round((target_w - crop_w) * bias)
+    top = (target_h - crop_h) // 2
+    return canvas.resize((target_w, target_h), Image.Resampling.BICUBIC,
+                         box=(left, top, left + crop_w, top + crop_h))
 
 
-def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, progress_ratio, is_speaking, frame_idx, fade_factor=1.0, camera_motion='zoom_in', beat_progress=0.0, prev_pose=None, pose_blend=1.0, word_timings=None, current_t=0.0):
-    w, h = theme_cfg['visuals']['resolution']
-    bg_hex = theme_cfg['visuals']['background_hex']
-    tie_hex = theme_cfg['visuals']['accent_tie_hex']
-    loss_hex = theme_cfg['visuals']['loss_hex']
-    safe = theme_cfg['visuals']['safe_zone']
-    canvas = Image.new('RGBA', (w, h), bg_hex)
+def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
+                 camera_motion='steady', beat_progress=0.0, prev_pose=None, pose_blend=1.0,
+                 word_timings=None, current_t=0.0, is_hook=False, chart=None, pose_elapsed=0.0,
+                 previous_pose_elapsed=0.0, speech_energy=None):
+    visuals = theme_cfg['visuals']
+    w, h = visuals['resolution']
+    safe = visuals['safe_zone']
+    bounds = (safe['x_min'], safe['x_max'])
+    center = sum(bounds) // 2
+    canvas = Image.new('RGBA', (w, h), visuals['background_hex'])
     draw = ImageDraw.Draw(canvas, 'RGBA')
-    chart_font = _load_font(theme_cfg, 30)
-    lightning_flash = scene_name == 'living_room_storm' and ((frame_idx % 45) in (10, 11, 14))
     if scene_name == 'cafe':
-        _draw_cafe_scene(draw, w, h, frame_idx, chart_font)
-        finley_y, badge_y, badge_fill = 555, 210, tie_hex
+        _draw_cafe_scene(draw, w, h)
     elif scene_name == 'checkout_counter':
-        _draw_checkout_scene(draw, w, h, frame_idx, chart_font)
-        finley_y, badge_y, badge_fill = 555, 210, tie_hex
+        _draw_checkout_scene(draw, w, h)
     elif scene_name == 'office_desk':
-        _draw_office_scene(draw, w, h, frame_idx, chart_font)
-        finley_y, badge_y, badge_fill = 555, 210, tie_hex
+        _draw_office_scene(draw, w, h)
     elif scene_name == 'grocery_aisle':
         _draw_grocery_scene(draw, w, h)
-        finley_y, badge_y, badge_fill = 515, 210, '#16A34A'
     elif scene_name == 'living_room_storm':
-        _draw_living_room_storm_scene(draw, w, h, frame_idx, lightning_flash=lightning_flash, chart_font=chart_font)
-        finley_y, badge_y, badge_fill = 555, 210, loss_hex
-    elif scene_name in ('thinking_pause', 'explainer'):
-        _draw_explainer_scene(draw, w, h, frame_idx, chart_font)
-        finley_y, badge_y, badge_fill = 520, 210, tie_hex
-    else:
+        _draw_living_room_storm_scene(draw, w, h, frame_idx)
+    elif scene_name == 'explainer':
+        _draw_explainer_scene(draw, w, h)
+    elif scene_name != 'thinking_pause':
         _draw_custom_scene(draw, w, h, scene_name)
-        finley_y, badge_y, badge_fill = 520, 210, tie_hex
 
-    bob_y = int(math.sin(frame_idx * 0.45) * 6) if is_speaking else 0
-    rig_img = render_finley_rig(
-        pose_a=prev_pose or pose_name,
-        pose_b=pose_name,
-        blend_t=pose_blend,
-        is_speaking=is_speaking,
-        frame_idx=frame_idx,
+    if is_hook or chart:
+        canvas.alpha_composite(Image.new('RGBA', (w, h), (250, 247, 240, 172 if is_hook else 195)))
+
+    motion = visuals.get('mascot_motion', {})
+    rig = render_finley_rig(
+        prev_pose or pose_name, pose_name, pose_blend, is_speaking, frame_idx,
+        fps=visuals.get('fps', 30), pose_elapsed=pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
+        pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
+        speech_energy=speech_energy, tie_hex=visuals['accent_tie_hex'],
     )
-    target_h = 780
-    target_w = int(rig_img.width * (target_h / rig_img.height))
-    resized = rig_img.resize((target_w, target_h), Image.Resampling.LANCZOS)
-    fx = (w - target_w) // 2 + 85
-    shadow_y = finley_y + 675
-    draw.ellipse([(fx + target_w // 2 - 110, shadow_y), (fx + target_w // 2 + 110, shadow_y + 24)], fill=(15, 23, 42, 55))
-    canvas.alpha_composite(resized, (fx, finley_y + bob_y))
+    size = 1000 if is_hook else (690 if chart else 780)
+    finley_x, finley_y = center, 338 if is_hook else 480
+    if chart:
+        spread = (bounds[1] - bounds[0]) // 4
+        finley_x += spread if chart['side'] == 'left' else -spread
+    target_w = int(rig.width * size / rig.height)
+    resized = rig.resize((target_w, size), Image.Resampling.LANCZOS)
+    shadow = Image.new('RGBA', (round(size * 0.29), round(size * 0.045)))
+    shadow_draw = ImageDraw.Draw(shadow)
+    shadow_draw.ellipse((0, 0, shadow.width - 1, shadow.height - 1), fill=(23, 25, 31, 23))
+    inset = shadow.width // 10
+    shadow_draw.ellipse((inset, 4, shadow.width - inset - 1, shadow.height - 5), fill=(23, 25, 31, 31))
+    canvas.alpha_composite(shadow, (finley_x - shadow.width // 2,
+                                    finley_y + round(size * 0.928) - shadow.height // 2))
+    canvas.alpha_composite(resized, (finley_x - target_w // 2, finley_y))
 
-    badge_font = _load_font(theme_cfg, 50)
-    caption_font = _load_font(theme_cfg, 60)
-    max_cap_w = safe['x_max'] - safe['x_min']
-    _draw_pill_badge(draw, badge_text, badge_font, w // 2, badge_y, badge_fill)
-    _draw_karaoke_caption(draw, caption_text, word_timings, current_t, caption_font, w, max_cap_w)
-
-    clamped_fade = max(0.0, min(1.0, fade_factor))
-    if clamped_fade < 1.0:
-        overlay = Image.new('RGBA', (w, h), (24, 24, 27, int((1.0 - clamped_fade) * 180)))
-        canvas.alpha_composite(overlay)
-    motion_frame = _apply_camera_motion(canvas.convert('RGB'), camera_motion, beat_progress, w, h)
-    m_draw = ImageDraw.Draw(motion_frame)
-    bar_w = int(w * max(0.0, min(1.0, progress_ratio)))
-    m_draw.rectangle([(0, 0), (w, 14)], fill=(226, 232, 240))
-    m_draw.rectangle([(0, 0), (bar_w, 14)], fill=(37, 99, 235))
-    return motion_frame
+    frame = _apply_camera_motion(canvas.convert('RGB'), camera_motion, beat_progress, w, h)
+    if chart and pose_blend < 1.0:
+        card_layer = Image.new('RGBA', (w, h))
+        _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, bounds)
+        alpha = pose_blend * pose_blend * (3 - 2 * pose_blend)
+        card_layer.putalpha(card_layer.getchannel('A').point(lambda value: round(value * alpha)))
+        frame.paste(card_layer, (0, 0), card_layer)
+    elif chart:
+        _draw_comparison(ImageDraw.Draw(frame), theme_cfg, chart, bounds)
+    overlay = ImageDraw.Draw(frame)
+    _draw_headline(overlay, theme_cfg, badge_text, bounds, safe['y_min'], is_hook)
+    _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, bounds, safe['caption_y'])
+    return frame
