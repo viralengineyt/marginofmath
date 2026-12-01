@@ -8,8 +8,8 @@ from googleapiclient.http import MediaFileUpload
 
 BRAND_AND_TRENDING_TAGS = [
     'MarginofMath', 'Margin of Math', 'Finley', 'Shorts', 'PersonalFinance',
-    'MoneyMath', 'FinancialLiteracy', 'MoneyHabits', 'WealthMindset', 'FinanceTips',
-    'SavingMoney', 'InvestingForBeginners', 'SmartMoney', 'MoneyPsychology',
+    'MoneyMath', 'FinancialLiteracy', 'MoneyPsychology', 'MoneyMindset', 'FinanceTips',
+    'SavingMoney', 'DebtMath', 'SmartMoney', 'WealthBuilding',
 ]
 
 
@@ -23,8 +23,8 @@ def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str,
 
     summary = str(script_data.get('description') or '').strip()
     disclaimer = (
-        'Disclaimer: Educational and informational content by Margin of Math (@marginofmath) only. '
-        'Not financial, investment, tax, or legal advice.'
+        'Disclaimer: Educational and informational content by Margin of Math (@marginofmath) for a global audience. '
+        'Not personalized financial, investment, tax, or legal advice.'
     )
     hashtags = (
         '#MarginofMath #Finley #MarginOfMath #Shorts #PersonalFinance '
@@ -54,10 +54,10 @@ def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str,
 def publish_and_cleanup(video_path: Path, script_data: dict, theme_cfg: dict, work_dir: Path) -> dict:
     creds = Credentials(
         token=None,
-        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
-        token_uri="https://oauth2.googleapis.com/token",
-        client_id=os.environ["YOUTUBE_CLIENT_ID"],
-        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
+        refresh_token=os.environ['YOUTUBE_REFRESH_TOKEN'],
+        token_uri='https://oauth2.googleapis.com/token',
+        client_id=os.environ['YOUTUBE_CLIENT_ID'],
+        client_secret=os.environ['YOUTUBE_CLIENT_SECRET'],
     )
     youtube = build('youtube', 'v3', credentials=creds, cache_discovery=False)
     title, description, tags = _build_reach_metadata(script_data, theme_cfg)
