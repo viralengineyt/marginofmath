@@ -1,259 +1,250 @@
 import math
 from PIL import Image, ImageDraw
 
-INK = (28, 28, 30, 255)
-SHIRT = (255, 255, 255, 255)
-HEAD_FILL = (252, 250, 245, 255)
-TIE = (37, 99, 235, 255)
-TIE_DARK = (29, 78, 216, 255)
-SMART_GREEN = (42, 157, 143, 255)
-TRAP_RED = (220, 38, 38, 255)
-SWEAT_BLUE = (56, 189, 248, 255)
-
-POSE_PARAMS: dict[str, dict] = {
-    'neutral': {'lean': 0.0, 'knee': 0.0, 'head_tilt': 0.0, 'look': 0.0, 'brow': 'calm', 'mouth': 'smile', 'l_elbow': (-62, 52), 'l_hand': (-14, 78), 'l_grip': 'clasped', 'r_elbow': (62, 52), 'r_hand': (14, 78), 'r_grip': 'clasped', 'prop': None},
-    'thinking': {'lean': -3.0, 'knee': 4.0, 'head_tilt': -6.0, 'look': 10.0, 'brow': 'curious', 'mouth': 'hmm', 'l_elbow': (-64, 58), 'l_hand': (-24, 96), 'l_grip': 'fist', 'r_elbow': (68, 24), 'r_hand': (24, -44), 'r_grip': 'chin_tap', 'prop': 'question'},
-    'stressed': {'lean': 2.0, 'knee': 22.0, 'head_tilt': 4.0, 'look': 0.0, 'brow': 'stressed', 'mouth': 'frown', 'l_elbow': (-96, -24), 'l_hand': (-76, -118), 'l_grip': 'head_hold', 'r_elbow': (96, -24), 'r_hand': (76, -118), 'r_grip': 'head_hold', 'prop': 'trap'},
-    'confident': {'lean': -2.0, 'knee': 0.0, 'head_tilt': -3.0, 'look': 4.0, 'brow': 'smirk', 'mouth': 'smirk', 'l_elbow': (-86, 36), 'l_hand': (-44, 86), 'l_grip': 'fist', 'r_elbow': (82, 8), 'r_hand': (108, -74), 'r_grip': 'point_up', 'prop': 'smart_arrow'},
-    'pointing_a': {'lean': -4.0, 'knee': 4.0, 'head_tilt': -2.0, 'look': -10.0, 'brow': 'calm', 'mouth': 'smile', 'l_elbow': (-96, 12), 'l_hand': (-168, 4), 'l_grip': 'point_left', 'r_elbow': (36, 44), 'r_hand': (-48, 26), 'r_grip': 'point_left', 'prop': None},
-    'pointing_b': {'lean': 4.0, 'knee': 4.0, 'head_tilt': 2.0, 'look': 10.0, 'brow': 'calm', 'mouth': 'smile', 'l_elbow': (-78, 42), 'l_hand': (-42, 86), 'l_grip': 'fist', 'r_elbow': (96, 12), 'r_hand': (168, 4), 'r_grip': 'point_right', 'prop': None},
-    'explaining_1': {'lean': 0.0, 'knee': 2.0, 'head_tilt': 2.0, 'look': 2.0, 'brow': 'open', 'mouth': 'talk', 'l_elbow': (-98, 18), 'l_hand': (-152, -32), 'l_grip': 'open_left', 'r_elbow': (98, 18), 'r_hand': (152, -32), 'r_grip': 'open_right', 'prop': None},
-    'explaining_2': {'lean': 3.0, 'knee': 4.0, 'head_tilt': 4.0, 'look': 8.0, 'brow': 'open', 'mouth': 'talk', 'l_elbow': (-76, 48), 'l_hand': (-40, 88), 'l_grip': 'fist', 'r_elbow': (102, 4), 'r_hand': (168, -24), 'r_grip': 'point_right', 'prop': None},
-    'explaining_3': {'lean': -3.0, 'knee': 4.0, 'head_tilt': -4.0, 'look': -8.0, 'brow': 'open', 'mouth': 'talk', 'l_elbow': (-102, 4), 'l_hand': (-168, -24), 'l_grip': 'point_left', 'r_elbow': (76, 48), 'r_hand': (40, 88), 'r_grip': 'fist', 'prop': None},
-    'explaining_4': {'lean': 1.5, 'knee': 0.0, 'head_tilt': 3.0, 'look': 3.0, 'brow': 'smirk', 'mouth': 'talk', 'l_elbow': (-80, 44), 'l_hand': (-42, 86), 'l_grip': 'fist', 'r_elbow': (86, -6), 'r_hand': (116, -86), 'r_grip': 'point_up', 'prop': None},
-    'explaining_5': {'lean': 0.0, 'knee': 6.0, 'head_tilt': -2.0, 'look': 0.0, 'brow': 'open', 'mouth': 'talk', 'l_elbow': (-94, 4), 'l_hand': (-126, -72), 'l_grip': 'open_left', 'r_elbow': (94, 4), 'r_hand': (126, -72), 'r_grip': 'open_right', 'prop': None},
-    'explaining_6': {'lean': -2.5, 'knee': 3.0, 'head_tilt': -5.0, 'look': 7.0, 'brow': 'curious', 'mouth': 'talk', 'l_elbow': (-66, 56), 'l_hand': (-22, 92), 'l_grip': 'fist', 'r_elbow': (66, 22), 'r_hand': (24, -44), 'r_grip': 'chin_tap', 'prop': None},
-    'explaining_7': {'lean': 2.0, 'knee': 8.0, 'head_tilt': 5.0, 'look': -3.0, 'brow': 'curious', 'mouth': 'talk', 'l_elbow': (-96, 32), 'l_hand': (-144, 14), 'l_grip': 'open_left', 'r_elbow': (96, 32), 'r_hand': (144, 14), 'r_grip': 'open_right', 'prop': None},
-    'explaining_8': {'lean': 3.5, 'knee': 0.0, 'head_tilt': 4.0, 'look': 6.0, 'brow': 'smirk', 'mouth': 'talk', 'l_elbow': (-78, 46), 'l_hand': (-38, 88), 'l_grip': 'fist', 'r_elbow': (92, -16), 'r_hand': (152, -96), 'r_grip': 'point_up', 'prop': 'smart_arrow'},
-    'explaining_9': {'lean': -2.0, 'knee': 10.0, 'head_tilt': -3.0, 'look': 5.0, 'brow': 'stressed', 'mouth': 'talk', 'l_elbow': (-76, 48), 'l_hand': (-38, 88), 'l_grip': 'fist', 'r_elbow': (92, 34), 'r_hand': (150, 86), 'r_grip': 'open_right', 'prop': None},
-    'explaining_10': {'lean': 0.0, 'knee': 0.0, 'head_tilt': 0.0, 'look': 0.0, 'brow': 'calm', 'mouth': 'talk', 'l_elbow': (-76, 42), 'l_hand': (-32, 74), 'l_grip': 'open_left', 'r_elbow': (76, 42), 'r_hand': (32, 74), 'r_grip': 'open_right', 'prop': None},
-}
+INK = '#111827'
+SKIN = '#FFFFFF'
+TIE_BLUE = '#2563EB'
+TIE_DARK = '#1D4ED8'
+TRAP_RED = '#EF4444'
+SMART_GREEN = '#16A34A'
+SWEAT_BLUE = '#38BDF8'
 
 
 def _lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * t
+    return a + (b - a) * max(0.0, min(1.0, t))
 
 
-def _lerp_pt(p1: tuple[float, float], p2: tuple[float, float], t: float) -> tuple[float, float]:
-    return (_lerp(p1[0], p2[0], t), _lerp(p1[1], p2[1], t))
-
-
-def blend_pose_params(pose_a: str, pose_b: str, blend_t: float) -> dict:
-    pa = POSE_PARAMS.get(pose_a, POSE_PARAMS['neutral'])
-    pb = POSE_PARAMS.get(pose_b, pa)
-    t = max(0.0, min(1.0, blend_t))
-    ease = t * t * (3.0 - 2.0 * t)
-    active = pb if ease >= 0.5 else pa
-    return {
-        'lean': _lerp(pa['lean'], pb['lean'], ease),
-        'knee': _lerp(pa['knee'], pb['knee'], ease),
-        'head_tilt': _lerp(pa['head_tilt'], pb['head_tilt'], ease),
-        'look': _lerp(pa['look'], pb['look'], ease),
-        'brow': active['brow'],
-        'mouth': active['mouth'],
-        'l_elbow': _lerp_pt(pa['l_elbow'], pb['l_elbow'], ease),
-        'l_hand': _lerp_pt(pa['l_hand'], pb['l_hand'], ease),
-        'l_grip': active['l_grip'],
-        'r_elbow': _lerp_pt(pa['r_elbow'], pb['r_elbow'], ease),
-        'r_hand': _lerp_pt(pa['r_hand'], pb['r_hand'], ease),
-        'r_grip': active['r_grip'],
-        'prop': active['prop'],
+def _pose_params(pose_name: str) -> dict:
+    p = (pose_name or 'neutral').lower()
+    base = {
+        'head_dx': 0.0,
+        'head_dy': 0.0,
+        'gaze_dx': 0.0,
+        'gaze_dy': 0.0,
+        'side_turn': 0.0,  # -1.0 looks left toward chart, +1.0 looks right
+        'mouth': 'smile',  # smile, open, worried, smirk
+        'brow': 'calm',    # calm, raised, worried, confident
+        'sweat': False,
+        'left_hand': (145, 345),
+        'right_hand': (275, 345),
+        'left_elbow': (120, 295),
+        'right_elbow': (300, 295),
+        'hip_shift': 0.0,
+        'point_dir': 0,    # -1 left, +1 right, 0 none
     }
-
-
-def _stroke_curve(draw: ImageDraw.ImageDraw, pts: list[tuple[float, float]], width: int = 14, fill=INK, steps: int = 20) -> None:
-    if len(pts) < 2:
-        return
-    sampled: list[tuple[float, float]] = []
-    for i in range(len(pts) - 1):
-        p0 = pts[max(0, i - 1)]
-        p1 = pts[i]
-        p2 = pts[i + 1]
-        p3 = pts[min(len(pts) - 1, i + 2)]
-        for s in range(steps):
-            t = s / steps
-            t2, t3 = t * t, t * t * t
-            x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3)
-            y = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
-            sampled.append((x, y))
-    sampled.append(pts[-1])
-    r = width / 2.0
-    for idx in range(len(sampled) - 1):
-        x1, y1 = sampled[idx]
-        x2, y2 = sampled[idx + 1]
-        draw.line([(x1, y1), (x2, y2)], fill=fill, width=width)
-        draw.ellipse([(x1 - r, y1 - r), (x1 + r, y1 + r)], fill=fill)
-    ex, ey = sampled[-1]
-    draw.ellipse([(ex - r, ey - r), (ex + r, ey + r)], fill=fill)
-
-
-def _draw_shoe(draw: ImageDraw.ImageDraw, ankle_x: float, ankle_y: float, facing: int = 1) -> None:
-    # Solid rounded cartoon shoe matching Finley's reference sheet
-    if facing >= 0:
-        box = [(ankle_x - 12, ankle_y - 10), (ankle_x + 36, ankle_y + 14)]
+    if p in ('neutral',):
+        base['left_hand'] = (196, 338)
+        base['right_hand'] = (224, 338)
+        base['left_elbow'] = (152, 300)
+        base['right_elbow'] = (268, 300)
+    elif p in ('thinking', 'thinking_pause'):
+        base['side_turn'] = -0.65
+        base['head_dy'] = -6.0
+        base['gaze_dx'] = -6.0
+        base['gaze_dy'] = -4.0
+        base['brow'] = 'raised'
+        base['mouth'] = 'smirk'
+        base['right_hand'] = (232, 222)  # chin touch
+        base['right_elbow'] = (286, 305)
+        base['left_hand'] = (178, 355)
+        base['left_elbow'] = (146, 305)
+    elif p in ('explaining_chart_left', 'chart_left', 'side_left'):
+        base['side_turn'] = -0.82
+        base['gaze_dx'] = -8.0
+        base['mouth'] = 'open'
+        base['brow'] = 'raised'
+        base['left_hand'] = (78, 225)   # gesturing toward left chart
+        base['left_elbow'] = (125, 285)
+        base['right_hand'] = (285, 295)
+        base['right_elbow'] = (310, 330)
+        base['point_dir'] = -1
+    elif p in ('explaining_chart_right', 'chart_right', 'side_right'):
+        base['side_turn'] = 0.82
+        base['gaze_dx'] = 8.0
+        base['mouth'] = 'open'
+        base['brow'] = 'raised'
+        base['right_hand'] = (342, 225) # gesturing toward right visual
+        base['right_elbow'] = (295, 285)
+        base['left_hand'] = (135, 295)
+        base['left_elbow'] = (110, 330)
+        base['point_dir'] = 1
+    elif p in ('stressed', 'trap_alert'):
+        base['mouth'] = 'worried'
+        base['brow'] = 'worried'
+        base['sweat'] = True
+        base['head_dy'] = 8.0
+        base['left_hand'] = (145, 132)  # hands on temples/head
+        base['right_hand'] = (275, 132)
+        base['left_elbow'] = (108, 215)
+        base['right_elbow'] = (312, 215)
+    elif p in ('confident', 'smart_move'):
+        base['mouth'] = 'smirk'
+        base['brow'] = 'confident'
+        base['hip_shift'] = 8.0
+        base['right_hand'] = (292, 330) # hand on hip
+        base['right_elbow'] = (326, 295)
+        base['left_hand'] = (118, 175)  # raised smart index finger
+        base['left_elbow'] = (135, 265)
+        base['point_dir'] = -1
+    elif p in ('pointing_left', 'loop_a'):
+        base['side_turn'] = -0.45
+        base['mouth'] = 'smile'
+        base['left_hand'] = (72, 255)
+        base['left_elbow'] = (128, 285)
+        base['right_hand'] = (288, 332)
+        base['right_elbow'] = (322, 295)
+        base['point_dir'] = -1
+    elif p in ('pointing_right', 'loop_b'):
+        base['side_turn'] = 0.45
+        base['mouth'] = 'smile'
+        base['right_hand'] = (348, 255)
+        base['right_elbow'] = (292, 285)
+        base['left_hand'] = (132, 332)
+        base['left_elbow'] = (98, 295)
+        base['point_dir'] = 1
     else:
-        box = [(ankle_x - 36, ankle_y - 10), (ankle_x + 12, ankle_y + 14)]
-    draw.rounded_rectangle(box, radius=11, fill=INK, outline=INK, width=2)
+        # Active explaining palms-up pose matching reference sheet
+        idx_num = 1
+        if '_' in p:
+            tail = p.split('_')[-1]
+            if tail.isdigit():
+                idx_num = int(tail)
+        base['mouth'] = 'open'
+        base['brow'] = 'raised' if (idx_num % 2 == 1) else 'calm'
+        base['side_turn'] = -0.35 if (idx_num % 3 == 0) else (0.35 if (idx_num % 4 == 0) else 0.0)
+        base['left_hand'] = (96, 238 - (idx_num % 3) * 14)
+        base['right_hand'] = (324, 238 - ((idx_num + 1) % 3) * 14)
+        base['left_elbow'] = (126, 296)
+        base['right_elbow'] = (294, 296)
+    return base
 
 
-def _draw_cartoon_hand(draw: ImageDraw.ImageDraw, hx: float, hy: float, grip: str) -> None:
-    # Expressive white-gloved cartoon hands with clear fingers matching reference sheet
-    if grip == 'clasped':
-        draw.ellipse([(hx - 20, hy - 14), (hx + 20, hy + 14)], fill=SHIRT, outline=INK, width=4)
-        draw.line([(hx - 8, hy - 6), (hx + 8, hy - 2)], fill=INK, width=3)
-        draw.line([(hx - 8, hy + 4), (hx + 8, hy + 6)], fill=INK, width=3)
-    elif grip == 'point_right':
-        draw.ellipse([(hx - 14, hy - 12), (hx + 12, hy + 12)], fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx + 4, hy - 9), (hx + 34, hy + 1)], radius=5, fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx - 4, hy - 20), (hx + 6, hy - 6)], radius=4, fill=SHIRT, outline=INK, width=3)
-    elif grip == 'point_left':
-        draw.ellipse([(hx - 12, hy - 12), (hx + 14, hy + 12)], fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx - 34, hy - 9), (hx - 4, hy + 1)], radius=5, fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx - 6, hy - 20), (hx + 4, hy - 6)], radius=4, fill=SHIRT, outline=INK, width=3)
-    elif grip == 'point_up':
-        draw.ellipse([(hx - 13, hy - 12), (hx + 13, hy + 13)], fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx - 6, hy - 34), (hx + 5, hy - 4)], radius=5, fill=SHIRT, outline=INK, width=4)
-    elif grip == 'open_right':
-        draw.ellipse([(hx - 14, hy - 13), (hx + 14, hy + 13)], fill=SHIRT, outline=INK, width=4)
-        for ang in (-38, -12, 14, 38):
-            rad = math.radians(ang)
-            fx, fy = hx + math.cos(rad) * 26, hy + math.sin(rad) * 26
-            draw.line([(hx + math.cos(rad) * 10, hy + math.sin(rad) * 10), (fx, fy)], fill=INK, width=5)
-    elif grip == 'open_left':
-        draw.ellipse([(hx - 14, hy - 13), (hx + 14, hy + 13)], fill=SHIRT, outline=INK, width=4)
-        for ang in (142, 168, 194, 218):
-            rad = math.radians(ang)
-            fx, fy = hx + math.cos(rad) * 26, hy + math.sin(rad) * 26
-            draw.line([(hx + math.cos(rad) * 10, hy + math.sin(rad) * 10), (fx, fy)], fill=INK, width=5)
-    elif grip == 'chin_tap':
-        draw.ellipse([(hx - 13, hy - 12), (hx + 13, hy + 12)], fill=SHIRT, outline=INK, width=4)
-        draw.rounded_rectangle([(hx - 16, hy - 30), (hx - 5, hy - 4)], radius=5, fill=SHIRT, outline=INK, width=4)
-    elif grip == 'head_hold':
-        draw.ellipse([(hx - 13, hy - 15), (hx + 13, hy + 15)], fill=SHIRT, outline=INK, width=4)
-        draw.line([(hx - 5, hy - 10), (hx - 5, hy + 8)], fill=INK, width=3)
-        draw.line([(hx + 4, hy - 10), (hx + 4, hy + 8)], fill=INK, width=3)
-    else:
-        draw.ellipse([(hx - 14, hy - 13), (hx + 14, hy + 13)], fill=SHIRT, outline=INK, width=4)
+def _blend_params(a: dict, b: dict, t: float) -> dict:
+    s = max(0.0, min(1.0, t))
+    smooth = s * s * (3.0 - 2.0 * s)
+    out = dict(b if smooth >= 0.5 else a)
+    for k in ('head_dx', 'head_dy', 'gaze_dx', 'gaze_dy', 'side_turn', 'hip_shift'):
+        out[k] = _lerp(float(a[k]), float(b[k]), smooth)
+    for pt_k in ('left_hand', 'right_hand', 'left_elbow', 'right_elbow'):
+        ax, ay = a[pt_k]
+        bx, by = b[pt_k]
+        out[pt_k] = (_lerp(ax, bx, smooth), _lerp(ay, by, smooth))
+    return out
 
 
-def render_finley_rig(
-    pose_a: str = 'neutral',
-    pose_b: str | None = None,
-    blend_t: float = 0.0,
-    is_speaking: bool = False,
-    frame_idx: int = 0,
-    canvas_size: tuple[int, int] = (620, 820),
-) -> Image.Image:
-    params = blend_pose_params(pose_a, pose_b or pose_a, blend_t)
-    img = Image.new('RGBA', canvas_size, (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
+def render_finley_rig(pose_a: str, pose_b: str, blend_t: float, is_speaking: bool, frame_idx: int) -> Image.Image:
+    w, h = 420, 760
+    img = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img, 'RGBA')
 
-    cx = canvas_size[0] // 2 + int(params['lean'] * 1.4)
-    knee_drop = params['knee']
-    head_cy = 185 + int(knee_drop * 0.45)
-    head_cx = cx + int(params['head_tilt'] * 1.1)
+    pa = _pose_params(pose_a)
+    pb = _pose_params(pose_b)
+    st = _blend_params(pa, pb, blend_t)
 
-    neck_y = head_cy + 86
-    torso_top_y = neck_y + 4
-    torso_bot_y = torso_top_y + 178
-    hip_y = torso_bot_y - 8
-    foot_y = 665
-    knee_y = (hip_y + foot_y) / 2.0 + knee_drop * 0.4
+    breath = math.sin(frame_idx * 0.16) * 4.0
+    talk_bob = math.sin(frame_idx * 0.55) * 4.5 if is_speaking else 0.0
+    hip_x = 210.0 + st['hip_shift']
+    torso_top_y = 248.0 + breath * 0.4
+    torso_bot_y = 435.0 + breath * 0.4
 
-    # 1. Curved legs + rounded shoes
-    l_knee_x = cx - 34 - knee_drop * 0.65
-    r_knee_x = cx + 34 + knee_drop * 0.65
-    l_foot_x, r_foot_x = cx - 44, cx + 44
-    _stroke_curve(draw, [(cx - 24, hip_y), (l_knee_x, knee_y), (l_foot_x, foot_y)], width=14, fill=INK)
-    _stroke_curve(draw, [(cx + 24, hip_y), (r_knee_x, knee_y), (r_foot_x, foot_y)], width=14, fill=INK)
-    _draw_shoe(draw, l_foot_x, foot_y, facing=-1)
-    _draw_shoe(draw, r_foot_x, foot_y, facing=1)
+    # Legs & shoes (smooth curved limbs)
+    for side, leg_dx in ((-1.0, -34.0), (1.0, 34.0)):
+        kx = hip_x + leg_dx * 1.15
+        ky = 555.0 + breath * 0.2
+        fx = hip_x + leg_dx * 1.25
+        fy = 692.0
+        draw.line([(hip_x + side * 22, torso_bot_y - 6), (kx, ky), (fx, fy)], fill=INK, width=14)
+        shoe_x1 = fx - (34 if side < 0 else 18)
+        shoe_x2 = fx + (18 if side < 0 else 34)
+        draw.rounded_rectangle([(shoe_x1, fy - 12), (shoe_x2, fy + 14)], radius=10, fill=INK)
 
-    # 2. Pill-shaped white shirt torso with crisp dark outline
-    torso_w = 54
+    # Torso (white pill/shirt matching reference sheet)
     draw.rounded_rectangle(
-        [(cx - torso_w, torso_top_y), (cx + torso_w, torso_bot_y)],
-        radius=48,
-        fill=SHIRT,
+        [(hip_x - 46, torso_top_y), (hip_x + 46, torso_bot_y)],
+        radius=42,
+        fill=SKIN,
         outline=INK,
         width=7,
     )
 
-    # 3. Pointed collar & cobalt-blue tie worn squarely on the front
-    tie_sway = math.sin(frame_idx * 0.25) * 4.0 + params['lean'] * 1.1
-    draw.polygon([(cx - 34, torso_top_y + 2), (cx - 10, torso_top_y + 26), (cx, torso_top_y + 8)], fill=SHIRT, outline=INK)
-    draw.polygon([(cx + 34, torso_top_y + 2), (cx + 10, torso_top_y + 26), (cx, torso_top_y + 8)], fill=SHIRT, outline=INK)
-    draw.polygon([(cx - 11, torso_top_y + 8), (cx + 11, torso_top_y + 8), (cx + 8, torso_top_y + 24), (cx - 8, torso_top_y + 24)], fill=TIE_DARK, outline=INK)
-    tie_poly = [
-        (cx - 8, torso_top_y + 24),
-        (cx + 8, torso_top_y + 24),
-        (cx + 21 + tie_sway * 0.7, torso_top_y + 126),
-        (cx + tie_sway, torso_top_y + 154),
-        (cx - 21 + tie_sway * 0.7, torso_top_y + 126),
-    ]
-    draw.polygon(tie_poly, fill=TIE, outline=INK)
+    # Cobalt-blue tie
+    tie_x = hip_x + st['side_turn'] * 8.0
+    draw.polygon([(tie_x - 11, torso_top_y + 18), (tie_x + 11, torso_top_y + 18), (tie_x + 6, torso_top_y + 34), (tie_x - 6, torso_top_y + 34)], fill=TIE_BLUE, outline=INK)
+    draw.polygon([(tie_x - 6, torso_top_y + 34), (tie_x + 6, torso_top_y + 34), (tie_x + 15, torso_top_y + 112), (tie_x, torso_top_y + 132), (tie_x - 15, torso_top_y + 112)], fill=TIE_BLUE, outline=INK)
 
-    # 4. Curved arms + cartoon hands
-    sh_y = torso_top_y + 34
-    l_sh = (cx - torso_w + 4, sh_y)
-    r_sh = (cx + torso_w - 4, sh_y)
-    l_el = (cx + params['l_elbow'][0], sh_y + params['l_elbow'][1])
-    r_el = (cx + params['r_elbow'][0], sh_y + params['r_elbow'][1])
-    l_ha = (cx + params['l_hand'][0], sh_y + params['l_hand'][1])
-    r_ha = (cx + params['r_hand'][0], sh_y + params['r_hand'][1])
-    _stroke_curve(draw, [l_sh, l_el, l_ha], width=13, fill=INK)
-    _stroke_curve(draw, [r_sh, r_el, r_ha], width=13, fill=INK)
-    _draw_cartoon_hand(draw, l_ha[0], l_ha[1], params['l_grip'])
-    _draw_cartoon_hand(draw, r_ha[0], r_ha[1], params['r_grip'])
+    # Arms & hands
+    for shoulder_x, elbow_pt, hand_pt, p_dir in (
+        (hip_x - 42, st['left_elbow'], st['left_hand'], -1 if st['point_dir'] == -1 else 0),
+        (hip_x + 42, st['right_elbow'], st['right_hand'], 1 if st['point_dir'] == 1 else 0),
+    ):
+        hx, hy = hand_pt[0] + st['hip_shift'], hand_pt[1] + talk_bob * 0.5
+        ex, ey = elbow_pt[0] + st['hip_shift'], elbow_pt[1] + breath * 0.3
+        draw.line([(shoulder_x, torso_top_y + 26), (ex, ey), (hx, hy)], fill=INK, width=13)
+        if p_dir != 0:
+            # Extended pointer finger
+            tip_x = hx + p_dir * 26
+            draw.line([(hx, hy), (tip_x, hy - 4)], fill=SKIN, width=9)
+            draw.line([(hx, hy), (tip_x, hy - 4)], fill=INK, width=3)
+        draw.ellipse([(hx - 14, hy - 14), (hx + 14, hy + 14)], fill=SKIN, outline=INK, width=5)
 
-    # 5. Large round head, round glasses, eyebrows & speaking mouth
-    head_r = 88
-    draw.ellipse([(head_cx - head_r, head_cy - head_r), (head_cx + head_r, head_cy + head_r)], fill=HEAD_FILL, outline=INK, width=8)
-    look_x = params['look']
-    eye_y = head_cy - 10 if params['brow'] == 'curious' else head_cy - 4
-    lx_eye = head_cx - 36 + look_x * 0.6
-    rx_eye = head_cx + 36 + look_x * 0.6
-    for gx in (lx_eye, rx_eye):
-        draw.ellipse([(gx - 26, eye_y - 24), (gx + 26, eye_y + 24)], fill=SHIRT, outline=INK, width=5)
-        draw.ellipse([(gx - 6 + look_x * 0.35, eye_y - 6), (gx + 6 + look_x * 0.35, eye_y + 6)], fill=INK)
-    draw.line([(lx_eye + 26, eye_y), (rx_eye - 26, eye_y)], fill=INK, width=5)
+    # Head & face (supports smooth side-turn for charts)
+    head_cx = hip_x + st['head_dx'] + st['side_turn'] * 14.0
+    head_cy = 136.0 + st['head_dy'] + talk_bob * 0.45
+    head_rx = 74.0 - abs(st['side_turn']) * 8.0
+    head_ry = 76.0
+    draw.ellipse(
+        [(head_cx - head_rx, head_cy - head_ry), (head_cx + head_rx, head_cy + head_ry)],
+        fill=SKIN,
+        outline=INK,
+        width=7,
+    )
 
-    brow = params['brow']
-    if brow == 'stressed':
-        draw.line([(lx_eye - 20, eye_y - 34), (lx_eye + 18, eye_y - 25)], fill=INK, width=5)
-        draw.line([(rx_eye - 18, eye_y - 25), (rx_eye + 20, eye_y - 34)], fill=INK, width=5)
-    elif brow == 'curious':
-        draw.arc([(lx_eye - 20, eye_y - 40), (lx_eye + 20, eye_y - 22)], start=190, end=350, fill=INK, width=5)
-        draw.arc([(rx_eye - 20, eye_y - 46), (rx_eye + 20, eye_y - 26)], start=190, end=350, fill=INK, width=5)
-    elif brow == 'smirk':
-        draw.line([(lx_eye - 20, eye_y - 32), (lx_eye + 20, eye_y - 27)], fill=INK, width=5)
-        draw.arc([(rx_eye - 20, eye_y - 42), (rx_eye + 20, eye_y - 24)], start=190, end=350, fill=INK, width=5)
-    elif brow == 'open':
-        draw.arc([(lx_eye - 20, eye_y - 42), (lx_eye + 20, eye_y - 24)], start=190, end=350, fill=INK, width=5)
-        draw.arc([(rx_eye - 20, eye_y - 42), (rx_eye + 20, eye_y - 24)], start=190, end=350, fill=INK, width=5)
+    # Subtle nose profile when turned sideways toward a chart
+    if abs(st['side_turn']) > 0.25:
+        nose_dir = -1.0 if st['side_turn'] < 0 else 1.0
+        nx = head_cx + nose_dir * (head_rx - 2.0)
+        ny = head_cy + 4.0
+        draw.polygon([(nx, ny - 9), (nx + nose_dir * 16, ny + 2), (nx, ny + 9)], fill=SKIN, outline=INK)
 
-    mouth = params['mouth']
-    m_cx = head_cx + look_x * 0.4
-    m_cy = head_cy + 34
-    if is_speaking and ((frame_idx // 3) % 2 == 0):
-        draw.chord([(m_cx - 22, m_cy - 10), (m_cx + 22, m_cy + 20)], start=0, end=180, fill=(239, 68, 68, 255), outline=INK, width=5)
-    elif mouth == 'frown':
-        draw.arc([(m_cx - 24, m_cy + 2), (m_cx + 24, m_cy + 28)], start=190, end=350, fill=INK, width=5)
-    elif mouth == 'hmm':
-        draw.line([(m_cx - 14, m_cy + 8), (m_cx + 14, m_cy + 4)], fill=INK, width=5)
-    elif mouth == 'smirk':
-        draw.arc([(m_cx - 24, m_cy - 8), (m_cx + 26, m_cy + 18)], start=10, end=165, fill=INK, width=5)
+    # Glasses & eyes shifted smoothly along side_turn
+    turn_shift = st['side_turn'] * 24.0 + st['gaze_dx']
+    eye_y = head_cy - 6.0 + st['gaze_dy']
+    left_eye_x = head_cx - 26.0 + turn_shift
+    right_eye_x = head_cx + 26.0 + turn_shift
+    draw.ellipse([(left_eye_x - 21, eye_y - 21), (left_eye_x + 21, eye_y + 21)], fill=(255, 255, 255, 190), outline=INK, width=4)
+    draw.ellipse([(right_eye_x - 21, eye_y - 21), (right_eye_x + 21, eye_y + 21)], fill=(255, 255, 255, 190), outline=INK, width=4)
+    draw.line([(left_eye_x + 21, eye_y - 2), (right_eye_x - 21, eye_y - 2)], fill=INK, width=4)
+    draw.ellipse([(left_eye_x - 6, eye_y - 6), (left_eye_x + 6, eye_y + 6)], fill=INK)
+    draw.ellipse([(right_eye_x - 6, eye_y - 6), (right_eye_x + 6, eye_y + 6)], fill=INK)
+
+    # Eyebrows
+    brow_y = eye_y - 28
+    if st['brow'] == 'worried':
+        draw.line([(left_eye_x - 16, brow_y + 6), (left_eye_x + 14, brow_y - 4)], fill=INK, width=4)
+        draw.line([(right_eye_x - 14, brow_y - 4), (right_eye_x + 16, brow_y + 6)], fill=INK, width=4)
+    elif st['brow'] == 'confident':
+        draw.line([(left_eye_x - 16, brow_y + 2), (left_eye_x + 16, brow_y + 2)], fill=INK, width=4)
+        draw.line([(right_eye_x - 16, brow_y - 6), (right_eye_x + 16, brow_y - 2)], fill=INK, width=4)
     else:
-        draw.arc([(m_cx - 24, m_cy - 8), (m_cx + 24, m_cy + 18)], start=10, end=170, fill=INK, width=5)
+        draw.arc([(left_eye_x - 18, brow_y - 6), (left_eye_x + 18, brow_y + 10)], start=190, end=350, fill=INK, width=4)
+        draw.arc([(right_eye_x - 18, brow_y - 6), (right_eye_x + 18, brow_y + 10)], start=190, end=350, fill=INK, width=4)
 
-    # 6. Signature visual accents from reference sheet (sweat drop, green arrow)
-    prop = params['prop']
-    if prop == 'trap':
-        draw.polygon([(head_cx + 52, head_cy - 48), (head_cx + 42, head_cy - 22), (head_cx + 62, head_cy - 22)], fill=SWEAT_BLUE)
-        draw.ellipse([(head_cx + 42, head_cy - 30), (head_cx + 62, head_cy - 12)], fill=SWEAT_BLUE)
-    elif prop == 'smart_arrow':
-        pts = [(r_ha[0] + 12, r_ha[1] - 10), (r_ha[0] + 38, r_ha[1] - 46), (r_ha[0] + 54, r_ha[1] - 32), (r_ha[0] + 84, r_ha[1] - 78)]
-        draw.line(pts, fill=SMART_GREEN, width=8)
-        draw.polygon([(r_ha[0] + 92, r_ha[1] - 92), (r_ha[0] + 68, r_ha[1] - 80), (r_ha[0] + 90, r_ha[1] - 64)], fill=SMART_GREEN)
+    # Mouth
+    mouth_x = head_cx + st['side_turn'] * 14.0
+    mouth_y = head_cy + 36.0
+    if st['mouth'] == 'worried':
+        draw.arc([(mouth_x - 18, mouth_y - 4), (mouth_x + 18, mouth_y + 18)], start=190, end=350, fill=INK, width=5)
+    elif st['mouth'] == 'open':
+        open_h = 14 + int(abs(math.sin(frame_idx * 0.65)) * 10) if is_speaking else 10
+        draw.rounded_rectangle([(mouth_x - 15, mouth_y - 6), (mouth_x + 15, mouth_y + open_h)], radius=8, fill='#E11D48', outline=INK, width=4)
+    elif st['mouth'] == 'smirk':
+        draw.arc([(mouth_x - 16, mouth_y - 12), (mouth_x + 20, mouth_y + 10)], start=15, end=165, fill=INK, width=5)
+    else:
+        draw.arc([(mouth_x - 18, mouth_y - 12), (mouth_x + 18, mouth_y + 10)], start=15, end=165, fill=INK, width=5)
+
+    if st['sweat']:
+        sw_x = head_cx + head_rx - 8.0
+        sw_y = head_cy - 22.0 + (frame_idx % 12) * 1.5
+        draw.ellipse([(sw_x - 8, sw_y - 10), (sw_x + 8, sw_y + 12)], fill=SWEAT_BLUE, outline=INK, width=3)
 
     return img
