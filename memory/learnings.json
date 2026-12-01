@@ -80,5 +80,9 @@
         "brief": "Office desk. Use a different job example with the same comparison: one workday takes 6 hours including travel, and the other takes 8. Introduce the two extra hours before saying pay is $120 versus $132. Effective pay per committed hour is $20 versus $16.50. Avoid jargon and local wage or tax rules."
       }
     ]
+  },
+  "history_status": {
+    "scheduled_dates_older_than_48h": 0,
+    "stayed_to_watch_samples": 0
   }
 }

@@ -39,5 +39,23 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "-p454Ke_LuQ",
+    "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+    "created_at": "2026-12-01T20:35:50.208369+00:00",
+    "topic_id": "money-12",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "grocery_aisle",
+    "opening_hook": "Big bags can cost more per gram.",
+    "scenes_used": [
+      "grocery_aisle",
+      "grocery_aisle",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ],
+    "retention_trial_id": "opening-proof-framing-2026-12",
+    "retention_slot": "hook-objection"
   }
 ]
