@@ -146,14 +146,20 @@ def _draw_lower_third_caption(draw, text, font, w, max_width, ink_hex):
     if current:
         lines.append(current)
     lines = lines[:2]
-    line_h = 62
-    y_cursor = 1535
+    line_h = 72
+    y_cursor = 1430
     for line in lines:
         bbox = draw.textbbox((0, 0), line, font=font)
         lw = bbox[2] - bbox[0]
         lx = (w - lw) // 2
-        draw.text((lx + 2, y_cursor + 2), line, font=font, fill='#FFFFFF')
-        draw.text((lx, y_cursor), line, font=font, fill=ink_hex)
+        draw.text(
+            (lx, y_cursor),
+            line,
+            font=font,
+            fill='#FFFFFF',
+            stroke_width=6,
+            stroke_fill='#0F172A',
+        )
         y_cursor += line_h
 
 
@@ -231,7 +237,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, pro
     fx = (w - target_w) // 2 - (55 if scene_name in ('cafe', 'checkout_counter', 'office_desk') else 0)
     canvas.alpha_composite(resized, (fx, finley_y + bob_y))
     badge_font = _load_font(theme_cfg, 44)
-    caption_font = _load_font(theme_cfg, 48)
+    caption_font = _load_font(theme_cfg, 58)
     max_cap_w = safe['x_max'] - safe['x_min']
     _draw_pill_badge(draw, badge_text, badge_font, w // 2, badge_y, badge_fill)
     _draw_lower_third_caption(draw, caption_text, caption_font, w, max_cap_w, ink_hex)
