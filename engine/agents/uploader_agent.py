@@ -54,11 +54,10 @@ def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str,
 def publish_and_cleanup(video_path: Path, script_data: dict, theme_cfg: dict, work_dir: Path) -> dict:
     creds = Credentials(
         token=None,
-        refresh_token=os.environ['YOUTUBE_REFRESH_TOKEN'],
-        token_uri='https://oauth2.googleapis.com/token',
-        client_id=os.environ['YOUTUBE_CLIENT_ID'],
-        client_secret=os.environ['YOUTUBE_CLIENT_SECRET'],
-        scopes=['https://www.googleapis.com/auth/youtube.upload'],
+        refresh_token=os.environ["YOUTUBE_REFRESH_TOKEN"],
+        token_uri="https://oauth2.googleapis.com/token",
+        client_id=os.environ["YOUTUBE_CLIENT_ID"],
+        client_secret=os.environ["YOUTUBE_CLIENT_SECRET"],
     )
     youtube = build('youtube', 'v3', credentials=creds, cache_discovery=False)
     title, description, tags = _build_reach_metadata(script_data, theme_cfg)
