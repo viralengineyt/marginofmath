@@ -2,8 +2,9 @@ name: Daily Automated Short
 
 on:
   schedule:
-    - cron: "17 19 * * *"
-  workflow_dispatch:
+      - cron: '0 3 * * *'
+      - cron: '0 13 * * *'
+workflow_dispatch:
     inputs:
       preview_only:
         description: Render a downloadable preview
