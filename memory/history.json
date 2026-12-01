@@ -13,5 +13,18 @@
       "explainer",
       "cafe"
     ]
+  },
+  {
+    "video_id": "C_7xAju7xXA",
+    "title": "The 15% Promotion Trap That Actually Cuts Your Pay | Margin of Math",
+    "publish_jitter_minutes": 24,
+    "bucket": "Salary & Career Psychology",
+    "scenes_used": [
+      "office_desk",
+      "living_room_storm",
+      "thinking_pause",
+      "explainer",
+      "cafe"
+    ]
   }
 ]
