@@ -5,9 +5,14 @@ import random
 from engine.llm_client import generate_json
 
 
-def pick_topic(theme_cfg: dict, models_cfg: dict, history_path: Path) -> dict:
+def pick_topic(
+    theme_cfg: dict, models_cfg: dict, history_path: Path, *,
+    exclude_ids: set[str] | None = None,
+) -> dict:
     cfg = theme_cfg['topic']
     catalog = json.loads(Path(cfg['catalog_path']).read_text(encoding='utf-8'))
+    skipped = exclude_ids or set()
+    catalog = [row for row in catalog if row['id'] not in skipped] or catalog
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     recent = history[-35:]
     recent_ids = {record.get('topic_id') for record in recent}

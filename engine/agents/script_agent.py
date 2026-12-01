@@ -4,11 +4,17 @@ from pathlib import Path
 from engine.llm_client import generate_json
 
 
-def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None) -> dict:
+def write_script(
+    theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None, *,
+    previous_script: dict | None = None,
+) -> dict:
     cfg = theme_cfg['script']
     prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
     agent_cfg = models_cfg['agents']['script']
     revision = f'\nRevision required: {feedback}' if feedback else ''
+    if previous_script:
+        revision += '\nRevise this draft and preserve the parts that already work: '
+        revision += json.dumps(previous_script, ensure_ascii=False)
     prompt = (
         f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{revision}\n'
         'Return a JSON object with title (max 85 characters), description (two sentences), '

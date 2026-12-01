@@ -15,7 +15,7 @@ STORY
 - Roles in order: hook, escalation, pause, revelation, optional second revelation, payoff.
 - Escalation: say why the familiar choice looks good and name the hidden variable.
 - Pause: scene thinking_pause, pose thinking, steady camera, empty spoken_text and badge_text.
-- Revelation: do one calculation with comparable units, assumptions and a clear time basis. Round honestly. Demonstrate the hook's claim under the stated conditions.
+- Revelation: do one calculation with comparable units, assumptions and a clear time basis. Prefer small inputs that divide evenly in cents or whole numbers. If quoting a percent change, use the old value as the denominator and calculate from unrounded inputs. Say “about” for rounded results, or use an exact difference instead. Demonstrate the hook's claim under the stated conditions.
 - Payoff: resolve the specific objection with one crisp observation. Avoid personal recommendations, universal claims, and a generic call to action.
 - Aim for 68–90 spoken words total. Outside the pause, use concise sentences and short gaps.
 - Use an optional chart on a revelation when two exact, directly comparable amounts are spoken in that beat. Keep values in the same unit and use the same time basis. Chart labels and values should be short and readable. Choose the chart pose on the same side as the chart. Otherwise use a plain scene.

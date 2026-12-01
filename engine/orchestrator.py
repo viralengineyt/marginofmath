@@ -15,32 +15,43 @@ from engine.renderer.audio_mixer import PacingError
 
 
 def run_pipeline(
-    theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 3, *,
+    theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 4, *,
     preview_path: Path | None = None,
 ) -> None:
     history_path = Path('memory/history.json')
     learnings_path = Path('memory/learnings.json')
     if preview_path is None:
         run_analyst(history_path=history_path, learnings_path=learnings_path)
-    topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path)
-
     feedback = None
-    for _ in range(max_qa_retries):
-        script = write_script(theme_cfg, models_cfg, topic, feedback)
+    script = None
+    attempted_topics: set[str] = set()
+    for attempt in range(max_qa_retries):
+        if attempt % 2 == 0:
+            topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path,
+                               exclude_ids=attempted_topics)
+            attempted_topics.add(topic['id'])
+            feedback = None
+            script = None
+        print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
+        script = write_script(theme_cfg, models_cfg, topic, feedback, previous_script=script)
         approved, reason = critique_script(theme_cfg, models_cfg, script)
         if not approved:
             feedback = reason
+            print(f'Script review: {reason}', flush=True)
             continue
         with TemporaryDirectory(prefix='marginofmath-') as temp:
             work_dir = Path(temp)
+            print('Script approved. Rendering narration and video.', flush=True)
             try:
                 video_path = render_short(theme_cfg, script, work_dir)
             except PacingError as exc:
                 feedback = str(exc)
+                print(f'Audio pacing: {feedback}', flush=True)
                 continue
             ok, reason = inspect_video(video_path, theme_cfg)
             if not ok:
                 feedback = f'Render QA issue: {reason}'
+                print(feedback, flush=True)
                 continue
             if preview_path is not None:
                 preview_path.parent.mkdir(parents=True, exist_ok=True)
