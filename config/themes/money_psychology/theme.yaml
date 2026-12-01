@@ -31,7 +31,7 @@ audio:
   hook_gain_db: 1.0
   hook_max_sec: 2.0
   caption_pause_sec: 0.24
-  duration_sec: [30.0, 42.0]
+  duration_sec: [26.0, 42.0]
   sample_rate: 44100
 
 outro:

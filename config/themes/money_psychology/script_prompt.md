@@ -17,7 +17,7 @@ STORY
 - Pause: scene thinking_pause, pose thinking, steady camera, empty spoken_text and badge_text.
 - Revelation: do one calculation with comparable units, assumptions and a clear time basis. Prefer small inputs that divide evenly in cents or whole numbers. If quoting a percent change, use the old value as the denominator and calculate from unrounded inputs. Say “about” for rounded results, or use an exact difference instead. Demonstrate the hook's claim under the stated conditions.
 - Payoff: resolve the specific objection with one crisp observation. Avoid personal recommendations, universal claims, and a generic call to action.
-- Aim for 68–90 spoken words total. Outside the pause, use concise sentences and short gaps.
+- Aim for 80–88 spoken words total so the narration has room for a concrete example. Outside the pause, use concise sentences and short gaps.
 - Default to an uncharted revelation unless two exact, directly comparable amounts are spoken in that beat. For example, never chart one installment beside the full purchase price as equivalent totals. Keep values in the same unit and use the same time basis. Chart labels and values should be short and readable. Choose the chart pose on the same side as the chart. Otherwise use a plain scene.
 - Use no badge on later beats unless it adds a useful unit, number, or distinction. Keep any badge to at most 34 characters.
 - Use hypothetical examples with the currency or unit clear in the narration. Avoid country-specific laws, rates, or tax thresholds unless an example explicitly labels its jurisdiction and assumptions. Tone is educational and observational.

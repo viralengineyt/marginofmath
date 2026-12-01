@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from aiohttp import ClientConnectionError
 import edge_tts
 
 
@@ -20,20 +21,33 @@ def _ffprobe_duration(media_path: Path) -> float:
 
 
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
-    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary='WordBoundary')
-    boundaries = []
-    with out_mp3.open('wb') as out:
-        async for msg in comm.stream():
-            if msg['type'] == 'audio':
-                out.write(msg['data'])
-            elif msg['type'] == 'WordBoundary':
-                start = msg['offset'] / 10_000_000
-                boundaries.append({
-                    'word': msg['text'],
-                    'start': start,
-                    'end': start + msg['duration'] / 10_000_000,
-                })
-    return boundaries
+    retryable = (ClientConnectionError, TimeoutError, edge_tts.exceptions.NoAudioReceived)
+    retryable += tuple(
+        error for name in ('ConnectionClosedBeforeAudio', 'IncompleteAudio')
+        if (error := getattr(edge_tts.exceptions, name, None)) is not None
+    )
+    for attempt in range(3):
+        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary='WordBoundary')
+        boundaries = []
+        try:
+            with out_mp3.open('wb') as out:
+                async for msg in comm.stream():
+                    if msg['type'] == 'audio':
+                        out.write(msg['data'])
+                    elif msg['type'] == 'WordBoundary':
+                        start = msg['offset'] / 10_000_000
+                        boundaries.append({
+                            'word': msg['text'],
+                            'start': start,
+                            'end': start + msg['duration'] / 10_000_000,
+                        })
+        except retryable as exc:
+            if attempt == 2:
+                raise
+            print(f'Voice connection interrupted ({type(exc).__name__}); retrying the same segment.', flush=True)
+            await asyncio.sleep(2 ** (attempt + 1))
+        else:
+            return boundaries
 
 
 def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, pause_sec=0.24):
