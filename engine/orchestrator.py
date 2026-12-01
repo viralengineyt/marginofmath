@@ -49,6 +49,7 @@ def run_pipeline(theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 3) -> 
     assert video_path is not None
     record = publish_and_cleanup(video_path=video_path, script_data=script_data, theme_cfg=theme_cfg, work_dir=work_dir)
     record["bucket"] = topic.get("bucket", "")
+    record["scenes_used"] = [b.get("scene", "") for b in script_data.get("beats", []) if b.get("scene")]
 
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     history.append(record)

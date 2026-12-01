@@ -4,11 +4,13 @@ from engine.llm_client import generate_json
 def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tuple[bool, str]:
     beats = script_data.get("beats", [])
     if len(beats) < 4:
-        return False, "Script must contain at least 4 structured visual beats (cafe, storm room, pause, explainer)."
+        return False, "Script must contain at least 4 structured visual beats."
 
-    scenes = [b.get("scene") for b in beats]
-    if "living_room_storm" not in scenes:
-        return False, "Missing required 'living_room_storm' consequence beat with red bills and storm window."
+    scenes = [b.get("scene", "") for b in beats if b.get("scene")]
+    unique_non_pause = {s for s in scenes if s != "thinking_pause"}
+    if len(unique_non_pause) < 2:
+        return False, "Use at least 2 distinct non-pause scenes tailored to the story instead of repeating one backdrop."
+
     if "thinking_pause" not in scenes:
         return False, "Missing required 'thinking_pause' silent beat."
 
@@ -26,8 +28,8 @@ def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tup
     verdict = generate_json(
         prompt=(
             "Audit this beat-by-beat YouTube Short script for US/UK money & career psychology compliance "
-            "(no personalized/regulated financial advice, vivid everyday action hook, storm consequence, "
-            f"and natural human pauses). Script: {script_data}. Return JSON: {{'approved': bool, 'reason': str}}"
+            "(no personalized/regulated financial advice, story-matched scenes, natural human pauses, "
+            f"and clear math/psychology). Script: {script_data}. Return JSON: {{'approved': bool, 'reason': str}}"
         ),
         model=agent_cfg["primary"],
         thinking_level=agent_cfg.get("thinking_level"),
