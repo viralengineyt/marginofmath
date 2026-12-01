@@ -26,5 +26,18 @@
       "explainer",
       "cafe"
     ]
+  },
+  {
+    "video_id": "VZTJk4eO5z0",
+    "title": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
+    "publish_jitter_minutes": 3,
+    "bucket": "Housing, Assets & Ownership Math",
+    "scenes_used": [
+      "living_room_storm",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ]
   }
 ]
