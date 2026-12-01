@@ -21,11 +21,10 @@ def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str |
         '- description (string, 2 sentences)\n'
         '- tags (list of 5 strings)\n'
         '- beats: list of 5 to 6 objects, each with:\n'
-        "    - story_role: one of 'hook', 'escalation', 'pause', 'revelation', 'payoff'\n"
         "    - scene: one of 'cafe', 'living_room_storm', 'checkout_counter', 'office_desk', 'grocery_aisle', 'thinking_pause', 'explainer'\n"
         "    - pose: one of 'neutral', 'thinking', 'explaining', 'stressed', 'confident', 'pointing_a', 'pointing_b'\n"
         '    - badge_text: short 2-4 word visual callout\n'
-        "    - spoken_text: exact lines Finley speaks in this beat (must be '' for 'pause' / 'thinking_pause')\n"
+        "    - spoken_text: exact lines Finley speaks in this beat (must be '' for 'thinking_pause')\n"
         '    - pause_after_sec: float between 0.35 and 1.3\n'
     )
     raw = generate_json(
@@ -39,12 +38,6 @@ def write_script(theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str |
     data = _unwrap_dict(raw)
     beats = data.get('beats', [])
     if isinstance(beats, list):
-        for b in beats:
-            if isinstance(b, dict) and (b.get('story_role') == 'pause' or b.get('scene') == 'thinking_pause'):
-                b['story_role'] = 'pause'
-                b['scene'] = 'thinking_pause'
-                b['pose'] = 'thinking'
-                b['spoken_text'] = ''
         data['narration_text'] = ' '.join(
             b.get('spoken_text', '').strip()
             for b in beats

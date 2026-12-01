@@ -11,18 +11,16 @@ def _unwrap_dict(payload: object) -> dict:
 
 def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tuple[bool, str]:
     beats = script_data.get('beats', [])
-    if not isinstance(beats, list) or len(beats) < 5:
-        return False, 'Script must follow a 5-beat storyline (hook, escalation, pause, revelation, payoff).'
-
-    roles = [b.get('story_role', '') for b in beats if isinstance(b, dict)]
-    for required_role in ('hook', 'escalation', 'pause', 'revelation', 'payoff'):
-        if required_role not in roles:
-            return False, f"Missing storyline beat '{required_role}' to build narrative tension and payoff."
+    if not isinstance(beats, list) or len(beats) < 4:
+        return False, 'Script must contain at least 4 structured visual beats.'
 
     scenes = [b.get('scene', '') for b in beats if isinstance(b, dict) and b.get('scene')]
     unique_non_pause = {s for s in scenes if s != 'thinking_pause'}
     if len(unique_non_pause) < 2:
         return False, 'Use at least 2 distinct non-pause scenes tailored to the story.'
+
+    if 'thinking_pause' not in scenes:
+        return False, "Missing required 'thinking_pause' silent beat."
 
     banned = [p.lower() for p in theme_cfg.get('compliance', {}).get('banned_phrases', [])]
     combined = f"{script_data.get('title', '')} {script_data.get('narration_text', '')}".lower()
@@ -37,9 +35,9 @@ def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tup
     agent_cfg = models_cfg['agents']['critic']
     raw_verdict = generate_json(
         prompt=(
-            'Audit this YouTube Short script for strong storyline flow (hook -> escalation -> human pause -> '
-            'revelation/math -> payoff loop), simple clear English, and US/UK money & career psychology compliance '
-            f"(no personalized/regulated advice). Script: {script_data}. Return JSON: {{'approved': bool, 'reason': str}}"
+            'Audit this beat-by-beat YouTube Short script for US/UK money & career psychology compliance '
+            '(no personalized/regulated financial advice; everyday terms like inflation are fine; vivid scenes '
+            f"and natural pauses). Script: {script_data}. Return a JSON object: {{'approved': bool, 'reason': str}}"
         ),
         model=agent_cfg['primary'],
         thinking_level=agent_cfg.get('thinking_level'),
