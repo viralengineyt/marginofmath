@@ -4,6 +4,9 @@ import subprocess
 from engine.renderer.audio_mixer import build_timed_audio_and_timeline
 from engine.renderer.compositor import render_frame
 
+EXPLAINING_POOL = [f'explaining_{i}' for i in range(1, 11)]
+MOTION_CYCLE = ['zoom_in', 'pan_right', 'zoom_out', 'pan_left', 'zoom_in']
+
 
 def _compute_scene_fade(t, beat_start, beat_end, fade_sec=0.22):
     return min(min(1.0, max(0.0, (t - beat_start) / fade_sec)), min(1.0, max(0.0, (beat_end - t) / fade_sec)))
@@ -15,7 +18,8 @@ def render_short(theme_cfg, script_data, work_dir):
     out_mp4 = work_dir / 'final_short.mp4'
     beats = script_data.get('beats') or [{
         'scene': 'explainer',
-        'pose': 'explaining',
+        'pose': 'explaining_1',
+        'camera_motion': 'zoom_in',
         'badge_text': script_data.get('hook_caption', ''),
         'spoken_text': script_data.get('narration_text', ''),
         'pause_after_sec': 0.4,
@@ -36,20 +40,33 @@ def render_short(theme_cfg, script_data, work_dir):
         stderr=subprocess.DEVNULL,
     )
     assert ffmpeg_proc.stdin is not None
+    last_pose = 'neutral'
+    pose_switch_frame = 0
+    current_pose = 'neutral'
     for idx in range(total_frames):
         t = idx / fps
         progress = min(1.0, t / max(0.001, total_duration))
+        active_idx = len(timed_beats) - 1
         active_beat = timed_beats[-1]
-        for b in timed_beats:
+        for b_i, b in enumerate(timed_beats):
             if b['start'] <= t <= b['end']:
+                active_idx = b_i
                 active_beat = b
                 break
+        beat_span = max(0.05, active_beat['end'] - active_beat['start'])
+        beat_progress = (t - active_beat['start']) / beat_span
         scene = active_beat['scene']
-        pose = active_beat['pose']
+        desired_pose = active_beat['pose']
         if scene == 'thinking_pause':
-            pose = 'thinking'
-        elif scene == 'explainer' and pose not in ('pointing_a', 'pointing_b', 'confident'):
-            pose = 'pointing_a' if (idx // 14) % 2 == 0 else 'pointing_b'
+            desired_pose = 'thinking'
+        elif desired_pose == 'explaining' or (not desired_pose.startswith('explaining_') and scene == 'explainer'):
+            desired_pose = EXPLAINING_POOL[(active_idx + (idx // 24)) % len(EXPLAINING_POOL)]
+        if desired_pose != current_pose:
+            last_pose = current_pose
+            current_pose = desired_pose
+            pose_switch_frame = idx
+        pose_blend = min(1.0, (idx - pose_switch_frame) / 8.0)
+        motion = active_beat.get('camera_motion') or MOTION_CYCLE[active_idx % len(MOTION_CYCLE)]
         fade_factor = _compute_scene_fade(t, active_beat['start'], active_beat['end'])
         is_speaking = t <= active_beat['speech_end']
         live_caption = ''
@@ -58,9 +75,11 @@ def render_short(theme_cfg, script_data, work_dir):
                 live_caption = chunk['text']
                 break
         frame = render_frame(
-            theme_cfg=theme_cfg, scene_name=scene, pose_name=pose,
+            theme_cfg=theme_cfg, scene_name=scene, pose_name=current_pose,
             badge_text=active_beat['badge_text'], caption_text=live_caption,
-            progress_ratio=progress, is_speaking=is_speaking, frame_idx=idx, fade_factor=fade_factor,
+            progress_ratio=progress, is_speaking=is_speaking, frame_idx=idx,
+            fade_factor=fade_factor, camera_motion=motion, beat_progress=beat_progress,
+            prev_pose=last_pose, pose_blend=pose_blend,
         )
         ffmpeg_proc.stdin.write(frame.tobytes())
     ffmpeg_proc.stdin.close()
