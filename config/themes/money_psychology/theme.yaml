@@ -1,0 +1,47 @@
+theme_id: money_psychology
+channel_handle: "@marginofmath"
+target_audience: "US and UK adults interested in personal finance math and career psychology"
+
+visuals:
+  resolution: [1080, 1920]
+  fps: 30
+  background_hex: "#FAF7F0"
+  ink_hex: "#1E1E1E"
+  accent_tie_hex: "#2563EB"
+  loss_hex: "#E63946"
+  gain_hex: "#2A9D8F"
+  safe_zone:
+    x_min: 80
+    x_max: 1000
+    y_min: 280
+    y_max: 1450
+
+audio:
+  tts_voice: "en-US-AndrewNeural"
+  bgm_gain_db_range: [-28.0, -22.0]
+  sample_rate: 44100
+
+publishing:
+  jitter_min_minutes: 2
+  jitter_max_minutes: 180
+  contains_synthetic_media: true
+  default_category_id: "27"
+
+buckets:
+  - name: "Hidden Daily Money Leaks"
+    playlist_title: "Hidden Money Leaks"
+  - name: "Salary & Career Psychology"
+    playlist_title: "Career & Salary Traps"
+  - name: "Inflation & Compounding Math"
+    playlist_title: "The Math of Wealth"
+  - name: "Consumer & Pricing Traps"
+    playlist_title: "Spending Psychology"
+
+compliance:
+  banned_phrases:
+    - "financial advice"
+    - "guaranteed return"
+    - "buy this stock"
+    - "invest in"
+    - "crypto"
+    - "get rich quick"

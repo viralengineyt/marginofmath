@@ -1,0 +1,34 @@
+# Verify exact free-tier model IDs in Google AI Studio if needed.
+# Note: Gemini 4 models support low, medium, high, xhigh (no minimal);
+# gemini-3.5-flash-lite supports minimal, low, medium, high.
+agents:
+  analyst:
+    primary: gemini-4-hydrogen
+    thinking_level: medium
+    timeout_sec: 75
+    fallback: gemini-3.5-flash-lite
+    fallback_thinking_level: low
+  topic:
+    primary: gemini-3.5-flash-lite
+    thinking_level: low
+    timeout_sec: 45
+    fallback: gemini-3.5-flash-lite
+    fallback_thinking_level: minimal
+  script:
+    primary: gemini-4-hydrogen
+    thinking_level: high
+    timeout_sec: 75
+    fallback: gemini-3.5-flash-lite
+    fallback_thinking_level: medium
+  critic:
+    primary: gemini-4-hydrogen
+    thinking_level: medium
+    timeout_sec: 75
+    fallback: gemini-3.5-flash-lite
+    fallback_thinking_level: low
+  metadata:
+    primary: gemini-3.5-flash-lite
+    thinking_level: minimal
+    timeout_sec: 45
+    fallback: gemini-3.5-flash-lite
+    fallback_thinking_level: minimal
