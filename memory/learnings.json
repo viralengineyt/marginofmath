@@ -1,4 +1,84 @@
 {
-  "mature_videos_evaluated": 0,
-  "notes": "48-hour retention lag guard active; prioritizing curiosity-gap dollar/salary hooks and storm consequence cuts."
+  "source": {
+    "metric_date": "2026-11-30",
+    "files": [
+      "Table data.csv",
+      "Totals.csv",
+      "Chart data.csv"
+    ],
+    "video_rows": 0,
+    "matched_history_rows": 0,
+    "chart_rows": 0
+  },
+  "baseline": {
+    "views": 10,
+    "engaged_views": 9,
+    "stayed_to_watch_pct": 100,
+    "average_percentage_viewed": 43.15,
+    "watch_time_hours": 0.0627,
+    "subscribers": 0,
+    "thumbnail_impressions": 4,
+    "thumbnail_ctr_pct": 50
+  },
+  "measurement": {
+    "comparison": "Compare each pair at the same age, 48 hours after public release. Primary metric is Stayed to watch. Check engaged views and average percentage viewed alongside it.",
+    "small_sample": "Keep raw counts. Treat sparse or uneven exposure as inconclusive. The aggregate export provides no rankings or causal findings."
+  },
+  "retention_trial": {
+    "id": "opening-proof-framing-2026-12",
+    "slots": [
+      {
+        "id": "hook-objection",
+        "topic_id": "money-12",
+        "hook": "Big bags can cost more per gram.",
+        "badge": "More per hundred grams",
+        "first_revelation_chart": "required",
+        "brief": "Grocery aisle. Hypothetical coffee: $6 for 300 g versus $10 for 400 g. The reveal speaks both prices per 100 g: $2.00 and $2.50. Chart those exact two unit prices. The larger bag costs 25% more per 100 g."
+      },
+      {
+        "id": "hook-number",
+        "topic_id": "money-12",
+        "hook": "These oats cost a quarter more.",
+        "badge": "More per hundred grams",
+        "first_revelation_chart": "required",
+        "brief": "Grocery aisle. The hook refers to the large bag in this example. Hypothetical oats: $8 for 400 g versus $15 for 600 g. The reveal speaks both prices per 100 g: $2.00 and $2.50. Chart those exact two unit prices. The larger bag costs 25% more per 100 g."
+      },
+      {
+        "id": "proof-spoken",
+        "topic_id": "money-14",
+        "hook": "Cheap tickets can cost more.",
+        "badge": "Higher final price",
+        "first_revelation_chart": "forbidden",
+        "escalation_max_words": 14,
+        "brief": "Checkout counter. Two tickets for the same event and seat class: $12 plus a mandatory $6 fee versus $16 all in. On the first proof line say the two final totals, $18 and $16. Use open palms on an explainer scene. Keep the pause at 0.35 seconds and keep the proof entirely spoken.",
+        "thinking_pause_sec": 0.35
+      },
+      {
+        "id": "proof-card",
+        "topic_id": "money-14",
+        "hook": "Cheaper takeout can cost more.",
+        "badge": "Higher final price",
+        "first_revelation_chart": "required",
+        "escalation_max_words": 14,
+        "brief": "Checkout counter. Compare the same takeout order with the same fulfillment: $12 plus a mandatory $6 fee versus $16 all in. On the first proof line say the two final totals, $18 and $16. Show both totals on the first revelation card and turn Finley toward it. Keep the pause at 0.35 seconds.",
+        "thinking_pause_sec": 0.35
+      },
+      {
+        "id": "framing-pay-first",
+        "topic_id": "money-35",
+        "hook": "Higher pay, less per hour.",
+        "badge": "Less per hour",
+        "first_revelation_chart": "forbidden",
+        "brief": "Office desk. Two hypothetical workdays: $120 with 6 hours committed versus $132 with 8 hours committed, including travel in both cases. Introduce the dollar amounts before the time. Effective pay per committed hour is $20 versus $16.50. Avoid jargon and local wage or tax rules."
+      },
+      {
+        "id": "framing-time-first",
+        "topic_id": "money-35",
+        "hook": "Higher pay, less per hour.",
+        "badge": "Less per hour",
+        "first_revelation_chart": "forbidden",
+        "brief": "Office desk. Use a different job example with the same comparison: one workday takes 6 hours including travel, and the other takes 8. Introduce the two extra hours before saying pay is $120 versus $132. Effective pay per committed hour is $20 versus $16.50. Avoid jargon and local wage or tax rules."
+      }
+    ]
+  }
 }

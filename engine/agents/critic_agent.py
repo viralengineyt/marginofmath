@@ -74,11 +74,39 @@ def validate_script(cfg: dict, script_data: dict) -> str:
     return ''
 
 
-def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tuple[bool, str]:
+def validate_experiment(script_data: dict, experiment: dict) -> str:
+    beats = script_data['beats']
+    hook = beats[0]
+    for beat_key, trial_key in (('spoken_text', 'hook'), ('badge_text', 'badge'), ('scene', 'opening_scene')):
+        if hook[beat_key].strip() != experiment[trial_key]:
+            return f'Use the trial opening {beat_key} exactly: {experiment[trial_key]}'
+    limit = experiment.get('escalation_max_words')
+    if limit is not None and len(beats[1]['spoken_text'].split()) > limit:
+        return f'The trial escalation must have at most {limit} spoken words.'
+    pause = experiment.get('thinking_pause_sec')
+    if pause is not None and beats[2]['pause_after_sec'] != pause:
+        return f'The assigned trial requires a {pause}-second thinking pause.'
+    revelations = [beat for beat in beats if beat['story_role'] == 'revelation']
+    chart_rule = experiment.get('first_revelation_chart')
+    if chart_rule == 'required' and not revelations[0].get('chart'):
+        return 'The assigned trial requires the evidence card in the first revelation.'
+    if chart_rule == 'forbidden' and any(beat.get('chart') for beat in revelations):
+        return 'The assigned trial requires spoken proof without a chart.'
+    return ''
+
+
+def critique_script(
+    theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
+) -> tuple[bool, str]:
     cfg = theme_cfg['script']
     reason = validate_script(cfg, script_data)
     if reason:
         return False, reason
+
+    if experiment:
+        reason = validate_experiment(script_data, experiment)
+        if reason:
+            return False, reason
 
     banned = theme_cfg.get('compliance', {}).get('banned_phrases', [])
     combined = json.dumps(script_data, ensure_ascii=False).lower()
@@ -87,9 +115,12 @@ def critique_script(theme_cfg: dict, models_cfg: dict, script_data: dict) -> tup
             return False, f'Contains restricted phrase {phrase!r}.'
 
     agent_cfg = models_cfg['agents']['critic']
+    prompt = Path(cfg['critic_prompt_path']).read_text(encoding='utf-8')
+    if experiment:
+        prompt += '\nCheck that this assigned trial preserves its example numbers and proof order: ' + json.dumps(experiment, ensure_ascii=False)
     try:
         verdict = generate_json(
-            prompt=Path(cfg['critic_prompt_path']).read_text(encoding='utf-8') + '\n' + json.dumps(script_data, ensure_ascii=False),
+            prompt=prompt + '\n' + json.dumps(script_data, ensure_ascii=False),
             model=agent_cfg['primary'],
             thinking_level=agent_cfg.get('thinking_level'),
             timeout_sec=agent_cfg.get('timeout_sec', 75),

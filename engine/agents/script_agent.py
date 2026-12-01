@@ -6,7 +6,7 @@ from engine.llm_client import generate_json
 
 def write_script(
     theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None, *,
-    previous_script: dict | None = None,
+    previous_script: dict | None = None, experiment: dict | None = None,
 ) -> dict:
     cfg = theme_cfg['script']
     prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
@@ -15,8 +15,12 @@ def write_script(
     if previous_script:
         revision += '\nRevise this draft and preserve the parts that already work: '
         revision += json.dumps(previous_script, ensure_ascii=False)
+    trial = ''
+    if experiment:
+        trial = '\nApply this assigned retention experiment. Use its hook and badge verbatim. '
+        trial += 'Use the specified opening scene, proof card rule and example inputs. ' + json.dumps(experiment, ensure_ascii=False)
     prompt = (
-        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{revision}\n'
+        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{trial}{revision}\n'
         'Return a JSON object with title (max 85 characters), description (two sentences), '
         'tags (3–5 relevant strings) and beats (5–6 objects). Each beat has:\n'
         '- story_role, spoken_text, badge_text (empty if unused)\n'

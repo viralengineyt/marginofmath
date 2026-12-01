@@ -20,3 +20,9 @@ Run `python -m engine.renderer.generate_mascot_sprites` to export the live rig's
 ## Subscribe outro
 
 The theme's optional `outro` section points to the approved video and sets the subscribe line and crossfade length. The line uses the narration voice and starts with the crossfade, after the payoff. The final card holds long enough for the line to finish.
+
+## Retention experiments
+
+`memory/learnings.json` holds the Studio baseline and the next planned variants. The writer and critic apply the first unused variant. A successful upload logs the trial and slot in `memory/history.json`. Preview runs render the same next slot without consuming it. After the last slot, normal topic selection resumes.
+
+Compare variants at the same age after public release using a per-content export with video IDs. Update the recorded evidence when a new Studio export is available.

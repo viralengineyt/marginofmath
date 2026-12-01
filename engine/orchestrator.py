@@ -4,7 +4,7 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from engine.agents.analyst_agent import run_analyst
+from engine.agents.analyst_agent import next_experiment, run_analyst
 from engine.agents.critic_agent import critique_script
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
@@ -20,21 +20,28 @@ def run_pipeline(
 ) -> None:
     history_path = Path('memory/history.json')
     learnings_path = Path('memory/learnings.json')
-    if preview_path is None:
-        run_analyst(history_path=history_path, learnings_path=learnings_path)
+    learnings = run_analyst(history_path, learnings_path, persist=preview_path is None)
+    assignment = next_experiment(learnings, history_path)
+    experiment = None
+    if assignment:
+        trial_id, slot = assignment
+        topic = pick_topic(theme_cfg, models_cfg, history_path, planned_topic_id=slot['topic_id'])
+        experiment = {**slot, 'opening_scene': topic['opening_scene']}
+        print(f"Retention trial {trial_id}: {slot['id']}", flush=True)
     feedback = None
     script = None
     attempted_topics: set[str] = set()
     for attempt in range(max_qa_retries):
-        if attempt % 2 == 0:
+        if experiment is None and attempt % 2 == 0:
             topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path,
                                exclude_ids=attempted_topics)
             attempted_topics.add(topic['id'])
             feedback = None
             script = None
         print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
-        script = write_script(theme_cfg, models_cfg, topic, feedback, previous_script=script)
-        approved, reason = critique_script(theme_cfg, models_cfg, script)
+        script = write_script(theme_cfg, models_cfg, topic, feedback, previous_script=script,
+                              experiment=experiment)
+        approved, reason = critique_script(theme_cfg, models_cfg, script, experiment=experiment)
         if not approved:
             feedback = reason
             print(f'Script review: {reason}', flush=True)
@@ -71,6 +78,8 @@ def run_pipeline(
         opening_hook=script['beats'][0]['spoken_text'],
         scenes_used=[beat['scene'] for beat in script['beats']],
     )
+    if assignment:
+        record.update(retention_trial_id=trial_id, retention_slot=slot['id'])
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     history.append(record)
     tmp = history_path.with_suffix('.tmp')

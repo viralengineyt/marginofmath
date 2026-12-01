@@ -7,10 +7,15 @@ from engine.llm_client import generate_json
 
 def pick_topic(
     theme_cfg: dict, models_cfg: dict, history_path: Path, *,
-    exclude_ids: set[str] | None = None,
+    exclude_ids: set[str] | None = None, planned_topic_id: str | None = None,
 ) -> dict:
     cfg = theme_cfg['topic']
     catalog = json.loads(Path(cfg['catalog_path']).read_text(encoding='utf-8'))
+    if planned_topic_id is not None:
+        planned = next((row for row in catalog if row['id'] == planned_topic_id), None)
+        if planned is None:
+            raise ValueError(f'Retention trial references unknown topic {planned_topic_id!r}.')
+        return planned
     skipped = exclude_ids or set()
     catalog = [row for row in catalog if row['id'] not in skipped] or catalog
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
