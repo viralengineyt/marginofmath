@@ -7,7 +7,7 @@ The active theme defines the topic catalog, script and critic prompts, visual sa
 1. Install Python dependencies from `requirements.txt` and make `ffmpeg` and `ffprobe` available on PATH.
 2. Set `GEMINI_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` in the local environment or GitHub Actions secrets.
 3. Run `python main.py --preview tmp/margin-of-math-preview.mp4` locally or leave **Render a downloadable preview** selected when running **Daily Automated Short** in GitHub Actions. The manual preview requires only `GEMINI_API_KEY` and appears under **Artifacts** on the run page.
-4. The daily schedule on `main` runs at 19:17 UTC and uploads the approved Short to YouTube as private. To run the upload manually, clear the preview option and select `main`. Set `publishing.schedule_publication` to `true` in the theme to submit a future public release time using the configured jitter range.
+4. The schedule on `main` runs at 02:30, 10:30, and 18:30 UTC (08:00, 16:00, and 00:00 IST) and uploads approved Shorts to YouTube as private. To run the upload manually, clear the preview option and select `main`. Set `publishing.schedule_publication` to `true` in the theme to submit a future public release time using the configured jitter range.
 
 Upload history records the opening line and scenario for later comparison. The pipeline does not import Shorts Feed retention metrics.
 
