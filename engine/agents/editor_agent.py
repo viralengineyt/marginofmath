@@ -17,6 +17,7 @@ def render_short(theme_cfg, script_data, work_dir):
     mixed_aac = work_dir / 'audio_mix.aac'
     out_mp4 = work_dir / 'final_short.mp4'
     beats = script_data.get('beats') or [{
+        'story_role': 'hook',
         'scene': 'explainer',
         'pose': 'explaining_1',
         'camera_motion': 'zoom_in',
@@ -70,9 +71,11 @@ def render_short(theme_cfg, script_data, work_dir):
         fade_factor = _compute_scene_fade(t, active_beat['start'], active_beat['end'])
         is_speaking = t <= active_beat['speech_end']
         live_caption = ''
+        live_words = None
         for chunk in active_beat['caption_chunks']:
             if chunk['start'] <= t <= chunk['end']:
                 live_caption = chunk['text']
+                live_words = chunk.get('words')
                 break
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=scene, pose_name=current_pose,
@@ -80,6 +83,7 @@ def render_short(theme_cfg, script_data, work_dir):
             progress_ratio=progress, is_speaking=is_speaking, frame_idx=idx,
             fade_factor=fade_factor, camera_motion=motion, beat_progress=beat_progress,
             prev_pose=last_pose, pose_blend=pose_blend,
+            word_timings=live_words, current_t=t,
         )
         ffmpeg_proc.stdin.write(frame.tobytes())
     ffmpeg_proc.stdin.close()

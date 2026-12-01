@@ -1,178 +1,119 @@
 import asyncio
-import json
 from pathlib import Path
-import random
 import subprocess
-from gtts import gTTS
 import edge_tts
 
 
-async def _synth_edge_tts(text: str, voice: str, out_mp3: Path) -> None:
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate="-3%")
-    await communicate.save(str(out_mp3))
-
-
-def _probe_duration(media_path: Path) -> float:
-    probe = subprocess.run(
+def _ffprobe_duration(media_path: Path) -> float:
+    out = subprocess.check_output(
         [
-            "ffprobe", "-v", "error", "-show_entries", "format=duration",
-            "-of", "json", str(media_path),
+            'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+            '-of', 'default=noprint_wrappers=1:nokey=1', str(media_path),
         ],
-        capture_output=True,
         text=True,
-        check=True,
-    )
-    data = json.loads(probe.stdout)
-    return float(data.get("format", {}).get("duration", 0.0))
+    ).strip()
+    return max(0.05, float(out))
 
 
-def _synthesize_clip(text: str, voice: str, out_wav: Path, sample_rate: int) -> float:
-    raw_mp3 = out_wav.with_suffix(".mp3")
-    try:
-        asyncio.run(_synth_edge_tts(text, voice, raw_mp3))
-    except Exception:
-        gTTS(text=text, lang="en").save(str(raw_mp3))
-
-    if not raw_mp3.exists() or raw_mp3.stat().st_size < 2048:
-        gTTS(text=text, lang="en").save(str(raw_mp3))
-
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", str(raw_mp3),
-            "-af", f"aresample={sample_rate}:async=1,pan=stereo|c0=c0|c1=c0",
-            "-c:a", "pcm_s16le", str(out_wav),
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    return _probe_duration(out_wav)
+async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> None:
+    comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+    await comm.save(str(out_mp3))
 
 
-def _make_silence(duration_sec: float, out_wav: Path, sample_rate: int) -> None:
-    subprocess.run(
-        [
-            "ffmpeg", "-y",
-            "-f", "lavfi", "-i", f"anullsrc=r={sample_rate}:cl=stereo",
-            "-t", f"{max(0.1, duration_sec):.3f}",
-            "-c:a", "pcm_s16le", str(out_wav),
-        ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-
-
-def _split_live_caption_chunks(spoken_text: str, start_sec: float, speech_dur: float) -> list[dict]:
-    words = spoken_text.split()
+def _build_word_timed_chunks(spoken_text: str, start_t: float, end_t: float, words_per_chunk: int = 4) -> list[dict]:
+    words = [w for w in spoken_text.split() if w.strip()]
     if not words:
         return []
-    chunk_size = 5
-    chunks = [" ".join(words[i : i + chunk_size]) for i in range(0, len(words), chunk_size)]
-    total_chars = sum(max(1, len(c)) for c in chunks)
-    timeline: list[dict] = []
-    cursor = start_sec
-    for chunk in chunks:
-        frac = max(1, len(chunk)) / total_chars
-        dur = speech_dur * frac
-        timeline.append({"start": cursor, "end": cursor + dur, "text": chunk})
-        cursor += dur
-    return timeline
+    span = max(0.15, end_t - start_t)
+    weights = [max(2, len(w)) for w in words]
+    total_w = float(sum(weights))
+    word_timings = []
+    cur = start_t
+    for w, wt in zip(words, weights):
+        dur = span * (wt / total_w)
+        word_timings.append({'word': w, 'start': cur, 'end': cur + dur})
+        cur += dur
+    word_timings[-1]['end'] = end_t
+
+    chunks = []
+    for i in range(0, len(word_timings), words_per_chunk):
+        grp = word_timings[i : i + words_per_chunk]
+        chunks.append({
+            'text': ' '.join(item['word'] for item in grp),
+            'start': grp[0]['start'],
+            'end': grp[-1]['end'],
+            'words': grp,
+        })
+    return chunks
 
 
-def build_timed_audio_and_timeline(
-    beats: list[dict],
-    theme_cfg: dict,
-    work_dir: Path,
-    out_aac: Path,
-) -> tuple[float, list[dict]]:
-    sample_rate = int(theme_cfg["audio"].get("sample_rate", 44100))
-    voice = theme_cfg["audio"]["tts_voice"]
-    low_db, high_db = theme_cfg["audio"].get("bgm_gain_db_range", [-28.0, -22.0])
-    bgm_gain_db = round(random.uniform(float(low_db), float(high_db)), 2)
+def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir: Path, out_aac: Path) -> tuple[float, list[dict]]:
+    audio_cfg = theme_cfg['audio']
+    voice = audio_cfg['tts_voice']
+    rate = audio_cfg.get('tts_rate', '+4%')
+    pitch = audio_cfg.get('tts_pitch', '+0Hz')
+    sr = int(audio_cfg.get('sample_rate', 44100))
 
-    concat_list = work_dir / "concat_audio.txt"
-    concat_lines: list[str] = []
+    seg_files: list[Path] = []
     timed_beats: list[dict] = []
-    cursor_sec = 0.0
+    cursor = 0.0
 
     for idx, beat in enumerate(beats):
-        spoken = (beat.get("spoken_text") or "").strip()
-        pause_after = float(beat.get("pause_after_sec", 0.4))
-        pause_after = max(0.25, min(1.8, pause_after))
-
-        beat_start = cursor_sec
-        speech_dur = 0.0
-        caption_chunks: list[dict] = []
+        spoken = str(beat.get('spoken_text', '')).strip()
+        pause_after = float(beat.get('pause_after_sec', 0.45))
+        is_hook = (idx == 0) or (beat.get('story_role') == 'hook')
+        beat_start = cursor
 
         if spoken:
-            speech_wav = work_dir / f"beat_{idx:02d}_speech.wav"
-            speech_dur = _synthesize_clip(spoken, voice=voice, out_wav=speech_wav, sample_rate=sample_rate)
-            concat_lines.append(f"file '{speech_wav.as_posix()}'")
-            caption_chunks = _split_live_caption_chunks(spoken, start_sec=beat_start, speech_dur=speech_dur)
-            cursor_sec += speech_dur
+            raw_mp3 = work_dir / f'beat_{idx:02d}_raw.mp3'
+            wav_path = work_dir / f'beat_{idx:02d}_speech.wav'
+            asyncio.run(_synth_tts(spoken, voice=voice, rate=rate, pitch=pitch, out_mp3=raw_mp3))
+            # Boost hook vocal volume (+3.5 dB + crisp presence) so 0:00 grabs attention immediately
+            af_filter = 'volume=3.5dB,acompressor=threshold=-16dB:ratio=2.5:attack=10:release=120' if is_hook else 'volume=0dB'
+            subprocess.run(
+                ['ffmpeg', '-y', '-i', str(raw_mp3), '-af', af_filter, '-ar', str(sr), '-ac', '1', str(wav_path)],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            speech_dur = _ffprobe_duration(wav_path)
+            seg_files.append(wav_path)
+            speech_end = cursor + speech_dur
+            cursor = speech_end
+        else:
+            speech_end = cursor
 
-        silence_wav = work_dir / f"beat_{idx:02d}_pause.wav"
-        _make_silence(pause_after, out_wav=silence_wav, sample_rate=sample_rate)
-        concat_lines.append(f"file '{silence_wav.as_posix()}'")
-        cursor_sec += pause_after
+        if pause_after > 0.02:
+            sil_wav = work_dir / f'beat_{idx:02d}_pause.wav'
+            subprocess.run(
+                [
+                    'ffmpeg', '-y', '-f', 'lavfi', '-i', f'anullsrc=r={sr}:cl=mono',
+                    '-t', f'{pause_after:.3f}', str(sil_wav),
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            seg_files.append(sil_wav)
+            cursor += pause_after
 
-        timed_beats.append(
-            {
-                "start": beat_start,
-                "end": cursor_sec,
-                "speech_end": beat_start + speech_dur,
-                "scene": beat.get("scene", "explainer"),
-                "pose": beat.get("pose", "explaining_a"),
-                "badge_text": (beat.get("badge_text") or "").strip(),
-                "caption_chunks": caption_chunks,
-            }
-        )
+        chunks = _build_word_timed_chunks(spoken, beat_start, speech_end, words_per_chunk=4)
+        timed_beats.append({
+            'story_role': beat.get('story_role', 'revelation'),
+            'scene': beat.get('scene', 'explainer'),
+            'pose': beat.get('pose', 'explaining_1'),
+            'camera_motion': beat.get('camera_motion', 'zoom_in'),
+            'badge_text': str(beat.get('badge_text', '')).strip(),
+            'start': beat_start,
+            'speech_end': speech_end,
+            'end': cursor,
+            'caption_chunks': chunks,
+        })
 
-    concat_list.write_text("\n".join(concat_lines) + "\n", encoding="utf-8")
-    full_vo = work_dir / "full_vo_44k.wav"
+    concat_txt = work_dir / 'concat.txt'
+    concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
     subprocess.run(
         [
-            "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list),
-            "-c:a", "pcm_s16le", str(full_vo),
+            'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', str(concat_txt),
+            '-c:a', 'aac', '-b:a', '192k', '-ar', str(sr), str(out_aac),
         ],
-        check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
-
-    total_duration = _probe_duration(full_vo)
-    if timed_beats:
-        timed_beats[-1]["end"] = total_duration
-
-    bgm_candidates = list(Path("config/themes/money_psychology/assets/bgm").glob("*.*"))
-    if bgm_candidates:
-        bgm_src = random.choice(bgm_candidates)
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-stream_loop", "-1", "-i", str(bgm_src),
-                "-i", str(full_vo),
-                "-filter_complex",
-                f"[0:a]aresample={sample_rate}:async=1,pan=stereo|c0=c0|c1=c0,volume={bgm_gain_db}dB[bgm];"
-                f"[1:a]aresample={sample_rate}:async=1,pan=stereo|c0=c0|c1=c0[vo];"
-                f"[vo][bgm]amix=inputs=2:duration=first:dropout_transition=2[mix]",
-                "-map", "[mix]", "-c:a", "aac", "-b:a", "192k", "-ar", str(sample_rate),
-                str(out_aac),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    else:
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-i", str(full_vo),
-                "-c:a", "aac", "-b:a", "192k", "-ar", str(sample_rate),
-                str(out_aac),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
+    total_duration = max(0.5, cursor)
     return total_duration, timed_beats
