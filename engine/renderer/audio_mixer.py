@@ -20,7 +20,7 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
     await comm.save(str(out_mp3))
 
 
-def _build_word_timed_chunks(spoken_text: str, start_t: float, end_t: float, words_per_chunk: int = 4) -> list[dict]:
+def _build_word_timed_chunks(spoken_text: str, start_t: float, end_t: float, words_per_chunk: int = 3) -> list[dict]:
     words = [w for w in spoken_text.split() if w.strip()]
     if not words:
         return []
@@ -50,7 +50,7 @@ def _build_word_timed_chunks(spoken_text: str, start_t: float, end_t: float, wor
 def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir: Path, out_aac: Path) -> tuple[float, list[dict]]:
     audio_cfg = theme_cfg['audio']
     voice = audio_cfg['tts_voice']
-    rate = audio_cfg.get('tts_rate', '+4%')
+    rate = audio_cfg.get('tts_rate', '+8%')
     pitch = audio_cfg.get('tts_pitch', '+0Hz')
     sr = int(audio_cfg.get('sample_rate', 44100))
 
@@ -93,7 +93,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             seg_files.append(sil_wav)
             cursor += pause_after
 
-        chunks = _build_word_timed_chunks(spoken, beat_start, speech_end, words_per_chunk=4)
+        chunks = _build_word_timed_chunks(spoken, beat_start, speech_end, words_per_chunk=3)
         timed_beats.append({
             'story_role': beat.get('story_role', 'revelation'),
             'scene': beat.get('scene', 'explainer'),

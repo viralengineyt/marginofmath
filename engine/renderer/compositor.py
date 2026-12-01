@@ -270,8 +270,8 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, pro
     draw.ellipse([(fx + target_w // 2 - 110, shadow_y), (fx + target_w // 2 + 110, shadow_y + 24)], fill=(15, 23, 42, 55))
     canvas.alpha_composite(resized, (fx, finley_y + bob_y))
 
-    badge_font = _load_font(theme_cfg, 44)
-    caption_font = _load_font(theme_cfg, 56)
+    badge_font = _load_font(theme_cfg, 50)
+    caption_font = _load_font(theme_cfg, 60)
     max_cap_w = safe['x_max'] - safe['x_min']
     _draw_pill_badge(draw, badge_text, badge_font, w // 2, badge_y, badge_fill)
     _draw_karaoke_caption(draw, caption_text, word_timings, current_t, caption_font, w, max_cap_w)
