@@ -52,7 +52,8 @@ publishing:
   upload_visibility: public
   default_language: en
   tags: ["Margin of Math"]
-  disclaimer: "Educational content with illustrative examples. Not personalized financial, investment, tax, or legal advice."
+  description_hashtags: ["#MarginOfMath", "#Finley", "#Shorts", "#PersonalFinance", "#MoneyMath", "#FinancialLiteracy", "#MoneyPsychology", "#FinanceTips", "#SmartMoney"]
+  disclaimer: "Disclaimer: Educational and informational content by Margin of Math (@marginofmath) for a global audience. Not personalized financial, investment, tax, or legal advice."
 
 compliance:
   banned_phrases:

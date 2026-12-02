@@ -3,9 +3,9 @@ import re
 
 WORKFLOW = Path(__file__).resolve().parent / ".github/workflows/daily_short.yml"
 SCHEDULE = """  schedule:
-    - cron: '30 2 * * *'
-    - cron: '30 10 * * *'
-    - cron: '30 18 * * *'
+    - cron: '17 1 * * *'
+    - cron: '49 11 * * *'
+    - cron: '23 18 * * *'
 """
 SCHEDULE_BLOCK = re.compile(r"(?m)^  schedule:[ \t]*\n(?: {4,}-[ \t]*cron:[^\n]*\n)+")
 

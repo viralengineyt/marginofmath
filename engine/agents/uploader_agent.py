@@ -17,10 +17,12 @@ def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str,
     cfg = theme_cfg['publishing']
     title = (_clean_text(script_data['title']) or 'Everyday Money Math')[:100]
     summary = _clean_text(script_data['description'])
-    disclaimer = cfg['disclaimer']
-    budget = 5000 - len(('\n\n' + disclaimer).encode('utf-8'))
+    footer = cfg['disclaimer']
+    if hashtags := cfg.get('description_hashtags'):
+        footer += '\n\n' + ' '.join(hashtags)
+    budget = 5000 - len(('\n\n' + footer).encode('utf-8'))
     description = summary.encode('utf-8')[:max(0, budget)].decode('utf-8', errors='ignore')
-    description = f'{description}\n\n{disclaimer}'.strip()
+    description = f'{description}\n\n{footer}'.strip()
 
     tags = []
     seen = set()
