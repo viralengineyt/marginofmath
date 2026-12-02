@@ -33,6 +33,7 @@ audio:
   caption_pause_sec: 0.24
   duration_sec: [27.5, 35.6]
   final_duration_sec: [32, 38]
+  max_proof_hold_sec: 3
   sound_design: true
   sample_rate: 44100
 
@@ -47,7 +48,8 @@ publishing:
   jitter_max_minutes: 60
   contains_synthetic_media: true
   default_category_id: "27"
-  schedule_publication: true
+  schedule_publication: false
+  upload_visibility: public
   default_language: en
   tags: ["Margin of Math"]
   disclaimer: "Educational content with illustrative examples. Not personalized financial, investment, tax, or legal advice."

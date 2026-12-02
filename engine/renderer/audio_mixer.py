@@ -180,6 +180,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
     pitch = audio_cfg.get('tts_pitch', '+0Hz')
     sr = str(audio_cfg['sample_rate'])
     seg_files = []
+    segment_ends = []
     timed_beats = []
     cursor = 0.0
 
@@ -220,6 +221,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             seg_files.append(silence)
             cursor += _ffprobe_duration(silence)
 
+        segment_ends.append(len(seg_files))
         timed_beats.append({
             **beat,
             'start': beat_start,
@@ -237,7 +239,8 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         })
 
     low, high = audio_cfg.get('duration_sec', (20, 59))
-    if not low <= cursor <= high:
+    final_window = audio_cfg.get('final_duration_sec')
+    if not final_window and not low <= cursor <= high:
         change = 'add a short, concrete example line' if cursor < low else 'cut setup and compress the explanation'
         raise PacingError(f'Synthesized runtime is {cursor:.1f}s (allowed {low}–{high}s); {change}.')
     if outro_cfg := theme_cfg.get('outro'):
@@ -246,11 +249,37 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         )
         seg_files.append(outro)
         timed_beats[-1]['end'] = outro_start
-    concat_txt = work_dir / 'concat.txt'
-    concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
-    final_window = audio_cfg.get('final_duration_sec')
+    if final_window and 0 < final_window[0] - cursor <= audio_cfg.get('max_proof_hold_sec', 0):
+        # Keep the hook, speech rate, and trial pauses intact. Let the proof
+        # and payoff stay on screen a little longer, before the CTA crossfade.
+        fps = theme_cfg['visuals']['fps']
+        holds = [i for i, beat in enumerate(timed_beats) if beat['story_role'] in ('revelation', 'payoff')]
+        frames = math.ceil((final_window[0] - cursor) * fps)
+        shift = 0.
+        inserted = 0
+        for i, beat in enumerate(timed_beats):
+            for key in ('start', 'end', 'voice_start', 'voice_end'):
+                beat[key] += shift
+            beat['speech_windows'] = [(a + shift, b + shift) for a, b in beat['speech_windows']]
+            for chunk in beat['caption_chunks']:
+                for mark in [chunk, *chunk['words']]:
+                    mark['start'] += shift
+                    mark['end'] += shift
+            if i in holds:
+                count = frames // len(holds) + (holds.index(i) < frames % len(holds))
+                if count:
+                    seconds = count / fps
+                    silence = work_dir / f'proof_hold_{i}.wav'
+                    _run_ffmpeg('-f', 'lavfi', '-i', f'anullsrc=r={sr}:cl=mono', '-t', f'{seconds:.9f}', str(silence))
+                    seg_files.insert(segment_ends[i] + inserted, silence)
+                    inserted += 1
+                    beat['end'] += seconds
+                    shift += seconds
+        cursor = round(cursor + shift, 9)
     if final_window and not final_window[0] <= cursor <= final_window[1]:
         change = 'expand the concrete setup' if cursor < final_window[0] else 'shorten the setup'
         raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
+    concat_txt = work_dir / 'concat.txt'
+    concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
     mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'))
     return cursor, timed_beats

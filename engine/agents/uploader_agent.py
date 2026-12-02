@@ -40,11 +40,12 @@ def upload_video(video_path: Path, script_data: dict, theme_cfg: dict) -> dict:
     cfg = theme_cfg['publishing']
     title, description, tags = _build_reach_metadata(script_data, theme_cfg)
     status = {
-        'privacyStatus': 'private',
+        'privacyStatus': cfg.get('upload_visibility', 'private'),
         'containsSyntheticMedia': cfg.get('contains_synthetic_media', True),
         'selfDeclaredMadeForKids': False,
     }
     if cfg.get('schedule_publication'):
+        status['privacyStatus'] = 'private'  # Required by YouTube when setting publishAt.
         delay = random.randint(cfg['jitter_min_minutes'], cfg['jitter_max_minutes'])
         status['publishAt'] = (datetime.now(timezone.utc) + timedelta(minutes=delay)).isoformat(timespec='seconds')
 
@@ -75,6 +76,10 @@ def upload_video(video_path: Path, script_data: dict, theme_cfg: dict) -> dict:
     if not response.get('id'):
         raise RuntimeError('YouTube upload returned no video ID.')
     result = {'video_id': response['id'], 'title': title}
+    if status['privacyStatus'] == 'public':
+        if response.get('status', {}).get('privacyStatus') != 'public':
+            raise RuntimeError(f"YouTube accepted {response['id']} but did not confirm public visibility.")
+        result['publish_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     if status.get('publishAt'):
         scheduled = response.get('status', {}).get('publishAt')
         if scheduled:

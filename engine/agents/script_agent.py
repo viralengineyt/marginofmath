@@ -1,4 +1,5 @@
 import json
+import math
 from pathlib import Path
 
 from engine.llm_client import generate_json
@@ -46,4 +47,18 @@ def write_script(
         )
     except json.JSONDecodeError:
         return {}
-    return raw if isinstance(raw, dict) else {}
+    if not isinstance(raw, dict):
+        return {}
+    for beat in raw.get('beats', []) if isinstance(raw.get('beats'), list) else []:
+        if not isinstance(beat, dict):
+            continue
+        role = beat.get('story_role')
+        key = {'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')
+        low, high = cfg[key]
+        suggested = beat.get('pause_after_sec')
+        if type(suggested) not in (int, float) or not math.isfinite(suggested):
+            suggested = (low + high) / 2
+        beat['pause_after_sec'] = min(high, max(low, suggested))
+        if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
+            beat['pause_after_sec'] = experiment['thinking_pause_sec']
+    return raw
