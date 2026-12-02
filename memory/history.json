@@ -57,5 +57,24 @@
     ],
     "retention_trial_id": "opening-proof-framing-2026-12",
     "retention_slot": "hook-objection"
+  },
+  {
+    "video_id": "O0DKynyLRho",
+    "title": "Why Bulk Packs Can Cost More",
+    "created_at": "2026-12-02T04:42:12.557765+00:00",
+    "topic_id": "money-12",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "grocery_aisle",
+    "opening_hook": "These oats cost a quarter more.",
+    "scenes_used": [
+      "grocery_aisle",
+      "grocery_aisle",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "explainer"
+    ],
+    "retention_trial_id": "opening-proof-framing-2026-12",
+    "retention_slot": "hook-number"
   }
 ]
