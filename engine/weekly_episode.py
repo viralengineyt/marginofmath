@@ -55,7 +55,14 @@ def draft(history, cfg, models):
 @lru_cache(128)
 def font(size, money):
     paths = ('C:/Windows/Fonts/consola.ttf','/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf') if money else ('C:/Windows/Fonts/georgiab.ttf','/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf')
-    return ImageFont.truetype(next(p for p in paths if Path(p).exists()),size)
+    candidates = [*paths, Path(paths[-1]).name,
+                  'DejaVuSansMono.ttf' if money else 'DejaVuSerif-Bold.ttf']
+    for candidate in candidates:
+        try:
+            return ImageFont.truetype(candidate, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=size)
 
 
 def lettering(draw,xy,text,size,width,color,money=False):
