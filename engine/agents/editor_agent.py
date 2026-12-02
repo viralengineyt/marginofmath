@@ -49,7 +49,7 @@ def iter_short_frames(theme_cfg, beats, duration):
         span = beat['end'] - beat['start']
         first = active_idx == 0
         target_pose = beat['pose']
-        blend_sec = min(transition_sec, max(0.04, span * 0.64))
+        blend_sec = min(beat.get("transition_sec", transition_sec), max(0.04, span * 0.64))
         blend = 1.0 if first or target_pose == prior_pose else min(1.0, elapsed / blend_sec)
         chart = beat.get('chart')
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})

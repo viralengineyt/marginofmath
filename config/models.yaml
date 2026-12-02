@@ -29,3 +29,8 @@ agents:
     timeout_sec: 45
     fallback: gemini-3.5-flash-lite
     fallback_thinking_level: minimal
+  director:
+    primary: gemini-3.8-flash
+    thinking_level: medium
+    timeout_sec: 60
+    fallback: gemini-3.5-flash-lite

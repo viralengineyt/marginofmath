@@ -81,3 +81,7 @@ script:
   poses: [neutral, thinking, explaining, stressed, confident, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
   hook_poses: [neutral, explaining, stressed, confident]
   camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right]
+
+director:
+  prompt_path: config/themes/money_psychology/director_prompt.md
+  poses: [neutral, thinking, explaining, stressed, confident, looking_left, looking_right, pointing_left, pointing_right]

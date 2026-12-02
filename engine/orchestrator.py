@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 
 from engine.agents.analyst_agent import next_experiment, run_analyst
 from engine.agents.critic_agent import critique_script
+from engine.agents.director_agent import direct
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_agent import write_script
@@ -57,6 +58,7 @@ def run_pipeline(
         if experiment and experiment.get('receipt'):
             proof = next(beat for beat in script['beats'] if beat['story_role'] == 'revelation')
             proof['chart']['receipt'] = experiment['receipt']
+        script["beats"] = direct(theme_cfg, models_cfg, script["beats"], "short")
         with TemporaryDirectory(prefix='marginofmath-') as temp:
             work_dir = Path(temp)
             print('Script approved. Rendering narration and video.', flush=True)
