@@ -14,6 +14,12 @@ class PacingError(ValueError):
     """Rendered speech needs a shorter or longer script."""
 
 
+class ShortRuntime(PacingError):
+    def __init__(self, message, rate_factor):
+        super().__init__(message)
+        self.rate_factor = rate_factor
+
+
 def _ffprobe_duration(media_path: Path) -> float:
     return float(subprocess.check_output(
         ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
@@ -146,7 +152,7 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     if not spoken:
         raise ValueError('Outro narration text is empty.')
     marks = asyncio.run(_synth_tts(
-        spoken, audio_cfg['tts_voice'], audio_cfg.get('tts_rate', '+0%'),
+        spoken, audio_cfg['tts_voice'], audio_cfg.get('hook_rate', audio_cfg.get('tts_rate', '+0%')),
         audio_cfg.get('tts_pitch', '+0Hz'), raw,
     ))
     if not marks:
@@ -196,7 +202,8 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         if spoken:
             raw_mp3 = work_dir / f'beat_{idx:02d}_raw.mp3'
             wav_path = work_dir / f'beat_{idx:02d}_speech.wav'
-            boundaries = asyncio.run(_synth_tts(spoken, voice, rate, pitch, raw_mp3))
+            segment_rate = audio_cfg.get('hook_rate', rate) if idx == 0 else rate
+            boundaries = asyncio.run(_synth_tts(spoken, voice, segment_rate, pitch, raw_mp3))
             if not boundaries:
                 raise PacingError('The speech provider returned no word timings; retry narration.')
             trim_start = max(0.0, boundaries[0]['start'] - 0.04)
@@ -278,6 +285,10 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         cursor = round(cursor + shift, 9)
     if final_window and not final_window[0] <= cursor <= final_window[1]:
         change = 'expand the concrete setup' if cursor < final_window[0] else 'shorten the setup'
+        if cursor < final_window[0]:
+            speech = sum(b['voice_end'] - b['voice_start'] for b in timed_beats[1:])
+            factor = speech / max(.1, speech + final_window[0] - cursor + .3)
+            raise ShortRuntime(f'Runtime {cursor:.1f}s; {change}.', factor)
         raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')

@@ -3,7 +3,7 @@ import subprocess
 
 from PIL import Image
 
-from engine.renderer.audio_mixer import build_timed_audio_and_timeline
+from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline
 from engine.renderer.compositor import render_frame
 
 
@@ -107,7 +107,18 @@ def render_short(theme_cfg, script_data, work_dir):
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'
-    duration, beats = build_timed_audio_and_timeline(script_data['beats'], theme_cfg, work_dir, mixed_audio)
+    try:
+        duration, beats = build_timed_audio_and_timeline(script_data['beats'], theme_cfg, work_dir, mixed_audio)
+    except ShortRuntime as exc:
+        audio = theme_cfg['audio']
+        rate = audio.get('tts_rate', '+0%')
+        adjusted = round((100 + int(rate.rstrip('%'))) * exc.rate_factor - 100)
+        if adjusted < -25:
+            raise
+        adjusted_audio = dict(audio, hook_rate=rate, tts_rate=f'{adjusted:+d}%')
+        print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
+        duration, beats = build_timed_audio_and_timeline(
+            script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio)
     body_duration = beats[-1]['end']
     w, h = theme_cfg['visuals']['resolution']
     fps = int(theme_cfg['visuals']['fps'])
