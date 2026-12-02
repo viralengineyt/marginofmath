@@ -19,8 +19,13 @@ jobs:
           python-version: '3.11'
           cache: pip
       - run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-liberation2
           pip install -r requirements.txt
+          if ! command -v ffmpeg >/dev/null; then
+            pip install imageio-ffmpeg
+            mkdir -p "$RUNNER_TEMP/finley-bin"
+            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/finley-bin/ffmpeg"
+            echo "$RUNNER_TEMP/finley-bin" >> "$GITHUB_PATH"
+          fi
       - name: Generate preview
         if: github.event_name == 'workflow_dispatch'
         env:
