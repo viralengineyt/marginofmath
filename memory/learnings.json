@@ -28,12 +28,14 @@
     "id": "opening-proof-framing-2026-12",
     "slots": [
       {
-        "id": "hook-objection",
+        "id": "hook-bag-choice",
+        "previous_ids": ["hook-objection"],
         "topic_id": "money-12",
-        "hook": "Big bags can cost more per gram.",
-        "badge": "More per hundred grams",
-        "first_revelation_chart": "required",
-        "brief": "Grocery aisle. Hypothetical coffee: $6 for 300 g versus $10 for 400 g. The reveal speaks both prices per 100 g: $2.00 and $2.50. Chart those exact two unit prices. The larger bag costs 25% more per 100 g."
+        "hook": "Which bag would you buy?",
+        "badge": "Pick a bag",
+        "bag_offers": [{"grams": 300, "price": 6}, {"grams": 400, "price": 10}],
+        "first_revelation_chart": "forbidden",
+        "brief": "Finley poses the assigned choice over two visible coffee bags. Keep the answer private through the pause. Use two revelation beats. First explain that 300 grams contains three 100-gram portions and six dollars divided by three is two dollars per portion. Then explain that 400 grams contains four portions and ten dollars divided by four is two dollars fifty per portion. Leave chart fields empty. The renderer draws both bags and adds each division alongside its portion count. Resolve the choice on the payoff."
       },
       {
         "id": "hook-number",
@@ -59,6 +61,12 @@
         "hook": "Cheaper takeout can cost more.",
         "badge": "Higher final price",
         "first_revelation_chart": "required",
+        "receipt": [
+          {"label": "Menu price", "value": "$12"},
+          {"label": "Required fee", "value": "+$6"},
+          {"label": "First total", "value": "$18"},
+          {"label": "Other all-in", "value": "$16"}
+        ],
         "escalation_max_words": 14,
         "brief": "Checkout counter. Compare the same takeout order with the same fulfillment: $12 plus a mandatory $6 fee versus $16 all in. On the first proof line say the two final totals, $18 and $16. Show both totals on the first revelation card and turn Finley toward it. Keep the pause at 0.35 seconds.",
         "thinking_pause_sec": 0.35

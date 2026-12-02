@@ -7,7 +7,11 @@ from engine.renderer.audio_mixer import build_timed_audio_and_timeline
 from engine.renderer.compositor import render_frame
 
 
-def _speech_energy(beat, t):
+def _speech_energy(beat, t, fps):
+    if 'speech_levels' in beat:
+        index = int((t - beat['start']) * fps + 1e-7)
+        levels = beat['speech_levels']
+        return levels[index] if 0 <= index < len(levels) else 0.
     windows = beat.get('speech_windows') or ((beat['voice_start'], beat['voice_end']),)
     energy = 0.0
     for start, end in windows:
@@ -29,12 +33,15 @@ def iter_short_frames(theme_cfg, beats, duration):
     prior_pose = beats[0]['pose']
     prior_elapsed = 0.0
 
+    proof_count = 0
     for idx in range(math.ceil(duration * fps - 1e-8)):
         t = idx / fps
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
             prior_pose = beats[active_idx]['pose']
             prior_elapsed = beats[active_idx]['end'] - pose_start
             active_idx += 1
+            if beats[active_idx].get("story_role") == "revelation":
+                proof_count += 1
             if beats[active_idx]['pose'] != prior_pose:
                 pose_start = beats[active_idx]['start']
         beat = beats[active_idx]
@@ -53,7 +60,10 @@ def iter_short_frames(theme_cfg, beats, duration):
             camera_motion='steady' if chart else beat['camera_motion'],
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
-            previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t),
+            choices=beats[0].get('choices') if active_idx < 2 else None,
+            shot_role=beat.get('story_role'), shot_time=elapsed, shot_span=span,
+            bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
+            previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t, fps),
             word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
         )
 

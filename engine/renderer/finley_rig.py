@@ -21,7 +21,12 @@ def _mix(a: float, b: float, t: float) -> float:
 
 def _ease(t: float) -> float:
     t = max(0.0, min(1.0, t))
-    return t * t * (3.0 - 2.0 * t)
+    return 4 * t**3 if t < 0.5 else 1 - (-2*t + 2)**3 / 2
+
+
+def ease_out_back(t):
+    u = max(0.0, min(1.0, t)) - 1
+    return 1 + 2.70158 * u**3 + 1.70158 * u**2
 
 
 @dataclass(frozen=True)
@@ -185,7 +190,7 @@ def _draw_leg(ink, side, hip_x, hip_y, crouch, yaw):
     ink.curve((shoe_x, 688), ((shoe_x + toe) / 2, 683), (toe, 688), '#67666B', 2.4)
 
 
-def _draw_arm(ink, arm, side, shoulder, move_x, move_y):
+def _draw_arm(ink, arm, side, shoulder, move_x, move_y, tag=None):
     wrist = (arm.hand[0] + move_x, arm.hand[1] + move_y)
     elbow = (arm.elbow[0] + move_x * 0.7, arm.elbow[1] + move_y * 0.82)
     # Aim the curve through the elbow so a bent arm keeps its silhouette.
@@ -202,11 +207,17 @@ def _draw_arm(ink, arm, side, shoulder, move_x, move_y):
         )
 
     x, y = wrist
+    if tag:
+        # Hang the label from the wrist, then paint the gripping fingers over its edge.
+        color, progress = tag
+        tilt = 4 + 9 * (1 - min(progress, 1))
+        ink.polygon([(x-6,y+4), (x+24,y+tilt), (x+20,y+46), (x-12,y+39)], color, INK, 2)
+        ink.curve((x-2,y+18), (x+7,y+19), (x+16,y+21), '#766753', 2)
     ink.oval(x, y, 12, 10, SHIRT, INK, 3.3)
     # Finger length grows with the pose blend, leaving no hard swap between hands.
     reach = 13 + 18 * arm.point + 7 * arm.palm
     for offset, proportion in ((-6, 1.0), (0, 0.62), (5, 0.48)):
-        extension = reach if offset == -6 else 12 + arm.palm * 12 * proportion
+        extension = reach if offset == -6 else 10 - 4 * arm.point + arm.palm * 12 * proportion
         start, middle, end = hand(6, offset), hand(extension * 0.76, offset), hand(extension, offset - 2)
         ink.curve(start, middle, end, INK, 7)
         ink.curve(start, middle, end, SHIRT, 3.4)
@@ -231,7 +242,7 @@ def _draw_shirt(ink, x, y, hip_y, lean, yaw, tie_blue, tie_swing):
     ink.curve((knot_x - 1, y + 47), (tip_x - 1, y + 80), (tip_x - 3, y + 110), '#6D9BFF', 2.8)
 
 
-def _draw_face(ink, pose, x, y, blink, mouth, t):
+def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     yaw = pose.yaw
     turn = abs(yaw)
     facing = 1 if yaw >= 0 else -1
@@ -268,7 +279,7 @@ def _draw_face(ink, pose, x, y, blink, mouth, t):
         ink.curve(temple_start, (temple_end[0], temple_start[1]), temple_end, INK, 2.7)
     for idx, (lens_x, lens_y, lens_r) in enumerate(lenses):
         ink.oval(lens_x, lens_y, lens_r, 23, SHIRT, INK, 3.4)
-        pupil_x = lens_x + yaw * 5
+        pupil_x = lens_x + gaze * min(10, lens_r - 6)
         pupil_y = lens_y + 2 - pose.look_up * 5
         squint = _ease((pose.smile - 0.76) / 0.12)
         ink.oval(pupil_x, pupil_y, min(5, lens_r * 0.45), max(0.8, 5 * (1 - blink) - 1.7 * squint), INK)
@@ -321,7 +332,7 @@ def _draw_face(ink, pose, x, y, blink, mouth, t):
 def render_finley_rig(
     pose_a: str, pose_b: str, blend_t: float, is_speaking: bool, frame_idx: int, *,
     fps: float = 30, pose_elapsed: float = 0.0, previous_pose_elapsed: float = 0.0,
-    pointing_period: float = 2.4, speech_energy: float | None = None, tie_hex: str = TIE_BLUE,
+    pointing_period: float = 2.4, speech_energy: float | None = None, tie_hex: str = TIE_BLUE, prop_color=None, prop_progress=0.,
 ) -> Image.Image:
     t = frame_idx / fps
     to_pose = _sample_pose(pose_b, pose_elapsed, pointing_period)
@@ -329,13 +340,18 @@ def render_finley_rig(
     pose = (_sample_pose(pose_a, previous_pose_elapsed, pointing_period).blend(to_pose, blend)
             if blend < 1 else to_pose)
     energy = float(is_speaking) if speech_energy is None else speech_energy
-    breath = sin(tau * t / 3.2)
-    sway = sin(tau * t / 4.4)
-    # The envelope follows speech, with a smaller opening for short syllables.
-    mouth = energy * (0.62 + 0.23 * sin(tau * t * 4.9) + 0.13 * sin(tau * t * 7.2))
+    prior = _sample_pose(pose_a, previous_pose_elapsed, pointing_period)
+    gaze = _mix(prior.yaw, to_pose.yaw, _ease(blend_t * 2.8))
+    yaw = _mix(prior.yaw, to_pose.yaw, _ease((blend_t - .17) / .83))
+    reach = ease_out_back((blend_t - .1) / .9) - .045 * (1 - abs(min(1, blend_t / .1) * 2 - 1))
+    pose = replace(pose, yaw=yaw, left=prior.left.blend(to_pose.left, reach),
+                   right=prior.right.blend(to_pose.right, reach))
+    breath = energy * .6
+    sway = abs(to_pose.lean - prior.lean) * (reach - blend) * 5
+    mouth = min(1, energy)
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
     blink = _ease(1 - abs(blink_wave) / 0.092)
-    thought = pose.look_up * sin(tau * t / 2.7)
+    thought = pose.look_up * (1 - _ease(pose_elapsed / .65))
     nod = energy * 3.5 + breath * 2.1 - pose.look_up * 8 + thought * 3.1
     shift = pose.lean * 24 + sway * 3
     hip_y = 443 + pose.crouch + breath * 2.0
@@ -352,10 +368,16 @@ def render_finley_rig(
     ink.curve(neck_top, (neck_top[0], neck_base[1]), neck_base, INK, 25)
     ink.curve(neck_top, (neck_top[0], neck_base[1]), neck_base, SHIRT, 14)
     _draw_shirt(ink, shirt_x, shirt_top, hip_y, pose.lean, pose.yaw, tie_hex,
-                4 * sin(tau * t / 3.2 - 0.8) + pose.yaw * 5)
-    _draw_face(ink, pose, head_x, head_y, blink, mouth, t)
+                8 * (reach - blend) + pose.yaw * 5)
+    _draw_face(ink, pose, head_x, head_y, blink, mouth, t, gaze)
     for side, arm in ((-1, pose.left), (1, pose.right)):
-        gesture = pose.gesture * (5 * sin(tau * t / 2.4 + side * 0.8) + 11 * energy)
+        tag = None
+        if prop_color and side == 1:
+            lift = ease_out_back((prop_progress - .14) / .62)
+            dip = _ease(prop_progress / .14) * (1 - min(1, max(0, prop_progress - .14) / .22))
+            arm = arm.blend(Arm((315, 355 - 25*lift), (336, 323 - 68*lift + 14*dip), -20), _ease(prop_progress / .14))
+            tag = (prop_color, lift) if prop_progress >= .14 else None
+        gesture = pose.gesture * (8 * (reach - blend) + 3 * energy)
         shoulder = (shirt_x + side * (48 - 8 * abs(pose.yaw)), shirt_top + 36)
-        _draw_arm(ink, arm, side, shoulder, shift * 0.65, pose.crouch * 0.5 + breath * 2 + thought * 2 - gesture)
+        _draw_arm(ink, arm, side, shoulder, shift * 0.65, pose.crouch * 0.5 + breath * 2 + thought * 2 - gesture, tag)
     return ink.image

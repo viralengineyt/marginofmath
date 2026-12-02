@@ -1,5 +1,7 @@
 import asyncio
+from array import array
 import math
+import wave
 from pathlib import Path
 import re
 import subprocess
@@ -93,6 +95,40 @@ def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, paus
 
 def _run_ffmpeg(*args):
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=True)
+
+
+def speech_levels(wav_path, fps):
+    """Measure the dry voice before adding ambience or foley."""
+    with wave.open(str(wav_path), 'rb') as source:
+        samples = array('h', source.readframes(source.getnframes()))
+        rate = source.getframerate()
+    levels = []
+    for frame in range(math.ceil(len(samples) * fps / rate)):
+        chunk = samples[round(frame * rate / fps):round((frame + 1) * rate / fps)]
+        rms = math.sqrt(sum(x*x for x in chunk) / max(1, len(chunk)))
+        levels.append(min(1., max(0., (rms - 90) / 2850)) ** .7)
+    return levels
+
+
+def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design):
+    inputs = ['-f', 'concat', '-safe', '0', '-i', str(concat_txt)]
+    if sound_design:
+        # Band-limited room tone; each prop sound has a short physical decay.
+        inputs += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:a=0.005:d={duration}:seed=17']
+        chain = ['[1:a]lowpass=f=680[room]']
+        tracks = ['[0:a]', '[room]']
+        cues = {'escalation': 'anoisesrc=color=white:a=0.028:d=0.15:seed=21,highpass=f=2400',
+                'pause': 'sine=f=170:d=0.10,volume=0.32',
+                'revelation': 'sine=f=710:d=0.085,volume=0.20'}
+        for i, beat in enumerate(beats):
+            tone = cues.get(beat['story_role'])
+            if tone:
+                at = round(beat['start'] * 1000)
+                chain.append(f'{tone},afade=t=in:d=0.008,afade=t=out:st=0.016:d=0.065,adelay={at}[cue{i}]')
+                tracks.append(f'[cue{i}]')
+        chain.append(''.join(tracks) + f'amix=inputs={len(tracks)}:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mix]')
+        inputs += ['-filter_complex', ';'.join(chain), '-map', '[mix]']
+    _run_ffmpeg(*inputs, '-c:a', 'aac', '-b:a', '192k', '-ar', sr, '-ac', '2', str(out_aac))
 
 
 def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
@@ -189,6 +225,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             'start': beat_start,
             'voice_start': voice_start,
             'voice_end': voice_end,
+            'speech_levels': speech_levels(wav_path, theme_cfg['visuals']['fps']) if spoken else [],
             'speech_windows': [
                 (max(beat_start, beat_start + mark['start'] - trim_start),
                  min(speech_end, beat_start + mark['end'] - trim_start))
@@ -211,6 +248,9 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         timed_beats[-1]['end'] = outro_start
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
-    _run_ffmpeg('-f', 'concat', '-safe', '0', '-i', str(concat_txt),
-                '-c:a', 'aac', '-b:a', '192k', '-ar', sr, '-ac', '2', str(out_aac))
+    final_window = audio_cfg.get('final_duration_sec')
+    if final_window and not final_window[0] <= cursor <= final_window[1]:
+        change = 'expand the concrete setup' if cursor < final_window[0] else 'shorten the setup'
+        raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
+    mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'))
     return cursor, timed_beats

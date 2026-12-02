@@ -16,6 +16,11 @@ def pick_topic(
         if planned is None:
             raise ValueError(f'Retention trial references unknown topic {planned_topic_id!r}.')
         return planned
+    allowed = cfg.get('story_topics')
+    if allowed:
+        catalog = [row for row in catalog if row['id'] in allowed]
+        if not catalog:
+            raise ValueError('No configured story topics match the catalog.')
     skipped = exclude_ids or set()
     catalog = [row for row in catalog if row['id'] not in skipped] or catalog
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []

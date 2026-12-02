@@ -28,7 +28,7 @@ def write_script(
         f"- pose: {', '.join(cfg['poses'])}\n"
         f"- camera_motion: {', '.join(cfg['camera_motions'])}\n"
         f"- pause_after_sec: {cfg['spoken_pause_sec']} after spoken beats, "
-        f"{cfg['hook_pause_sec']} for hook, {cfg['thinking_pause_sec']} for pause\n"
+        f"{cfg['hook_pause_sec']} for hook, {(experiment or {}).get('thinking_pause_sec', cfg['thinking_pause_sec'])} for pause\n"
         '- optional chart: {"side":"left","title":"Total interest","rows":'
         '[{"label":"3 years","value":"$400"},{"label":"5 years","value":"$700"}]}. '
         'Use a title at most 22 characters, labels at most 15, and values at most 12. '

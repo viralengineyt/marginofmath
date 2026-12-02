@@ -1,4 +1,6 @@
 [
+  {"id":"shipping-threshold","bucket":"Pricing & Discount Illusions","idea":"Adding a $14 item to waive $6 shipping raises the checkout total by $8","opening_scene":"checkout_counter","suggested_scenes":["checkout_counter","explainer"]},
+  {"id":"recovery-base","bucket":"Compounding, Cash & Time Math","idea":"A hypothetical $100 balance falls to $50: does a 50% or 100% gain restore it?","opening_scene":"office_desk","suggested_scenes":["office_desk","explainer"]},
   {"id": "money-01", "bucket": "Contrarian Debt & Rate Math", "idea": "When paying off low-rate debt reduces the cash buffer", "opening_scene": "living_room_storm", "suggested_scenes": ["living_room_storm", "explainer"]},
   {"id": "money-02", "bucket": "Contrarian Debt & Rate Math", "idea": "Why Minimum Payments Stretch a Small Balance for Years", "opening_scene": "living_room_storm", "suggested_scenes": ["living_room_storm", "explainer"]},
   {"id": "money-03", "bucket": "Contrarian Debt & Rate Math", "idea": "0% Installment Offers: When Split Payments Backfire", "opening_scene": "checkout_counter", "suggested_scenes": ["checkout_counter", "living_room_storm", "explainer"]},

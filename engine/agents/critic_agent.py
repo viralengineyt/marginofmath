@@ -5,7 +5,7 @@ import re
 from engine.llm_client import generate_json
 
 
-def validate_script(cfg: dict, script_data: dict) -> str:
+def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
     beats = script_data.get('beats')
     if not isinstance(beats, list) or len(beats) not in (5, 6) or not all(isinstance(b, dict) for b in beats):
         return 'Expected five or six beat objects.'
@@ -31,6 +31,8 @@ def validate_script(cfg: dict, script_data: dict) -> str:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
         pause = beat.get('pause_after_sec')
         low, high = cfg[{'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')]
+        if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
+            low = high = experiment['thinking_pause_sec']
         if type(pause) not in (int, float) or not low <= pause <= high:
             return f'Use a {low}–{high} second pause_after_sec on {role}.'
         if role == 'pause':
@@ -51,6 +53,12 @@ def validate_script(cfg: dict, script_data: dict) -> str:
         title, rows = chart.get('title'), chart.get('rows')
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 22 or not isinstance(rows, list) or len(rows) != 2:
             return 'Chart needs a short title with a unit or basis as needed, and two comparison rows.'
+        equations = chart.get('equations')
+        if equations is not None and not (
+            isinstance(equations, list) and len(equations) == 2
+            and all(isinstance(s, str) and 0 < len(s.strip()) <= 22 for s in equations)
+        ):
+            return 'Provide exactly two short equations in row order.'
         for row in rows:
             if not isinstance(row, dict) or any(
                 not isinstance(row.get(key), str) or not 1 <= len(row[key].strip()) <= limit
@@ -59,6 +67,13 @@ def validate_script(cfg: dict, script_data: dict) -> str:
                 return 'Chart rows require short label and value strings.'
 
     hook = beats[0]
+    choices = hook.get('choices')
+    if cfg.get('require_choices') and not (
+        isinstance(choices, list) and len(choices) == 2
+        and all(isinstance(label, str) and 0 < len(label.strip()) <= 22 for label in choices)
+        and choices[0].strip().casefold() != choices[1].strip().casefold()
+    ):
+        return 'Give the hook two distinct visible choices, at most 22 characters each.'
     min_words, max_words = cfg['hook_words']
     if not min_words <= len(hook['spoken_text'].split()) <= max_words:
         return f'Hook must be {min_words}–{max_words} words.'
@@ -87,6 +102,8 @@ def validate_experiment(script_data: dict, experiment: dict) -> str:
     if pause is not None and beats[2]['pause_after_sec'] != pause:
         return f'The assigned trial requires a {pause}-second thinking pause.'
     revelations = [beat for beat in beats if beat['story_role'] == 'revelation']
+    if experiment.get('bag_offers') and len(revelations) != 2:
+        return 'Use two revelations, one narrated division per bag in offer order.'
     chart_rule = experiment.get('first_revelation_chart')
     if chart_rule == 'required' and not revelations[0].get('chart'):
         return 'The assigned trial requires the evidence card in the first revelation.'
@@ -99,7 +116,7 @@ def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
 ) -> tuple[bool, str]:
     cfg = theme_cfg['script']
-    reason = validate_script(cfg, script_data)
+    reason = validate_script(cfg, script_data, experiment)
     if reason:
         return False, reason
 

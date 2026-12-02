@@ -11,8 +11,8 @@ visuals:
   background_hex: "#FAF7F0"
   ink_hex: "#1E1E1E"
   accent_tie_hex: "#2563EB"
-  loss_hex: "#E63946"
-  gain_hex: "#2A9D8F"
+  loss_hex: "#EF4444"
+  gain_hex: "#166534"
   font_candidates:
     - "config/themes/money_psychology/assets/fonts/PlusJakartaSans-Bold.ttf"
     - "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
@@ -22,7 +22,7 @@ visuals:
   safe_zone:
     x_min: 80
     x_max: 900
-    y_min: 260
+    y_min: 280
     caption_y: 1300
 
 audio:
@@ -31,7 +31,9 @@ audio:
   hook_gain_db: 1.0
   hook_max_sec: 2.0
   caption_pause_sec: 0.24
-  duration_sec: [26.0, 42.0]
+  duration_sec: [27.5, 35.6]
+  final_duration_sec: [32, 38]
+  sound_design: true
   sample_rate: 44100
 
 outro:
@@ -42,10 +44,10 @@ outro:
 
 publishing:
   jitter_min_minutes: 2
-  jitter_max_minutes: 180
+  jitter_max_minutes: 60
   contains_synthetic_media: true
   default_category_id: "27"
-  schedule_publication: false
+  schedule_publication: true
   default_language: en
   tags: ["Margin of Math"]
   disclaimer: "Educational content with illustrative examples. Not personalized financial, investment, tax, or legal advice."
@@ -59,18 +61,20 @@ compliance:
     - "get rich quick"
 
 topic:
+  story_topics: [money-01, money-03, money-11, money-12, money-14, money-26, shipping-threshold, recovery-base]
   catalog_path: config/themes/money_psychology/topics.json
   prompt_path: config/themes/money_psychology/topic_prompt.md
 
 script:
   prompt_path: config/themes/money_psychology/script_prompt.md
   critic_prompt_path: config/themes/money_psychology/critic_prompt.md
+  require_choices: true
   hook_words: [4, 7]
   word_count: [68, 90]
-  hook_pause_sec: [0.0, 0.15]
+  hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
-  thinking_pause_sec: [0.3, 0.45]
-  scenes: [cafe, living_room_storm, checkout_counter, office_desk, grocery_aisle, thinking_pause, explainer]
+  thinking_pause_sec: [0.4, 0.8]
+  scenes: [cafe, living_room_storm, checkout_counter, office_desk, grocery_aisle, apartment_tour, thinking_pause, explainer]
   poses: [neutral, thinking, explaining, stressed, confident, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
   hook_poses: [neutral, explaining, stressed, confident]
   camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right]

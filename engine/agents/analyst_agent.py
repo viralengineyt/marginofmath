@@ -40,7 +40,8 @@ def next_experiment(learnings: dict, history_path: Path) -> tuple[str, dict] | N
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     completed = {
         record.get('retention_slot') for record in history
-        if record.get('retention_trial_id') == trial_id
+        if record.get('video_id') and record.get('retention_trial_id') == trial_id
     }
-    slot = next((slot for slot in trial['slots'] if slot['id'] not in completed), None)
+    slot = next((slot for slot in trial['slots']
+                 if completed.isdisjoint([slot['id'], *slot.get('previous_ids', [])])), None)
     return (trial_id, slot) if slot else None

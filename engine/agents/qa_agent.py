@@ -22,6 +22,7 @@ def inspect_video(video_path: Path, theme_cfg: dict) -> tuple[bool, str]:
     duration = float(data.get('format', {}).get('duration', 0.0))
     low, high = theme_cfg['audio']['duration_sec']
     high += theme_cfg.get('outro', {}).get('max_duration_sec', 0)
+    low, high = theme_cfg['audio'].get('final_duration_sec', (low, high))
     if not low - 0.1 <= duration <= high + 0.1:
         return False, f'Duration {duration:.1f}s outside configured window.'
     return True, 'OK'

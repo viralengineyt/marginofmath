@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 import random
 from PIL import Image, ImageDraw, ImageFont
-from engine.renderer.finley_rig import render_finley_rig
+from engine.renderer.finley_rig import ease_out_back, render_finley_rig
 
 
 def _load_font(theme_cfg, size):
@@ -58,10 +58,10 @@ def _draw_living_room_storm_scene(draw, w, h, frame_idx):
 
 
 def _draw_checkout_scene(draw, w, h):
-    _draw_bright_backdrop(draw, w, h, (224, 242, 254), (165, 243, 252))
+    _draw_bright_backdrop(draw, w, h, (255, 247, 224), (228, 207, 177))
     draw.rounded_rectangle([(700, 1045), (945, 1260)], radius=22, fill='#0284C7', outline='#0F172A', width=5)
     draw.rectangle([(726, 1072), (919, 1175)], fill='#FEF08A')
-    draw.rectangle([(0, 1260), (w, h)], fill='#38BDF8')
+    draw.rectangle([(0, 1260), (w, h)], fill='#B68C68')
 
 
 def _draw_office_scene(draw, w, h):
@@ -97,7 +97,7 @@ def _draw_explainer_scene(draw, w, h):
 
 
 def _draw_custom_scene(draw, w, h, scene_name):
-    palettes = [((254, 249, 195), (254, 215, 170)), ((224, 242, 254), (165, 243, 252)), ((220, 252, 231), (134, 239, 172)), ((254, 226, 226), (254, 202, 202))]
+    palettes = [((254, 249, 195), (254, 215, 170)), ((255, 247, 224), (228, 207, 177)), ((220, 252, 231), (134, 239, 172)), ((254, 226, 226), (254, 202, 202))]
     digest = int(hashlib.md5(scene_name.encode('utf-8')).hexdigest(), 16)
     top_c, bot_c = palettes[digest % len(palettes)]
     _draw_bright_backdrop(draw, w, h, top_c, bot_c)
@@ -138,11 +138,87 @@ def _draw_headline(draw, theme_cfg, text, bounds, y, is_hook):
         draw.text((center, y + 53 + i * 64), line, font=font, fill=ink, anchor='mm')
 
 
-def _draw_comparison(draw, theme_cfg, chart, bounds):
+def _draw_bag_choice(draw, theme_cfg, offers, worked, bounds, elapsed, span, role):
+    left, right = bounds
+    width = (right - left - 24) // 2
+    for index, offer in enumerate(offers):
+        x = left + index * (width + 24)
+        mid = x + width // 2
+        active = index == worked - 1 and role == 'revelation'
+        lift = ease_out_back((elapsed - .10) / .44) if active else 0
+        top = 835 - round(18 * lift)
+        grams, price = offer['grams'], offer['price']
+        portions = grams // 100
+        cheaper = price / grams < offers[1-index]['price'] / offers[1-index]['grams']
+        edge = ('#755134', '#344D6C')[index]
+        paper = ('#F7DFB5', '#DEEBF7')[index]
+        draw.polygon([(x, top + 24), (x + 18, top), (x + width - 18, top),
+                      (x + width, top + 24), (x + width - 6, 1220), (x + 6, 1220)],
+                     fill=paper, outline=edge, width=3)
+        draw.line((x + 16, top + 22, x + width - 16, top + 22), fill=edge, width=3)
+        draw.polygon([(x + width - 22, top + 28), (x + width - 5, top + 40),
+                      (x + width - 7, 1216), (x + width - 22, 1202)], fill=edge)
+        for notch in range(x + 24, x + width - 28, 12):
+            draw.line((notch, top + 6, notch + 2, top + 15), fill=edge, width=2)
+        panel_y = top + 44
+        draw.rounded_rectangle((x + 22, panel_y, x + width - 27, 1034), radius=12,
+                               fill='#FFFCF5', outline=edge, width=2)
+        draw.text((mid, panel_y + 36), f'{grams} g', font=_load_font(theme_cfg, 54), fill=edge, anchor='mm')
+        price_size = 88 if role == 'escalation' and index == 1 else 70
+        draw.text((mid, 979), f'${price}', font=_load_font(theme_cfg, price_size), fill='#0F172A', anchor='mm')
+        if index < worked and (not active or elapsed >= min(.4, span * .1)):
+            draw.rounded_rectangle((x + 13, 1042, x + width - 18, 1210), radius=10, fill='#0F172A')
+            for y, text, size in [(1072, f'{portions} × 100 g', 42),
+                                  (1127, f'${price} ÷ {portions} = ${price / portions:.2f}', 52),
+                                  (1180, 'per 100 g', 36)]:
+                if active and y >= 1127 and elapsed < span * .48:
+                    continue
+                color = '#ADF0CB' if cheaper and y == 1180 else '#FFFFFF'
+                draw.text((mid, y), text, font=_fit_font(draw, theme_cfg, text, size, width - 48),
+                          fill=color, anchor='mm')
+
+
+def _draw_comparison(draw, theme_cfg, chart, bounds, elapsed=0.):
     left, right = bounds
     width = min(402, (right - left) // 2)
     x = left if chart['side'] == 'left' else right - width
     y = 493
+    if receipt := chart.get('receipt'):
+        inner_left, inner_right = x + 22, x + width - 22
+        bottom = y + 101 + 73 * len(receipt)
+        paper = '#FFFCF3'
+        draw.rectangle((x, y, x + width, bottom), fill=paper)
+        for tooth in range(x, x + width - 15, 16):
+            draw.polygon([(tooth, bottom), (tooth + 8, bottom + 9),
+                          (tooth + 16, bottom)], fill=paper)
+        draw.rectangle((x, y, x + width, y + 8), fill='#2563EB')
+        draw.text((inner_left, y + 49), 'Takeout receipt', font=_load_font(theme_cfg, 36),
+                  fill='#111827', anchor='lm')
+        for index, row in enumerate(receipt):
+            row_y = y + 101 + index * 73
+            if index == 2:
+                for dash in range(inner_left, inner_right - 7, 15):
+                    draw.line((dash, row_y - 18, dash + 7, row_y - 18), fill='#6B7280', width=2)
+            label_font = _fit_font(draw, theme_cfg, row['label'], 32, width * 0.59)
+            draw.text((inner_left, row_y + 13), row['label'], font=label_font, fill='#111827', anchor='lm')
+            draw.text((inner_right, row_y + 13), row['value'], font=_load_font(theme_cfg, 43),
+                      fill='#2563EB' if index >= 2 else '#111827', anchor='rm')
+        return
+    if steps := chart.get('equations'):
+        right = bounds[1]
+        left = bounds[0]
+        mid = (left + right) // 2
+        draw.rounded_rectangle((left, 943, right, 1215), radius=22, fill='#0F172A')
+        draw.text((mid, 986), chart['title'], font=_load_font(theme_cfg, 36), fill='#BBD2FF', anchor='mm')
+        for i, (row, equation) in enumerate(zip(chart['rows'], steps)):
+            cx = left + (right-left) * (2*i+1) // 4
+            draw.text((cx, 1044), row['label'], font=_load_font(theme_cfg, 39), fill='white', anchor='mm')
+            if elapsed >= .18*i:
+                draw.text((cx, 1100), equation, font=_fit_font(draw, theme_cfg, equation, 46, mid-left-38), fill='#BBD2FF', anchor='mm')
+            if elapsed >= .45 + .18*i:
+                draw.text((cx, 1170), row['value'], font=_fit_font(draw, theme_cfg, row['value'], 54, mid-left-30), fill='white', anchor='mm')
+        draw.line((mid, 1024, mid, 1190), fill='#475569', width=2)
+        return
     bottom = y + 330
     accent = theme_cfg['visuals']['accent_tie_hex']
     ink = theme_cfg['visuals'].get('ink_hex', '#171B24')
@@ -211,7 +287,7 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, bounds, y):
         entrance = min(1.0, age / 0.11)
         eased = 1.0 - (1.0 - entrance) ** 2
         target = (201, 218, 255) if active else (252, 250, 246)
-        color = tuple(round(a + (b - a) * (0.45 + 0.55 * eased)) for a, b in zip(plate, target))
+        color = tuple(round(a + (b - a) * (0.82 + 0.18 * eased)) for a, b in zip(plate, target))
         draw.text((x, baseline + (1 - eased) * 7), word, font=font, fill=color, anchor='ls')
         if active:
             progress = age / (timing['end'] - timing['start'])
@@ -241,7 +317,8 @@ def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h)
 def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
                  camera_motion='steady', beat_progress=0.0, prev_pose=None, pose_blend=1.0,
                  word_timings=None, current_t=0.0, is_hook=False, chart=None, pose_elapsed=0.0,
-                 previous_pose_elapsed=0.0, speech_energy=None):
+                 previous_pose_elapsed=0.0, speech_energy=None, bag_offers=None, worked_bags=0,
+                 choices=None, shot_role=None, shot_time=0., shot_span=1.):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     safe = visuals['safe_zone']
@@ -253,6 +330,11 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         _draw_cafe_scene(draw, w, h)
     elif scene_name == 'checkout_counter':
         _draw_checkout_scene(draw, w, h)
+    elif scene_name == 'apartment_tour':
+        _draw_bright_backdrop(draw, w, h, (255, 246, 223), (218, 201, 174))
+        draw.rectangle((610, 310, 980, 900), fill='#EDF5EF', outline='#BBA689', width=12)
+        draw.line((795, 310, 795, 900), fill='#CFBCA0', width=8)
+        draw.polygon([(610, 900), (980, 900), (480, 1190), (80, 1190)], fill='#F9E7C7')
     elif scene_name == 'office_desk':
         _draw_office_scene(draw, w, h)
     elif scene_name == 'grocery_aisle':
@@ -267,16 +349,26 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     if is_hook or chart:
         canvas.alpha_composite(Image.new('RGBA', (w, h), (250, 247, 240, 172 if is_hook else 195)))
 
+    # Camera reframes the distant set first; foreground type stays in screen space.
+    canvas = _apply_camera_motion(canvas, camera_motion, beat_progress, w, h)
     motion = visuals.get('mascot_motion', {})
     rig = render_finley_rig(
         prev_pose or pose_name, pose_name, pose_blend, is_speaking, frame_idx,
         fps=visuals.get('fps', 30), pose_elapsed=pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
         pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
         speech_energy=speech_energy, tie_hex=visuals['accent_tie_hex'],
+        prop_color='#E8D2AC' if shot_role == 'escalation' and (bag_offers or choices) else None,
+        prop_progress=shot_time,
     )
     size = 1000 if is_hook else (690 if chart else 780)
     finley_x, finley_y = center, 338 if is_hook else 480
-    if chart:
+    if bag_offers or choices:
+        size, finley_y = (900, 310) if shot_role == 'escalation' else (530, 370)
+        if shot_role == 'escalation':
+            finley_x -= 56
+    if chart and chart.get('equations'):
+        size, finley_y = 550, 370
+    elif chart:
         spread = (bounds[1] - bounds[0]) // 4
         finley_x += spread if chart['side'] == 'left' else -spread
     target_w = int(rig.width * size / rig.height)
@@ -290,16 +382,30 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                                     finley_y + round(size * 0.928) - shadow.height // 2))
     canvas.alpha_composite(resized, (finley_x - target_w // 2, finley_y))
 
-    frame = _apply_camera_motion(canvas.convert('RGB'), camera_motion, beat_progress, w, h)
+    frame = canvas.convert('RGB')
+    if choices or bag_offers:
+        counter = ImageDraw.Draw(frame)
+        counter.polygon([(0, 977), (w, 947), (w, 1340), (0, 1375)], fill='#DDCEB9')
+        counter.line((0, 1195, w, 1170), fill='#AF8D68', width=4)
     if chart and pose_blend < 1.0:
         card_layer = Image.new('RGBA', (w, h))
-        _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, bounds)
+        _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, bounds, shot_time)
         alpha = pose_blend * pose_blend * (3 - 2 * pose_blend)
         card_layer.putalpha(card_layer.getchannel('A').point(lambda value: round(value * alpha)))
         frame.paste(card_layer, (0, 0), card_layer)
     elif chart:
-        _draw_comparison(ImageDraw.Draw(frame), theme_cfg, chart, bounds)
+        _draw_comparison(ImageDraw.Draw(frame), theme_cfg, chart, bounds, shot_time)
     overlay = ImageDraw.Draw(frame)
+    if bag_offers:
+        _draw_bag_choice(overlay, theme_cfg, bag_offers, worked_bags, bounds, shot_time, shot_span, shot_role)
+    elif choices:
+        width = (bounds[1] - bounds[0] - 20) // 2
+        for i, label in enumerate(choices):
+            x = bounds[0] + i * (width + 20)
+            overlay.rounded_rectangle((x, 970, x + width, 1158), radius=20, fill='#0F172A')
+            overlay.text((x + 25, 1007), chr(65 + i), fill='#AFC7FF', font=_load_font(theme_cfg, 30), anchor='lm')
+            overlay.text((x + width // 2, 1085), label, fill='white', anchor='mm',
+                         font=_fit_font(overlay, theme_cfg, label, 54, width - 36))
     _draw_headline(overlay, theme_cfg, badge_text, bounds, safe['y_min'], is_hook)
     _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, bounds, safe['caption_y'])
     return frame

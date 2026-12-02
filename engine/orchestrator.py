@@ -46,6 +46,17 @@ def run_pipeline(
             feedback = reason
             print(f'Script review: {reason}', flush=True)
             continue
+        # Prop payloads are trusted theme data; the writer supplies only the chart schema.
+        for beat in script['beats']:
+            beat.pop('bag_offers', None)
+            if beat.get('chart'):
+                beat['chart'].pop('receipt', None)
+        if experiment and experiment.get('bag_offers'):
+            for beat in script['beats']:
+                beat['bag_offers'] = experiment['bag_offers']
+        if experiment and experiment.get('receipt'):
+            proof = next(beat for beat in script['beats'] if beat['story_role'] == 'revelation')
+            proof['chart']['receipt'] = experiment['receipt']
         with TemporaryDirectory(prefix='marginofmath-') as temp:
             work_dir = Path(temp)
             print('Script approved. Rendering narration and video.', flush=True)
