@@ -71,6 +71,24 @@ def lettering(draw,xy,text,size,width,color,money=False):
     draw.text(xy,text,font=font(size,money),fill=color,anchor='lm')
 
 
+def comparison_receipts(draw, scene):
+    left = [('Basket', '$30'), ('Delivery', '$6'), ('Today', '$36')]
+    right = [('Basket', '$30'), ('Soap', '$14'), ('Today', '$44')]
+    if scene in (8, 10):
+        later = 14 if scene == 8 else 8
+        left.append(('Both trips', f'${36 + later}'))
+        right.append(('Both trips', '$44'))
+    for x, title, rows in [(640, 'PAY DELIVERY', left), (1250, 'ADD THE SOAP', right)]:
+        draw.rounded_rectangle((x+6,230,x+550,641), radius=8, fill='#806e58')
+        draw.rounded_rectangle((x,224,x+544,635), radius=8, fill='#fff8e9')
+        lettering(draw,(x+32,282),title,45,480,'#173333')
+        draw.line((x+32,329,x+511,329),fill='#c4b79f',width=3)
+        for j,(label,value) in enumerate(rows):
+            y = 375 + j*69
+            lettering(draw,(x+32,y),label,40,292,'#173333')
+            draw.text((x+510,y),value,font=font(44,True),anchor='rm',fill='#173333')
+
+
 def render(episode,cfg,models,work,output,pilot):
     beats=[dict(**s,scene=s['heading'],pose='explaining',camera_motion='steady') for s in episode['scenes']]
     shots=direct(cfg,models,beats,'landscape')
@@ -102,6 +120,8 @@ def render(episode,cfg,models,work,output,pilot):
             ink='#fff2d8' if scene in (0,5,8,10) else '#173333'
             lettering(d,(76,140),s['heading'],108,1740,ink)
             d.rounded_rectangle((620,695,1820,929),radius=20,fill='#173638')
+            if pilot and i in (5,8,10):
+                comparison_receipts(d, i)
             revealed=bg.copy()
             lettering(ImageDraw.Draw(revealed),(677,812),s['evidence'],81,1090,'#fff2d8',True)
             for n in range(len(pcm)//SAMPLES):

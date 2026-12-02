@@ -1,6 +1,5 @@
 """Procedural set dressing for the shipping pilot, in landscape screen coordinates."""
 import math
-import random
 from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -66,11 +65,11 @@ def set_art(i):
     elif not dark:
         for x in range(30,640,119):
             d.polygon([(x,0),(x+72,0),(x-26,203),(x-103,203)],fill='#f2ddb4')
-    d.polygon([(0,237),(640,215),(640,360),(0,360)],fill='#917153' if dark else '#bd946b')
-    rng=random.Random(23)
-    for _ in range(140):
-        x=rng.randrange(640);y=rng.randrange(242,360)
-        d.line((x,y,x+rng.randrange(3,30),y-1),fill='#896c51' if dark else '#b38c66')
+    # Supersample the shallow diagonal before compositing this background layer.
+    edge = Image.new('L', (2560, 1440))
+    ImageDraw.Draw(edge).polygon([(0,948),(2560,860),(2560,1440),(0,1440)], fill=255)
+    mask = edge.resize(im.size, Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(.65))
+    im.paste('#917153' if dark else '#bd946b', (0,0,640,360), mask)
     if i in (0,1,2,3,6,7,9,11):
         bottle(im,480,266,132 if kitchen else 115)
         if not kitchen:
