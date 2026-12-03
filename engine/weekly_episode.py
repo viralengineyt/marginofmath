@@ -17,6 +17,7 @@ from engine.agents.director_agent import direct
 from engine.agents.uploader_agent import upload_video
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _synth_tts
+from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
 from engine.renderer.finley_rig import render_finley_rig
 from engine.renderer.pilot_art import set_art
 
@@ -71,20 +72,31 @@ def lettering(draw,xy,text,size,width,color,money=False):
     draw.text(xy,text,font=font(size,money),fill=color,anchor='lm')
 
 
-def comparison_receipts(draw, scene):
-    left = [('Basket', '$30'), ('Delivery', '$6'), ('Today', '$36')]
-    right = [('Basket', '$30'), ('Soap', '$14'), ('Today', '$44')]
+def comparison_receipts(draw, scene, t, cues):
+    left = [('Basket', '$30'), ('Delivery', '$6'), ('Total', '$36')]
+    right = [('Basket', '$30'), ('Soap', '$14'), ('Delivery', '$0'), ('Total', '$44')]
     if scene in (8, 10):
         later = 14 if scene == 8 else 8
         left.append(('Both trips', f'${36 + later}'))
         right.append(('Both trips', '$44'))
     for x, title, rows in [(640, 'PAY DELIVERY', left), (1250, 'ADD THE SOAP', right)]:
+        is_left = x == 640
+        if scene == 4 and not is_left:
+            continue
+        if scene == 5 and is_left and t < cues['together']:
+            continue
         draw.rounded_rectangle((x+6,230,x+550,641), radius=8, fill='#806e58')
         draw.rounded_rectangle((x,224,x+544,635), radius=8, fill='#fff8e9')
         lettering(draw,(x+32,282),title,45,480,'#173333')
         draw.line((x+32,329,x+511,329),fill='#c4b79f',width=3)
         for j,(label,value) in enumerate(rows):
-            y = 375 + j*69
+            age = t - cues.get(label.lower(), 0) if scene in (4,5) and not (scene==5 and is_left) else 1.
+            if label=='Both trips':
+                age=t-cues['left_result' if is_left else 'right_result']
+            if age <= 0:
+                continue
+            u = min(1., age/.30)
+            y = 368 + j*56 + round(13*(1-u)**3)
             lettering(draw,(x+32,y),label,40,292,'#173333')
             draw.text((x+510,y),value,font=font(44,True),anchor='rm',fill='#173333')
 
@@ -93,16 +105,19 @@ def render(episode,cfg,models,work,output,pilot):
     beats=[dict(**s,scene=s['heading'],pose='explaining',camera_motion='steady') for s in episode['scenes']]
     shots=direct(cfg,models,beats,'landscape')
     clips=[]
+    timings=[]
     for i,s in enumerate(shots):
         source=THEME/'shipping_pilot'/f'{i}.flac'
-        if not pilot:
+        marks=[]
+        if not pilot or i in (2,4,5,8,10):
             source=work/f'{i}.mp3'
-            asyncio.run(_synth_tts(s['spoken_text'],cfg['audio']['tts_voice'],'-5%','+0Hz',source))
+            marks=asyncio.run(_synth_tts(s['spoken_text'],cfg['audio']['tts_voice'],'-5%','+0Hz',source))
         raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-ar','24000','-ac','1','-f','s16le','-'])
         pcm=array('h',raw)
         frames=math.ceil(len(pcm)/SAMPLES)+FPS
         pcm.extend([0]*(frames*SAMPLES-len(pcm)))
         clips.append(pcm)
+        timings.append(marks)
     if sum(map(len,clips)) < 180*24000:
         raise ValueError('Weekly narration under three minutes.')
     wav=work/'voice.wav'
@@ -115,18 +130,33 @@ def render(episode,cfg,models,work,output,pilot):
     with subprocess.Popen(args,stdin=subprocess.PIPE) as encoder:
         for i,(s,pcm) in enumerate(zip(shots,clips)):
             scene=i if pilot else (2,4,5,10)[i%4]
-            bg=set_art(scene).resize((1920,1080),Image.Resampling.LANCZOS)
+            if pilot and i==5:
+                scene=4
+            bg=set_art(scene,3)
+            marks=timings[i]
+            cues={name:cue_end(marks,phrase) for name,phrase in {
+                'basket':'basket thirty dollars',
+                'delivery':'delivery zero dollars' if i==5 else 'delivery six dollars',
+                'soap':'soap fourteen dollars','total':'total forty four dollars' if i==5 else 'total thirty six dollars',
+                'left_result':'fifty dollars' if i==8 else 'both paths land at forty four',
+                'right_result':'nothing for soap' if i==8 else 'both paths land at forty four',
+                'together':'look at them together'}.items()}
+            start_bar=bar_cue(marks)
             d=ImageDraw.Draw(bg)
             ink='#fff2d8' if scene in (0,5,8,10) else '#173333'
             lettering(d,(76,140),s['heading'],108,1740,ink)
             d.rounded_rectangle((620,695,1820,929),radius=20,fill='#173638')
-            if pilot and i in (5,8,10):
-                comparison_receipts(d, i)
             revealed=bg.copy()
             lettering(ImageDraw.Draw(revealed),(677,812),s['evidence'],81,1090,'#fff2d8',True)
             for n in range(len(pcm)//SAMPLES):
                 t=n/FPS
-                frame=(revealed if i==0 or t>=1.0 else bg).copy()
+                reveal_at = cues['total'] if pilot and i in (4,5) else (0 if i==0 else 1.)
+                if pilot and i in (8,10):
+                    reveal_at=max(cues['left_result'],cues['right_result'])
+                frame=(revealed if t>=reveal_at else bg).copy()
+                if pilot and i in (4,5,8,10):
+                    comparison_receipts(ImageDraw.Draw(frame),i,t,cues)
+                progress_bar(frame,t,start_bar,(710,445,1360,490))
                 chunk=pcm[n*SAMPLES:(n+1)*SAMPLES]
                 amp=min(1,math.sqrt(sum(x*x for x in chunk)/SAMPLES)/2700)
                 rig=render_finley_rig(shots[max(0,i-1)]['pose'],s['pose'],min(1,t/s.get('transition_sec',.5)),amp>.05,clock,fps=FPS,pose_elapsed=t,speech_energy=amp)

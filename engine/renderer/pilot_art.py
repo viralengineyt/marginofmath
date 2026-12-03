@@ -14,24 +14,24 @@ def font(size):
     return ImageFont.load_default(size=size)
 
 
-def bottle(canvas, x, base, size, full=True):
+def bottle(canvas, x, base, size, scale=1):
     w, h = round(size*.48), size
     top = base-h
     shadow = Image.new('RGBA',canvas.size)
     ImageDraw.Draw(shadow).ellipse((x-w*.35,base-5,x+w*1.7,base+11),fill=(24,19,12,85))
-    canvas.paste(shadow.filter(ImageFilter.GaussianBlur(5)),mask=shadow.filter(ImageFilter.GaussianBlur(5)).getchannel('A'))
+    canvas.paste(shadow.filter(ImageFilter.GaussianBlur(5*scale)),mask=shadow.filter(ImageFilter.GaussianBlur(5*scale)).getchannel('A'))
     d=ImageDraw.Draw(canvas)
     mask=Image.new('L',(w,h))
-    ImageDraw.Draw(mask).rounded_rectangle((0,18,w-1,h-1),radius=w//4,fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle((0,18*scale,w-1,h-1),radius=w//4,fill=255)
     glass=Image.new('RGB',(w,h)); g=ImageDraw.Draw(glass)
     for j in range(w):
         light=math.sin(math.pi*j/w)**.65
         glint=math.exp(-((j/w-.24)/.06)**2)
         g.line((j,0,j,h),fill=(round(71+96*light+46*glint),round(53+61*light+48*glint),round(33+19*light+35*glint)))
     canvas.paste(glass,(x,top),mask)
-    d.rounded_rectangle((x+w*.32,top+5,x+w*.68,top+22),3,fill=INK)
-    d.line((x+w*.5,top+8,x+w*.5,top-3,x+w*.85,top-3),fill=INK,width=5)
-    d.rectangle((x+4,top+h*.48,x+w-4,top+h*.81),fill=CREAM)
+    d.rounded_rectangle((x+w*.32,top+5*scale,x+w*.68,top+22*scale),3*scale,fill=INK)
+    d.line((x+w*.5,top+8*scale,x+w*.5,top-3*scale,x+w*.85,top-3*scale),fill=INK,width=5*scale)
+    d.rectangle((x+4*scale,top+h*.48,x+w-4*scale,top+h*.81),fill=CREAM)
     d.text((x+w/2,top+h*.65),'SOAP',font=font(max(10,w//4)),anchor='mm',fill=INK)
 
 
@@ -49,31 +49,35 @@ def slip(d,x,y,w,title,lines):
         d.text((x+w-12,yy),value,font=font(16),fill=INK,anchor='rt')
 
 
-@lru_cache(12)
-def set_art(i):
-    im=Image.new('RGB',(640,360));d=ImageDraw.Draw(im)
+@lru_cache(4)
+def set_art(i, output_scale=1):
+    # Rasterize scenery above delivery resolution, then filter the completed layer.
+    k = output_scale * 2
+    width, height = 640*k, 360*k
+    im=Image.new('RGB',(width,height))
+    d=ImageDraw.Draw(im)
+    def coords(*values):
+        return tuple(v*k for v in values)
+    def polygon(points,color):
+        d.polygon([coords(x,y) for x,y in points],fill=color)
     kitchen=i in (6,7,9,11)
     dark=i in (0,5,8,10)
     a,b=((26,58,63),(11,32,39)) if dark else ((242,220,176),(184,153,118))
-    for y in range(360):
-        d.line((0,y,640,y),fill=tuple(int(v+(u-v)*y/360) for v,u in zip(a,b)))
+    for y in range(height):
+        d.line((0,y,width,y),fill=tuple(round(v+(u-v)*y/height) for v,u in zip(a,b)))
     if kitchen:
-        for x in range(0,641,64):d.line((x,0,x,234),fill='#ceba99')
-        for y in range(10,235,42):d.line((0,y,640,y),fill='#ceba99')
-        d.arc((460,102,530,193),180,360,fill='#5e7772',width=10)
-        d.rectangle((520,146,530,228),fill='#607c77')
+        for x in range(0,641,64): d.line(coords(x,0,x,234),fill='#ceba99',width=k)
+        for y in range(10,235,42): d.line(coords(0,y,640,y),fill='#ceba99',width=k)
+        d.arc(coords(460,102,530,193),180,360,fill='#5e7772',width=10*k)
+        d.rectangle(coords(520,146,530,228),fill='#607c77')
     elif not dark:
         for x in range(30,640,119):
-            d.polygon([(x,0),(x+72,0),(x-26,203),(x-103,203)],fill='#f2ddb4')
-    # Supersample the shallow diagonal before compositing this background layer.
-    edge = Image.new('L', (2560, 1440))
-    ImageDraw.Draw(edge).polygon([(0,948),(2560,860),(2560,1440),(0,1440)], fill=255)
-    mask = edge.resize(im.size, Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(.65))
-    im.paste('#917153' if dark else '#bd946b', (0,0,640,360), mask)
+            polygon([(x,0),(x+72,0),(x-26,203),(x-103,203)],'#f2ddb4')
+    polygon([(0,237),(640,215),(640,360),(0,360)],'#917153' if dark else '#bd946b')
     if i in (0,1,2,3,6,7,9,11):
-        bottle(im,480,266,132 if kitchen else 115)
+        bottle(im,480*k,266*k,(132 if kitchen else 115)*k,k)
         if not kitchen:
-            d.polygon([(379,183),(427,162),(465,180),(419,202)],fill='#e5be85')
-            d.polygon([(379,183),(419,202),(419,256),(379,234)],fill='#bb875c')
-            d.polygon([(419,202),(465,180),(465,234),(419,256)],fill='#936644')
-    return im
+            polygon([(379,183),(427,162),(465,180),(419,202)],'#e5be85')
+            polygon([(379,183),(419,202),(419,256),(379,234)],'#bb875c')
+            polygon([(419,202),(465,180),(465,234),(419,256)],'#936644')
+    return im.resize((640*output_scale,360*output_scale),Image.Resampling.LANCZOS)

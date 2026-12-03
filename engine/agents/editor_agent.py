@@ -4,6 +4,7 @@ import subprocess
 from PIL import Image
 
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline
+from engine.renderer.speech_graphics import bar_cue, progress_bar
 from engine.renderer.compositor import render_frame
 
 
@@ -33,6 +34,7 @@ def iter_short_frames(theme_cfg, beats, duration):
     prior_pose = beats[0]['pose']
     prior_elapsed = 0.0
 
+    bars = [bar_cue([w for chunk in b['caption_chunks'] for w in chunk['words']]) for b in beats]
     proof_count = 0
     for idx in range(math.ceil(duration * fps - 1e-8)):
         t = idx / fps
@@ -53,7 +55,7 @@ def iter_short_frames(theme_cfg, beats, duration):
         blend = 1.0 if first or target_pose == prior_pose else min(1.0, elapsed / blend_sec)
         chart = beat.get('chart')
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
-        yield render_frame(
+        frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
             badge_text=beat['badge_text'], caption_text=chunk.get('text', ''),
             is_speaking=beat['voice_start'] <= t < beat['voice_end'], frame_idx=idx,
@@ -66,6 +68,8 @@ def iter_short_frames(theme_cfg, beats, duration):
             previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t, fps),
             word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
         )
+        progress_bar(frame, t, bars[active_idx], (125, 400, 855, 430))
+        yield frame
 
 
 def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps):
