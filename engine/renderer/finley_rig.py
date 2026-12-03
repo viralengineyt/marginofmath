@@ -3,10 +3,12 @@ from math import cos, radians, sin, tau
 
 from PIL import Image, ImageDraw
 
-INK = '#17191F'
-SLEEVE = '#353740'
+from engine.renderer.design_tokens import cubic_bezier_ease
+
+INK = '#101216'
+SLEEVE = '#475569'
 SHIRT = '#FFFEFC'
-SHIRT_SHADE = '#EEEBE5'
+SHIRT_SHADE = '#E5E1D8'
 TIE_BLUE = '#2563EB'
 SWEAT_BLUE = '#53B5E8'
 WIDTH, HEIGHT = 440, 760
@@ -20,13 +22,12 @@ def _mix(a: float, b: float, t: float) -> float:
 
 
 def ease_in_out_cubic(t: float) -> float:
-    t = max(0.0, min(1.0, t))
-    return 4 * t**3 if t < 0.5 else 1 - (-2*t + 2)**3 / 2
+    return cubic_bezier_ease(t)
 
 
-def ease_out_back(t):
-    u = max(0.0, min(1.0, t)) - 1
-    return 1 + 2.70158 * u**3 + 1.70158 * u**2
+def ease_out_back(t: float) -> float:
+    # Editorial cubic-bezier(0.22, 1, 0.36, 1) with zero overshoot or static wobble.
+    return cubic_bezier_ease(t)
 
 
 @dataclass(frozen=True)
@@ -322,7 +323,7 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     if pose.sweat > 0.03:
         for offset, size in ((3, 11), (26, 6)):
             dx = x - rx + offset
-            dy = y - 39 + 4 * sin(t * 6 + offset)
+            dy = y - 39
             drop = size * pose.sweat
             ink.polygon([(dx, dy - drop), (dx + drop * 0.72, dy + drop * 0.22),
                          (dx + drop * 0.4, dy + drop), (dx - drop * 0.55, dy + drop * 0.72)],

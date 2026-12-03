@@ -1,18 +1,15 @@
-import json
 from pathlib import Path
-import subprocess
+
+from engine.renderer.design_tokens import probe_media
 
 
 def inspect_video(video_path: Path, theme_cfg: dict) -> tuple[bool, str]:
     if not video_path.exists() or video_path.stat().st_size < 100_000:
         return False, 'Rendered MP4 missing or unexpectedly small.'
-    probe = subprocess.run(
-        ['ffprobe', '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(video_path)],
-        capture_output=True, text=True, check=False,
-    )
-    if probe.returncode:
-        return False, f'ffprobe could not inspect the rendered MP4: {probe.stderr.strip()}'
-    data = json.loads(probe.stdout)
+    try:
+        data = probe_media(video_path)
+    except RuntimeError as exc:
+        return False, f'Could not inspect the rendered MP4: {exc}'
     streams = data.get('streams', [])
     w, h = theme_cfg['visuals']['resolution']
     if not any(s.get('codec_type') == 'video' and (s.get('width'), s.get('height')) == (w, h) for s in streams):

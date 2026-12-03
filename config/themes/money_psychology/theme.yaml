@@ -8,22 +8,42 @@ visuals:
   mascot_motion:
     transition_sec: 0.34
     pointing_period_sec: 2.4
-  background_hex: "#FAF7F0"
-  ink_hex: "#1E1E1E"
-  accent_tie_hex: "#2563EB"
-  loss_hex: "#EF4444"
-  gain_hex: "#166534"
+  background_hex: "#16202A"
+  surface_hex: "#1D2A36"
+  parchment_hex: "#F4F1EA"
+  ink_hex: "#F4F1EA"
+  dark_ink_hex: "#16202A"
+  muted_ink_hex: "#B5C0CA"
+  accent_tie_hex: "#2A8C82"
+  gold_hex: "#E0A938"
+  gold_on_light_hex: "#B87D14"
+  teal_hex: "#2A8C82"
+  teal_on_light_hex: "#1F6E66"
+  loss_hex: "#D9534F"
+  gain_hex: "#2A8C82"
   font_candidates:
-    - "config/themes/money_psychology/assets/fonts/PlusJakartaSans-Bold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Montserrat-Bold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Montserrat-SemiBold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Poppins-Bold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Poppins-SemiBold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Lato-Bold.ttf"
+    - "C:/Windows/Fonts/segoeuib.ttf"
+    - "C:/Windows/Fonts/seguisb.ttf"
+    - "C:/Windows/Fonts/arialbd.ttf"
     - "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf"
     - "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
     - "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-    - "C:/Windows/Fonts/seguisb.ttf"
+  mono_font_candidates:
+    - "C:/Windows/Fonts/consolab.ttf"
+    - "C:/Windows/Fonts/consola.ttf"
+    - "/usr/share/fonts/truetype/liberation2/LiberationMono-Bold.ttf"
+    - "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"
+    - "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
   safe_zone:
     x_min: 80
     x_max: 900
     y_min: 280
-    caption_y: 1300
+    caption_y: 1320
 
 audio:
   tts_voice: "en-US-AndrewNeural"
@@ -39,12 +59,17 @@ audio:
 
 outro:
   video_path: config/themes/money_psychology/assets/subscribe-outro.mp4
-  spoken_text: "Share this with a friend who likes checking the math."
+  spoken_text: "Share this with a friend who likes checking the real math."
   share_lines:
-    - ["bulk|bundles?|packs?|bags?", "Share this with a friend who always grabs the giant pack so they save too!"]
-    - ["shipping|delivery", "Share this with a friend who always tries for free shipping."]
+    - ["bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation", "Share this with a friend who always grabs the giant pack so they save too!"]
+    - ["shipping|delivery|cart|basket", "Share this with a friend who always pads their cart for free shipping."]
     - ["refills?|add-ons?", "Share this with a friend who compares refills and add-ons."]
-    - ["fees?", "Share this with a friend who checks the checkout fees."]
+    - ["fees?|tickets?|takeout|cashback|rewards?|bogo", "Share this with a friend who checks the final total before tapping buy."]
+    - ["subscriptions?|free trials?|autopay|recurring", "Share this with a friend who forgets about those quiet monthly charges."]
+    - ["interest|apr|installments?|minimum payments?|loans?|debt", "Share this with a friend before they pick the smaller monthly payment."]
+    - ["hourly|commute|raise|overtime|salary|paycheck", "Share this with a friend who only looks at the headline paycheck."]
+    - ["deductibles?|premiums?|warrant(?:y|ies)|rent(?:ing)?|depreciation", "Share this with a friend who skips the math behind the monthly bill."]
+    - ["compounding|inflation|purchasing power|rule of 72", "Share this with a friend who likes seeing how small percentages add up."]
   transition_sec: 0.36
   max_duration_sec: 7
 

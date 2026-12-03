@@ -1,3 +1,4 @@
+import json
 import math
 import subprocess
 
@@ -5,6 +6,7 @@ from PIL import Image
 
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline
 from engine.renderer.closing import closing_line
+from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices
 from engine.renderer.speech_graphics import bar_cue, progress_bar
 from engine.renderer.compositor import render_frame
 
@@ -25,35 +27,79 @@ def _speech_energy(beat, t, fps):
     return energy
 
 
+def _sub_beat_stage(beat, sub_idx, n_subs):
+    role = beat.get('story_role')
+    pose = beat['pose']
+    micro_tag = None
+    if role == 'escalation' and n_subs > 1 and sub_idx > 0:
+        pose = 'stressed'
+        micro_tag = ('THE CATCH', 'loss')
+    elif role == 'revelation' and n_subs > 1 and sub_idx > 0:
+        chart = beat.get('chart')
+        if chart and not chart.get('equations'):
+            pose = f"pointing_{chart['side']}"
+        elif pose == 'explaining':
+            pose = 'pointing_loop'
+        micro_tag = ('THE MATH', 'cobalt')
+    elif role == 'payoff' and not beat.get('badge_text'):
+        micro_tag = ('PAYOFF', 'gain')
+    return pose, micro_tag
+
+
 def iter_short_frames(theme_cfg, beats, duration):
     visuals = theme_cfg['visuals']
     fps = int(visuals['fps'])
     motion = visuals.get('mascot_motion', {})
-    transition_sec = max(0.04, float(motion.get('transition_sec', 0.32)))
+    transition_sec = max(0.04, float(motion.get('transition_sec', 0.34)))
     active_idx = 0
     pose_start = beats[0]['start']
     prior_pose = beats[0]['pose']
     prior_elapsed = 0.0
 
     bars = [bar_cue([w for chunk in b['caption_chunks'] for w in chunk['words']]) for b in beats]
+    beat_slices = [
+        micro_beat_slices(
+            b['end'] - b['start'],
+            [w for chunk in b['caption_chunks'] for w in chunk['words']],
+        ) if b.get('story_role') in ('escalation', 'revelation') else [(0.0, b['end'] - b['start'])]
+        for b in beats
+    ]
+    last_sub_idx = 0
     proof_count = 0
     for idx in range(math.ceil(duration * fps - 1e-8)):
         t = idx / fps
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
-            prior_pose = beats[active_idx]['pose']
-            prior_elapsed = beats[active_idx]['end'] - pose_start
+            prev_beat = beats[active_idx]
+            prev_slices = beat_slices[active_idx]
+            prev_pose, _ = _sub_beat_stage(prev_beat, last_sub_idx, len(prev_slices))
+            prior_pose = prev_pose
+            prior_elapsed = prev_beat['end'] - pose_start
             active_idx += 1
+            last_sub_idx = 0
             if beats[active_idx].get("story_role") == "revelation":
                 proof_count += 1
-            if beats[active_idx]['pose'] != prior_pose:
+            next_pose, _ = _sub_beat_stage(beats[active_idx], 0, len(beat_slices[active_idx]))
+            if next_pose != prior_pose:
                 pose_start = beats[active_idx]['start']
         beat = beats[active_idx]
         elapsed = t - beat['start']
         span = beat['end'] - beat['start']
+        slices = beat_slices[active_idx]
+        sub_idx = next((si for si, (s0, s1) in enumerate(slices) if elapsed < s1 or si == len(slices) - 1), 0)
+        if sub_idx != last_sub_idx:
+            old_pose, _ = _sub_beat_stage(beat, last_sub_idx, len(slices))
+            new_pose, _ = _sub_beat_stage(beat, sub_idx, len(slices))
+            if new_pose != old_pose:
+                prior_pose = old_pose
+                prior_elapsed = t - pose_start
+                pose_start = beat['start'] + slices[sub_idx][0]
+            last_sub_idx = sub_idx
+
         first = active_idx == 0
-        target_pose = beat['pose']
+        target_pose, micro_tag = _sub_beat_stage(beat, sub_idx, len(slices))
+        pose_age = max(0.0, t - pose_start)
         blend_sec = min(beat.get("transition_sec", transition_sec), max(0.04, span * 0.64))
-        blend = 1.0 if first or target_pose == prior_pose else min(1.0, elapsed / blend_sec)
+        blend = 1.0 if (first and sub_idx == 0) or target_pose == prior_pose else min(1.0, pose_age / blend_sec)
         chart = beat.get('chart')
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
         frame = render_frame(
@@ -68,47 +114,44 @@ def iter_short_frames(theme_cfg, beats, duration):
             bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
             previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t, fps),
             word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
+            micro_tag=micro_tag,
         )
         progress_bar(frame, t, bars[active_idx], (125, 400, 855, 430))
         yield frame
 
 
-def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps, crop_bottom=0.):
-    w, h = outgoing.size
-    if not 0 <= crop_bottom < 1:
-        raise ValueError("crop_bottom must be a fraction in [0, 1).")
-    crop = f"crop=iw:ih*{1-crop_bottom}:0:0," if crop_bottom else ""
-    filters = f"{crop}scale={w}:{h}:flags=lanczos,fps={fps}"
+def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_sec, fps, spoken_text, marks):
+    """Render the outro in the unified Finley character and visual world (no external face swap)."""
     transition_frames = max(1, round(transition_sec * fps))
-    frame_size = w * h * 3
-    clip_frame = None
-    with subprocess.Popen(
-        [
-            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', str(video_path),
-            '-map', '0:v:0', '-an', '-vf', filters,
-            '-frames:v', str(frame_count), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
-        ],
-        stdout=subprocess.PIPE,
-    ) as decoder:
-        assert decoder.stdout is not None
-        try:
-            for index in range(frame_count):
-                pixels = decoder.stdout.read(frame_size)
-                if len(pixels) == frame_size:
-                    clip_frame = Image.frombytes('RGB', (w, h), pixels)
-                elif pixels or clip_frame is None:
-                    raise RuntimeError('Outro video did not produce a complete frame.')
-                # Hold the last card if the narration runs longer than its animation.
-                t = min(1.0, (index + 1) / transition_frames)
-                eased = t * t * (3 - 2 * t)
-                yield clip_frame if t == 1.0 else Image.blend(outgoing, clip_frame, eased)
-        except BaseException:
-            decoder.kill()
-            raise
-        finally:
-            decoder.stdout.close()
-        if decoder.wait():
-            raise RuntimeError(f'FFmpeg outro decoding failed with code {decoder.returncode}.')
+    span = max(0.2, frame_count / fps)
+    end_word = marks[-1]['end'] if marks else span * 0.85
+    for index in range(frame_count):
+        t = index / fps
+        blend = min(1.0, (index + 1) / transition_frames)
+        is_speaking = any(m['start'] <= t <= m['end'] for m in marks) if marks else (t < end_word)
+        outro_frame = render_frame(
+            theme_cfg=theme_cfg,
+            scene_name=last_beat['scene'],
+            pose_name='confident',
+            badge_text=theme_cfg.get('channel_handle', '@marginofmath'),
+            caption_text=spoken_text,
+            is_speaking=is_speaking,
+            frame_idx=index,
+            camera_motion='steady',
+            beat_progress=min(1.0, t / span),
+            prev_pose=last_beat.get('pose', 'confident'),
+            pose_blend=cubic_bezier_ease(blend),
+            word_timings=marks or None,
+            current_t=t,
+            is_hook=False,
+            pose_elapsed=t,
+            shot_role='outro',
+            shot_time=t,
+            shot_span=span,
+            micro_tag=('SHARE THE MATH', 'teal'),
+        )
+        eased = cubic_bezier_ease(blend)
+        yield outro_frame if blend >= 1.0 else Image.blend(outgoing, outro_frame, eased)
 
 
 def render_short(theme_cfg, script_data, work_dir):
@@ -127,7 +170,7 @@ def render_short(theme_cfg, script_data, work_dir):
         audio = theme_cfg['audio']
         rate = audio.get('tts_rate', '+0%')
         adjusted = round((100 + int(rate.rstrip('%'))) * exc.rate_factor - 100)
-        if adjusted < -25:
+        if not -25 <= adjusted <= 25:
             raise
         adjusted_audio = dict(audio, hook_rate=rate, tts_rate=f'{adjusted:+d}%')
         print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
@@ -139,7 +182,7 @@ def render_short(theme_cfg, script_data, work_dir):
 
     with subprocess.Popen(
         [
-            'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
+            ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
             '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-', '-i', str(mixed_audio),
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
             '-c:a', 'copy', '-movflags', '+faststart', '-shortest', str(out_mp4),
@@ -152,8 +195,11 @@ def render_short(theme_cfg, script_data, work_dir):
                 proc.stdin.write(frame.tobytes())
             if outro_cfg := theme_cfg.get('outro'):
                 remaining_frames = round((duration - body_duration) * fps)
+                marks_file = work_dir / 'outro_marks.json'
+                outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
                 for outro_frame in _iter_outro_frames(
-                    outro_cfg['video_path'], frame, remaining_frames, outro_cfg['transition_sec'], fps, outro_cfg.get('crop_bottom', 0.),
+                    theme_cfg, beats[-1], frame, remaining_frames, outro_cfg['transition_sec'],
+                    fps, outro_cfg['spoken_text'], outro_marks,
                 ):
                     proc.stdin.write(outro_frame.tobytes())
             proc.stdin.close()

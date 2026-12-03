@@ -1,5 +1,6 @@
 import asyncio
 from array import array
+import json
 import math
 import wave
 from pathlib import Path
@@ -8,6 +9,8 @@ import subprocess
 
 from aiohttp import ClientConnectionError
 import edge_tts
+
+from engine.renderer.design_tokens import ffmpeg_bin, probe_media
 
 
 class PacingError(ValueError):
@@ -21,11 +24,7 @@ class ShortRuntime(PacingError):
 
 
 def _ffprobe_duration(media_path: Path) -> float:
-    return float(subprocess.check_output(
-        ['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-         '-of', 'default=noprint_wrappers=1:nokey=1', str(media_path)],
-        text=True,
-    ).strip())
+    return float(probe_media(media_path)['format']['duration'])
 
 
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
@@ -100,7 +99,7 @@ def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, paus
 
 
 def _run_ffmpeg(*args):
-    subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', *args], check=True)
+    subprocess.run([ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', *args], check=True)
 
 
 def speech_levels(wav_path, fps):
@@ -138,14 +137,9 @@ def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design):
 
 
 def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
-    card = Path(cfg['video_path'])
-    if not card.is_file():
-        raise FileNotFoundError(f'Outro video is missing: {card}')
-    card_sec = _ffprobe_duration(card)
+    card_sec = float(cfg.get('min_duration_sec', 3.4))
     if not 0 < cfg['transition_sec'] <= card_sec:
-        raise ValueError('Outro transition must fit inside the source video.')
-    if card_sec > cfg['max_duration_sec']:
-        raise ValueError('Outro video exceeds its configured maximum duration.')
+        raise ValueError('Outro transition must fit inside the outro duration.')
 
     raw = work_dir / 'outro_raw.mp3'
     spoken = cfg['spoken_text'].strip()
@@ -158,7 +152,7 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     if not marks:
         raise PacingError('The speech provider returned no timings for the outro.')
     first_word, last_word = marks[0]['start'], marks[-1]['end']
-    hold_sec = max(card_sec, last_word - first_word + 0.14)
+    hold_sec = max(card_sec, last_word - first_word + 0.24)
     outro_frames = math.ceil(hold_sec * fps - 1e-8)
     outro_sec = outro_frames / fps
     if outro_sec > cfg['max_duration_sec']:
@@ -176,6 +170,11 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         f'apad=whole_len={pad_samples + round(outro_sec * sr)}'
     )
     _run_ffmpeg('-i', str(raw), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+    rel_marks = [
+        {'word': m['word'], 'start': round(m['start'] - first_word, 4), 'end': round(m['end'] - first_word, 4)}
+        for m in marks
+    ]
+    (work_dir / 'outro_marks.json').write_text(json.dumps(rel_marks), encoding='utf-8')
     return outro, outro_start, outro_start + outro_sec
 
 
@@ -285,10 +284,13 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         cursor = round(cursor + shift, 9)
     if final_window and not final_window[0] <= cursor <= final_window[1]:
         change = 'expand the concrete setup' if cursor < final_window[0] else 'shorten the setup'
+        speech = sum(b['voice_end'] - b['voice_start'] for b in timed_beats[1:])
         if cursor < final_window[0]:
-            speech = sum(b['voice_end'] - b['voice_start'] for b in timed_beats[1:])
             factor = speech / max(.1, speech + final_window[0] - cursor + .3)
             raise ShortRuntime(f'Runtime {cursor:.1f}s; {change}.', factor)
+        if cursor <= final_window[1] + 5.0 and speech > 1.0:
+            factor = speech / max(.1, speech - (cursor - final_window[1] + 0.35))
+            raise ShortRuntime(f'Runtime {cursor:.1f}s exceeds {final_window[1]}s; {change}.', factor)
         raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')

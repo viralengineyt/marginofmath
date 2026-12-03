@@ -1,21 +1,105 @@
 from argparse import ArgumentParser
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 import yaml
-from engine.orchestrator import run_pipeline
+
+from engine.agents.editor_agent import render_short
+from engine.agents.qa_agent import inspect_video
+
+SAMPLE_SCRIPT = {
+    'title': 'Why the Giant Pack Can Cost More Per Gram',
+    'description': 'Finley compares a regular bag against a giant pack to check the price per hundred grams.',
+    'tags': ['Margin of Math', 'unit price', 'grocery math'],
+    'beats': [
+        {
+            'story_role': 'hook',
+            'scene': 'grocery_aisle',
+            'pose': 'neutral',
+            'camera_motion': 'zoom_in',
+            'spoken_text': 'Which pack would you pick?',
+            'badge_text': 'Compare per 100 g',
+            'choices': ['300 g for $6', '400 g for $10'],
+            'pause_after_sec': 0.5,
+        },
+        {
+            'story_role': 'escalation',
+            'scene': 'grocery_aisle',
+            'pose': 'looking_right',
+            'camera_motion': 'steady',
+            'spoken_text': 'The bigger bag sits on the end cap looking like the smart bulk buy. Most shoppers grab the four-hundred-gram pack without checking the unit tag underneath.',
+            'badge_text': 'Check the unit tag',
+            'pause_after_sec': 0.25,
+        },
+        {
+            'story_role': 'pause',
+            'scene': 'thinking_pause',
+            'pose': 'thinking',
+            'camera_motion': 'steady',
+            'spoken_text': '',
+            'badge_text': '',
+            'pause_after_sec': 0.5,
+        },
+        {
+            'story_role': 'revelation',
+            'scene': 'explainer',
+            'pose': 'explaining_chart_right',
+            'camera_motion': 'steady',
+            'spoken_text': 'Three hundred grams has three portions at two dollars each. Four hundred grams has four portions at two fifty each. The giant pack actually costs twenty five percent more per hundred grams.',
+            'badge_text': 'Per 100 g math',
+            'chart': {
+                'side': 'right',
+                'title': 'Cost per 100 g',
+                'equations': ['$6 / 3 portions', '$10 / 4 portions'],
+                'rows': [
+                    {'label': '300 g bag', 'value': '$2.00'},
+                    {'label': '400 g bag', 'value': '$2.50'},
+                ],
+            },
+            'pause_after_sec': 0.25,
+        },
+        {
+            'story_role': 'payoff',
+            'scene': 'grocery_aisle',
+            'pose': 'confident',
+            'camera_motion': 'steady',
+            'spoken_text': 'Always divide the sticker price by the weight before reaching for the giant pack.',
+            'badge_text': 'Divide by weight',
+            'pause_after_sec': 0.2,
+        },
+    ],
+}
+
+
+def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
+    """Render a zero-API-cost local Short preview without touching YouTube or memory."""
+    with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
+        video_path = render_short(theme_cfg, dict(SAMPLE_SCRIPT), Path(temp))
+        ok, reason = inspect_video(video_path, theme_cfg)
+        if not ok:
+            raise RuntimeError(f'Sample preview failed QA: {reason}')
+        preview_path.parent.mkdir(parents=True, exist_ok=True)
+        copyfile(video_path, preview_path)
+        print(f'Sample preview rendered: {preview_path}')
 
 
 def main() -> None:
-    parser = ArgumentParser(description="Render and optionally upload a Margin of Math Short.")
-    parser.add_argument("--preview", type=Path, metavar="MP4", help="Save the verified render locally for review.")
+    parser = ArgumentParser(description='Render and optionally upload a Margin of Math Short.')
+    parser.add_argument('--preview', type=Path, metavar='MP4', help='Save the verified render locally for review.')
+    parser.add_argument('--sample', action='store_true', help='Render a zero-API-cost local sample Short preview.')
     args = parser.parse_args()
-    active_cfg = yaml.safe_load(Path("config/active_theme.yaml").read_text(encoding="utf-8"))
-    theme_name = active_cfg["active_theme"]
+    active_cfg = yaml.safe_load(Path('config/active_theme.yaml').read_text(encoding='utf-8'))
+    theme_name = active_cfg['active_theme']
     theme_cfg = yaml.safe_load(
-        Path(f"config/themes/{theme_name}/theme.yaml").read_text(encoding="utf-8")
+        Path(f'config/themes/{theme_name}/theme.yaml').read_text(encoding='utf-8')
     )
-    models_cfg = yaml.safe_load(Path("config/models.yaml").read_text(encoding="utf-8"))
+    if args.sample:
+        render_sample_preview(theme_cfg, args.preview or Path('tmp/margin-of-math-preview.mp4'))
+        return
+    from engine.orchestrator import run_pipeline
+    models_cfg = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
     run_pipeline(theme_cfg=theme_cfg, models_cfg=models_cfg, preview_path=args.preview)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()

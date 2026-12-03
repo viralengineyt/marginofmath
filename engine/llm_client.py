@@ -3,14 +3,14 @@ import os
 import random
 import time
 from typing import Any
-from google import genai
-from google.genai import types
 
 
-def _build_client(timeout_sec: int) -> genai.Client:
+def _build_client(timeout_sec: int):
     api_key = os.environ.get("GEMINI_API_KEY")
     if not api_key:
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
+    from google import genai
+    from google.genai import types
     http_options = types.HttpOptions(timeout=int(timeout_sec*1000))
     return genai.Client(api_key=api_key, http_options=http_options)
 
@@ -51,13 +51,18 @@ def generate_text(
                 if response_json:
                     config_kwargs["response_mime_type"] = "application/json"
                 if target_thinking:
+                    from google.genai import types
                     normalized = target_thinking.upper()
                     if target_model.startswith("gemini-4") and normalized == "MINIMAL":
                         normalized = "LOW"
                     config_kwargs["thinking_config"] = types.ThinkingConfig(
                         thinking_level=normalized
                     )
-                cfg = types.GenerateContentConfig(**config_kwargs) if config_kwargs else None
+                if config_kwargs:
+                    from google.genai import types
+                    cfg = types.GenerateContentConfig(**config_kwargs)
+                else:
+                    cfg = None
                 with client as active_client:
                     resp = active_client.models.generate_content(
                         model=target_model,
