@@ -96,5 +96,24 @@
     ],
     "retention_trial_id": "opening-proof-framing-2026-12",
     "retention_slot": "proof-spoken"
+  },
+  {
+    "video_id": "Gs1mFev8JUI",
+    "title": "Why Cheaper Takeout Costs More",
+    "publish_at": "2026-12-03T13:45:49+00:00",
+    "created_at": "2026-12-03T13:45:49.357901+00:00",
+    "topic_id": "money-14",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "Cheaper takeout can cost more.",
+    "scenes_used": [
+      "checkout_counter",
+      "checkout_counter",
+      "thinking_pause",
+      "explainer",
+      "checkout_counter"
+    ],
+    "retention_trial_id": "opening-proof-framing-2026-12",
+    "retention_slot": "proof-card"
   }
 ]
