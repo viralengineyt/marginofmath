@@ -16,7 +16,8 @@ import yaml
 from engine.agents.director_agent import direct
 from engine.agents.uploader_agent import upload_video
 from engine.llm_client import generate_json
-from engine.renderer.audio_mixer import _synth_tts
+from engine.renderer.audio_mixer import _synth_tts, mix_soundtrack, PacingError
+from engine.renderer.closing import closing_line
 from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
 from engine.renderer.finley_rig import render_finley_rig
 from engine.renderer.pilot_art import set_art
@@ -27,12 +28,13 @@ FPS = 24
 SAMPLES = 24000 // FPS
 
 
-def draft(history, cfg, models):
+def draft(history, cfg, models, pacing_feedback=""):
     if not history:
         rows = json.loads((THEME/'shipping_pilot/scenes.json').read_text(encoding='utf-8-sig'))
         return dict(title='Would You Spend $14 to Save $6 on Shipping?', description='Finley compares two receipts and finds the eight-dollar turning point.', tags=['free shipping','checkout math','Finley'], scenes=[dict(heading=h,evidence=e,spoken_text=s) for h,e,s in rows])
     model = models['agents']['script']
     prompt = (THEME/'longform_prompt.md').read_text() + '\nRecent episodes: ' + json.dumps([r['title'] for r in history[-40:]])
+    prompt += pacing_feedback
     for _ in range(3):
         episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=120)
         if not isinstance(episode, dict):
@@ -44,7 +46,7 @@ def draft(history, cfg, models):
             continue
         if not all(isinstance(episode.get(k),str) and episode[k].strip() for k in ('title','description')) or not isinstance(episode.get('tags'),list) or not all(isinstance(t,str) for t in episode['tags']):
             continue
-        if episode['title'].casefold() in {r['title'].casefold() for r in history} or not 500<=sum(len(s['spoken_text'].split()) for s in scenes)<=720:
+        if episode['title'].casefold() in {r['title'].casefold() for r in history} or not 400<=sum(len(s['spoken_text'].split()) for s in scenes)<=720:
             continue
         review = generate_json(prompt='Independently recalculate every example. Approve only accurate educational narration with a genuine reversal, matching evidence labels, and no personal advice. Return JSON with approved boolean and reason.\n'+json.dumps(episode), model=models['agents']['critic']['primary'],timeout_sec=100)
         if review.get('approved') is True:
@@ -109,7 +111,7 @@ def render(episode,cfg,models,work,output,pilot):
     for i,s in enumerate(shots):
         source=THEME/'shipping_pilot'/f'{i}.flac'
         marks=[]
-        if not pilot or i in (2,4,5,8,10):
+        if not pilot or i in (2,4,5,8,10,11):
             source=work/f'{i}.mp3'
             marks=asyncio.run(_synth_tts(s['spoken_text'],cfg['audio']['tts_voice'],'-5%','+0Hz',source))
         raw=subprocess.check_output(['ffmpeg','-v','error','-i',str(source),'-ar','24000','-ac','1','-f','s16le','-'])
@@ -118,14 +120,26 @@ def render(episode,cfg,models,work,output,pilot):
         pcm.extend([0]*(frames*SAMPLES-len(pcm)))
         clips.append(pcm)
         timings.append(marks)
-    if sum(map(len,clips)) < 180*24000:
-        raise ValueError('Weekly narration under three minutes.')
+    if not 180*24000 <= sum(map(len,clips)) <= 240*24000:
+        seconds=sum(map(len,clips))/24000
+        words=sum(len(s['spoken_text'].split()) for s in shots)
+        raise PacingError(f'Last narration measured {seconds:.1f}s. Target about {round(words*207/seconds)} words, including closing.')
     wav=work/'voice.wav'
     with wave.open(str(wav),'wb') as audio:
         audio.setparams((1,2,24000,0,'NONE',''))
         for pcm in clips: audio.writeframes(pcm.tobytes())
+    concat = work/'weekly-concat.txt'
+    concat.write_text("file 'voice.wav'\n", encoding='utf8')
+    cues = []
+    cursor = 0.
+    for index, clip in enumerate(clips):
+        if index in (2,4,8):
+            cues.append(dict(start=cursor, story_role='escalation' if index==2 else 'revelation'))
+        cursor += len(clip)/24000
+    mixed = work/'weekly.m4a'
+    mix_soundtrack(concat,mixed,'44100',cues,cursor,cfg['audio'].get('sound_design'))
     output.parent.mkdir(parents=True,exist_ok=True)
-    args=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-r',str(FPS),'-i','-','-i',str(wav),'-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',str(output)]
+    args=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','1920x1080','-r',str(FPS),'-i','-','-i',str(mixed),'-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',str(output)]
     clock=0
     with subprocess.Popen(args,stdin=subprocess.PIPE) as encoder:
         for i,(s,pcm) in enumerate(zip(shots,clips)):
@@ -182,16 +196,28 @@ def main():
     models=yaml.safe_load(Path('config/models.yaml').read_text())
     history=json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else []
     week=datetime.now(timezone.utc).strftime('%G-W%V')
-    if args.publish and any(r['week']==week for r in history): return
-    episode=draft(history,cfg,models)
+    day=datetime.now(timezone.utc).weekday()
+    slot='midweek' if day < 5 else 'weekend'
+    if args.publish and any(r['week']==week and r.get('slot','weekend')==slot for r in history): return
     with TemporaryDirectory() as td:
         work=Path(td)
         output=(work if args.publish else Path('tmp'))/'weekly-episode.mp4'
-        render(episode,cfg,models,work,output,not history)
+        feedback=''
+        for attempt in range(3):
+            episode=draft(history,cfg,models,feedback)
+            closing=closing_line(cfg['outro'],' '.join(s['spoken_text'] for s in episode['scenes']))
+            episode['scenes'][-1]['spoken_text'] += ' ' + closing
+            try:
+                render(episode,cfg,models,work,output,not history)
+                break
+            except PacingError as exc:
+                if not history or attempt==2:
+                    raise
+                feedback='\nMeasured pacing correction: '+str(exc)
         if args.publish:
             cfg['publishing']['description_hashtags']=[t for t in cfg['publishing']['description_hashtags'] if t.casefold()!='#shorts']
             record=upload_video(output,episode,cfg)
-            history.append(dict(**record,week=week))
+            history.append(dict(**record,week=week,slot=slot))
             HISTORY.write_text(json.dumps(history,indent=2)+'\n',encoding='utf8')
 
 

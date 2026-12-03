@@ -89,6 +89,7 @@ def run_pipeline(
         bucket=topic['bucket'],
         opening_scene=script['beats'][0]['scene'],
         opening_hook=script['beats'][0]['spoken_text'],
+        closing_line=script.get('closing_line', ''),
         scenes_used=[beat['scene'] for beat in script['beats']],
     )
     if assignment:

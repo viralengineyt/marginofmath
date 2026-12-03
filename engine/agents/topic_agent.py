@@ -62,6 +62,8 @@ def pick_topic(
         for key in ('title', 'contrarian_objection', 'scenario', 'math_insight')
         if isinstance(raw, dict) and isinstance(raw.get(key), str) and raw[key].strip()
     }
+    if not all(key in angle for key in ('scenario', 'contrarian_objection', 'math_insight')):
+        angle = {}
     if angle.get('title', '').casefold().strip() in recent_titles:
         angle = {}
     return {**picked, **angle}

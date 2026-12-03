@@ -1,7 +1,7 @@
 name: Weekly Finley episode
 on:
   schedule:
-    - cron: '17 15 * * 6'
+    - cron: '17 15 * * 3,6'
   workflow_dispatch:
 permissions:
   contents: write

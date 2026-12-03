@@ -1,4 +1,4 @@
-Write a 32–38 second educational Short for Margin of Math (@marginofmath), for a global audience in simple everyday English.
+Write a 30–38 second educational Short for Margin of Math (@marginofmath), for US and UK viewers in simple everyday English.
 
 ASSIGNED RETENTION TEST
 - When the pipeline provides an experiment, use its exact spoken hook, opening badge and opening scene. Follow its example, number order and card rule. Revisions must preserve the assigned treatment and fix the reviewer’s stated issue.
@@ -22,7 +22,7 @@ STORY
 - Escalation: move straight from the hook to one hypothetical example. Say why the familiar choice looks good and name the hidden variable in the first example line.
 - Pause: scene thinking_pause, pose thinking, steady camera, empty spoken_text and badge_text.
 - Revelation: do one calculation with comparable units, assumptions and a clear time basis. Prefer small inputs that divide evenly in cents or whole numbers. If quoting a percent change, use the old value as the denominator and calculate from unrounded inputs. Say “about” for rounded results, or use an exact difference instead. Demonstrate the hook's claim under the stated conditions.
-- Payoff: resolve the specific objection with one crisp observation. Name the difference in cash or time and leave one specific question worth comparing next time. The branded outro speaks the subscription line. Keep the observation voluntary and educational.
+- Payoff: resolve the specific objection with one crisp observation. Name the difference in cash or time and leave one specific question worth comparing next time. The renderer appends a topic-specific spoken share line. Leave 4–6 seconds for it and trim earlier filler. Keep the payoff specific. Use one invitation per video. Keep the observation voluntary and educational.
 - Aim for 72–80 spoken words total so the narration has room for a concrete example. Outside the pause, use concise sentences and short gaps.
 - Outside assigned trials, use a proof chart with two directly comparable spoken amounts and chart.equations, a pair of short expressions in row order (e.g. ["$20 + $6", "$20 + $14"]). Use the chart rows for the corresponding totals. For a single running balance, use consecutive steps and label each starting base. For assigned trials follow the specified proof order and card rule. For example, never chart one installment beside the full purchase price as equivalent totals. Keep values in the same unit and use the same time basis. For a chart treatment, put the card in the first proof beat and say the two values in its first proof line. Hold it steady as Finley turns. Chart labels and values should be short and readable. Choose the chart pose on the same side as the chart. Otherwise use a plain scene.
 - Use no badge on later beats unless it adds a useful unit, number, or distinction. Keep any badge to at most 34 characters.

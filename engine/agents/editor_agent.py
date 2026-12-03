@@ -4,6 +4,7 @@ import subprocess
 from PIL import Image
 
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline
+from engine.renderer.closing import closing_line
 from engine.renderer.speech_graphics import bar_cue, progress_bar
 from engine.renderer.compositor import render_frame
 
@@ -72,15 +73,19 @@ def iter_short_frames(theme_cfg, beats, duration):
         yield frame
 
 
-def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps):
+def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps, crop_bottom=0.):
     w, h = outgoing.size
+    if not 0 <= crop_bottom < 1:
+        raise ValueError("crop_bottom must be a fraction in [0, 1).")
+    crop = f"crop=iw:ih*{1-crop_bottom}:0:0," if crop_bottom else ""
+    filters = f"{crop}scale={w}:{h}:flags=lanczos,fps={fps}"
     transition_frames = max(1, round(transition_sec * fps))
     frame_size = w * h * 3
     clip_frame = None
     with subprocess.Popen(
         [
             'ffmpeg', '-hide_banner', '-loglevel', 'error', '-i', str(video_path),
-            '-map', '0:v:0', '-an', '-vf', f'scale={w}:{h}:flags=lanczos,fps={fps}',
+            '-map', '0:v:0', '-an', '-vf', filters,
             '-frames:v', str(frame_count), '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
         ],
         stdout=subprocess.PIPE,
@@ -108,6 +113,11 @@ def _iter_outro_frames(video_path, outgoing, frame_count, transition_sec, fps):
 
 def render_short(theme_cfg, script_data, work_dir):
     work_dir.mkdir(parents=True, exist_ok=True)
+    if theme_cfg.get('outro'):
+        spoken = ' '.join(b['spoken_text'] for b in script_data['beats'])
+        closing = closing_line(theme_cfg['outro'], spoken)
+        script_data['closing_line'] = closing
+        theme_cfg = dict(theme_cfg, outro=dict(theme_cfg['outro'], spoken_text=closing))
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'
@@ -143,7 +153,7 @@ def render_short(theme_cfg, script_data, work_dir):
             if outro_cfg := theme_cfg.get('outro'):
                 remaining_frames = round((duration - body_duration) * fps)
                 for outro_frame in _iter_outro_frames(
-                    outro_cfg['video_path'], frame, remaining_frames, outro_cfg['transition_sec'], fps,
+                    outro_cfg['video_path'], frame, remaining_frames, outro_cfg['transition_sec'], fps, outro_cfg.get('crop_bottom', 0.),
                 ):
                     proc.stdin.write(outro_frame.tobytes())
             proc.stdin.close()

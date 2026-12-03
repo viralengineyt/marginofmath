@@ -29,6 +29,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         text, badge = beat.get('spoken_text'), beat.get('badge_text')
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
+        if re.search(r'\b(?:subscribe|share this with a friend)\b', text, re.I):
+            return 'Keep the share invitation in the rendered outro. Resolve the math in the payoff.'
         pause = beat.get('pause_after_sec')
         low, high = cfg[{'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')]
         if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:

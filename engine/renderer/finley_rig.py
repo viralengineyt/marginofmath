@@ -19,7 +19,7 @@ def _mix(a: float, b: float, t: float) -> float:
     return a + (b - a) * t
 
 
-def _ease(t: float) -> float:
+def ease_in_out_cubic(t: float) -> float:
     t = max(0.0, min(1.0, t))
     return 4 * t**3 if t < 0.5 else 1 - (-2*t + 2)**3 / 2
 
@@ -131,7 +131,7 @@ def _sample_pose(name: str, elapsed: float, loop_period: float) -> Pose:
     if name == 'pointing_loop':
         phase = (max(0, elapsed) / loop_period) % 1
         # Hold each direction briefly so viewers can follow the gesture.
-        right_weight = _ease((phase - 0.13) / 0.37) if phase < 0.5 else 1 - _ease((phase - 0.63) / 0.37)
+        right_weight = ease_in_out_cubic((phase - 0.13) / 0.37) if phase < 0.5 else 1 - ease_in_out_cubic((phase - 0.63) / 0.37)
         return POINT_LEFT.blend(POSE_PARAMS['pointing_right'], right_weight)
     if name.startswith('explaining_') and name.rsplit('_', 1)[1].isdigit():
         return POSE_PARAMS['explaining']
@@ -274,14 +274,14 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     temple_start = (temple_x - facing * temple_r, temple_y - 2)
     temple_end = (x - facing * (rx - 9), temple_y + 5)
     if turn > 0.06:
-        extension = _ease((turn - 0.06) / 0.80)
+        extension = ease_in_out_cubic((turn - 0.06) / 0.80)
         temple_end = tuple(_mix(a, b, extension) for a, b in zip(temple_start, temple_end))
         ink.curve(temple_start, (temple_end[0], temple_start[1]), temple_end, INK, 2.7)
     for idx, (lens_x, lens_y, lens_r) in enumerate(lenses):
         ink.oval(lens_x, lens_y, lens_r, 23, SHIRT, INK, 3.4)
         pupil_x = lens_x + gaze * min(10, lens_r - 6)
         pupil_y = lens_y + 2 - pose.look_up * 5
-        squint = _ease((pose.smile - 0.76) / 0.12)
+        squint = ease_in_out_cubic((pose.smile - 0.76) / 0.12)
         ink.oval(pupil_x, pupil_y, min(5, lens_r * 0.45), max(0.8, 5 * (1 - blink) - 1.7 * squint), INK)
         if squint > 0.03:
             lid = min(11, lens_r * 0.65)
@@ -305,7 +305,7 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     left = (mouth_x - span, mouth_y + pose.smile * 1.4 * yaw)
     right = (mouth_x + span, mouth_y - pose.smile * 1.4 * yaw)
     smile_mid = mouth_y + pose.smile * 21
-    opening = _ease(mouth / 0.85)
+    opening = ease_in_out_cubic(mouth / 0.85)
     upper = (mouth_x, smile_mid - opening * 15)
     if opening < 0.035:
         ink.curve(left, upper, right, INK, 3.8)
@@ -317,7 +317,7 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
             teeth_start = (mouth_x - span * 0.54, mouth_y + pose.smile * 4 - opening * 1.5)
             teeth_end = (mouth_x + span * 0.54, teeth_start[1])
             ink.curve(teeth_start, (mouth_x, teeth_start[1] + 0.9), teeth_end, SHIRT,
-                      3.4 * _ease((opening - 0.55) / 0.45))
+                      3.4 * ease_in_out_cubic((opening - 0.55) / 0.45))
 
     if pose.sweat > 0.03:
         for offset, size in ((3, 11), (26, 6)):
@@ -336,13 +336,13 @@ def render_finley_rig(
 ) -> Image.Image:
     t = frame_idx / fps
     to_pose = _sample_pose(pose_b, pose_elapsed, pointing_period)
-    blend = _ease(blend_t)
+    blend = ease_in_out_cubic(blend_t)
     pose = (_sample_pose(pose_a, previous_pose_elapsed, pointing_period).blend(to_pose, blend)
             if blend < 1 else to_pose)
     energy = float(is_speaking) if speech_energy is None else speech_energy
     prior = _sample_pose(pose_a, previous_pose_elapsed, pointing_period)
-    gaze = _mix(prior.yaw, to_pose.yaw, _ease(blend_t * 2.8))
-    yaw = _mix(prior.yaw, to_pose.yaw, _ease((blend_t - .17) / .83))
+    gaze = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic(blend_t * 2.8))
+    yaw = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic((blend_t - .17) / .83))
     reach = ease_out_back((blend_t - .1) / .9) - .045 * (1 - abs(min(1, blend_t / .1) * 2 - 1))
     pose = replace(pose, yaw=yaw, left=prior.left.blend(to_pose.left, reach),
                    right=prior.right.blend(to_pose.right, reach))
@@ -350,8 +350,8 @@ def render_finley_rig(
     sway = abs(to_pose.lean - prior.lean) * (reach - blend) * 5
     mouth = min(1, energy)
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
-    blink = _ease(1 - abs(blink_wave) / 0.092)
-    thought = pose.look_up * (1 - _ease(pose_elapsed / .65))
+    blink = ease_in_out_cubic(1 - abs(blink_wave) / 0.092)
+    thought = pose.look_up * (1 - ease_in_out_cubic(pose_elapsed / .65))
     nod = energy * 3.5 + breath * 2.1 - pose.look_up * 8 + thought * 3.1
     shift = pose.lean * 24 + sway * 3
     hip_y = 443 + pose.crouch + breath * 2.0
@@ -374,8 +374,8 @@ def render_finley_rig(
         tag = None
         if prop_color and side == 1:
             lift = ease_out_back((prop_progress - .14) / .62)
-            dip = _ease(prop_progress / .14) * (1 - min(1, max(0, prop_progress - .14) / .22))
-            arm = arm.blend(Arm((315, 355 - 25*lift), (336, 323 - 68*lift + 14*dip), -20), _ease(prop_progress / .14))
+            dip = ease_in_out_cubic(prop_progress / .14) * (1 - min(1, max(0, prop_progress - .14) / .22))
+            arm = arm.blend(Arm((315, 355 - 25*lift), (336, 323 - 68*lift + 14*dip), -20), ease_in_out_cubic(prop_progress / .14))
             tag = (prop_color, lift) if prop_progress >= .14 else None
         gesture = pose.gesture * (8 * (reach - blend) + 3 * energy)
         shoulder = (shirt_x + side * (48 - 8 * abs(pose.yaw)), shirt_top + 36)
