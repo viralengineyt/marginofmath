@@ -76,5 +76,25 @@
     ],
     "retention_trial_id": "opening-proof-framing-2026-12",
     "retention_slot": "hook-number"
+  },
+  {
+    "video_id": "3jNG35vQ2VI",
+    "title": "Why Cheap Tickets Often Cost More at Checkout",
+    "publish_at": "2026-12-03T03:48:10+00:00",
+    "created_at": "2026-12-03T03:48:10.979768+00:00",
+    "topic_id": "money-14",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "Cheap tickets can cost more.",
+    "scenes_used": [
+      "checkout_counter",
+      "checkout_counter",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "explainer"
+    ],
+    "retention_trial_id": "opening-proof-framing-2026-12",
+    "retention_slot": "proof-spoken"
   }
 ]
