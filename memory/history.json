@@ -135,5 +135,25 @@
     ],
     "retention_trial_id": "opening-proof-framing-2026-12",
     "retention_slot": "framing-pay-first"
+  },
+  {
+    "video_id": "zVwA5LrKBLA",
+    "title": "Your True Hourly Rate After Commute and Time",
+    "publish_at": "2026-12-04T04:09:45Z",
+    "created_at": "2026-12-04T04:04:48.604877+00:00",
+    "topic_id": "money-35",
+    "bucket": "Income, Taxes & Time Value",
+    "opening_scene": "office_desk",
+    "opening_hook": "Higher pay, less per hour.",
+    "closing_line": "Share this with a friend who only looks at the headline paycheck.",
+    "scenes_used": [
+      "office_desk",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "office_desk"
+    ],
+    "retention_trial_id": "opening-proof-framing-2026-12",
+    "retention_slot": "framing-time-first"
   }
 ]
