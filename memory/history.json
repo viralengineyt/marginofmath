@@ -173,5 +173,23 @@
       "explainer",
       "checkout_counter"
     ]
+  },
+  {
+    "video_id": "suOcrNSPFOE",
+    "title": "The Hidden Cost of Cheaper Condos",
+    "publish_at": "2026-12-04T19:59:23Z",
+    "created_at": "2026-12-04T19:51:26.866232+00:00",
+    "topic_id": "money-26",
+    "bucket": "Housing, Assets & Ownership Math",
+    "opening_scene": "living_room_storm",
+    "opening_hook": "Which condo actually costs less?",
+    "closing_line": "Share this with a friend who checks the final total before tapping buy.",
+    "scenes_used": [
+      "living_room_storm",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "living_room_storm"
+    ]
   }
 ]
