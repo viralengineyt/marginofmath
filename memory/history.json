@@ -227,5 +227,23 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "jzpWpu5EiKA",
+    "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+    "publish_at": "2026-12-05T19:50:00Z",
+    "created_at": "2026-12-05T19:37:02.076159+00:00",
+    "topic_id": "money-01",
+    "bucket": "Contrarian Debt & Rate Math",
+    "opening_scene": "living_room_storm",
+    "opening_hook": "Which option would you pick?",
+    "closing_line": "Share this with a friend before they pick the smaller monthly payment.",
+    "scenes_used": [
+      "living_room_storm",
+      "living_room_storm",
+      "thinking_pause",
+      "explainer",
+      "living_room_storm"
+    ]
   }
 ]
