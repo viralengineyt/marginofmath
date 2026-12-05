@@ -209,5 +209,23 @@
       "explainer",
       "checkout_counter"
     ]
+  },
+  {
+    "video_id": "WKSrSy0-7qU",
+    "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+    "publish_at": "2026-12-05T12:03:04Z",
+    "created_at": "2026-12-05T11:27:07.027536+00:00",
+    "topic_id": "recovery-base",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "office_desk",
+    "opening_hook": "Which gain restores your money?",
+    "closing_line": "Share this with a friend who likes checking the real math.",
+    "scenes_used": [
+      "office_desk",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ]
   }
 ]
