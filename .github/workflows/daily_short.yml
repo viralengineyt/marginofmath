@@ -71,7 +71,7 @@ jobs:
         run: |
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add memory/ data/
+          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
           if ! git diff --cached --quiet; then
             git commit -m "chore: update memory logs [skip ci]"
             for i in 1 2 3; do

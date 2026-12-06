@@ -67,7 +67,10 @@ def run_pipeline(
         # Selective stage loop-back (max 2 retries per failing stage: director or renderer).
         video_ready = False
         for director_try in range(2):
-            script["beats"] = direct(theme_cfg, models_cfg, script["beats"], "short")
+            script["beats"] = direct(
+                theme_cfg, models_cfg, script["beats"], "short",
+                visual_recipe=script.get('visual_recipe') or topic.get('target_visual_recipe'),
+            )
             pre_gate = evaluate_director_gate(theme_cfg, script, check_media=False)
             if not pre_gate.passed:
                 feedback = '; '.join(pre_gate.reasons)
@@ -117,7 +120,7 @@ def run_pipeline(
                     print(f'Preview rendered: {preview_path}')
                     return
                 record_recent_script(script, topic=topic, video_format='short', history_path=history_path)
-                record = upload_video(video_path, script, theme_cfg)
+                record = upload_video(video_path, script, theme_cfg, video_format='short', topic=topic)
                 video_ready = True
             break
         if video_ready:

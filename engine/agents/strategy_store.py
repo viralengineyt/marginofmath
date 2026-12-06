@@ -1,0 +1,525 @@
+"""Shared taxonomy, upload-time feature tagging, strategy weights, and immutable brand guardrails."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import random
+import re
+from typing import Any
+
+from engine.agents.script_packaging_rules import has_banned_meta_label
+
+DEFAULT_ANALYTICS_STATE_PATH = Path('analytics_state.json')
+DEFAULT_STRATEGY_WEIGHTS_PATH = Path('strategy_weights.json')
+DEFAULT_LEARNED_RULES_PATH = Path('config/learned_edit_rules.md')
+
+TOPIC_PILLARS: tuple[str, ...] = (
+    'compounding',
+    'inflation_drag',
+    'unit_price_math',
+    'hidden_fees',
+    'savings_vs_investing',
+    'behavioral_trap',
+)
+
+HOOK_PATTERNS: tuple[str, ...] = (
+    'binary_choice_question',
+    'contrarian_claim',
+    'numeric_paradox',
+    'hidden_cost_reveal',
+)
+
+VISUAL_RECIPES: tuple[str, ...] = (
+    'comparison_cards',
+    'shelf_props',
+    'animated_curve',
+    'receipt_breakdown',
+)
+
+WEIGHT_FLOOR = 0.15
+WEIGHT_CEILING = 0.45
+MIN_SAMPLE_THRESHOLD = 3
+BASELINE_WINDOW_DAYS = 30
+MATURE_MIN_AGE_HOURS = 24
+MAX_PERFORMANCE_OBSERVATIONS = 8
+
+# Immutable visual, character, and cadence guardrails that the self-updater may never modify.
+LOCKED_GUARDRAILS: dict[str, Any] = {
+    'resolution': [1080, 1920],
+    'full_bleed': True,
+    'palette': {
+        'canvas': '#FAF9F5',
+        'surface': '#F0EEE6',
+        'ink': '#1F1E1D',
+        'terracotta': '#D97757',
+        'teal': '#2A8C82',
+        'gold': '#E0A938',
+    },
+    'finley_rig_asset': 'assets/finley_character_sheet.png',
+    'finley_choreography': 'center_hook -> ease_left_explanation -> ease_center_outro',
+    'captions': '2_3_word_highlighted_gold_active',
+    'banned_meta_stamps': [
+        'LEDGER',
+        'VERIFIED',
+        'THE MATH',
+        'THE CATCH',
+        'HOOK -> TRAP -> MATH -> PAYOFF',
+    ],
+    'publishing_schedule_ist': {
+        'shorts_per_day': 3,
+        'shorts_times_ist': ['08:00', '16:00', '00:00'],
+        'longform_per_week': 2,
+        'longform_days_ist': ['Wed 20:47', 'Sat 20:47'],
+    },
+}
+
+_TOPIC_PILLAR_MAP: dict[str, str] = {
+    'shipping-threshold': 'hidden_fees',
+    'recovery-base': 'compounding',
+    'money-01': 'savings_vs_investing',
+    'money-02': 'savings_vs_investing',
+    'money-03': 'hidden_fees',
+    'money-04': 'hidden_fees',
+    'money-05': 'savings_vs_investing',
+    'money-06': 'hidden_fees',
+    'money-07': 'hidden_fees',
+    'money-08': 'savings_vs_investing',
+    'money-09': 'behavioral_trap',
+    'money-10': 'behavioral_trap',
+    'money-11': 'unit_price_math',
+    'money-12': 'unit_price_math',
+    'money-13': 'behavioral_trap',
+    'money-14': 'hidden_fees',
+    'money-15': 'hidden_fees',
+    'money-16': 'unit_price_math',
+    'money-17': 'compounding',
+    'money-18': 'inflation_drag',
+    'money-19': 'inflation_drag',
+    'money-20': 'inflation_drag',
+    'money-21': 'compounding',
+    'money-22': 'compounding',
+    'money-23': 'compounding',
+    'money-24': 'savings_vs_investing',
+    'money-25': 'savings_vs_investing',
+    'money-26': 'hidden_fees',
+    'money-27': 'savings_vs_investing',
+    'money-28': 'hidden_fees',
+    'money-29': 'hidden_fees',
+    'money-30': 'hidden_fees',
+    'money-31': 'savings_vs_investing',
+    'money-32': 'behavioral_trap',
+    'money-33': 'inflation_drag',
+    'money-34': 'savings_vs_investing',
+    'money-35': 'hidden_fees',
+    'money-36': 'hidden_fees',
+    'money-37': 'compounding',
+    'money-38': 'savings_vs_investing',
+    'money-39': 'behavioral_trap',
+    'money-40': 'savings_vs_investing',
+    'money-41': 'behavioral_trap',
+    'money-42': 'behavioral_trap',
+    'money-43': 'behavioral_trap',
+    'money-44': 'behavioral_trap',
+    'money-45': 'behavioral_trap',
+    'money-46': 'behavioral_trap',
+    'money-47': 'behavioral_trap',
+    'money-48': 'behavioral_trap',
+    'money-49': 'compounding',
+    'money-50': 'savings_vs_investing',
+    'money-51': 'savings_vs_investing',
+    'money-52': 'unit_price_math',
+    'money-53': 'savings_vs_investing',
+    'money-54': 'savings_vs_investing',
+    'money-55': 'behavioral_trap',
+    'money-56': 'behavioral_trap',
+}
+
+
+def atomic_write_text(path: Path, content: str) -> None:
+    """Atomically write text to a file via a temporary sibling file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    tmp.write_text(content, encoding='utf-8')
+    tmp.replace(path)
+
+
+def atomic_write_json(path: Path, payload: Any) -> None:
+    """Atomically write formatted JSON to disk."""
+    atomic_write_text(path, json.dumps(payload, indent=2, ensure_ascii=False) + '\n')
+
+
+def load_json_safe(path: Path, default: Any) -> Any:
+    """Load JSON safely, returning a fallback if missing or corrupted."""
+    if not path.exists():
+        return default
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return default
+
+
+def clamp_weight(value: float, floor: float = WEIGHT_FLOOR, ceiling: float = WEIGHT_CEILING) -> float:
+    """Clamp a sampling weight inside safe [floor, ceiling] bounds."""
+    return round(max(floor, min(ceiling, float(value))), 4)
+
+
+def default_strategy_weights() -> dict[str, Any]:
+    """Return balanced initial strategy weights clamped inside [WEIGHT_FLOOR, WEIGHT_CEILING]."""
+    return {
+        'version': 1,
+        'updated_at': None,
+        'guardrails': {
+            'weight_floor': WEIGHT_FLOOR,
+            'weight_ceiling': WEIGHT_CEILING,
+            'min_sample_threshold': MIN_SAMPLE_THRESHOLD,
+            'baseline_window_days': BASELINE_WINDOW_DAYS,
+            'mature_min_age_hours': MATURE_MIN_AGE_HOURS,
+            'shorts_only_retention_scoring': True,
+            'locked_brand_rules': True,
+        },
+        'baseline': {
+            'window_days': BASELINE_WINDOW_DAYS,
+            'sample_count': 0,
+            'mean_engaged_views': None,
+            'mean_average_view_percentage': None,
+        },
+        'weights': {
+            'topic_pillar': {k: round(1.0 / len(TOPIC_PILLARS), 4) for k in TOPIC_PILLARS},
+            'hook_pattern': {k: 0.25 for k in HOOK_PATTERNS},
+            'visual_recipe': {k: 0.25 for k in VISUAL_RECIPES},
+        },
+        'diagnostics': {
+            'topic_pillar': {},
+            'hook_pattern': {},
+            'visual_recipe': {},
+        },
+    }
+
+
+def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[str, Any]:
+    """Load strategy_weights.json with clamped defaults for every dimension."""
+    base = default_strategy_weights()
+    raw = load_json_safe(path, None)
+    if not isinstance(raw, dict):
+        return base
+    raw_weights = raw.get('weights') if isinstance(raw.get('weights'), dict) else {}
+    for dim, keys in (
+        ('topic_pillar', TOPIC_PILLARS),
+        ('hook_pattern', HOOK_PATTERNS),
+        ('visual_recipe', VISUAL_RECIPES),
+    ):
+        dim_map = raw_weights.get(dim) if isinstance(raw_weights.get(dim), dict) else {}
+        for k in keys:
+            val = dim_map.get(k)
+            if isinstance(val, (int, float)):
+                base['weights'][dim][k] = clamp_weight(val)
+    if isinstance(raw.get('baseline'), dict):
+        base['baseline'].update(raw['baseline'])
+    if isinstance(raw.get('diagnostics'), dict):
+        base['diagnostics'].update(raw['diagnostics'])
+    if raw.get('updated_at'):
+        base['updated_at'] = raw['updated_at']
+    return base
+
+
+def save_strategy_weights(payload: dict[str, Any], path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> None:
+    """Persist clamped strategy_weights.json atomically."""
+    weights = payload.get('weights', {})
+    for dim in ('topic_pillar', 'hook_pattern', 'visual_recipe'):
+        if isinstance(weights.get(dim), dict):
+            weights[dim] = {k: clamp_weight(v) for k, v in weights[dim].items()}
+    atomic_write_json(path, payload)
+
+
+def infer_topic_pillar(
+    topic_id: str = '',
+    bucket: str = '',
+    title: str = '',
+    text: str = '',
+) -> str:
+    """Map a topic ID, bucket, or text into one of the canonical topic pillars."""
+    tid = (topic_id or '').strip()
+    if tid in _TOPIC_PILLAR_MAP:
+        return _TOPIC_PILLAR_MAP[tid]
+
+    blob = f'{bucket} {title} {text}'.casefold()
+    if any(w in blob for w in ('inflation', 'purchasing power', 'nominal', 'real return', 'idle cash', 'gross raise')):
+        return 'inflation_drag'
+    if any(w in blob for w in ('unit price', 'per gram', 'per 100', 'bulk', 'bogo', 'shrinkflation', 'pack', 'oats', 'grams')):
+        return 'unit_price_math'
+    if any(w in blob for w in ('shipping', 'fee', 'checkout', 'delivery', 'subscription', 'commute', 'hourly', 'condo', 'deductible', 'installment', '0%')):
+        return 'hidden_fees'
+    if any(w in blob for w in ('compound', 'rule of 72', 'reinvest', 'starting small', 'restore', '50% down', '100% up', 'recovery')):
+        return 'compounding'
+    if any(w in blob for w in ('debt', 'apr', 'cash buffer', 'emergency fund', 'renting', 'buying', 'snowball', 'avalanche', 'saving', 'investing', 'liquidity')):
+        return 'savings_vs_investing'
+    return 'behavioral_trap'
+
+
+def infer_hook_pattern(
+    hook_text: str = '',
+    choices: list[str] | None = None,
+    title: str = '',
+) -> str:
+    """Classify an opening hook into a canonical hook pattern."""
+    hook = (hook_text or '').strip()
+    lower = f'{hook} {title}'.casefold()
+    if any(w in lower for w in ('hidden', 'fee', 'shipping', 'subscription', 'quiet', 'commute', 'condo', 'cost extra', 'checkout')):
+        return 'hidden_cost_reveal'
+    if (choices and len(choices) >= 2) or '?' in hook and re.search(r'\b(?:or|which|vs\.?|versus)\b', hook, re.I):
+        return 'binary_choice_question'
+    if re.search(r'(?:\d+\s*%|percent|times|double|quarter|half|\$\d)', lower):
+        if '?' in hook or any(w in lower for w in ('restore', 'illusion', 'doubles', 'cuts', 'actually')):
+            return 'numeric_paradox'
+    if '?' in hook:
+        return 'binary_choice_question'
+    return 'contrarian_claim'
+
+
+def infer_visual_recipe(
+    script_data: dict | None = None,
+    topic: dict | None = None,
+    scenes_used: list[str] | None = None,
+) -> str:
+    """Classify the primary visual layout recipe used in a Short or long-form video."""
+    if isinstance(script_data, dict):
+        explicit = script_data.get('visual_recipe')
+        if explicit in VISUAL_RECIPES:
+            return explicit
+        beats = script_data.get('beats') or []
+        for beat in beats:
+            if isinstance(beat, dict) and beat.get('visual_recipe') in VISUAL_RECIPES:
+                return beat['visual_recipe']
+        for beat in beats:
+            if isinstance(beat, dict) and beat.get('bag_offers'):
+                return 'shelf_props'
+        for beat in beats:
+            chart = beat.get('chart') if isinstance(beat, dict) else None
+            if isinstance(chart, dict):
+                if chart.get('receipt'):
+                    return 'receipt_breakdown'
+                if chart.get('curve_a') or chart.get('curve_b'):
+                    return 'animated_curve'
+                if chart.get('comparison_cards'):
+                    return 'comparison_cards'
+        if any(isinstance(b, dict) and b.get('scene') == 'grocery_aisle' for b in beats):
+            return 'shelf_props'
+        if any(isinstance(b, dict) and isinstance(b.get('chart'), dict) and b['chart'].get('rows') for b in beats):
+            return 'comparison_cards'
+
+    if isinstance(topic, dict):
+        target = topic.get('target_visual_recipe')
+        if target in VISUAL_RECIPES:
+            return target
+        opening = topic.get('opening_scene', '')
+        pillar = topic.get('topic_pillar') or infer_topic_pillar(
+            topic.get('id', ''), topic.get('bucket', ''), topic.get('idea', '')
+        )
+        if opening == 'grocery_aisle' or pillar == 'unit_price_math':
+            return 'shelf_props'
+        if pillar in ('compounding', 'inflation_drag'):
+            return 'animated_curve'
+        if pillar == 'hidden_fees' and opening == 'checkout_counter':
+            return 'receipt_breakdown'
+
+    if scenes_used:
+        if 'grocery_aisle' in scenes_used:
+            return 'shelf_props'
+        if 'checkout_counter' in scenes_used:
+            return 'receipt_breakdown'
+
+    return 'comparison_cards'
+
+
+def weighted_choice_from_weights(
+    options: list[str],
+    weight_map: dict[str, float],
+    rng: random.Random | None = None,
+) -> str:
+    """Sample deterministically/weighted from options using clamped strategy weights."""
+    if not options:
+        raise ValueError('Cannot sample from empty options.')
+    if len(options) == 1:
+        return options[0]
+    picker = rng or random
+    weights = [max(WEIGHT_FLOOR, float(weight_map.get(opt, 0.25))) for opt in options]
+    return picker.choices(options, weights=weights, k=1)[0]
+
+
+def default_analytics_state() -> dict[str, Any]:
+    """Return initial structure for analytics_state.json."""
+    return {
+        'version': 1,
+        'updated_at': None,
+        'last_sync_status': 'never_run',
+        'videos': [],
+    }
+
+
+def load_analytics_state(path: Path = DEFAULT_ANALYTICS_STATE_PATH) -> dict[str, Any]:
+    """Load analytics_state.json safely."""
+    base = default_analytics_state()
+    raw = load_json_safe(path, None)
+    if not isinstance(raw, dict):
+        return base
+    videos = raw.get('videos')
+    if isinstance(videos, list):
+        base['videos'] = [v for v in videos if isinstance(v, dict) and v.get('video_id')]
+    base['updated_at'] = raw.get('updated_at')
+    base['last_sync_status'] = raw.get('last_sync_status', 'never_run')
+    return base
+
+
+def save_analytics_state(state: dict[str, Any], path: Path = DEFAULT_ANALYTICS_STATE_PATH) -> None:
+    """Persist analytics_state.json atomically."""
+    state['updated_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    atomic_write_json(path, state)
+
+
+def normalize_video_format(raw_format: str | None, script_data: dict | None = None) -> str:
+    """Normalize format strictly to 'short' or 'long'."""
+    if raw_format in ('short', 'long'):
+        return raw_format
+    if raw_format in ('longform', 'weekly', 'landscape'):
+        return 'long'
+    if isinstance(script_data, dict) and 'scenes' in script_data and 'beats' not in script_data:
+        return 'long'
+    return 'short'
+
+
+def record_video_upload(
+    *,
+    video_id: str,
+    publish_timestamp: str,
+    video_format: str,
+    topic_pillar: str,
+    hook_pattern: str,
+    visual_recipe: str,
+    duration_sec: float,
+    title: str = '',
+    topic_id: str = '',
+    state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
+) -> dict[str, Any]:
+    """Upsert an uploaded video's immutable feature tags into analytics_state.json."""
+    state = load_analytics_state(state_path)
+    fmt = normalize_video_format(video_format)
+    pillar = topic_pillar if topic_pillar in TOPIC_PILLARS else infer_topic_pillar(topic_id, '', title)
+    hook = hook_pattern if hook_pattern in HOOK_PATTERNS else infer_hook_pattern(title=title)
+    recipe = visual_recipe if visual_recipe in VISUAL_RECIPES else 'comparison_cards'
+
+    existing = next((v for v in state['videos'] if v.get('video_id') == video_id), None)
+    entry: dict[str, Any] = {
+        'video_id': video_id,
+        'publish_timestamp': publish_timestamp,
+        'format': fmt,
+        'topic_pillar': pillar,
+        'hook_pattern': hook,
+        'visual_recipe': recipe,
+        'duration_sec': round(float(duration_sec or 0.0), 2),
+        'title': title,
+        'topic_id': topic_id,
+        'metrics': existing.get('metrics') if isinstance(existing, dict) else None,
+        'last_analytics_fetch': existing.get('last_analytics_fetch') if isinstance(existing, dict) else None,
+    }
+    if existing is not None:
+        existing.update(entry)
+    else:
+        state['videos'].append(entry)
+    save_analytics_state(state, state_path)
+    return entry
+
+
+def sync_history_to_analytics_state(
+    state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
+    history_path: Path = Path('memory/history.json'),
+    longform_path: Path = Path('memory/longform.json'),
+) -> dict[str, Any]:
+    """Backfill any previously uploaded videos from memory/*.json not yet tracked in analytics_state.json."""
+    state = load_analytics_state(state_path)
+    known = {v['video_id']: v for v in state['videos'] if v.get('video_id')}
+    changed = False
+
+    for item in load_json_safe(history_path, []) or []:
+        if not isinstance(item, dict):
+            continue
+        vid = str(item.get('video_id', '')).strip()
+        if not vid or vid in known:
+            continue
+        ts = item.get('publish_at') or item.get('created_at') or ''
+        if not ts:
+            continue
+        title = str(item.get('title', '')).strip()
+        topic_id = str(item.get('topic_id', '')).strip()
+        bucket = str(item.get('bucket', '')).strip()
+        hook_text = str(item.get('opening_hook', '')).strip()
+        scenes = item.get('scenes_used') if isinstance(item.get('scenes_used'), list) else []
+        entry = {
+            'video_id': vid,
+            'publish_timestamp': ts,
+            'format': 'short',
+            'topic_pillar': infer_topic_pillar(topic_id, bucket, title, hook_text),
+            'hook_pattern': infer_hook_pattern(hook_text, title=title),
+            'visual_recipe': infer_visual_recipe(scenes_used=scenes),
+            'duration_sec': round(float(item.get('duration_sec') or 34.0), 2),
+            'title': title,
+            'topic_id': topic_id,
+            'metrics': None,
+            'last_analytics_fetch': None,
+        }
+        state['videos'].append(entry)
+        known[vid] = entry
+        changed = True
+
+    for item in load_json_safe(longform_path, []) or []:
+        if not isinstance(item, dict):
+            continue
+        vid = str(item.get('video_id', '')).strip()
+        if not vid or vid in known:
+            continue
+        ts = item.get('publish_at') or item.get('created_at') or ''
+        if not ts:
+            continue
+        title = str(item.get('title', '')).strip()
+        topic_id = str(item.get('topic_id', '')).strip()
+        entry = {
+            'video_id': vid,
+            'publish_timestamp': ts,
+            'format': 'long',
+            'topic_pillar': infer_topic_pillar(topic_id, '', title),
+            'hook_pattern': infer_hook_pattern(title=title),
+            'visual_recipe': 'receipt_breakdown' if 'shipping' in title.casefold() else 'comparison_cards',
+            'duration_sec': round(float(item.get('duration_sec') or 210.0), 2),
+            'title': title,
+            'topic_id': topic_id,
+            'metrics': None,
+            'last_analytics_fetch': None,
+        }
+        state['videos'].append(entry)
+        known[vid] = entry
+        changed = True
+
+    if changed or not state_path.exists():
+        save_analytics_state(state, state_path)
+    return state
+
+
+def observation_violates_guardrails(text: str) -> bool:
+    """Ensure automated observations never emit banned meta-stamps or alter locked brand/schedule rules."""
+    if has_banned_meta_label(text):
+        return True
+    lower = (text or '').casefold()
+    forbidden_patterns = (
+        r'change\s+palette',
+        r'override\s+palette',
+        r'disable\s+glasses',
+        r'remove\s+glasses',
+        r'change\s+resolution',
+        r'add\s+sidebar',
+        r'letterbox',
+        r'subscribe\s+outro',
+        r'change\s+schedule',
+        r'3\s+shorts/day',
+        r'2\s+long-form',
+    )
+    return any(re.search(pat, lower) for pat in forbidden_patterns)

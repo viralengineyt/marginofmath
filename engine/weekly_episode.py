@@ -390,7 +390,7 @@ def main():
             cfg['publishing']['description_hashtags'] = [
                 t for t in cfg['publishing']['description_hashtags'] if t.casefold() != '#shorts'
             ]
-            record = upload_video(output, episode, cfg)
+            record = upload_video(output, episode, cfg, video_format='long')
             history.append(dict(**record, week=week, slot=slot))
             HISTORY.write_text(json.dumps(history, indent=2) + '\n', encoding='utf8')
 

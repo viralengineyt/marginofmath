@@ -2,6 +2,15 @@ from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 from engine.agents.script_packaging_rules import strip_channel_suffix
+from engine.agents.strategy_store import (
+    DEFAULT_ANALYTICS_STATE_PATH,
+    infer_hook_pattern,
+    infer_topic_pillar,
+    infer_visual_recipe,
+    normalize_video_format,
+    record_video_upload,
+)
+from engine.renderer.design_tokens import probe_media
 import random
 import re
 
@@ -40,7 +49,77 @@ def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str,
     return title, description, tags
 
 
-def upload_video(video_path: Path, script_data: dict, theme_cfg: dict) -> dict:
+def _measure_duration_sec(video_path: Path, script_data: dict) -> float:
+    """Measure rendered video duration via ffprobe, with a safe script-based fallback."""
+    try:
+        info = probe_media(video_path)
+        dur = float(info.get('format', {}).get('duration', 0.0))
+        if dur > 0:
+            return round(dur, 2)
+    except Exception:
+        pass
+    beats = script_data.get('beats') or []
+    if beats:
+        return round(sum(float(b.get('pause_after_sec', 0.3)) + len(str(b.get('spoken_text', '')).split()) * 0.38 for b in beats if isinstance(b, dict)), 2)
+    return 0.0
+
+
+def _tag_upload_state(
+    *,
+    video_id: str,
+    title: str,
+    publish_timestamp: str,
+    video_path: Path,
+    script_data: dict,
+    video_format: str | None = None,
+    topic: dict | None = None,
+    analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
+) -> dict:
+    """Extract feature tags and persist an uploaded video to analytics_state.json."""
+    fmt = normalize_video_format(video_format, script_data)
+    beats = script_data.get('beats') or []
+    hook_beat = beats[0] if beats and isinstance(beats[0], dict) else {}
+    hook_text = str(hook_beat.get('spoken_text', '')).strip()
+    choices = hook_beat.get('choices') if isinstance(hook_beat.get('choices'), list) else None
+    topic_id = str((topic or {}).get('id') or script_data.get('topic_id') or '').strip()
+    bucket = str((topic or {}).get('bucket') or '').strip()
+
+    topic_pillar = str(
+        (topic or {}).get('topic_pillar')
+        or script_data.get('topic_pillar')
+        or infer_topic_pillar(topic_id, bucket, title, hook_text)
+    )
+    hook_pattern = str(
+        script_data.get('hook_pattern')
+        or (topic or {}).get('target_hook_pattern')
+        or infer_hook_pattern(hook_text, choices=choices, title=title)
+    )
+    visual_recipe = infer_visual_recipe(script_data, topic)
+    duration_sec = _measure_duration_sec(video_path, script_data)
+
+    return record_video_upload(
+        video_id=video_id,
+        publish_timestamp=publish_timestamp,
+        video_format=fmt,
+        topic_pillar=topic_pillar,
+        hook_pattern=hook_pattern,
+        visual_recipe=visual_recipe,
+        duration_sec=duration_sec,
+        title=title,
+        topic_id=topic_id,
+        state_path=analytics_state_path,
+    )
+
+
+def upload_video(
+    video_path: Path,
+    script_data: dict,
+    theme_cfg: dict,
+    *,
+    video_format: str | None = None,
+    topic: dict | None = None,
+    analytics_state_path: Path | None = DEFAULT_ANALYTICS_STATE_PATH,
+) -> dict:
     cfg = theme_cfg['publishing']
     title, description, tags = _build_reach_metadata(script_data, theme_cfg)
     status = {
@@ -90,4 +169,20 @@ def upload_video(video_path: Path, script_data: dict, theme_cfg: dict) -> dict:
             result['publish_at'] = scheduled
         else:
             print(f"Video {response['id']} uploaded without a confirmed publishAt.")
+    publish_ts = result.get('publish_at') or datetime.now(timezone.utc).isoformat(timespec='seconds')
+    if analytics_state_path is not None:
+        tagged = _tag_upload_state(
+            video_id=result['video_id'],
+            title=title,
+            publish_timestamp=publish_ts,
+            video_path=video_path,
+            script_data=script_data,
+            video_format=video_format,
+            topic=topic,
+            analytics_state_path=analytics_state_path,
+        )
+        result['topic_pillar'] = tagged['topic_pillar']
+        result['hook_pattern'] = tagged['hook_pattern']
+        result['visual_recipe'] = tagged['visual_recipe']
+        result['duration_sec'] = tagged['duration_sec']
     return result

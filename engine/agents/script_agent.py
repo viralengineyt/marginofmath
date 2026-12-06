@@ -3,6 +3,15 @@ import math
 from pathlib import Path
 
 from engine.agents.script_packaging_rules import strip_banned_meta_labels
+from engine.agents.strategy_store import (
+    HOOK_PATTERNS,
+    VISUAL_RECIPES,
+    infer_hook_pattern,
+    infer_topic_pillar,
+    infer_visual_recipe,
+    load_strategy_weights,
+    weighted_choice_from_weights,
+)
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 
@@ -23,9 +32,21 @@ def write_script(
         trial = '\nApply this assigned retention experiment. Use its hook and badge verbatim. '
         trial += 'Use the specified opening scene, proof card rule and example inputs. ' + json.dumps(experiment, ensure_ascii=False)
     retention = topic.get('retention_guidance') or load_retention_context()
+    strategy = load_strategy_weights().get('weights', {})
+    target_hook = topic.get('target_hook_pattern') or weighted_choice_from_weights(
+        list(HOOK_PATTERNS), strategy.get('hook_pattern', {})
+    )
+    target_recipe = topic.get('target_visual_recipe') or weighted_choice_from_weights(
+        list(VISUAL_RECIPES), strategy.get('visual_recipe', {})
+    )
     insights_note = ''
     if retention:
         insights_note = '\nRetention insights (sharpen hook, pacing, and story-matched ending): ' + json.dumps(retention, ensure_ascii=False)
+    if not experiment:
+        insights_note += (
+            f'\nStrategy guidance: prefer hook_pattern={target_hook} '
+            f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
+        )
     if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers')):
         insights_note += (
             '\nAvoid repeating recent hooks: ' + json.dumps(topic.get('blocked_hooks', []), ensure_ascii=False)
@@ -77,4 +98,15 @@ def write_script(
             beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
         if isinstance(beat.get('chart'), dict) and isinstance(beat['chart'].get('title'), str):
             beat['chart']['title'] = strip_banned_meta_labels(beat['chart']['title'])
+    raw['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
+        topic.get('id', ''), topic.get('bucket', ''), str(raw.get('title', ''))
+    )
+    beats = raw.get('beats') or []
+    hook_beat = beats[0] if beats and isinstance(beats[0], dict) else {}
+    raw['hook_pattern'] = infer_hook_pattern(
+        str(hook_beat.get('spoken_text', '')),
+        choices=hook_beat.get('choices') if isinstance(hook_beat.get('choices'), list) else None,
+        title=str(raw.get('title', '')),
+    )
+    raw['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw, topic)
     return raw

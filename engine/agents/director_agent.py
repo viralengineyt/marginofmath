@@ -3,13 +3,32 @@ import json
 from pathlib import Path
 
 from engine.llm_client import generate_json
-from engine.renderer.shot_recipes import resolve_shot_recipe
+from engine.renderer.shot_recipes import resolve_shot_recipe, select_visual_recipe, synthesize_curves_from_chart
 
 
-def direct(theme, models, beats, format_name):
+def _apply_visual_recipe(beats: list[dict], visual_recipe: str) -> list[dict]:
+    enriched: list[dict] = []
+    for beat in beats:
+        item = dict(beat, visual_recipe=beat.get('visual_recipe') or visual_recipe)
+        chart = item.get('chart')
+        if (
+            visual_recipe == 'animated_curve'
+            and isinstance(chart, dict)
+            and not chart.get('curve_a')
+            and not chart.get('receipt')
+            and chart.get('rows')
+        ):
+            curve_a, curve_b = synthesize_curves_from_chart(chart)
+            item['chart'] = dict(chart, curve_a=curve_a, curve_b=curve_b)
+        enriched.append(item)
+    return enriched
+
+
+def direct(theme, models, beats, format_name, *, visual_recipe: str | None = None):
     settings = theme.get('director')
+    chosen_recipe = select_visual_recipe(beats, requested_recipe=visual_recipe) if format_name == 'short' else (visual_recipe or 'comparison_cards')
     if not settings:
-        return beats
+        return _apply_visual_recipe(beats, chosen_recipe)
     requests = []
     for index, beat in enumerate(beats):
         role = beat.get('story_role')
@@ -41,7 +60,7 @@ def direct(theme, models, beats, format_name):
                                  shot_recipe=resolve_shot_recipe(beat, shot.get('recipe')),
                                  transition_sec=.24 if shot['transition']=='quick' else .52))
         print(f'Gemini directed {len(beats)} {format_name} shots.', flush=True)
-        return directed
+        return _apply_visual_recipe(directed, chosen_recipe)
     except (RuntimeError, ValueError) as exc:
         print(f'Director unavailable ({exc}); using approved staging.', flush=True)
-        return [dict(b, shot_recipe=resolve_shot_recipe(b)) for b in beats]
+        return _apply_visual_recipe([dict(b, shot_recipe=resolve_shot_recipe(b)) for b in beats], chosen_recipe)

@@ -289,7 +289,7 @@ def _draw_bag_choice(draw, theme_cfg, offers, worked, col_box, elapsed, span, ro
                                   tracking=0.05, anchor='mm', uppercase=True)
 
 
-def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0.):
+def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=None):
     col_left, col_top, col_right, col_bot = col_box
     col_mid = (col_left + col_right) // 2
     col_w = col_right - col_left
@@ -297,7 +297,20 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0.):
     callout_surface = 'dark' if pal.get('callout_surface') == 'dark' else 'light'
     card_tok = surface_tokens(callout_surface, theme_cfg)
 
-    if receipt := chart.get('receipt'):
+    receipt = chart.get('receipt')
+    if not receipt and visual_recipe == 'receipt_breakdown' and not chart.get('comparison_cards') and chart.get('rows'):
+        eqs = chart.get('equations') or []
+        receipt = [
+            {'label': str(r.get('label', '')), 'value': str(r.get('value', ''))}
+            for r in chart['rows'][:2]
+        ]
+        if len(eqs) == 2:
+            receipt = [
+                {'label': f"{chart['rows'][0].get('label', 'Option A')} ({eqs[0]})"[:24], 'value': str(chart['rows'][0].get('value', ''))},
+                {'label': f"{chart['rows'][1].get('label', 'Option B')} ({eqs[1]})"[:24], 'value': str(chart['rows'][1].get('value', ''))},
+            ]
+
+    if receipt:
         y = col_top + 18
         inner_left, inner_right = col_left + 24, col_right - 24
         bottom = min(col_bot - 10, y + 104 + 74 * len(receipt))
@@ -656,7 +669,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
                  timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
                  manim_frame_path=None, prev_finley_placement=None, move_duration=0.50,
-                 chart_alpha=1.0):
+                 chart_alpha=1.0, visual_recipe=None):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
@@ -731,7 +744,9 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
     # Optional Manim transparent math curve overlay (or deterministic Pillow curve fallback) in lower-right column
     card_opacity = max(0.0, min(1.0, float(chart_alpha)))
-    if col_box and chart and card_opacity > 0.01 and (chart.get('curve_a') or chart.get('comparison_cards')):
+    if col_box and chart and card_opacity > 0.01 and (
+        chart.get('curve_a') or chart.get('comparison_cards') or visual_recipe == 'animated_curve'
+    ):
         curve_a = chart.get('curve_a') or [1.0, 1.45, 2.15, 3.2]
         curve_b = chart.get('curve_b') or [1.0, 1.0, 1.4, 2.0]
         curve_box = (col_box[0], max(col_box[1] + 540, col_box[3] - 210), col_box[2], col_box[3])
@@ -749,11 +764,11 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         alpha = fade_in * card_opacity
         if alpha < 0.99:
             card_layer = Image.new('RGBA', (w, h))
-            _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, col_box, effective_chart_t)
+            _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, col_box, effective_chart_t, visual_recipe=visual_recipe)
             card_layer.putalpha(card_layer.getchannel('A').point(lambda value: round(value * alpha)))
             frame.paste(card_layer, (0, 0), card_layer)
         else:
-            _draw_comparison(ImageDraw.Draw(frame), theme_cfg, chart, col_box, effective_chart_t)
+            _draw_comparison(ImageDraw.Draw(frame), theme_cfg, chart, col_box, effective_chart_t, visual_recipe=visual_recipe)
 
     overlay = ImageDraw.Draw(frame)
     draw_paper_cutout_prop(overlay, theme_cfg, recipe, shot_role, boxes['stage'], shot_time, shot_span)

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "updated_at": null,
+  "guardrails": {
+    "weight_floor": 0.15,
+    "weight_ceiling": 0.45,
+    "min_sample_threshold": 3,
+    "baseline_window_days": 30,
+    "mature_min_age_hours": 24,
+    "shorts_only_retention_scoring": true,
+    "locked_brand_rules": true
+  },
+  "baseline": {
+    "window_days": 30,
+    "sample_count": 0,
+    "mean_engaged_views": null,
+    "mean_average_view_percentage": null
+  },
+  "weights": {
+    "topic_pillar": {
+      "compounding": 0.1667,
+      "inflation_drag": 0.1667,
+      "unit_price_math": 0.1667,
+      "hidden_fees": 0.1667,
+      "savings_vs_investing": 0.1667,
+      "behavioral_trap": 0.1667
+    },
+    "hook_pattern": {
+      "binary_choice_question": 0.25,
+      "contrarian_claim": 0.25,
+      "numeric_paradox": 0.25,
+      "hidden_cost_reveal": 0.25
+    },
+    "visual_recipe": {
+      "comparison_cards": 0.25,
+      "shelf_props": 0.25,
+      "animated_curve": 0.25,
+      "receipt_breakdown": 0.25
+    }
+  },
+  "diagnostics": {
+    "topic_pillar": {},
+    "hook_pattern": {},
+    "visual_recipe": {}
+  }
+}

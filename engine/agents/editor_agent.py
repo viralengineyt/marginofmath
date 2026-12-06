@@ -167,6 +167,7 @@ def iter_short_frames(theme_cfg, beats, duration):
             milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),
             chart_elapsed=chart_elapsed, manim_frame_path=manim_frame,
             prev_finley_placement=prev_finley_placement, move_duration=move_duration,
+            visual_recipe=beat.get('visual_recipe'),
         )
         yield frame
 
@@ -246,6 +247,7 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             prev_finley_placement=last_placement,
             move_duration=move_duration,
             chart_alpha=card_alpha,
+            visual_recipe=last_beat.get('visual_recipe'),
         )
         yield outro_frame
 

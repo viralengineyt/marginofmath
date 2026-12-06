@@ -9,6 +9,15 @@ from engine.agents.script_memory import (
     load_recent_scripts,
     normalize_number_core,
 )
+from engine.agents.strategy_store import (
+    DEFAULT_STRATEGY_WEIGHTS_PATH,
+    HOOK_PATTERNS,
+    VISUAL_RECIPES,
+    WEIGHT_FLOOR,
+    infer_topic_pillar,
+    load_strategy_weights,
+    weighted_choice_from_weights,
+)
 from engine.llm_client import generate_json
 
 
@@ -99,9 +108,14 @@ def pick_topic(
     recent_scripts_path: Path = DEFAULT_RECENT_SCRIPTS_PATH,
     insights_json: Path = DEFAULT_INSIGHTS_JSON,
     insights_md: Path = DEFAULT_INSIGHTS_MD,
+    strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
 ) -> dict:
     retention_context = load_retention_context(insights_json, insights_md)
     recent_scripts = load_recent_scripts(recent_scripts_path, history_path)
+    strategy_weights = load_strategy_weights(strategy_weights_path).get('weights', {})
+    pillar_weights = strategy_weights.get('topic_pillar', {})
+    hook_weights = strategy_weights.get('hook_pattern', {})
+    recipe_weights = strategy_weights.get('visual_recipe', {})
 
     cfg = theme_cfg['topic']
     catalog = json.loads(Path(cfg['catalog_path']).read_text(encoding='utf-8'))
@@ -109,9 +123,15 @@ def pick_topic(
         planned = next((row for row in catalog if row['id'] == planned_topic_id), None)
         if planned is None:
             raise ValueError(f'Retention trial references unknown topic {planned_topic_id!r}.')
+        enriched = {
+            **planned,
+            'topic_pillar': infer_topic_pillar(planned['id'], planned.get('bucket', ''), planned.get('idea', '')),
+            'target_hook_pattern': weighted_choice_from_weights(list(HOOK_PATTERNS), hook_weights),
+            'target_visual_recipe': weighted_choice_from_weights(list(VISUAL_RECIPES), recipe_weights),
+        }
         if retention_context:
-            return {**planned, 'retention_guidance': retention_context}
-        return planned
+            enriched['retention_guidance'] = retention_context
+        return enriched
 
     allowed = cfg.get('story_topics')
     if allowed:
@@ -142,7 +162,21 @@ def pick_topic(
         for record in history[-2:]
     }
     candidates = [row for row in candidates if row['opening_scene'] not in recent_openers] or candidates
-    picked = random.choice(candidates)
+
+    candidate_weights = [
+        max(
+            WEIGHT_FLOOR,
+            float(pillar_weights.get(
+                infer_topic_pillar(row['id'], row.get('bucket', ''), row.get('idea', '')),
+                1.0 / 6.0,
+            )),
+        )
+        for row in candidates
+    ]
+    picked = random.choices(candidates, weights=candidate_weights, k=1)[0]
+    topic_pillar = infer_topic_pillar(picked['id'], picked.get('bucket', ''), picked.get('idea', ''))
+    target_hook_pattern = weighted_choice_from_weights(list(HOOK_PATTERNS), hook_weights)
+    target_visual_recipe = weighted_choice_from_weights(list(VISUAL_RECIPES), recipe_weights)
 
     blocked_scenarios = [
         str(entry.get('scenario', '')).strip()
@@ -165,6 +199,10 @@ def pick_topic(
     )
     if retention_context:
         gate_context += '\n- Retention insights to sharpen hook, pacing, and story-matched ending: ' + json.dumps(retention_context, ensure_ascii=False)
+    gate_context += (
+        f'\n- Strategy weights selection: topic_pillar={topic_pillar}, '
+        f'target_hook_pattern={target_hook_pattern}, target_visual_recipe={target_visual_recipe}.'
+    )
 
     agent_cfg = models_cfg['agents']['topic']
     base_prompt = (
@@ -219,7 +257,13 @@ def pick_topic(
             + '. Pick fresh everyday numbers, a distinct scenario, and a distinct hook.'
         )
 
-    result = {**picked, **angle}
+    result = {
+        **picked,
+        **angle,
+        'topic_pillar': topic_pillar,
+        'target_hook_pattern': target_hook_pattern,
+        'target_visual_recipe': target_visual_recipe,
+    }
     if retention_context:
         result['retention_guidance'] = retention_context
     if blocked_hooks:
