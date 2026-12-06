@@ -24,6 +24,8 @@ from engine.agents.director_gate import (
     evaluate_director_gate,
     record_learned_rule,
 )
+from engine.agents.editor_agent import _sub_beat_stage
+from engine.agents.script_packaging_rules import has_banned_meta_label, strip_banned_meta_labels
 from engine.renderer.audio_mixer import detect_rhythm_beats, mix_soundtrack, snap_to_beat
 from engine.renderer.compositor import _tick_money_text, render_frame
 from engine.renderer.design_tokens import get_palette
@@ -126,14 +128,16 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
         payoff_frame = render_frame(
             self.theme_cfg, 'explainer', 'confident', '$233K GAP', 'Starting early wins.', True, 90,
             chart=chart, shot_role='payoff', shot_time=0.4, shot_span=3.0, chart_elapsed=3.2,
-            shot_recipe='stamp-slam', timeline_progress=0.92,
+            shot_recipe='payoff-hold', timeline_progress=0.92,
         )
         self.assertEqual(payoff_frame.size, (1080, 1920))
 
     def test_shot_recipes_and_act_background_shifts(self):
         self.assertEqual(len(SHOT_RECIPES), 5)
+        self.assertNotIn('countdown-arc', SHOT_RECIPES)
+        self.assertNotIn('stamp-slam', SHOT_RECIPES)
         self.assertEqual(resolve_shot_recipe({'story_role': 'hook'}), 'deck-deal-fly-in')
-        self.assertEqual(resolve_shot_recipe({'story_role': 'payoff'}), 'stamp-slam')
+        self.assertEqual(resolve_shot_recipe({'story_role': 'payoff'}), 'payoff-hold')
         pal = get_palette(self.theme_cfg)
         hook_top, _ = act_backdrop_colors('hook', pal)
         rev_top, _ = act_backdrop_colors('revelation', pal)
@@ -206,6 +210,23 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
         res_script = evaluate_director_gate(self.theme_cfg, bad_script, check_media=False)
         self.assertFalse(res_script.passed)
         self.assertEqual(res_script.failing_stage, 'script')
+
+        # Banned generic labels ("THE MATH", "THE CATCH") are blocked and stripped
+        self.assertTrue(has_banned_meta_label('• THE MATH'))
+        self.assertTrue(has_banned_meta_label('the catch: hidden fee'))
+        self.assertEqual(strip_banned_meta_labels('• THE MATH: $30 + $6'), '$30 + $6')
+        bad_label_script = _sample_valid_script()
+        bad_label_script['beats'][1]['badge_text'] = '● THE CATCH'
+        res_label = evaluate_director_gate(self.theme_cfg, bad_label_script, check_media=False)
+        self.assertFalse(res_label.passed)
+        self.assertEqual(res_label.failing_stage, 'script')
+
+        # Sub-beat stage produces story-specific micro_tag instead of THE MATH / THE CATCH
+        _, esc_tag = _sub_beat_stage(script['beats'][1], 1, 2)
+        _, rev_tag = _sub_beat_stage(script['beats'][3], 1, 2)
+        self.assertFalse(has_banned_meta_label(esc_tag[0]))
+        self.assertFalse(has_banned_meta_label(rev_tag[0]))
+        self.assertEqual(rev_tag[0], '$30 + $6 vs $30 + $14')
 
         # Director-stage failure (header overlaps stage / Finley's head)
         bad_zone_cfg = {

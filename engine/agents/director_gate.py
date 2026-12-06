@@ -7,7 +7,7 @@ from pathlib import Path
 
 from engine.agents.critic_agent import validate_script
 from engine.agents.qa_agent import inspect_video
-from engine.agents.script_packaging_rules import validate_ending_and_ctas
+from engine.agents.script_packaging_rules import has_banned_meta_label, validate_ending_and_ctas
 from engine.renderer.compositor import compute_finley_placement
 from engine.renderer.design_tokens import (
     boxes_overlap,
@@ -129,6 +129,22 @@ def evaluate_director_gate(
     closing = script_data.get('closing_line') or (beats[-1].get('spoken_text', '') if beats else '')
     if ending_err := validate_ending_and_ctas(closing, full_text):
         return GateResult(passed=False, failing_stage='script', reasons=[ending_err], scope='Audio/Captions')
+
+    for idx, beat in enumerate(beats):
+        for field in ('spoken_text', 'badge_text'):
+            if has_banned_meta_label(str(beat.get(field, ''))):
+                return GateResult(
+                    passed=False, failing_stage='script',
+                    reasons=[f'Beat {idx} {field} contains banned generic label "THE MATH" / "THE CATCH".'],
+                    scope='Shorts',
+                )
+        chart = beat.get('chart')
+        if isinstance(chart, dict) and has_banned_meta_label(str(chart.get('title', ''))):
+            return GateResult(
+                passed=False, failing_stage='script',
+                reasons=[f'Beat {idx} chart title contains banned generic label "THE MATH" / "THE CATCH".'],
+                scope='Shorts',
+            )
 
     if zone_issues := check_safe_zones_and_finley(theme_cfg, script_data):
         return GateResult(passed=False, failing_stage='director', reasons=zone_issues, scope='Shorts')

@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import re
 
-from engine.agents.script_packaging_rules import validate_packaging
+from engine.agents.script_packaging_rules import has_banned_meta_label, validate_packaging
 from engine.llm_client import generate_json
 
 
@@ -30,6 +30,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         text, badge = beat.get('spoken_text'), beat.get('badge_text')
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
+        if has_banned_meta_label(text) or has_banned_meta_label(badge):
+            return f'Replace "THE MATH" / "THE CATCH" on {role} with a concrete story-specific label or calculation.'
         if re.search(r'\b(?:subscribe|share this with a friend)\b', text, re.I):
             return 'Drop verbal subscribe/share phrases. End on one clean takeaway or single binary-choice question.'
         pause = beat.get('pause_after_sec')

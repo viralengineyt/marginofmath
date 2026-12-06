@@ -4,6 +4,7 @@ import subprocess
 
 from PIL import Image
 
+from engine.agents.script_packaging_rules import strip_banned_meta_labels
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
 from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices
@@ -28,22 +29,42 @@ def _speech_energy(beat, t, fps):
     return energy
 
 
+def _story_specific_micro_tag(beat, role):
+    """Derive a concrete, story-specific pill label instead of generic THE MATH / THE CATCH tags."""
+    chart = beat.get('chart') if isinstance(beat.get('chart'), dict) else None
+    if role == 'escalation':
+        candidate = strip_banned_meta_labels(beat.get('badge_text', ''))
+        return (candidate or 'HIDDEN COST', 'loss')
+    if role == 'revelation':
+        if chart:
+            eqs = chart.get('equations')
+            if isinstance(eqs, list) and len(eqs) == 2:
+                return (f'{eqs[0]} vs {eqs[1]}', 'cobalt')
+            if title := strip_banned_meta_labels(chart.get('title', '')):
+                return (title, 'cobalt')
+        if offers := beat.get('bag_offers'):
+            return (f'{offers[0]["grams"]}g vs {offers[1]["grams"]}g', 'cobalt')
+        candidate = strip_banned_meta_labels(beat.get('badge_text', ''))
+        return (candidate or 'UNIT COMPARISON', 'cobalt')
+    return None
+
+
 def _sub_beat_stage(beat, sub_idx, n_subs):
     role = beat.get('story_role')
     pose = beat['pose']
     micro_tag = None
     if role == 'escalation' and n_subs > 1 and sub_idx > 0:
         pose = 'stressed'
-        micro_tag = ('THE CATCH', 'loss')
+        micro_tag = _story_specific_micro_tag(beat, role)
     elif role == 'revelation' and n_subs > 1 and sub_idx > 0:
         chart = beat.get('chart')
         if chart and not chart.get('equations'):
             pose = f"pointing_{chart['side']}"
         elif pose == 'explaining':
             pose = 'pointing_loop'
-        micro_tag = ('THE MATH', 'cobalt')
+        micro_tag = _story_specific_micro_tag(beat, role)
     elif role == 'payoff' and not beat.get('badge_text'):
-        micro_tag = ('PAYOFF', 'gain')
+        micro_tag = ('TAKEAWAY', 'gain')
     return pose, micro_tag
 
 

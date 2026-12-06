@@ -3,28 +3,26 @@ from PIL import ImageDraw
 
 from engine.renderer.design_tokens import (
     cubic_bezier_ease,
-    draw_editorial_plate,
     draw_tracked_text,
     fit_font,
     get_palette,
-    load_sans_font,
     surface_tokens,
 )
 
 SHOT_RECIPES = (
     'card-stack',
     'deck-deal-fly-in',
-    'countdown-arc',
     'directional-paper-wipe',
-    'stamp-slam',
+    'math-focus',
+    'payoff-hold',
 )
 
 DEFAULT_RECIPE_BY_ROLE = {
     'hook': 'deck-deal-fly-in',
     'escalation': 'card-stack',
     'pause': 'directional-paper-wipe',
-    'revelation': 'countdown-arc',
-    'payoff': 'stamp-slam',
+    'revelation': 'math-focus',
+    'payoff': 'payoff-hold',
     'outro': 'card-stack',
 }
 
@@ -74,7 +72,7 @@ def deck_deal_offset(index: int, elapsed: float, duration: float = 0.34) -> tupl
 def draw_paper_cutout_prop(draw: ImageDraw.ImageDraw, theme_cfg: dict, recipe: str,
                            shot_role: str | None, stage_box: tuple[int, int, int, int],
                            elapsed: float, span: float) -> None:
-    """Draw subtle Lemo-style paper-cutout editorial props and transitions inside stage_box."""
+    """Draw subtle Lemo-style paper-cutout editorial transitions without circular progress rings or VERIFIED stamps."""
     pal = get_palette(theme_cfg)
     tok = surface_tokens('light', theme_cfg)
     sx0, sy0, sx1, sy1 = stage_box
@@ -89,7 +87,6 @@ def draw_paper_cutout_prop(draw: ImageDraw.ImageDraw, theme_cfg: dict, recipe: s
             )
 
     if recipe == 'card-stack':
-        # Subtle layered paper-cutout card corner behind the stage perimeter
         u = cubic_bezier_ease(elapsed / 0.32)
         dy = round(10 * (1.0 - u))
         px0, py0 = sx1 - 150, sy0 + 28 + dy
@@ -100,32 +97,8 @@ def draw_paper_cutout_prop(draw: ImageDraw.ImageDraw, theme_cfg: dict, recipe: s
                                radius=12, fill=tok['bg'], outline=tok['border'], width=2)
         draw.polygon([(px0 + 104, py0), (px0 + 132, py0 + 28), (px0 + 104, py0 + 28)],
                      fill=tok['bg_alt'], outline=tok['border'])
-        label = 'THE TRAP' if shot_role == 'escalation' else 'LEDGER'
+        label = 'COMPARE' if shot_role == 'escalation' else 'LEDGER'
         draw_tracked_text(draw, (px0 + 62, py0 + 44), label,
                           fit_font(draw, theme_cfg, label, 16, 108),
                           pal['terracotta'] if shot_role == 'escalation' else tok['teal'],
                           tracking=0.05, anchor='mm', uppercase=True)
-
-    if recipe == 'countdown-arc':
-        cx, cy, r = sx1 - 76, sy0 + 68, 36
-        progress = max(0.05, min(1.0, elapsed / max(0.2, span)))
-        draw.arc((cx - r, cy - r, cx + r, cy + r), start=-90, end=270, fill=tok['border'], width=5)
-        end_ang = -90 + round(360 * cubic_bezier_ease(progress))
-        draw.arc((cx - r, cy - r, cx + r, cy + r), start=-90, end=end_ang, fill=pal['teal'], width=6)
-        draw.text((cx, cy), f'{round(progress * 100)}%', font=load_sans_font(theme_cfg, 18),
-                  fill=pal['ink'], anchor='mm')
-
-    if recipe == 'stamp-slam' and shot_role == 'payoff':
-        # Damped stamp slam on payoff (clean scale settle, zero wobble)
-        u = cubic_bezier_ease(min(1.0, elapsed / 0.26))
-        scale = 1.0 + 0.16 * (1.0 - u)
-        bw, bh = round(144 * scale), round(48 * scale)
-        bx1 = sx1 - 12
-        by0 = sy0 + 18
-        bx0 = bx1 - bw
-        by1 = by0 + bh
-        draw_editorial_plate(draw, (bx0, by0, bx1, by1), surface='light', radius=10, theme_cfg=theme_cfg)
-        draw.rounded_rectangle((bx0 + 4, by0 + 4, bx1 - 4, by1 - 4), radius=8, outline=pal['teal'], width=2)
-        draw_tracked_text(draw, ((bx0 + bx1) // 2, (by0 + by1) // 2), 'VERIFIED',
-                          fit_font(draw, theme_cfg, 'VERIFIED', 20, bw - 20),
-                          pal['teal_on_light'], tracking=0.06, anchor='mm', uppercase=True)

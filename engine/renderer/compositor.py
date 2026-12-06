@@ -4,6 +4,7 @@ import re
 
 from PIL import Image, ImageDraw
 
+from engine.agents.script_packaging_rules import strip_banned_meta_labels
 from engine.renderer.design_tokens import (
     cubic_bezier_ease,
     draw_editorial_plate,
@@ -133,6 +134,7 @@ def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None):
     max_width = right - left - 48
     pal = get_palette(theme_cfg)
     tokens = surface_tokens('light', theme_cfg)
+    text = strip_banned_meta_labels(text) if text else ''
 
     if text and not is_hook:
         upper = text.upper()
@@ -167,6 +169,9 @@ def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None):
 
 def _draw_micro_pill(draw, theme_cfg, micro_tag, center, top_y):
     label, tone = micro_tag
+    label = strip_banned_meta_labels(label)
+    if not label:
+        return
     upper = label.upper()
     pal = get_palette(theme_cfg)
     edge = pal['loss'] if tone == 'loss' else pal['teal'] if tone in ('gain', 'teal', 'cobalt') else pal['gold']
@@ -485,12 +490,14 @@ def _draw_editorial_timeline(draw, theme_cfg, timeline_box, progress: float, mil
 
 def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box):
     """Render stable 2-3 word chunks in the lower safe zone with the active spoken word in #E0A938."""
+    text = strip_banned_meta_labels(text) if text else ''
     if not text:
         return
     left, top_y, right, bot_y = caption_box
     center = (left + right) / 2
     max_width = right - left - 64
-    tokens = [timing['word'] for timing in timings] if timings else text.split()
+    tokens = [strip_banned_meta_labels(timing['word']) for timing in timings] if timings else text.split()
+    tokens = [tok for tok in tokens if tok]
     if not tokens:
         return
     # Keep chunks stable at 2-3 words without word-by-word pop-in flicker.

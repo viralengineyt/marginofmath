@@ -4,6 +4,10 @@ from __future__ import annotations
 import re
 
 CHANNEL_SUFFIX_RE = re.compile(r'\s*(?:\||-|—|–)\s*(?:Margin\s+of\s+Math|@marginofmath)\b.*$', re.IGNORECASE)
+_BANNED_META_LABEL_RE = re.compile(
+    r'(?:^|\s)[•●▪▸▹◆◇⚡★\-–—]*\s*\b(?:the\s+math|the\s+catch)\b[:\-–—\s]*',
+    re.IGNORECASE,
+)
 
 _NUMBER_WORDS_RE = re.compile(
     r'\b(?:'
@@ -76,6 +80,17 @@ def strip_channel_suffix(title: str) -> str:
     return CHANNEL_SUFFIX_RE.sub('', title or '').strip()
 
 
+def has_banned_meta_label(text: str) -> bool:
+    """Return True if text contains generic meta-labels like 'THE MATH' or 'THE CATCH'."""
+    return bool(_BANNED_META_LABEL_RE.search(text or ''))
+
+
+def strip_banned_meta_labels(text: str) -> str:
+    """Strip 'THE MATH' and 'THE CATCH' (case-insensitive, with optional bullet/icon prefixes)."""
+    cleaned = _BANNED_META_LABEL_RE.sub(' ', text or '')
+    return re.sub(r'\s{2,}', ' ', cleaned).strip()
+
+
 def _first_sentence(text: str) -> str:
     parts = re.split(r'(?<=[.!?])\s+', (text or '').strip(), maxsplit=1)
     return parts[0] if parts else ''
@@ -137,6 +152,8 @@ def validate_title_and_math_consistency(title: str, full_text: str) -> str:
         return 'Title must be non-empty.'
     if CHANNEL_SUFFIX_RE.search(title) or 'margin of math' in title.casefold():
         return 'Remove "| Margin of Math" from the title.'
+    if has_banned_meta_label(title) or has_banned_meta_label(full_text):
+        return 'Replace generic "THE MATH" / "THE CATCH" labels with concrete numbers or story-specific comparisons.'
     if _TEXTBOOK_OPENING_RE.search(title):
         return 'Lead the title with an everyday pain point, not a textbook definition.'
 

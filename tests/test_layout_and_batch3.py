@@ -114,7 +114,7 @@ class TestLayoutAndBatch3(unittest.TestCase):
             chart=comparison_chart,
             shot_role='revelation',
             shot_time=0.6,
-            micro_tag=('THE MATH', 'cobalt'),
+            micro_tag=('$20K AT AGE 25 VS 35', 'cobalt'),
             timeline_progress=0.55,
         )
         self.assertEqual(frame.size, (1080, 1920))
