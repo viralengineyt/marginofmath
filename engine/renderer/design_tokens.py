@@ -314,10 +314,10 @@ def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str =
 def shorts_safe_boxes(theme_cfg: dict | None = None) -> dict[str, tuple[int, int, int, int]]:
     """Return strict non-overlapping bounding boxes for 1080x1920 Shorts layout."""
     safe = (theme_cfg or {}).get('visuals', {}).get('safe_zone', {})
-    x_min = int(safe.get('x_min', 80))
-    x_max = int(safe.get('x_max', 900))
-    y_min = int(safe.get('y_min', 220))
-    caption_y = int(safe.get('caption_y', 1365))
+    x_min = int(safe.get('x_min', 90))
+    x_max = int(safe.get('x_max', 990))
+    y_min = int(safe.get('y_min', 200))
+    caption_y = int(safe.get('caption_y', 1460))
     return {
         'header': (x_min, y_min, x_max, y_min + 150),
         'stage': (x_min, y_min + 166, x_max, caption_y - 115),

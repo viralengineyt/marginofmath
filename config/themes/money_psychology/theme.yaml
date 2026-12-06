@@ -51,10 +51,10 @@ visuals:
     - "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf"
     - "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
   safe_zone:
-    x_min: 80
-    x_max: 900
-    y_min: 220
-    caption_y: 1365
+    x_min: 90
+    x_max: 990
+    y_min: 200
+    caption_y: 1460
 
 audio:
   tts_voice: "en-US-AndrewNeural"

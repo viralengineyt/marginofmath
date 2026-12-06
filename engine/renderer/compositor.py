@@ -106,10 +106,13 @@ def _draw_grocery_scene(draw, w, h, pal, theme_cfg):
     _draw_ivory_backdrop(draw, w, h, pal['bg_top'], pal['bg_bot'])
     packs = [('#ECE8DC', pal['border'], '300G'), ('#F0EEE6', '#CFC8B4', '400G'), ('#E5EFEC', '#B3CEC8', '100G')]
     lbl_font = load_sans_font(theme_cfg, 14)
-    for row, shelf in enumerate((620, 910, 1200)):
-        for column, x in enumerate((95, 223, 364, 623, 767, 905)):
+    cx = w // 2
+    offsets = (-410, -260, -110, 110, 260, 410)
+    for row, shelf in enumerate((640, 960, 1280)):
+        for column, dx in enumerate(offsets):
             fill, edge, tag = packs[(column + row) % len(packs)]
             pack_w = 74 + 10 * ((column + 2 * row) % 3)
+            x = cx + dx - pack_w // 2
             top = shelf - 94 - 12 * ((column + row) % 3)
             draw.rounded_rectangle((x, top, x + pack_w, shelf + 1), radius=8, fill=fill, outline=edge, width=1)
             draw.rectangle((x + 1, top + 14, x + pack_w - 1, top + 20), fill=edge)
@@ -131,24 +134,27 @@ def _draw_custom_scene(draw, w, h, scene_name, pal):
     draw.ellipse((740, 260, 1040, 560), fill=(*tuple(int(accent.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4)), 14))
 
 
-def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None):
-    """Render Option A Pure Editorial Magazine headlines and subtle @MARGINOFMATH mark without stacked sub-pills."""
+def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None, canvas_w: int = 1080):
+    """Render Option A Pure Editorial Magazine headlines and subtle @MARGINOFMATH mark centered via true bbox math."""
     del micro_tag  # Stacked sub-pills beneath top headers are permanently disabled.
     left, top_y, right, bot_y = header_box
-    center = (left + right) // 2
+    center = canvas_w // 2
     max_width = right - left - 32
     pal = get_palette(theme_cfg)
     text = strip_banned_meta_labels(text) if text else ''
     if not text:
         return
 
-    # Subtle, understated editorial channel mark (never inside a heavy top banner pill).
+    # Subtle, understated editorial channel mark centered via exact tracked bounding-box width.
     if text.strip().lower().startswith('@marginofmath'):
         mark_font = load_sans_font(theme_cfg, 22)
         upper_mark = text.strip().upper()
-        draw_tracked_text(draw, (center, top_y + 38), upper_mark, mark_font, pal['muted'],
-                          tracking=0.08, anchor='mm', uppercase=True)
-        draw.line((center - 96, top_y + 62, center + 96, top_y + 62), fill=pal['border'], width=1)
+        mark_w = tracked_text_length(draw, upper_mark, mark_font, tracking=0.08)
+        start_x = (canvas_w - mark_w) / 2.0
+        draw_tracked_text(draw, (start_x, top_y + 38), upper_mark, mark_font, pal['muted'],
+                          tracking=0.08, anchor='lm', uppercase=True)
+        rule_half = max(96, round(mark_w * 0.56))
+        draw.line((center - rule_half, top_y + 62, center + rule_half, top_y + 62), fill=pal['border'], width=1)
         return
 
     if not is_hook:
@@ -232,7 +238,7 @@ def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook:
     stage_top, stage_bot = stage_box[1], stage_box[3]
     if is_hook and choices and not (chart or bag_offers):
         return (bounds[0], stage_top + 16, bounds[1], stage_top + 178)
-    col_left = max(bounds[0] + 340, 420)
+    col_left = max(bounds[0] + 350, 440)
     col_right = bounds[1]
     top = stage_top + 24
     bot = stage_bot - 16
@@ -507,13 +513,13 @@ def _draw_editorial_timeline(draw, theme_cfg, timeline_box, progress: float, mil
         draw_tabular_text(draw, (nx, track_y + 28), str(label), lbl_font, lbl_col, anchor=anchor)
 
 
-def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box):
-    """Render stable 2-3 word chunks in the lower safe zone with the active spoken word in #E0A938."""
+def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas_w: int = 1080):
+    """Render stable 2-3 word chunks centered via true bbox width in the lower safe zone (#E0A938 active word)."""
     text = strip_banned_meta_labels(text) if text else ''
     if not text:
         return
     left, top_y, right, bot_y = caption_box
-    center = (left + right) / 2
+    center = canvas_w / 2.0
     max_width = right - left - 64
     tokens = [strip_banned_meta_labels(timing['word']) for timing in timings] if timings else text.split()
     tokens = [tok for tok in tokens if tok]
@@ -524,20 +530,20 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box):
     font = fit_font(draw, theme_cfg, joined, 46, max_width)
     gap = 16
     words_layout = []
-    total_w = sum(draw.textlength(w, font=font) for w in tokens) + gap * max(0, len(tokens) - 1)
+    word_boxes = [draw.textbbox((0, 0), w, font=font) for w in tokens]
+    word_widths = [max(float(b[2] - b[0]), draw.textlength(w, font=font)) for w, b in zip(tokens, word_boxes)]
+    total_w = sum(word_widths) + gap * max(0, len(tokens) - 1)
     if total_w <= max_width:
-        x = center - total_w / 2
+        x = (canvas_w - total_w) / 2.0
         baseline = (top_y + bot_y) / 2 + 12
-        for index, word in enumerate(tokens):
-            w_len = draw.textlength(word, font=font)
+        for index, (word, w_len) in enumerate(zip(tokens, word_widths)):
             timing = timings[index] if timings and index < len(timings) else None
             words_layout.append((word, w_len, x, baseline, timing))
             x += w_len + gap
     else:
         lines = [[]]
         widths = [0.0]
-        for index, word in enumerate(tokens):
-            w_len = draw.textlength(word, font=font)
+        for index, (word, w_len) in enumerate(zip(tokens, word_widths)):
             if lines[-1] and widths[-1] + gap + w_len > max_width:
                 lines.append([])
                 widths.append(0.0)
@@ -546,17 +552,21 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box):
         line_h = 54
         start_y = (top_y + bot_y) / 2 - (len(lines) - 1) * line_h / 2 + 12
         for li, (line, lw) in enumerate(zip(lines, widths)):
-            x = center - lw / 2
+            x = (canvas_w - lw) / 2.0
             baseline = start_y + li * line_h
             for index, word, w_len in line:
                 timing = timings[index] if timings and index < len(timings) else None
                 words_layout.append((word, w_len, x, baseline, timing))
                 x += w_len + gap
 
+    text_left = min(item[2] for item in words_layout)
+    text_right = max(item[2] + item[1] for item in words_layout)
+    plate_w = (text_right - text_left) + 56
+    plate_x0 = round((canvas_w - plate_w) / 2.0)
     plate_box = (
-        round(min(item[2] for item in words_layout) - 28),
+        plate_x0,
         round(min(item[3] for item in words_layout) - 46),
-        round(max(item[2] + item[1] for item in words_layout) + 28),
+        round(plate_x0 + plate_w),
         round(max(item[3] for item in words_layout) + 18),
     )
     draw_editorial_plate(draw, plate_box, surface='dark', radius=18, theme_cfg=theme_cfg)
@@ -603,13 +613,13 @@ def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot
     has_right_cards = bool(bag_offers or choices or chart)
 
     if shot_role == 'outro':
-        size = round(628 + 14 * beat_ease)
+        size = round(656 + 16 * beat_ease)
         finley_x = center
-        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 10
+        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 14
     elif is_hook and not bag_offers and not chart:
-        size = 640
+        size = 668
         finley_x = center
-        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 10
+        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 14
     elif has_right_cards:
         has_top_badge = bool(chart and chart.get('top_badge'))
         size = 520 if has_top_badge else 540
@@ -787,9 +797,9 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                               fit_font(overlay, theme_cfg, label, 44 if not is_hook else 38, (x1 - x0) - 48, mono=True),
                               light['text'], anchor='mm')
 
-    _draw_headline(overlay, theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag)
+    _draw_headline(overlay, theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
     if timeline_progress is not None:
         tl_milestones = milestones or (chart.get('milestones') if isinstance(chart, dict) else None)
         _draw_editorial_timeline(overlay, theme_cfg, boxes['timeline'], timeline_progress, tl_milestones)
-    _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, boxes['caption'])
+    _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, boxes['caption'], canvas_w=w)
     return frame

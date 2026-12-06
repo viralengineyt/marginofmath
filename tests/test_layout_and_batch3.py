@@ -169,8 +169,10 @@ class TestLayoutAndBatch3(unittest.TestCase):
             timeline_progress=0.55,
         )
         self.assertEqual(frame.size, (1080, 1920))
-        # Verify full-bleed Warm Editorial Ivory top-left corner with subtle act shift (no dark letterbox)
+        # Verify full-bleed Warm Editorial Ivory top-left and bottom-right corners (no dark letterbox)
         self.assertEqual(frame.getpixel((5, 5)), (246, 249, 243))
+        br = frame.getpixel((1074, 1914))
+        self.assertTrue(br[0] >= 210 and br[1] >= 205 and br[2] >= 195, f'Expected Warm Ivory bottom-right, got {br}')
 
 
 if __name__ == '__main__':

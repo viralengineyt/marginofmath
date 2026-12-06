@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import subprocess
 
 from engine.agents.critic_agent import validate_script
 from engine.agents.qa_agent import inspect_video
@@ -11,6 +12,7 @@ from engine.agents.script_packaging_rules import has_banned_meta_label, validate
 from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
 from engine.renderer.design_tokens import (
     boxes_overlap,
+    ffmpeg_bin,
     get_palette,
     shorts_safe_boxes,
     surface_tokens,
@@ -87,6 +89,11 @@ def check_safe_zones_and_finley(theme_cfg: dict, script_data: dict) -> list[str]
     header = boxes['header']
     stage = boxes['stage']
     bounds = (header[0], header[2])
+    canvas_w = int((theme_cfg.get('visuals') or {}).get('resolution', [1080, 1920])[0])
+    canvas_center = canvas_w // 2
+    safe_center = (bounds[0] + bounds[1]) // 2
+    if abs(safe_center - canvas_center) > 24:
+        issues.append(f'Safe-zone horizontal center {safe_center} is offset from canvas center {canvas_center}.')
     beats = script_data.get('beats') or []
     active_chart = None
     choices = beats[0].get('choices') if beats else None
@@ -118,6 +125,28 @@ def check_safe_zones_and_finley(theme_cfg: dict, script_data: dict) -> list[str]
             if boxes_overlap(finley_box, col_box, pad=8):
                 issues.append(f'Beat {idx} ({role}) Finley box {finley_box} overlaps editorial card column {col_box}.')
     return issues
+
+
+def check_full_bleed_ivory_video(video_path: Path, theme_cfg: dict) -> str:
+    """Verify full-bleed Warm Editorial Ivory coverage across all four outer corners (no dark/black bars)."""
+    w, h = (theme_cfg.get('visuals') or {}).get('resolution', [1080, 1920])
+    proc = subprocess.run(
+        [
+            ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-i', str(video_path),
+            '-vframes', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
+        ],
+        capture_output=True, check=False,
+    )
+    expected = int(w) * int(h) * 3
+    if proc.returncode != 0 or len(proc.stdout) < expected:
+        return ''
+    raw = proc.stdout
+    for cx, cy in ((5, 5), (w - 6, 5), (5, h - 6), (w - 6, h - 6)):
+        idx = (cy * int(w) + cx) * 3
+        r, g, b = raw[idx], raw[idx + 1], raw[idx + 2]
+        if r < 210 or g < 205 or b < 195:
+            return f'Non-full-bleed edge pixel {(r, g, b)} at {(cx, cy)} (expected Warm Editorial Ivory).'
+    return ''
 
 
 def evaluate_director_gate(
@@ -205,6 +234,8 @@ def evaluate_director_gate(
         if not ok:
             stage = 'script' if 'duration' in reason.lower() else 'renderer'
             return GateResult(passed=False, failing_stage=stage, reasons=[reason], scope='Shorts')
+        if bleed_err := check_full_bleed_ivory_video(video_path, theme_cfg):
+            return GateResult(passed=False, failing_stage='renderer', reasons=[bleed_err], scope='Shorts')
 
     return GateResult(passed=True)
 
