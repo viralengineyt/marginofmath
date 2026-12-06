@@ -88,6 +88,23 @@ def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, paus
             continue
         limit = min(speech_end, next_mark['start']) if next_mark else speech_end
         end = min(limit, mark['end'] + 0.09) if gap or sentence_end else limit
+        # Avoid single-word flicker by rebalancing (3, 1) -> (2, 2) or merging (2, 1) -> (3) within a phrase.
+        if len(group) == 1 and chunks:
+            prev = chunks[-1]
+            prev_words = prev['words']
+            prev_ended_sentence = prev_words[-1]['word'].rstrip('”’"\')]}').endswith(('.', '?', '!', '…'))
+            if not prev_ended_sentence and (group[0]['start'] - prev_words[-1]['end']) < 0.45:
+                if len(prev_words) == 2:
+                    prev_words.append(group[0])
+                    prev['text'] = ' '.join(w['word'] for w in prev_words)
+                    prev['end'] = end
+                    group = []
+                    continue
+                if len(prev_words) == 3:
+                    moved = prev_words.pop()
+                    prev['text'] = ' '.join(w['word'] for w in prev_words)
+                    prev['end'] = moved['start']
+                    group.insert(0, moved)
         chunks.append({
             'text': ' '.join(word['word'] for word in group),
             'start': group[0]['start'],
@@ -103,16 +120,18 @@ def _run_ffmpeg(*args):
 
 
 def speech_levels(wav_path, fps):
-    """Measure the dry voice before adding ambience or foley."""
+    """Measure the dry voice amplitude envelope normalized adaptively per segment."""
     with wave.open(str(wav_path), 'rb') as source:
         samples = array('h', source.readframes(source.getnframes()))
         rate = source.getframerate()
-    levels = []
+    rms_vals = []
     for frame in range(math.ceil(len(samples) * fps / rate)):
         chunk = samples[round(frame * rate / fps):round((frame + 1) * rate / fps)]
-        rms = math.sqrt(sum(x*x for x in chunk) / max(1, len(chunk)))
-        levels.append(min(1., max(0., (rms - 90) / 2850)) ** .7)
-    return levels
+        rms_vals.append(math.sqrt(sum(x * x for x in chunk) / max(1, len(chunk))))
+    non_silent = sorted(v for v in rms_vals if v > 120.0)
+    peak = non_silent[min(len(non_silent) - 1, round(len(non_silent) * 0.92))] if non_silent else 3200.0
+    scale = max(1800.0, peak * 0.95)
+    return [min(1.0, max(0.0, (v - 110.0) / scale)) ** 0.78 for v in rms_vals]
 
 
 def detect_rhythm_beats(wav_path: Path, *, min_gap_sec: float = 0.24) -> list[float]:
@@ -246,6 +265,8 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         for m in marks
     ]
     (work_dir / 'outro_marks.json').write_text(json.dumps(rel_marks), encoding='utf-8')
+    outro_levels = [round(v, 3) for v in speech_levels(outro, fps)]
+    (work_dir / 'outro_levels.json').write_text(json.dumps(outro_levels), encoding='utf-8')
     return outro, outro_start, outro_start + outro_sec
 
 

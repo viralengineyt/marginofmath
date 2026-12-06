@@ -5,7 +5,11 @@ import re
 
 CHANNEL_SUFFIX_RE = re.compile(r'\s*(?:\||-|—|–)\s*(?:Margin\s+of\s+Math|@marginofmath)\b.*$', re.IGNORECASE)
 _BANNED_META_LABEL_RE = re.compile(
-    r'(?:^|\s)[•●▪▸▹◆◇⚡★\-–—]*\s*\b(?:the\s+math|the\s+catch)\b[:\-–—\s]*',
+    r'(?:^|\s)[•●▪▸▹◆◇⚡★\-–—]*\s*\b(?:the\s+math|the\s+catch|ledger|verified)\b[:\-–—\s]*',
+    re.IGNORECASE,
+)
+_SCRIPT_BEAT_BAR_RE = re.compile(
+    r'\bhook\b\s*(?:->|→|>|/|\||—|–|-)\s*\btrap\b(?:\s*(?:->|→|>|/|\||—|–|-)\s*\b(?:math|payoff)\b)*',
     re.IGNORECASE,
 )
 
@@ -81,13 +85,15 @@ def strip_channel_suffix(title: str) -> str:
 
 
 def has_banned_meta_label(text: str) -> bool:
-    """Return True if text contains generic meta-labels like 'THE MATH' or 'THE CATCH'."""
-    return bool(_BANNED_META_LABEL_RE.search(text or ''))
+    """Return True if text contains banned stamps/meta-labels ('LEDGER', 'VERIFIED', 'THE MATH', 'THE CATCH', or script-beat bars)."""
+    raw = text or ''
+    return bool(_BANNED_META_LABEL_RE.search(raw) or _SCRIPT_BEAT_BAR_RE.search(raw))
 
 
 def strip_banned_meta_labels(text: str) -> str:
-    """Strip 'THE MATH' and 'THE CATCH' (case-insensitive, with optional bullet/icon prefixes)."""
-    cleaned = _BANNED_META_LABEL_RE.sub(' ', text or '')
+    """Strip banned meta-labels ('LEDGER', 'VERIFIED', 'THE MATH', 'THE CATCH', and script-beat bars)."""
+    cleaned = _SCRIPT_BEAT_BAR_RE.sub(' ', text or '')
+    cleaned = _BANNED_META_LABEL_RE.sub(' ', cleaned)
     return re.sub(r'\s{2,}', ' ', cleaned).strip()
 
 
@@ -153,7 +159,7 @@ def validate_title_and_math_consistency(title: str, full_text: str) -> str:
     if CHANNEL_SUFFIX_RE.search(title) or 'margin of math' in title.casefold():
         return 'Remove "| Margin of Math" from the title.'
     if has_banned_meta_label(title) or has_banned_meta_label(full_text):
-        return 'Replace generic "THE MATH" / "THE CATCH" labels with concrete numbers or story-specific comparisons.'
+        return 'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or script-beat bars) and use concrete story numbers.'
     if _TEXTBOOK_OPENING_RE.search(title):
         return 'Lead the title with an everyday pain point, not a textbook definition.'
 

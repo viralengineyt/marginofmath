@@ -31,7 +31,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
         if has_banned_meta_label(text) or has_banned_meta_label(badge):
-            return f'Replace "THE MATH" / "THE CATCH" on {role} with a concrete story-specific label or calculation.'
+            return f'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or script-beat bars) on {role} and use concrete numbers.'
         if re.search(r'\b(?:subscribe|share this with a friend)\b', text, re.I):
             return 'Drop verbal subscribe/share phrases. End on one clean takeaway or single binary-choice question.'
         pause = beat.get('pause_after_sec')

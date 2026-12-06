@@ -8,14 +8,14 @@ from pathlib import Path
 from engine.agents.critic_agent import validate_script
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_packaging_rules import has_banned_meta_label, validate_ending_and_ctas
-from engine.renderer.compositor import compute_finley_placement
+from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
 from engine.renderer.design_tokens import (
     boxes_overlap,
     get_palette,
     shorts_safe_boxes,
     surface_tokens,
 )
-from engine.renderer.finley_rig import FEET_BOT_NORM, HEAD_TOP_NORM
+from engine.renderer.finley_rig import FEET_BOT_NORM, HEAD_TOP_NORM, HEIGHT as RIG_H, WIDTH as RIG_W
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -95,9 +95,10 @@ def check_safe_zones_and_finley(theme_cfg: dict, script_data: dict) -> list[str]
         if beat.get('chart'):
             active_chart = beat['chart']
         chart = beat.get('chart') or (active_chart if role == 'payoff' else None)
+        beat_choices = choices if idx < 2 else None
         fx, fy, size = compute_finley_placement(
             stage, bounds, chart, beat.get('bag_offers'),
-            choices if idx < 2 else None, role, idx == 0, 0.5,
+            beat_choices, role, idx == 0, 0.5,
         )
         head_top = fy + round(size * HEAD_TOP_NORM)
         feet_bot = fy + round(size * FEET_BOT_NORM)
@@ -105,6 +106,17 @@ def check_safe_zones_and_finley(theme_cfg: dict, script_data: dict) -> list[str]
             issues.append(f'Beat {idx} ({role}) Finley head_top={head_top} overlaps header_bottom={header[3]}.')
         if feet_bot > stage[3]:
             issues.append(f'Beat {idx} ({role}) Finley feet_bot={feet_bot} exceeds stage_bottom={stage[3]}.')
+        if role == 'outro' or (idx == 0 and not beat.get('bag_offers') and not chart):
+            center_x = (bounds[0] + bounds[1]) // 2
+            if abs(fx - center_x) > 24:
+                issues.append(f'Beat {idx} ({role}) Finley x={fx} is not horizontally centered around {center_x}.')
+        elif fx > (bounds[0] + bounds[1]) // 2:
+            issues.append(f'Beat {idx} ({role}) Finley x={fx} drifted out of lower-left safe zone.')
+        if col_box := stage_card_bounds(stage, bounds, chart, beat.get('bag_offers'), beat_choices, is_hook=(idx == 0)):
+            half_w = round(size * RIG_W / RIG_H / 2)
+            finley_box = (fx - half_w, head_top, fx + half_w, feet_bot)
+            if boxes_overlap(finley_box, col_box, pad=8):
+                issues.append(f'Beat {idx} ({role}) Finley box {finley_box} overlaps editorial card column {col_box}.')
     return issues
 
 
@@ -130,21 +142,57 @@ def evaluate_director_gate(
     if ending_err := validate_ending_and_ctas(closing, full_text):
         return GateResult(passed=False, failing_stage='script', reasons=[ending_err], scope='Audio/Captions')
 
+    if has_banned_meta_label(str(script_data.get('title', ''))) or has_banned_meta_label(str(script_data.get('description', ''))):
+        return GateResult(
+            passed=False, failing_stage='script',
+            reasons=['Title or description contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH" / script-beat bar).'],
+            scope='Shorts',
+        )
+
+    _bad_stage_tokens = frozenset({
+        'HOOK', 'TRAP', 'MATH', 'PAYOFF', 'PAUSE', 'ESCALATION',
+        'REVELATION', 'OUTRO', 'LEDGER', 'VERIFIED', 'THE MATH', 'THE CATCH',
+    })
     for idx, beat in enumerate(beats):
+        if beat.get('shot_recipe') in ('countdown-arc', 'stamp-slam'):
+            return GateResult(
+                passed=False, failing_stage='director',
+                reasons=[f'Beat {idx} uses removed progress-ring/VERIFIED recipe {beat.get("shot_recipe")!r}.'],
+                scope='Shorts',
+            )
         for field in ('spoken_text', 'badge_text'):
             if has_banned_meta_label(str(beat.get(field, ''))):
                 return GateResult(
                     passed=False, failing_stage='script',
-                    reasons=[f'Beat {idx} {field} contains banned generic label "THE MATH" / "THE CATCH".'],
+                    reasons=[f'Beat {idx} {field} contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],
+                    scope='Shorts',
+                )
+        for choice in (beat.get('choices') or []):
+            if has_banned_meta_label(str(choice)):
+                return GateResult(
+                    passed=False, failing_stage='script',
+                    reasons=[f'Beat {idx} choice contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],
                     scope='Shorts',
                 )
         chart = beat.get('chart')
-        if isinstance(chart, dict) and has_banned_meta_label(str(chart.get('title', ''))):
-            return GateResult(
-                passed=False, failing_stage='script',
-                reasons=[f'Beat {idx} chart title contains banned generic label "THE MATH" / "THE CATCH".'],
-                scope='Shorts',
-            )
+        if isinstance(chart, dict):
+            for c_field in ('title', 'top_badge'):
+                if has_banned_meta_label(str(chart.get(c_field, ''))):
+                    return GateResult(
+                        passed=False, failing_stage='script',
+                        reasons=[f'Beat {idx} chart {c_field} contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],
+                        scope='Shorts',
+                    )
+            bad_nodes = [
+                m for m in (chart.get('milestones') or [])
+                if str(m).strip().upper() in _bad_stage_tokens or has_banned_meta_label(str(m))
+            ]
+            if bad_nodes:
+                return GateResult(
+                    passed=False, failing_stage='director',
+                    reasons=[f'Beat {idx} milestones expose internal script-stage or banned stamp labels {bad_nodes}.'],
+                    scope='Shorts',
+                )
 
     if zone_issues := check_safe_zones_and_finley(theme_cfg, script_data):
         return GateResult(passed=False, failing_stage='director', reasons=zone_issues, scope='Shorts')

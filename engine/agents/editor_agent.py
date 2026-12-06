@@ -4,11 +4,10 @@ import subprocess
 
 from PIL import Image
 
-from engine.agents.script_packaging_rules import strip_banned_meta_labels
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
-from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices
-from engine.renderer.compositor import render_frame
+from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
+from engine.renderer.compositor import compute_finley_placement, ease_in_out_cosine, render_frame
 from engine.renderer.manim_layer import try_prepare_manim_cache
 from engine.renderer.shot_recipes import resolve_shot_recipe
 
@@ -29,43 +28,26 @@ def _speech_energy(beat, t, fps):
     return energy
 
 
-def _story_specific_micro_tag(beat, role):
-    """Derive a concrete, story-specific pill label instead of generic THE MATH / THE CATCH tags."""
-    chart = beat.get('chart') if isinstance(beat.get('chart'), dict) else None
-    if role == 'escalation':
-        candidate = strip_banned_meta_labels(beat.get('badge_text', ''))
-        return (candidate or 'HIDDEN COST', 'loss')
-    if role == 'revelation':
-        if chart:
-            eqs = chart.get('equations')
-            if isinstance(eqs, list) and len(eqs) == 2:
-                return (f'{eqs[0]} vs {eqs[1]}', 'cobalt')
-            if title := strip_banned_meta_labels(chart.get('title', '')):
-                return (title, 'cobalt')
-        if offers := beat.get('bag_offers'):
-            return (f'{offers[0]["grams"]}g vs {offers[1]["grams"]}g', 'cobalt')
-        candidate = strip_banned_meta_labels(beat.get('badge_text', ''))
-        return (candidate or 'UNIT COMPARISON', 'cobalt')
-    return None
-
-
 def _sub_beat_stage(beat, sub_idx, n_subs):
     role = beat.get('story_role')
     pose = beat['pose']
-    micro_tag = None
-    if role == 'escalation' and n_subs > 1 and sub_idx > 0:
-        pose = 'stressed'
-        micro_tag = _story_specific_micro_tag(beat, role)
-    elif role == 'revelation' and n_subs > 1 and sub_idx > 0:
+    if role == 'escalation' and n_subs > 1:
+        if sub_idx >= n_subs - 1:
+            pose = 'stressed'
+        elif sub_idx == 0 and pose == 'looking_right' and n_subs >= 3:
+            pose = 'explaining'
+        elif sub_idx == 1 and n_subs >= 3:
+            pose = 'looking_right'
+    elif role == 'revelation' and n_subs > 1:
         chart = beat.get('chart')
-        if chart and not chart.get('equations'):
-            pose = f"pointing_{chart['side']}"
-        elif pose == 'explaining':
-            pose = 'pointing_loop'
-        micro_tag = _story_specific_micro_tag(beat, role)
-    elif role == 'payoff' and not beat.get('badge_text'):
-        micro_tag = ('TAKEAWAY', 'gain')
-    return pose, micro_tag
+        if chart:
+            # Comparison cards sit in the right editorial column; always face viewer or point right toward the card.
+            cycle = ['explaining_chart_right', 'pointing_b', 'explaining']
+            if sub_idx > 0:
+                pose = cycle[sub_idx % len(cycle)]
+        elif sub_idx > 0:
+            pose = 'pointing_loop' if pose == 'explaining' else ('pointing_a' if sub_idx % 2 == 1 else 'pointing_b')
+    return pose, None
 
 
 def iter_short_frames(theme_cfg, beats, duration):
@@ -85,6 +67,8 @@ def iter_short_frames(theme_cfg, beats, duration):
             raw_slices = micro_beat_slices(
                 b['end'] - b['start'],
                 [w for chunk in b['caption_chunks'] for w in chunk['words']],
+                target_min=2.4,
+                target_max=3.8,
             )
             snapped = []
             for idx_s, (s0, s1) in enumerate(raw_slices):
@@ -99,6 +83,10 @@ def iter_short_frames(theme_cfg, beats, duration):
     proof_count = 0
     active_chart = None
     chart_start_t = None
+    prev_finley_placement = None
+    move_duration = 0.48
+    boxes = shorts_safe_boxes(theme_cfg)
+    bounds = (boxes['header'][0], boxes['header'][2])
     manim_frames = []
     story_milestones = next(
         (b['chart'].get('milestones') for b in beats if isinstance(b.get('chart'), dict) and b['chart'].get('milestones')),
@@ -113,10 +101,20 @@ def iter_short_frames(theme_cfg, beats, duration):
             prev_beat = beats[active_idx]
             prev_slices = beat_slices[active_idx]
             prev_pose, _ = _sub_beat_stage(prev_beat, last_sub_idx, len(prev_slices))
+            prev_chart = prev_beat.get('chart') or (active_chart if prev_beat.get('story_role') == 'payoff' else None)
+            prev_finley_placement = compute_finley_placement(
+                boxes['stage'], bounds, prev_chart, prev_beat.get('bag_offers'),
+                beats[0].get('choices') if active_idx < 2 else None,
+                prev_beat.get('story_role'), active_idx == 0, prev_beat['end'] - prev_beat['start'],
+                prev_placement=prev_finley_placement, move_duration=move_duration,
+            )
             prior_pose = prev_pose
             prior_elapsed = prev_beat['end'] - pose_start
             active_idx += 1
             last_sub_idx = 0
+            next_start = beats[active_idx]['start']
+            snapped_end = snap_to_beat(next_start + 0.48, all_rhythm_beats, max_snap=0.10)
+            move_duration = max(0.40, min(0.60, snapped_end - next_start))
             if beats[active_idx].get("story_role") == "revelation":
                 proof_count += 1
             next_pose, _ = _sub_beat_stage(beats[active_idx], 0, len(beat_slices[active_idx]))
@@ -168,6 +166,7 @@ def iter_short_frames(theme_cfg, beats, duration):
             micro_tag=micro_tag, timeline_progress=t / max(0.05, duration),
             milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),
             chart_elapsed=chart_elapsed, manim_frame_path=manim_frame,
+            prev_finley_placement=prev_finley_placement, move_duration=move_duration,
         )
         yield frame
 
@@ -179,25 +178,48 @@ def _outro_chunks(marks, spoken_text, span):
             return []
         return [{'text': ' '.join(words[:3]), 'start': 0.0, 'end': span, 'words': None}]
     chunks = []
-    for i in range(0, len(marks), 3):
-        group = marks[i:i + 3]
+    i = 0
+    while i < len(marks):
+        remaining = len(marks) - i
+        step = 2 if remaining == 4 else 3
+        group = marks[i:i + step]
         start = group[0]['start']
-        end = marks[i + 3]['start'] if i + 3 < len(marks) else span
+        end = marks[i + step]['start'] if i + step < len(marks) else span
         chunks.append({'text': ' '.join(m['word'] for m in group), 'start': start, 'end': end, 'words': group})
+        i += step
     return chunks
 
 
-def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_sec, fps, spoken_text, marks):
-    """Render the outro in the unified Finley character and visual world (no external face swap)."""
+def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_sec, fps, spoken_text, marks,
+                       outgoing_chart=None, outgoing_chart_elapsed=0.0, speech_levels_seq=None):
+    """Render the outro in the unified Finley world, smoothly gliding Finley from left to center."""
+    del outgoing  # Continuous frame-by-frame glide avoids double-Finley crossfade ghosting.
     transition_frames = max(1, round(transition_sec * fps))
     span = max(0.2, frame_count / fps)
     end_word = marks[-1]['end'] if marks else span * 0.85
     chunks = _outro_chunks(marks, spoken_text, span)
+    boxes = shorts_safe_boxes(theme_cfg)
+    bounds = (boxes['header'][0], boxes['header'][2])
+    last_span = max(0.2, last_beat['end'] - last_beat['start'])
+    last_placement = compute_finley_placement(
+        boxes['stage'], bounds, outgoing_chart, last_beat.get('bag_offers'),
+        None, last_beat.get('story_role'), False, last_span,
+    )
+    outro_beats = [m['start'] for m in (marks or []) if 0.40 <= m.get('start', 0.0) <= 0.60]
+    move_duration = outro_beats[0] if outro_beats else max(0.45, min(0.58, float(transition_sec) + 0.16))
+    card_fade_sec = 0.28
     for index in range(frame_count):
         t = index / fps
         blend = min(1.0, (index + 1) / transition_frames)
         is_speaking = any(m['start'] <= t <= m['end'] for m in marks) if marks else (t < end_word)
+        energy = (
+            speech_levels_seq[index]
+            if speech_levels_seq and index < len(speech_levels_seq)
+            else (0.72 if is_speaking else 0.0)
+        )
         chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
+        show_fading_card = outgoing_chart is not None and t < card_fade_sec
+        card_alpha = 1.0 - ease_in_out_cosine(t / card_fade_sec) if show_fading_card else 1.0
         outro_frame = render_frame(
             theme_cfg=theme_cfg,
             scene_name=last_beat['scene'],
@@ -213,15 +235,19 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             word_timings=chunk.get('words'),
             current_t=t,
             is_hook=False,
+            chart=outgoing_chart if show_fading_card else None,
             pose_elapsed=t,
+            speech_energy=energy,
             shot_role='outro',
             shot_time=t,
             shot_span=span,
-            micro_tag=('YOUR CALL', 'teal'),
-            timeline_progress=1.0,
+            micro_tag=None,
+            chart_elapsed=outgoing_chart_elapsed + t,
+            prev_finley_placement=last_placement,
+            move_duration=move_duration,
+            chart_alpha=card_alpha,
         )
-        eased = cubic_bezier_ease(blend)
-        yield outro_frame if blend >= 1.0 else Image.blend(outgoing, outro_frame, eased)
+        yield outro_frame
 
 
 def render_short(theme_cfg, script_data, work_dir):
@@ -267,9 +293,16 @@ def render_short(theme_cfg, script_data, work_dir):
                 remaining_frames = round((duration - body_duration) * fps)
                 marks_file = work_dir / 'outro_marks.json'
                 outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
+                levels_file = work_dir / 'outro_levels.json'
+                outro_levels = json.loads(levels_file.read_text(encoding='utf-8')) if levels_file.exists() else []
+                last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
+                outgoing_chart = last_chart_beat['chart'] if last_chart_beat else None
+                outgoing_chart_elapsed = (body_duration - last_chart_beat['start']) if last_chart_beat else 0.0
                 for outro_frame in _iter_outro_frames(
                     theme_cfg, beats[-1], frame, remaining_frames, outro_cfg['transition_sec'],
                     fps, outro_cfg['spoken_text'], outro_marks,
+                    outgoing_chart=outgoing_chart, outgoing_chart_elapsed=outgoing_chart_elapsed,
+                    speech_levels_seq=outro_levels,
                 ):
                     proc.stdin.write(outro_frame.tobytes())
             proc.stdin.close()

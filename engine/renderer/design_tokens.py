@@ -293,21 +293,21 @@ def draw_tracked_text(draw, xy: tuple[float, float], text: str, font, fill, *,
 
 
 def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str = 'light',
-                         radius: int = 18, accent_bar: str | None = None,
+                         radius: int = 16, accent_bar: str | None = None,
                          accent_side: str = 'top', theme_cfg: dict | None = None) -> dict[str, str]:
-    """Draw a layered editorial plate with soft drop shadow, crisp border, and surface-adaptive tokens."""
+    """Draw a Pure Editorial Magazine plate with subtle paper shadow, 1px hairline border, and surface-adaptive tokens."""
     x0, y0, x1, y1 = box
     tokens = surface_tokens(surface, theme_cfg)
-    for spread, offset_y, shade in ((8, 8, tokens['shadow_soft']), (4, 4, tokens['shadow'])):
-        draw.rounded_rectangle((x0 - spread // 3, y0 + offset_y, x1 + spread // 3, y1 + offset_y),
-                               radius=radius + 2, fill=shade)
+    for spread, offset_y, shade in ((4, 6, tokens['shadow_soft']), (2, 3, tokens['shadow'])):
+        draw.rounded_rectangle((x0 - spread // 2, y0 + offset_y, x1 + spread // 2, y1 + offset_y),
+                               radius=radius + 1, fill=shade)
     draw.rounded_rectangle((x0, y0, x1, y1), radius=radius,
-                           fill=tokens['bg'], outline=tokens['border'], width=2)
+                           fill=tokens['bg'], outline=tokens['border'], width=1)
     if accent_bar:
         if accent_side == 'left':
-            draw.rounded_rectangle((x0, y0 + 12, x0 + 8, y1 - 12), radius=4, fill=accent_bar)
+            draw.rounded_rectangle((x0 + 1, y0 + 14, x0 + 5, y1 - 14), radius=2, fill=accent_bar)
         else:
-            draw.rounded_rectangle((x0 + 16, y0, x1 - 16, y0 + 6), radius=3, fill=accent_bar)
+            draw.rounded_rectangle((x0 + 18, y0 + 1, x1 - 18, y0 + 4), radius=2, fill=accent_bar)
     return tokens
 
 

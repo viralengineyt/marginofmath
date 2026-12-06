@@ -4,6 +4,7 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 import yaml
 
+from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 
@@ -17,7 +18,7 @@ SAMPLE_SCRIPT = {
             'scene': 'grocery_aisle',
             'pose': 'neutral',
             'camera_motion': 'zoom_in',
-            'spoken_text': 'Which pack would you pick?',
+            'spoken_text': 'Pay six dollars or spend ten?',
             'badge_text': 'Compare per 100 g',
             'choices': ['300 g for $6', '400 g for $10'],
             'pause_after_sec': 0.5,
@@ -75,6 +76,9 @@ def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
     """Render a zero-API-cost local Short preview without touching YouTube or memory."""
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(SAMPLE_SCRIPT), Path(temp))
+        gate = evaluate_director_gate(theme_cfg, dict(SAMPLE_SCRIPT), video_path=video_path, check_media=True)
+        if not gate.passed:
+            raise RuntimeError(f'Sample preview failed Director gate ({gate.failing_stage}): {"; ".join(gate.reasons)}')
         ok, reason = inspect_video(video_path, theme_cfg)
         if not ok:
             raise RuntimeError(f'Sample preview failed QA: {reason}')

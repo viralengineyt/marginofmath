@@ -2,6 +2,7 @@ import json
 import math
 from pathlib import Path
 
+from engine.agents.script_packaging_rules import strip_banned_meta_labels
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 
@@ -43,6 +44,7 @@ def write_script(
         '- optional chart: {"side":"left","title":"Total interest","rows":'
         '[{"label":"3 years","value":"$400"},{"label":"5 years","value":"$700"}]}. '
         'Use a title at most 22 characters, labels at most 15, and values at most 12. '
+        'Never use generic meta-labels like "THE MATH" or "THE CATCH" or fake verification/progress-ring badges. '
         'Match pose explaining_chart_left or explaining_chart_right to side. '
         'Omit chart on non-revelation beats.'
     )
@@ -71,4 +73,8 @@ def write_script(
         beat['pause_after_sec'] = min(high, max(low, suggested))
         if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
             beat['pause_after_sec'] = experiment['thinking_pause_sec']
+        if isinstance(beat.get('badge_text'), str):
+            beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
+        if isinstance(beat.get('chart'), dict) and isinstance(beat['chart'].get('title'), str):
+            beat['chart']['title'] = strip_banned_meta_labels(beat['chart']['title'])
     return raw

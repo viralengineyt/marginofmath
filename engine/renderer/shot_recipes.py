@@ -3,9 +3,6 @@ from PIL import ImageDraw
 
 from engine.renderer.design_tokens import (
     cubic_bezier_ease,
-    draw_tracked_text,
-    fit_font,
-    get_palette,
     surface_tokens,
 )
 
@@ -72,33 +69,20 @@ def deck_deal_offset(index: int, elapsed: float, duration: float = 0.34) -> tupl
 def draw_paper_cutout_prop(draw: ImageDraw.ImageDraw, theme_cfg: dict, recipe: str,
                            shot_role: str | None, stage_box: tuple[int, int, int, int],
                            elapsed: float, span: float) -> None:
-    """Draw subtle Lemo-style paper-cutout editorial transitions without circular progress rings or VERIFIED stamps."""
-    pal = get_palette(theme_cfg)
+    """Draw subtle ShotCraft paper-cutout editorial transitions with zero decorative meta-stamps or rings."""
     tok = surface_tokens('light', theme_cfg)
     sx0, sy0, sx1, sy1 = stage_box
 
     if recipe == 'directional-paper-wipe' and elapsed < 0.45:
         u = cubic_bezier_ease(elapsed / 0.45)
-        wipe_w = round((sx1 - sx0) * (1.0 - u) * 0.28)
+        wipe_w = round((sx1 - sx0) * (1.0 - u) * 0.24)
         if wipe_w > 8:
             draw.polygon(
-                [(sx1 - wipe_w, sy0), (sx1, sy0), (sx1, sy1), (sx1 - wipe_w + 26, sy1)],
+                [(sx1 - wipe_w, sy0), (sx1, sy0), (sx1, sy1), (sx1 - wipe_w + 22, sy1)],
                 fill=tok['bg_alt'], outline=tok['border'],
             )
-
-    if recipe == 'card-stack':
-        u = cubic_bezier_ease(elapsed / 0.32)
-        dy = round(10 * (1.0 - u))
-        px0, py0 = sx1 - 150, sy0 + 28 + dy
-        for off in (8, 4):
-            draw.rounded_rectangle((px0 + off, py0 + off, px0 + 132 + off, py0 + 78 + off),
-                                   radius=12, fill=tok['shadow_soft'], outline=tok['border'], width=1)
-        draw.rounded_rectangle((px0, py0, px0 + 132, py0 + 78),
-                               radius=12, fill=tok['bg'], outline=tok['border'], width=2)
-        draw.polygon([(px0 + 104, py0), (px0 + 132, py0 + 28), (px0 + 104, py0 + 28)],
-                     fill=tok['bg_alt'], outline=tok['border'])
-        label = 'COMPARE' if shot_role == 'escalation' else 'LEDGER'
-        draw_tracked_text(draw, (px0 + 62, py0 + 44), label,
-                          fit_font(draw, theme_cfg, label, 16, 108),
-                          pal['terracotta'] if shot_role == 'escalation' else tok['teal'],
-                          tracking=0.05, anchor='mm', uppercase=True)
+    elif recipe == 'math-focus' and elapsed < 0.40:
+        u = cubic_bezier_ease(elapsed / 0.40)
+        rule_w = round(120 * u)
+        if rule_w > 6:
+            draw.line((sx1 - rule_w, sy0 + 6, sx1, sy0 + 6), fill=tok['border'], width=1)

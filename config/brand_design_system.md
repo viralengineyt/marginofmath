@@ -1,44 +1,37 @@
-# @marginofmath Brand & Motion Design System
+# @marginofmath Brand & Motion Design System (Option A — Pure Editorial Magazine)
 
-Canonical visual, motion, and character specification for **Margin of Math** (`@marginofmath`) Shorts (`1080x1920 @ 30fps`) and Landscape Episodes (`1920x1080 @ 24fps`).
+Canonical visual, motion, and character specification for **Margin of Math** (`@marginofmath`) Shorts (`1080x1920 @ 30fps` full-bleed) and Landscape Episodes (`1920x1080 @ 24fps`).
 
 ---
 
-## 1. Color & Surface-Adaptive Contrast
-- **Deep Slate (Primary Canvas / Dark Surface):** `#16202A`
-- **Elevated Slate Plate:** `#1D2A36` (border: `1.5px solid #2D3E4E`)
-- **Warm Ivory / Parchment (Light Surface / On-Dark Body Text):** `#F4F1EA` (border: `1.5px solid #D6CFC2`)
-- **Soft Gold (On-Dark Key Numbers & Headers):** `#E0A938`
-- **High-Contrast Gold-Amber (On-Light Numbers & Callouts):** `#B87D14`
-- **Calm Teal (On-Dark Comparisons & Highlights):** `#2A8C82` (bright teal highlight `#47B5A9` when needed for small text)
-- **Deep Teal (On-Light Teal Accents):** `#1F6E66`
+## 1. Option A Palette & Surface-Adaptive Contrast
+- **Warm Editorial Ivory (Canvas):** `#FAF9F5`
+- **Soft Editorial Card Surface:** `#F0EEE6` (hairline border: `1px solid #D5CFC0`, subtle paper shadows `#EAE5D9` / `#DDD7C9`)
+- **Primary Ink:** `#1F1E1D`
+- **Muted Editorial Ink:** `#6A655E`
+- **Terracotta (Primary Accent / Higher Cost):** `#D97757` (`#B85334` on light cards)
+- **Calm Teal (Positive Comparison / Gain):** `#2A8C82` (`#1F6E66` on light cards, `#47B5A9` on dark plates)
+- **Warm Gold (Active Caption Highlight & On-Dark Figures):** `#E0A938` (`#9E680C` on light cards)
 
 Surface-adaptive contrast rules:
-- **On dark `#16202A` / `#1D2A36` surfaces:** Use `#F4F1EA` body text, `#E0A938` headers/numbers, and `#2A8C82` comparison bars/accents.
-- **On light `#F4F1EA` parchment/receipt surfaces:** Use `#16202A` primary text, `#16202A` or `#B87D14` for numbers, and `#1F6E66` for teal accents. Never place low-contrast gold or ivory text on light backgrounds.
+- **On light `#FAF9F5` / `#F0EEE6` cards:** Use `#1F1E1D` primary text, `#6A655E` labels, `#9E680C` or `#1F1E1D` numbers, `#1F6E66` teal, and `#B85334` terracotta accents.
+- **On dark `#1F1E1D` caption/callout plates:** Use `#FAF9F5` primary text, `#E0A938` active highlights/figures, and `#47B5A9` teal accents.
 
 ---
 
-## 2. Typography & Safe Zones
-- **Display & Body Sans:** Clean geometric sans-serif (`Montserrat` / `Poppins` / `Lato`, falling back cleanly to local system sans-serifs).
-- **Headers & Category Labels:** Uppercase, wide-tracked (`+4%` to `+6%` letter-spacing) SemiBold/Bold.
-- **Prices & Math:** Crisp tabular-aligned figures (`tabular-nums` / fixed-advance digit alignment) so numbers never shift horizontally.
-- **Shorts Safe Zone (`1080x1920`):**
-  - `x_min: 80`, `x_max: 900` (leaves right-edge clearance for YouTube Shorts UI icons)
-  - `y_min: 280` (top clearance)
-  - `caption_y: 1320` (centered inside mobile safe zone, balanced vertical spacing without top crowding or bottom void)
-  - Stacked pills/tags must maintain at least `24–36 px` vertical gap.
-- **Landscape Safe Zone (`1920x1080`):**
-  - `80 px` outer margin (`x: 80..1840`, `y: 72..1008`), lower-third captions centered cleanly on layered editorial plates without overlapping Finley or proof cards.
+## 2. Typography, Channel Mark & Safe Zones
+- **Headlines & Hooks (3–6 words):** Classic editorial serif (`PlayfairDisplay` / `Newsreader` / `Georgia Bold`) with a thin `1px` hairline divider—no thick pill borders or stacked sub-pills.
+- **Labels, Body & Captions:** Clean editorial sans-serif (`Montserrat` / `Poppins` / `Lato` / `Segoe UI`) with uppercase tracked (`+5%`) kickers.
+- **Tabular Lining Figures (`tnum`):** Fixed-advance digit rendering on all numbers, prices, percentages, and live-ticking counters so digits never jitter.
+- **Channel Mark:** Keep `@MARGINOFMATH` subtle and understated (`#6A655E` tracked sans + `1px` hairline rule)—never inside a heavy top banner pill.
+- **Shorts Full-Bleed `1080x1920` Safe Zone:**
+  - `x_min: 80`, `x_max: 900`, `y_min: 220`, `caption_y: 1365`, zero blurred/letterboxed sidebars.
+  - **Finley Left-to-Center Continuity:** Keep Finley in the lower-left safe zone (`x <= 400`, `feet_bot <= stage_bot`) during explanation/comparison beats so right-column cards (`x: 420..900`) and live counters/curves stay unobstructed. For the `outro`, smoothly glide Finley to horizontal center over `0.4s–0.6s` using cosine ease-in-out (`ease_in_out_cosine`) while fading out any outgoing comparison card—never snapping/teleporting instantaneously, with zero text over Finley's head.
+  - **Bottom Captions:** Stable `2–3` word chunks in the lower safe zone with `#E0A938` active-word highlight (no single-word pop-in flicker).
 
 ---
 
-## 3. Editorial Card Craft, Motion & Story Beats
-- **Layered Editorial Plates:** Style cards, receipts, and captions with soft drop shadows, crisp borders, warm parchment (`#F4F1EA`) or deep slate (`#1D2A36`) surfaces, and clean bar/metric callouts — never flat boxes or blue-underlined single words.
-- **Unified Character & World:** Keep one unified Finley character and visual world from `0:00` through the outro (never switch to a different illustrated face on the outro).
-- **Primary Motion Curve:** Smooth position/scale eases (`cubic-bezier(0.22, 1, 0.36, 1)`) with zero static wobble.
-- **Story Beats (Shorts):** Vary framing and props smoothly across beats: hook (`0:00`), trap/catch (`0:05`), math breakdown (`0:11`), and takeaway + natural closing share line (`0:22+`).
-- **Standard Durations:**
-  - Pose / rig state transition: `0.34s`
-  - Proof card / receipt row reveal: `0.24s–0.30s`
-  - Outro crossfade: `0.36s`
+## 3. Meta-Clutter Ban & Motion Craft
+- **Strictly Banned Meta-Clutter:** Never render `"LEDGER"`, `"VERIFIED"`, `"THE MATH"`, `"THE CATCH"`, `"HOOK -> TRAP -> MATH -> PAYOFF"` (or any internal script-stage progress bar), circular progress rings, heavy background graph grids, blank placeholder boxes, or stacked sub-pills beneath top headers.
+- **Primary Motion Curve:** Smooth `cubic-bezier(0.22, 1, 0.36, 1)` entrances, ShotCraft-style paper wipes/deck deals, librosa-timed rhythm ticks, optional transparent Manim curves, and clean non-verbal endings (no verbal subscribe outro or stacked double CTAs).
+- **Unified Character & World:** Keep Finley and Warm Editorial Ivory continuous from `0:00` through the outro.

@@ -26,7 +26,7 @@ from engine.agents.director_gate import (
 )
 from engine.agents.editor_agent import _sub_beat_stage
 from engine.agents.script_packaging_rules import has_banned_meta_label, strip_banned_meta_labels
-from engine.renderer.audio_mixer import detect_rhythm_beats, mix_soundtrack, snap_to_beat
+from engine.renderer.audio_mixer import _caption_chunks, detect_rhythm_beats, mix_soundtrack, snap_to_beat
 from engine.renderer.compositor import _tick_money_text, render_frame
 from engine.renderer.design_tokens import get_palette
 from engine.renderer.manim_layer import build_manim_or_fallback_overlay, manim_available
@@ -211,22 +211,50 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
         self.assertFalse(res_script.passed)
         self.assertEqual(res_script.failing_stage, 'script')
 
-        # Banned generic labels ("THE MATH", "THE CATCH") are blocked and stripped
+        # Banned generic labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", script-beat bars) are blocked and stripped
         self.assertTrue(has_banned_meta_label('• THE MATH'))
         self.assertTrue(has_banned_meta_label('the catch: hidden fee'))
+        self.assertTrue(has_banned_meta_label('LEDGER'))
+        self.assertTrue(has_banned_meta_label('VERIFIED'))
+        self.assertTrue(has_banned_meta_label('HOOK -> TRAP -> MATH -> PAYOFF'))
         self.assertEqual(strip_banned_meta_labels('• THE MATH: $30 + $6'), '$30 + $6')
-        bad_label_script = _sample_valid_script()
-        bad_label_script['beats'][1]['badge_text'] = '● THE CATCH'
-        res_label = evaluate_director_gate(self.theme_cfg, bad_label_script, check_media=False)
-        self.assertFalse(res_label.passed)
-        self.assertEqual(res_label.failing_stage, 'script')
+        self.assertEqual(strip_banned_meta_labels('VERIFIED Cost'), 'Cost')
 
-        # Sub-beat stage produces story-specific micro_tag instead of THE MATH / THE CATCH
+        for bad_badge in ('● THE CATCH', 'LEDGER', 'VERIFIED', 'HOOK -> TRAP -> MATH -> PAYOFF'):
+            bad_label_script = _sample_valid_script()
+            bad_label_script['beats'][1]['badge_text'] = bad_badge
+            res_label = evaluate_director_gate(self.theme_cfg, bad_label_script, check_media=False)
+            self.assertFalse(res_label.passed, f'Expected rejection for {bad_badge!r}')
+            self.assertEqual(res_label.failing_stage, 'script')
+
+        # 4-word phrase splits cleanly into 2+2 chunks (no 3+1 single-word flicker)
+        marks = [
+            {'word': 'Pay', 'start': 0.0, 'end': 0.25},
+            {'word': 'six', 'start': 0.25, 'end': 0.50},
+            {'word': 'dollars', 'start': 0.50, 'end': 0.75},
+            {'word': 'now.', 'start': 0.75, 'end': 1.00},
+        ]
+        chunks = _caption_chunks('Pay six dollars now.', marks, 0.0, 0.0, 1.2)
+        self.assertEqual([len(c['words']) for c in chunks], [2, 2])
+
+        # Sub-beat stage produces no stacked sub-pill under the top header card and never points away from right-column charts
         _, esc_tag = _sub_beat_stage(script['beats'][1], 1, 2)
-        _, rev_tag = _sub_beat_stage(script['beats'][3], 1, 2)
-        self.assertFalse(has_banned_meta_label(esc_tag[0]))
-        self.assertFalse(has_banned_meta_label(rev_tag[0]))
-        self.assertEqual(rev_tag[0], '$30 + $6 vs $30 + $14')
+        rev_pose_1, rev_tag = _sub_beat_stage(script['beats'][3], 1, 3)
+        rev_pose_2, _ = _sub_beat_stage(script['beats'][3], 2, 3)
+        self.assertIsNone(esc_tag)
+        self.assertIsNone(rev_tag)
+        self.assertNotIn(rev_pose_1, ('pointing_a', 'pointing_left'))
+        self.assertNotIn(rev_pose_2, ('pointing_a', 'pointing_left'))
+
+        # Director gate blocks internal script-stage milestone labels (HOOK/TRAP/MATH/PAYOFF)
+        bad_tl_script = _sample_valid_script()
+        bad_tl_script['beats'][3]['chart'] = {
+            **bad_tl_script['beats'][3]['chart'],
+            'milestones': ['HOOK', 'TRAP', 'MATH', 'PAYOFF'],
+        }
+        res_tl = evaluate_director_gate(self.theme_cfg, bad_tl_script, check_media=False)
+        self.assertFalse(res_tl.passed)
+        self.assertEqual(res_tl.failing_stage, 'director')
 
         # Director-stage failure (header overlaps stage / Finley's head)
         bad_zone_cfg = {
