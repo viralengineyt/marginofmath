@@ -1,21 +1,118 @@
 import json
 from pathlib import Path
 import random
+import re
 
+from engine.agents.script_memory import (
+    DEFAULT_RECENT_SCRIPTS_PATH,
+    extract_key_numbers,
+    load_recent_scripts,
+    normalize_number_core,
+)
 from engine.llm_client import generate_json
 
 
-def pick_topic(
-    theme_cfg: dict, models_cfg: dict, history_path: Path, *,
-    exclude_ids: set[str] | None = None, planned_topic_id: str | None = None,
+DEFAULT_INSIGHTS_JSON = Path('data/analytics_insights.json')
+DEFAULT_INSIGHTS_MD = Path('data/analytics_insights.md')
+
+
+def _normalize_text(text: str) -> str:
+    return re.sub(r'[^a-z0-9\s]+', ' ', text.casefold()).strip()
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {w for w in _normalize_text(text).split() if len(w) >= 4}
+
+
+def _is_similar_text(candidate: str, existing_list: list[str], threshold: float = 0.65) -> bool:
+    cand_norm = _normalize_text(candidate)
+    if not cand_norm:
+        return False
+    cand_tokens = _content_tokens(candidate)
+    for item in existing_list:
+        item_norm = _normalize_text(item)
+        if not item_norm:
+            continue
+        if cand_norm == item_norm:
+            return True
+        item_tokens = _content_tokens(item)
+        if cand_tokens and item_tokens:
+            overlap = len(cand_tokens & item_tokens) / len(cand_tokens | item_tokens)
+            if overlap >= threshold:
+                return True
+    return False
+
+
+def _has_back_to_back_numbers(candidate_texts: list[str], prev_numbers: list[str]) -> bool:
+    if not prev_numbers:
+        return False
+    prev_cores = {normalize_number_core(n) for n in prev_numbers if normalize_number_core(n)}
+    if not prev_cores:
+        return False
+    cand_numbers = extract_key_numbers(*candidate_texts)
+    cand_cores = {normalize_number_core(n) for n in cand_numbers if normalize_number_core(n)}
+    if not cand_cores:
+        return False
+    shared = cand_cores & prev_cores
+    # Block if 2+ key numbers repeat back-to-back (e.g. $120 vs $132) or all candidate numbers match.
+    return len(shared) >= 2 or (len(cand_cores) == 1 and cand_cores <= prev_cores)
+
+
+def load_retention_context(
+    insights_json: Path = DEFAULT_INSIGHTS_JSON,
+    insights_md: Path = DEFAULT_INSIGHTS_MD,
 ) -> dict:
+    """Read data/analytics_insights.json (or .md fallback) for Agent 1 & Agent 2."""
+    if insights_json.exists():
+        try:
+            data = json.loads(insights_json.read_text(encoding='utf-8'))
+            if isinstance(data, dict):
+                ri = data.get('retention_insights') or {}
+                return {
+                    'status': data.get('status', ''),
+                    'hook_guidance': ri.get('hook_guidance', ''),
+                    'pacing_guidance': ri.get('pacing_guidance', ''),
+                    'ending_guidance': ri.get('ending_guidance', ''),
+                    'avg_hook_retention_pct': ri.get('avg_hook_retention_pct'),
+                    'avg_mid_retention_pct': ri.get('avg_mid_retention_pct'),
+                    'avg_end_retention_pct': ri.get('avg_end_retention_pct'),
+                }
+        except (OSError, json.JSONDecodeError):
+            pass
+    if insights_md.exists():
+        try:
+            text = insights_md.read_text(encoding='utf-8').strip()
+            if text:
+                return {'markdown_summary': text[:1200]}
+        except OSError:
+            pass
+    return {}
+
+
+def pick_topic(
+    theme_cfg: dict,
+    models_cfg: dict,
+    history_path: Path,
+    *,
+    exclude_ids: set[str] | None = None,
+    planned_topic_id: str | None = None,
+    recent_scripts_path: Path = DEFAULT_RECENT_SCRIPTS_PATH,
+    insights_json: Path = DEFAULT_INSIGHTS_JSON,
+    insights_md: Path = DEFAULT_INSIGHTS_MD,
+) -> dict:
+    retention_context = load_retention_context(insights_json, insights_md)
+    recent_scripts = load_recent_scripts(recent_scripts_path, history_path)
+
     cfg = theme_cfg['topic']
     catalog = json.loads(Path(cfg['catalog_path']).read_text(encoding='utf-8'))
     if planned_topic_id is not None:
         planned = next((row for row in catalog if row['id'] == planned_topic_id), None)
         if planned is None:
             raise ValueError(f'Retention trial references unknown topic {planned_topic_id!r}.')
+        if retention_context:
+            return {**planned, 'retention_guidance': retention_context}
         return planned
+
     allowed = cfg.get('story_topics')
     if allowed:
         catalog = [row for row in catalog if row['id'] in allowed]
@@ -23,10 +120,17 @@ def pick_topic(
             raise ValueError('No configured story topics match the catalog.')
     skipped = exclude_ids or set()
     catalog = [row for row in catalog if row['id'] not in skipped] or catalog
+
     history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
     recent = history[-35:]
     recent_ids = {record.get('topic_id') for record in recent}
     recent_titles = {str(record.get('title', '')).casefold().split(' | ')[0].strip() for record in recent}
+    recent_titles.update(
+        str(entry.get('title', '')).casefold().split(' | ')[0].strip()
+        for entry in recent_scripts[-35:]
+        if entry.get('title')
+    )
+
     candidates = [
         row for row in catalog
         if row['id'] not in recent_ids and row['idea'].casefold() not in recent_titles
@@ -40,30 +144,86 @@ def pick_topic(
     candidates = [row for row in candidates if row['opening_scene'] not in recent_openers] or candidates
     picked = random.choice(candidates)
 
+    blocked_scenarios = [
+        str(entry.get('scenario', '')).strip()
+        for entry in recent_scripts[-20:]
+        if entry.get('scenario')
+    ]
+    blocked_hooks = [
+        str(entry.get('hook_line', '')).strip()
+        for entry in recent_scripts[-5:]
+        if entry.get('hook_line')
+    ]
+    last_numbers = recent_scripts[-1].get('key_numbers', []) if recent_scripts else []
+
+    gate_context = (
+        '\nPre-run gate constraints (MUST obey):\n'
+        + '- Avoid repeating these recent titles/angles: ' + json.dumps([record.get('title') for record in recent[-12:]], ensure_ascii=False)
+        + '\n- Avoid duplicating these recent scenarios: ' + json.dumps(blocked_scenarios[-10:], ensure_ascii=False)
+        + '\n- Do NOT reuse these recent opening hooks: ' + json.dumps(blocked_hooks, ensure_ascii=False)
+        + '\n- Do NOT reuse the immediately preceding video\'s key numbers: ' + json.dumps(last_numbers, ensure_ascii=False)
+    )
+    if retention_context:
+        gate_context += '\n- Retention insights to sharpen hook, pacing, and story-matched ending: ' + json.dumps(retention_context, ensure_ascii=False)
+
     agent_cfg = models_cfg['agents']['topic']
-    prompt = (
+    base_prompt = (
         Path(cfg['prompt_path']).read_text(encoding='utf-8')
         + '\nAssigned topic: ' + json.dumps(picked, ensure_ascii=False)
-        + '\nAvoid repeating these recent angles: ' + json.dumps([record.get('title') for record in recent[-12:]])
+        + gate_context
     )
-    try:
-        raw = generate_json(
-            prompt=prompt,
-            model=agent_cfg['primary'],
-            thinking_level=agent_cfg.get('thinking_level'),
-            timeout_sec=agent_cfg.get('timeout_sec', 45),
-            fallback_model=agent_cfg.get('fallback'),
-            fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
+
+    angle: dict = {}
+    prompt = base_prompt
+    for _ in range(2):
+        try:
+            raw = generate_json(
+                prompt=prompt,
+                model=agent_cfg['primary'],
+                thinking_level=agent_cfg.get('thinking_level'),
+                timeout_sec=agent_cfg.get('timeout_sec', 45),
+                fallback_model=agent_cfg.get('fallback'),
+                fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
+            )
+        except (RuntimeError, json.JSONDecodeError):
+            raw = {}
+        candidate_angle = {
+            key: raw[key].strip()
+            for key in ('title', 'contrarian_objection', 'scenario', 'math_insight')
+            if isinstance(raw, dict) and isinstance(raw.get(key), str) and raw[key].strip()
+        }
+        if not all(key in candidate_angle for key in ('scenario', 'contrarian_objection', 'math_insight')):
+            candidate_angle = {}
+            break
+
+        rejection_reasons = []
+        if candidate_angle.get('title', '').casefold().strip() in recent_titles:
+            rejection_reasons.append('title duplicates a recent video')
+        if _is_similar_text(candidate_angle['scenario'], blocked_scenarios):
+            rejection_reasons.append('scenario duplicates a recent scenario')
+        if _is_similar_text(candidate_angle['contrarian_objection'], blocked_hooks, threshold=0.75):
+            rejection_reasons.append('opening hook duplicates a recent hook')
+        if _has_back_to_back_numbers(
+            [candidate_angle['scenario'], candidate_angle['math_insight'], candidate_angle.get('title', '')],
+            last_numbers,
+        ):
+            rejection_reasons.append(f'reuses back-to-back key numbers from {last_numbers}')
+
+        if not rejection_reasons:
+            angle = candidate_angle
+            break
+        prompt = (
+            base_prompt
+            + '\nPrevious candidate rejected by pre-run gate because: '
+            + '; '.join(rejection_reasons)
+            + '. Pick fresh everyday numbers, a distinct scenario, and a distinct hook.'
         )
-    except (RuntimeError, json.JSONDecodeError):
-        raw = {}
-    angle = {
-        key: raw[key].strip()
-        for key in ('title', 'contrarian_objection', 'scenario', 'math_insight')
-        if isinstance(raw, dict) and isinstance(raw.get(key), str) and raw[key].strip()
-    }
-    if not all(key in angle for key in ('scenario', 'contrarian_objection', 'math_insight')):
-        angle = {}
-    if angle.get('title', '').casefold().strip() in recent_titles:
-        angle = {}
-    return {**picked, **angle}
+
+    result = {**picked, **angle}
+    if retention_context:
+        result['retention_guidance'] = retention_context
+    if blocked_hooks:
+        result['blocked_hooks'] = blocked_hooks
+    if last_numbers:
+        result['blocked_last_numbers'] = last_numbers
+    return result

@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import re
 
+from engine.agents.script_packaging_rules import validate_packaging
 from engine.llm_client import generate_json
 
 
@@ -30,7 +31,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
         if re.search(r'\b(?:subscribe|share this with a friend)\b', text, re.I):
-            return 'Keep the share invitation in the rendered outro. Resolve the math in the payoff.'
+            return 'Drop verbal subscribe/share phrases. End on one clean takeaway or single binary-choice question.'
         pause = beat.get('pause_after_sec')
         low, high = cfg[{'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')]
         if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
@@ -88,6 +89,29 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
     words = sum(len(b['spoken_text'].split()) for b in beats)
     if not cfg['word_count'][0] <= words <= cfg['word_count'][1]:
         return f'Narration has {words} words. Target the configured range {cfg["word_count"]}.'
+
+    text_parts = [script_data['title'], script_data['description']]
+    for b in beats:
+        text_parts.extend([b.get('spoken_text', ''), b.get('badge_text', '')])
+        for c in b.get('choices') or []:
+            if isinstance(c, str):
+                text_parts.append(c)
+        chart = b.get('chart')
+        if isinstance(chart, dict):
+            text_parts.append(str(chart.get('title', '')))
+            text_parts.extend(str(eq) for eq in (chart.get('equations') or []))
+            for row in chart.get('rows') or []:
+                if isinstance(row, dict):
+                    text_parts.extend([str(row.get('label', '')), str(row.get('value', ''))])
+    packaging_error = validate_packaging(
+        script_data['title'],
+        beats[0]['spoken_text'],
+        beats[-1]['spoken_text'],
+        ' '.join(text_parts),
+        require_hook_numbers=(experiment is None),
+    )
+    if packaging_error:
+        return packaging_error
     return ''
 
 

@@ -87,12 +87,16 @@ def main() -> None:
     parser = ArgumentParser(description='Render and optionally upload a Margin of Math Short.')
     parser.add_argument('--preview', type=Path, metavar='MP4', help='Save the verified render locally for review.')
     parser.add_argument('--sample', action='store_true', help='Render a zero-API-cost local sample Short preview.')
+    parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
+                        help='Override palette variant (warm_ivory or cobalt_ivory).')
     args = parser.parse_args()
     active_cfg = yaml.safe_load(Path('config/active_theme.yaml').read_text(encoding='utf-8'))
     theme_name = active_cfg['active_theme']
     theme_cfg = yaml.safe_load(
         Path(f'config/themes/{theme_name}/theme.yaml').read_text(encoding='utf-8')
     )
+    if args.palette:
+        theme_cfg.setdefault('visuals', {})['palette_variant'] = args.palette
     if args.sample:
         render_sample_preview(theme_cfg, args.preview or Path('tmp/margin-of-math-preview.mp4'))
         return

@@ -1,0 +1,23 @@
+# Margin of Math (`@marginofmath`)
+
+Automated educational video pipeline (Finley, 9:16 Shorts and 16:9 weekly episodes) built on Python, Gemini, Pillow, and FFmpeg.
+
+## Entrypoints
+- `main.py`: Short pipeline CLI (`--sample`, `--preview <mp4>`, or full publish via `engine/orchestrator.py`).
+- `engine/weekly_episode.py`: Weekly 1080p episode pipeline (`--publish` for scheduled upload).
+- `engine/agents/analytics_ingestion.py`: YouTube Analytics (`yt-analytics.readonly`) ingestion into `data/analytics_insights.json` and `data/analytics_insights.md`.
+
+## Pipeline Architecture
+- **Agent 0 / Analyst**: `engine/agents/analytics_ingestion.py` + `engine/agents/analyst_agent.py`
+- **Agent 1 / Topic**: `engine/agents/topic_agent.py` (`pick_topic`)
+- **Agent 2 / Script**: `engine/agents/script_agent.py` (`write_script`)
+- **Agent 3 / Critic**: `engine/agents/critic_agent.py` (`critique_script`)
+- **Agent 4 / Director**: `engine/agents/director_agent.py` (`direct`)
+- **Editor & QA**: `engine/agents/editor_agent.py`, `engine/agents/qa_agent.py`
+- **Uploader**: `engine/agents/uploader_agent.py`
+
+## State & Config
+- `config/active_theme.yaml`, `config/models.yaml`, `config/themes/money_psychology/`
+- `memory/`: `history.json`, `learnings.json`, `longform.json`, `recent_scripts.json`
+- `data/`: `analytics_insights.json`, `analytics_insights.md`
+- Scoped operational rules live in `.agents/rules/`.

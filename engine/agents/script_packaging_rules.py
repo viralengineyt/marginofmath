@@ -1,0 +1,194 @@
+"""Shared script, math-consistency, title, and ending/CTA validation for Shorts and long-form."""
+from __future__ import annotations
+
+import re
+
+CHANNEL_SUFFIX_RE = re.compile(r'\s*(?:\||-|—|–)\s*(?:Margin\s+of\s+Math|@marginofmath)\b.*$', re.IGNORECASE)
+
+_NUMBER_WORDS_RE = re.compile(
+    r'\b(?:'
+    r'zero|one|two|three|four|five|six|seven|eight|nine|ten|'
+    r'eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|'
+    r'twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|'
+    r'half|twice|double|triple|percent|bucks|dollars?|pounds?|euros?|cents?|pence'
+    r')\b',
+    re.IGNORECASE,
+)
+_DIGIT_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?%?')
+
+_TEXTBOOK_OPENING_RE = re.compile(
+    r'^\s*(?:'
+    r'(?:what\s+is|definition\s+of|understanding|let\'?s\s+define|in\s+economics|in\s+finance)\b'
+    r'|(?:[a-z][a-z\s-]{2,32}\s+(?:is\s+defined\s+as|refers\s+to|means\s+when|is\s+a\s+(?:financial|economic)\s+term))'
+    r')',
+    re.IGNORECASE,
+)
+
+_VERBAL_SUBSCRIBE_RE = re.compile(
+    r'\b(?:'
+    r'subscribe|hit\s+subscribe|like\s+and\s+subscribe|smash\s+(?:that\s+)?like|'
+    r'ring\s+the\s+bell|turn\s+on\s+notifications|follow\s+for\s+more'
+    r')\b',
+    re.IGNORECASE,
+)
+
+_THIRD_PERSON_CTA_RE = re.compile(
+    r'\b(?:'
+    r'share\s+this\s+with\s+(?:a\s+friend|someone)|'
+    r'send\s+this\s+to\s+(?:a\s+friend|someone)|'
+    r'tag\s+(?:a\s+friend|someone)|'
+    r'for\s+anyone\s+who\s+\w+.*\bso\s+they\b|'
+    r'the\s+viewer\b'
+    r')',
+    re.IGNORECASE,
+)
+
+_CTA_PHRASE_RE = re.compile(
+    r'\b(?:'
+    r'comment\s+below|let\s+me\s+know|tell\s+us\s+in\s+the\s+comments|'
+    r'share\s+this|send\s+this|subscribe|follow\s+for\s+more|check\s+out\s+our'
+    r')\b',
+    re.IGNORECASE,
+)
+
+_CURRENCY_RE = re.compile(r'[$£€]')
+_HEADLINE_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?%?')
+_DOUBLE_CLAIM_RE = re.compile(r'\b(?:double|doubles|doubled|2x|twice\s+as\s+much)\b', re.IGNORECASE)
+_FIFTY_PCT_RE = re.compile(r'(?:\+?\s*50\s*%|50\s*percent\s+(?:more|increase|higher|extra)|1\.5x)\b', re.IGNORECASE)
+_TRUE_DOUBLE_RE = re.compile(r'(?:100\s*%|100\s*percent\s+(?:more|increase)|2x|double|doubles|doubled|twice)\b', re.IGNORECASE)
+
+_TENS = {
+    'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50,
+    'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90,
+}
+_ONES = {
+    'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
+    'six': 6, 'seven': 7, 'eight': 8, 'nine': 9,
+}
+_TEENS = {
+    'ten': 10, 'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14,
+    'fifteen': 15, 'sixteen': 16, 'seventeen': 17, 'eighteen': 18, 'nineteen': 19,
+}
+
+
+def strip_channel_suffix(title: str) -> str:
+    """Remove trailing '| Margin of Math' or similar channel suffixes from a title."""
+    return CHANNEL_SUFFIX_RE.sub('', title or '').strip()
+
+
+def _first_sentence(text: str) -> str:
+    parts = re.split(r'(?<=[.!?])\s+', (text or '').strip(), maxsplit=1)
+    return parts[0] if parts else ''
+
+
+def _has_concrete_number(text: str) -> bool:
+    return bool(_DIGIT_RE.search(text) or _NUMBER_WORDS_RE.search(text))
+
+
+def _normalize_numeric_tokens(text: str) -> set[str]:
+    tokens: set[str] = set()
+    for match in _HEADLINE_NUM_RE.findall(text):
+        core = re.sub(r'[^0-9.]', '', match)
+        if '.' in core:
+            core = core.rstrip('0').rstrip('.')
+        if core:
+            tokens.add(core)
+    words = re.findall(r'[a-z]+', text.lower())
+    i = 0
+    while i < len(words):
+        w = words[i]
+        if w in _TENS:
+            if i + 1 < len(words) and words[i + 1] in _ONES:
+                tokens.add(str(_TENS[w] + _ONES[words[i + 1]]))
+                i += 2
+                continue
+            tokens.add(str(_TENS[w]))
+        elif w in _TEENS:
+            tokens.add(str(_TEENS[w]))
+        elif w in _ONES:
+            if i + 1 < len(words) and words[i + 1] == 'hundred' and _ONES[w] > 0:
+                tokens.add(str(_ONES[w] * 100))
+                i += 2
+                continue
+            tokens.add(str(_ONES[w]))
+        elif w == 'hundred':
+            tokens.add('100')
+        elif w == 'thousand':
+            tokens.add('1000')
+        i += 1
+    return tokens
+
+
+def validate_hook_opening(hook_text: str, *, require_numbers: bool = True) -> str:
+    """Enforce a concrete contradiction + numbers in sentence one, never textbook definitions."""
+    first = _first_sentence(hook_text)
+    if not first:
+        return 'Opening hook is empty.'
+    if _TEXTBOOK_OPENING_RE.search(first):
+        return 'Open with a concrete consumer money trade-off and curiosity gap, not a textbook definition.'
+    if require_numbers and not _has_concrete_number(first):
+        return 'Open sentence one with exact numbers or a concrete price/time comparison.'
+    return ''
+
+
+def validate_title_and_math_consistency(title: str, full_text: str) -> str:
+    """Validate pain-point title hygiene, no channel suffix, currency alignment, and math claims."""
+    if not isinstance(title, str) or not title.strip():
+        return 'Title must be non-empty.'
+    if CHANNEL_SUFFIX_RE.search(title) or 'margin of math' in title.casefold():
+        return 'Remove "| Margin of Math" from the title.'
+    if _TEXTBOOK_OPENING_RE.search(title):
+        return 'Lead the title with an everyday pain point, not a textbook definition.'
+
+    body_text = full_text.replace(title, '', 1) if title in full_text else full_text
+
+    title_currencies = set(_CURRENCY_RE.findall(title))
+    script_currencies = set(_CURRENCY_RE.findall(body_text))
+    if title_currencies and script_currencies and not title_currencies.issubset(script_currencies):
+        return 'Match currency symbols between title and script.'
+
+    title_nums = _normalize_numeric_tokens(title)
+    script_nums = _normalize_numeric_tokens(body_text)
+    if title_nums and not title_nums.issubset(script_nums):
+        missing = sorted(title_nums - script_nums)
+        return f'Title headline number(s) {missing} do not match the script math.'
+
+    if _DOUBLE_CLAIM_RE.search(title) and _FIFTY_PCT_RE.search(body_text) and not _TRUE_DOUBLE_RE.search(body_text):
+        return 'Title claims "doubles" or "2x" while script math shows a +50% / 1.5x increase.'
+
+    return ''
+
+
+def validate_ending_and_ctas(closing_text: str, full_text: str) -> str:
+    """Enforce no verbal subscribe outros, no stacked CTAs, and no awkward third-person phrasing."""
+    if _VERBAL_SUBSCRIBE_RE.search(full_text):
+        return 'Drop verbal "subscribe" / "follow for more" outros.'
+    if _THIRD_PERSON_CTA_RE.search(full_text):
+        return 'Avoid awkward third-person CTA phrasing like "share this with a friend who...".'
+
+    tail = (closing_text or '').strip()
+    question_count = tail.count('?')
+    cta_hits = len(_CTA_PHRASE_RE.findall(tail))
+    if question_count > 1 or (question_count >= 1 and cta_hits >= 1) or cta_hits > 1:
+        return 'End on one clean takeaway or a single binary-choice question/CTA without stacking.'
+
+    return ''
+
+
+def validate_packaging(
+    title: str,
+    opening_text: str,
+    closing_text: str,
+    full_text: str,
+    *,
+    require_hook_numbers: bool = True,
+) -> str:
+    """Run all Batch 2 script and packaging checks and return the first error, or ''."""
+    for check in (
+        validate_hook_opening(opening_text, require_numbers=require_hook_numbers),
+        validate_title_and_math_consistency(title, full_text),
+        validate_ending_and_ctas(closing_text, full_text),
+    ):
+        if check:
+            return check
+    return ''

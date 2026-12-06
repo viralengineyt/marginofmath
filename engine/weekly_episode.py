@@ -13,7 +13,11 @@ import wave
 
 from PIL import Image, ImageDraw
 import yaml
+from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
+from engine.agents.script_memory import load_recent_scripts, record_recent_script
+from engine.agents.script_packaging_rules import validate_packaging
+from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError
 from engine.renderer.closing import closing_line
@@ -49,7 +53,16 @@ def draft(history, cfg, models, pacing_feedback=""):
             scenes=[dict(heading=h, evidence=e, spoken_text=s) for h, e, s in rows],
         )
     model = models['agents']['script']
+    recent_scripts = load_recent_scripts()
+    retention_ctx = load_retention_context()
     prompt = (THEME / 'longform_prompt.md').read_text() + '\nRecent episodes: ' + json.dumps([r['title'] for r in history[-40:]])
+    if recent_scripts:
+        prompt += '\nRecent scripts (avoid duplicating scenarios, opening hooks, or back-to-back key numbers): ' + json.dumps(
+            [{'title': r.get('title'), 'hook_line': r.get('hook_line'), 'key_numbers': r.get('key_numbers')} for r in recent_scripts[-8:]],
+            ensure_ascii=False,
+        )
+    if retention_ctx:
+        prompt += '\nRetention insights: ' + json.dumps(retention_ctx, ensure_ascii=False)
     prompt += pacing_feedback
     for _ in range(3):
         episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=120)
@@ -70,8 +83,29 @@ def draft(history, cfg, models, pacing_feedback=""):
             continue
         if episode['title'].casefold() in {r['title'].casefold() for r in history} or not 400 <= sum(len(s['spoken_text'].split()) for s in scenes) <= 720:
             continue
+        full_text = ' '.join(
+            [episode['title'], episode['description']]
+            + [f"{s['heading']} {s['evidence']} {s['spoken_text']}" for s in scenes]
+        )
+        packaging_error = validate_packaging(
+            episode['title'],
+            scenes[0]['spoken_text'],
+            scenes[-1]['spoken_text'],
+            full_text,
+            require_hook_numbers=True,
+        )
+        if packaging_error:
+            prompt += '\nCorrect this issue: ' + packaging_error
+            continue
         review = generate_json(
-            prompt='Independently recalculate every example. Approve only accurate educational narration with a genuine reversal, matching evidence labels, and no personal advice. Return JSON with approved boolean and reason.\n' + json.dumps(episode),
+            prompt=(
+                'Independently recalculate every example and verify realistic consumer premises. '
+                'Approve only accurate educational narration with a concrete numerical sentence-one hook, '
+                'pain-point title matching script currency and numbers (never call +50% "doubles"), '
+                'no repeated middle arithmetic recaps, no verbal subscribe outros, and one clean takeaway '
+                'or single binary-choice ending without stacked CTAs or third-person phrasing. '
+                'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
+            ),
             model=models['agents']['critic']['primary'], timeout_sec=100,
         )
         if review.get('approved') is True:
@@ -180,7 +214,7 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
     for word, timing in zip(tokens, timings or [None] * len(tokens)):
         w_len = draw.textlength(word, font=font)
         active = timing and timing['start'] <= t < timing['end']
-        color = PALETTE['gold'] if active else PALETTE['ink']
+        color = PALETTE['gold'] if active else PALETTE['light_ink']
         draw.text((x, y), word, font=font, fill=color, anchor='lm')
         x += w_len + gap
 
@@ -333,6 +367,7 @@ def main():
     slot = 'midweek' if day < 5 else 'weekend'
     if args.publish and any(r['week'] == week and r.get('slot', 'weekend') == slot for r in history):
         return
+    ingest_youtube_analytics(longform_path=HISTORY)
     with TemporaryDirectory() as td:
         work = Path(td)
         output = (work if args.publish else Path('tmp')) / 'weekly-episode.mp4'
@@ -343,6 +378,8 @@ def main():
             episode['scenes'][-1]['spoken_text'] += ' ' + closing
             try:
                 render(episode, cfg, models, work, output, not history)
+                if args.publish:
+                    record_recent_script(episode, video_format='longform')
                 break
             except PacingError as exc:
                 if not history or attempt == 2:

@@ -4,11 +4,12 @@ import subprocess
 
 from PIL import Image
 
-from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline
+from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
 from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices
-from engine.renderer.speech_graphics import bar_cue, progress_bar
 from engine.renderer.compositor import render_frame
+from engine.renderer.manim_layer import try_prepare_manim_cache
+from engine.renderer.shot_recipes import resolve_shot_recipe
 
 
 def _speech_energy(beat, t, fps):
@@ -56,16 +57,35 @@ def iter_short_frames(theme_cfg, beats, duration):
     prior_pose = beats[0]['pose']
     prior_elapsed = 0.0
 
-    bars = [bar_cue([w for chunk in b['caption_chunks'] for w in chunk['words']]) for b in beats]
-    beat_slices = [
-        micro_beat_slices(
-            b['end'] - b['start'],
-            [w for chunk in b['caption_chunks'] for w in chunk['words']],
-        ) if b.get('story_role') in ('escalation', 'revelation') else [(0.0, b['end'] - b['start'])]
-        for b in beats
-    ]
+    all_rhythm_beats = sorted(rb for b in beats for rb in b.get('rhythm_beats', []))
+    beat_slices = []
+    for b in beats:
+        if b.get('story_role') in ('escalation', 'revelation'):
+            raw_slices = micro_beat_slices(
+                b['end'] - b['start'],
+                [w for chunk in b['caption_chunks'] for w in chunk['words']],
+            )
+            snapped = []
+            for idx_s, (s0, s1) in enumerate(raw_slices):
+                abs_end = snap_to_beat(b['start'] + s1, all_rhythm_beats) if idx_s < len(raw_slices) - 1 else b['end']
+                rel_end = max(s0 + 0.4, min(b['end'] - b['start'], abs_end - b['start']))
+                snapped.append((snapped[-1][1] if snapped else s0, rel_end))
+            beat_slices.append(snapped)
+        else:
+            beat_slices.append([(0.0, b['end'] - b['start'])])
+
     last_sub_idx = 0
     proof_count = 0
+    active_chart = None
+    chart_start_t = None
+    manim_frames = []
+    story_milestones = next(
+        (b['chart'].get('milestones') for b in beats if isinstance(b.get('chart'), dict) and b['chart'].get('milestones')),
+        None,
+    )
+    first_chart = next((b.get('chart') for b in beats if isinstance(b.get('chart'), dict)), None)
+    if first_chart:
+        manim_frames = try_prepare_manim_cache(theme_cfg, first_chart)
     for idx in range(math.ceil(duration * fps - 1e-8)):
         t = idx / fps
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
@@ -100,7 +120,17 @@ def iter_short_frames(theme_cfg, beats, duration):
         pose_age = max(0.0, t - pose_start)
         blend_sec = min(beat.get("transition_sec", transition_sec), max(0.04, span * 0.64))
         blend = 1.0 if (first and sub_idx == 0) or target_pose == prior_pose else min(1.0, pose_age / blend_sec)
-        chart = beat.get('chart')
+        if beat.get('chart'):
+            if active_chart is not beat['chart']:
+                chart_start_t = beat['start']
+            active_chart = beat['chart']
+        # Keep math/comparison visuals visible through the payoff rather than vanishing into an empty canvas.
+        chart = beat.get('chart') or (active_chart if beat.get('story_role') == 'payoff' else None)
+        chart_elapsed = max(0.0, t - chart_start_t) if (chart and chart_start_t is not None) else elapsed
+        manim_frame = None
+        if chart and manim_frames:
+            m_idx = min(len(manim_frames) - 1, max(0, round(chart_elapsed * fps)))
+            manim_frame = manim_frames[m_idx]
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
@@ -114,10 +144,26 @@ def iter_short_frames(theme_cfg, beats, duration):
             bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
             previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t, fps),
             word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
-            micro_tag=micro_tag,
+            micro_tag=micro_tag, timeline_progress=t / max(0.05, duration),
+            milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),
+            chart_elapsed=chart_elapsed, manim_frame_path=manim_frame,
         )
-        progress_bar(frame, t, bars[active_idx], (125, 400, 855, 430))
         yield frame
+
+
+def _outro_chunks(marks, spoken_text, span):
+    if not marks:
+        words = spoken_text.split()
+        if not words:
+            return []
+        return [{'text': ' '.join(words[:3]), 'start': 0.0, 'end': span, 'words': None}]
+    chunks = []
+    for i in range(0, len(marks), 3):
+        group = marks[i:i + 3]
+        start = group[0]['start']
+        end = marks[i + 3]['start'] if i + 3 < len(marks) else span
+        chunks.append({'text': ' '.join(m['word'] for m in group), 'start': start, 'end': end, 'words': group})
+    return chunks
 
 
 def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_sec, fps, spoken_text, marks):
@@ -125,30 +171,33 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
     transition_frames = max(1, round(transition_sec * fps))
     span = max(0.2, frame_count / fps)
     end_word = marks[-1]['end'] if marks else span * 0.85
+    chunks = _outro_chunks(marks, spoken_text, span)
     for index in range(frame_count):
         t = index / fps
         blend = min(1.0, (index + 1) / transition_frames)
         is_speaking = any(m['start'] <= t <= m['end'] for m in marks) if marks else (t < end_word)
+        chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
         outro_frame = render_frame(
             theme_cfg=theme_cfg,
             scene_name=last_beat['scene'],
             pose_name='confident',
             badge_text=theme_cfg.get('channel_handle', '@marginofmath'),
-            caption_text=spoken_text,
+            caption_text=chunk.get('text', ''),
             is_speaking=is_speaking,
             frame_idx=index,
             camera_motion='steady',
             beat_progress=min(1.0, t / span),
             prev_pose=last_beat.get('pose', 'confident'),
             pose_blend=cubic_bezier_ease(blend),
-            word_timings=marks or None,
+            word_timings=chunk.get('words'),
             current_t=t,
             is_hook=False,
             pose_elapsed=t,
             shot_role='outro',
             shot_time=t,
             shot_span=span,
-            micro_tag=('SHARE THE MATH', 'teal'),
+            micro_tag=('YOUR CALL', 'teal'),
+            timeline_progress=1.0,
         )
         eased = cubic_bezier_ease(blend)
         yield outro_frame if blend >= 1.0 else Image.blend(outgoing, outro_frame, eased)

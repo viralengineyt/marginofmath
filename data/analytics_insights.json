@@ -1,0 +1,20 @@
+{
+  "window": {
+    "start_date": "2026-11-08",
+    "end_date": "2026-12-06"
+  },
+  "videos": [],
+  "retention_insights": {
+    "shorts_count": 0,
+    "longform_count": 0,
+    "curves_analyzed": 0,
+    "avg_hook_retention_pct": null,
+    "avg_mid_retention_pct": null,
+    "avg_end_retention_pct": null,
+    "hook_guidance": "No per-video retention curve samples yet. Lead at frame zero with a concrete 4-7 word choice and visible numbers.",
+    "pacing_guidance": "Keep escalation concise and reveal the hidden variable early so viewers stay through the thinking pause.",
+    "ending_guidance": "Resolve the exact numerical difference in the payoff and use a story-matched closing line rather than a generic sign-off."
+  },
+  "status": "fallback_no_credentials",
+  "updated_at": "2026-12-06T10:47:03+00:00"
+}

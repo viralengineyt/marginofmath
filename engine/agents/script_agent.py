@@ -2,6 +2,7 @@ import json
 import math
 from pathlib import Path
 
+from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 
 
@@ -20,8 +21,17 @@ def write_script(
     if experiment:
         trial = '\nApply this assigned retention experiment. Use its hook and badge verbatim. '
         trial += 'Use the specified opening scene, proof card rule and example inputs. ' + json.dumps(experiment, ensure_ascii=False)
+    retention = topic.get('retention_guidance') or load_retention_context()
+    insights_note = ''
+    if retention:
+        insights_note = '\nRetention insights (sharpen hook, pacing, and story-matched ending): ' + json.dumps(retention, ensure_ascii=False)
+    if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers')):
+        insights_note += (
+            '\nAvoid repeating recent hooks: ' + json.dumps(topic.get('blocked_hooks', []), ensure_ascii=False)
+            + ' and previous video numbers: ' + json.dumps(topic.get('blocked_last_numbers', []), ensure_ascii=False)
+        )
     prompt = (
-        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{trial}{revision}\n'
+        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
         'Return a JSON object with title (max 85 characters), description (two sentences), '
         'tags (3–5 relevant strings) and beats (5–6 objects). Each beat has:\n'
         '- story_role, spoken_text, badge_text (empty if unused)\n'

@@ -8,19 +8,30 @@ visuals:
   mascot_motion:
     transition_sec: 0.34
     pointing_period_sec: 2.4
-  background_hex: "#16202A"
-  surface_hex: "#1D2A36"
-  parchment_hex: "#F4F1EA"
-  ink_hex: "#F4F1EA"
-  dark_ink_hex: "#16202A"
-  muted_ink_hex: "#B5C0CA"
-  accent_tie_hex: "#2A8C82"
+  palette_variant: "warm_ivory"
+  background_hex: "#FAF9F5"
+  surface_hex: "#F0EEE6"
+  parchment_hex: "#FAF9F5"
+  ink_hex: "#1F1E1D"
+  dark_ink_hex: "#1F1E1D"
+  muted_ink_hex: "#6A655E"
+  accent_tie_hex: "#1D5CE6"
+  terracotta_hex: "#D97757"
   gold_hex: "#E0A938"
-  gold_on_light_hex: "#B87D14"
+  gold_on_light_hex: "#9E680C"
   teal_hex: "#2A8C82"
   teal_on_light_hex: "#1F6E66"
-  loss_hex: "#D9534F"
+  loss_hex: "#D97757"
   gain_hex: "#2A8C82"
+  serif_font_candidates:
+    - "config/themes/money_psychology/assets/fonts/PlayfairDisplay-Bold.ttf"
+    - "config/themes/money_psychology/assets/fonts/Newsreader-Bold.ttf"
+    - "C:/Windows/Fonts/georgiab.ttf"
+    - "C:/Windows/Fonts/cambriab.ttf"
+    - "C:/Windows/Fonts/timesbd.ttf"
+    - "/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf"
+    - "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
+    - "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
   font_candidates:
     - "config/themes/money_psychology/assets/fonts/Montserrat-Bold.ttf"
     - "config/themes/money_psychology/assets/fonts/Montserrat-SemiBold.ttf"
@@ -42,8 +53,8 @@ visuals:
   safe_zone:
     x_min: 80
     x_max: 900
-    y_min: 280
-    caption_y: 1320
+    y_min: 220
+    caption_y: 1365
 
 audio:
   tts_voice: "en-US-AndrewNeural"
@@ -59,17 +70,18 @@ audio:
 
 outro:
   video_path: config/themes/money_psychology/assets/subscribe-outro.mp4
-  spoken_text: "Share this with a friend who likes checking the real math."
+  spoken_text: "Which side of the math wins in your week?"
+  takeaway_fallback: "Compare the full total before the next trade-off."
   share_lines:
-    - ["bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation", "Share this with a friend who always grabs the giant pack so they save too!"]
-    - ["shipping|delivery|cart|basket", "Share this with a friend who always pads their cart for free shipping."]
-    - ["refills?|add-ons?", "Share this with a friend who compares refills and add-ons."]
-    - ["fees?|tickets?|takeout|cashback|rewards?|bogo", "Share this with a friend who checks the final total before tapping buy."]
-    - ["subscriptions?|free trials?|autopay|recurring", "Share this with a friend who forgets about those quiet monthly charges."]
-    - ["interest|apr|installments?|minimum payments?|loans?|debt", "Share this with a friend before they pick the smaller monthly payment."]
-    - ["hourly|commute|raise|overtime|salary|paycheck", "Share this with a friend who only looks at the headline paycheck."]
-    - ["deductibles?|premiums?|warrant(?:y|ies)|rent(?:ing)?|depreciation", "Share this with a friend who skips the math behind the monthly bill."]
-    - ["compounding|inflation|purchasing power|rule of 72", "Share this with a friend who likes seeing how small percentages add up."]
+    - ["bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation", "Do you grab the bulk pack or check the unit price first?"]
+    - ["shipping|delivery|cart|basket", "Next checkout, do you pay the delivery fee or pad the cart?"]
+    - ["refills?|add-ons?", "Do you price the refill per use or just grab the bundle?"]
+    - ["fees?|tickets?|takeout|cashback|rewards?|bogo", "Do you check the final total with fees or tap buy on the sticker price?"]
+    - ["subscriptions?|free trials?|autopay|recurring", "Would you keep the monthly plan or cancel before the next renewal?"]
+    - ["interest|apr|installments?|minimum payments?|loans?|debt", "Would you keep the cash buffer or pay down the balance first?"]
+    - ["hourly|commute|raise|overtime|salary|paycheck", "Do you count commute hours in your hourly rate or just the paycheck?"]
+    - ["deductibles?|premiums?|warrant(?:y|ies)|rent(?:ing)?|depreciation", "Do you take the lower monthly bill or the smaller out-of-pocket risk?"]
+    - ["compounding|inflation|purchasing power|rule of 72", "Do you leave idle cash sitting or put small percentages to work?"]
   transition_sec: 0.36
   max_duration_sec: 7
 

@@ -5,14 +5,18 @@ from PIL import Image, ImageDraw
 
 from engine.renderer.design_tokens import cubic_bezier_ease
 
-INK = '#101216'
+INK = '#1F1E1D'
 SLEEVE = '#475569'
-SHIRT = '#FFFEFC'
-SHIRT_SHADE = '#E5E1D8'
-TIE_BLUE = '#2563EB'
+SHIRT = '#FFFFFF'
+SHIRT_SHADE = '#EAE6DC'
+HEAD_FILL = '#FFFEFC'
+TIE_BLUE = '#1D5CE6'
+TIE_HIGHLIGHT = '#6B9BFF'
 SWEAT_BLUE = '#53B5E8'
 WIDTH, HEIGHT = 440, 760
 CENTER = WIDTH / 2
+HEAD_TOP_NORM = 62 / HEIGHT
+FEET_BOT_NORM = 710 / HEIGHT
 
 Point = tuple[float, float]
 
@@ -120,6 +124,7 @@ POSE_PARAMS = {
 }
 POSE_ALIASES = {
     'thinking_pause': 'thinking', 'trap_alert': 'stressed', 'smart_move': 'confident',
+    'concerned': 'stressed', 'celebrating': 'confident', 'comparing': 'explaining',
     'loop_a': 'pointing_left', 'pointing_a': 'pointing_left',
     'loop_b': 'pointing_right', 'pointing_b': 'pointing_right',
     'chart_left': 'explaining_chart_left', 'side_left': 'explaining_chart_left',
@@ -209,11 +214,13 @@ def _draw_arm(ink, arm, side, shoulder, move_x, move_y, tag=None):
 
     x, y = wrist
     if tag:
-        # Hang the label from the wrist, then paint the gripping fingers over its edge.
+        # Hang a labeled tag/slip prop from the wrist, then paint gripping fingers over its edge.
         color, progress = tag
         tilt = 4 + 9 * (1 - min(progress, 1))
-        ink.polygon([(x-6,y+4), (x+24,y+tilt), (x+20,y+46), (x-12,y+39)], color, INK, 2)
-        ink.curve((x-2,y+18), (x+7,y+19), (x+16,y+21), '#766753', 2)
+        ink.polygon([(x-6, y+4), (x+26, y+tilt), (x+22, y+48), (x-12, y+41)], color, INK, 2)
+        ink.oval(x + 9, y + 13, 3.2, 3.2, HEAD_FILL, INK, 1.5)
+        ink.curve((x-2, y+24), (x+7, y+25), (x+16, y+27), INK, 2)
+        ink.curve((x-3, y+32), (x+5, y+33), (x+13, y+34), INK, 1.8)
     ink.oval(x, y, 12, 10, SHIRT, INK, 3.3)
     # Finger length grows with the pose blend, leaving no hard swap between hands.
     reach = 13 + 18 * arm.point + 7 * arm.palm
@@ -240,23 +247,23 @@ def _draw_shirt(ink, x, y, hip_y, lean, yaw, tie_blue, tie_swing):
     tip_x = knot_x + tie_swing - lean * 12
     ink.polygon([(knot_x - 6, y + 38), (knot_x + 6, y + 38), (tip_x + 13, y + 114),
                  (tip_x, y + 133), (tip_x - 13, y + 114)], tie_blue, INK, 3)
-    ink.curve((knot_x - 1, y + 47), (tip_x - 1, y + 80), (tip_x - 3, y + 110), '#6D9BFF', 2.8)
+    ink.curve((knot_x - 1, y + 47), (tip_x - 1, y + 80), (tip_x - 3, y + 110), TIE_HIGHLIGHT, 2.8)
 
 
 def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     yaw = pose.yaw
     turn = abs(yaw)
     facing = 1 if yaw >= 0 else -1
-    rx = 90 - 5 * turn
-    # The lower face follows the turn while the back of the head retains its round silhouette.
+    rx = 90 - 4 * turn
+    # Round head silhouette that turns smoothly without losing its circular character.
     contour = []
     for i in range(72):
         angle = tau * i / 72
         horizontal, vertical = cos(angle), sin(angle)
         jaw = max(0.0, vertical)
-        contour.append((x + horizontal * (rx - 6 * turn * jaw) + yaw * 12 * jaw * jaw,
-                        y + vertical * (89 + 2 * jaw)))
-    ink.polygon(contour, SHIRT, INK, 6)
+        contour.append((x + horizontal * (rx - 5 * turn * jaw) + yaw * 11 * jaw * jaw,
+                        y + vertical * (88 + 2 * jaw)))
+    ink.polygon(contour, HEAD_FILL, INK, 6)
 
     eye_y = y - 9 - pose.look_up * 9
     face_center = x + 35 * yaw
@@ -264,13 +271,13 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
     for side in (-1, 1):
         inside_turn = side == facing
         offset = side * (30 - turn * (7 if inside_turn else 3))
-        lens_rx = 24 - turn * (10 if inside_turn else 6)
+        lens_rx = 24 - turn * (8 if inside_turn else 4)
         lens_y = eye_y - turn * (3 if inside_turn else 0)
         lenses.append((face_center + offset, lens_y, lens_rx))
     (left_x, left_y, left_r), (right_x, right_y, right_r) = lenses
     bridge_y = (left_y + right_y) / 2 - 2
     ink.curve((left_x + left_r, left_y - 2), (face_center, bridge_y - 5),
-              (right_x - right_r, right_y - 2), INK, 3.2)
+              (right_x - right_r, right_y - 2), INK, 3.4)
     temple_x, temple_y, temple_r = lenses[0 if facing > 0 else 1]
     temple_start = (temple_x - facing * temple_r, temple_y - 2)
     temple_end = (x - facing * (rx - 9), temple_y + 5)
@@ -279,7 +286,9 @@ def _draw_face(ink, pose, x, y, blink, mouth, t, gaze):
         temple_end = tuple(_mix(a, b, extension) for a, b in zip(temple_start, temple_end))
         ink.curve(temple_start, (temple_end[0], temple_start[1]), temple_end, INK, 2.7)
     for idx, (lens_x, lens_y, lens_r) in enumerate(lenses):
-        ink.oval(lens_x, lens_y, lens_r, 23, SHIRT, INK, 3.4)
+        ink.oval(lens_x, lens_y, lens_r, 24, HEAD_FILL, INK, 3.6)
+        ink.curve((lens_x - lens_r * 0.45, lens_y - 13), (lens_x - lens_r * 0.15, lens_y - 16),
+                  (lens_x + lens_r * 0.15, lens_y - 14), '#D8D4CA', 2.0)
         pupil_x = lens_x + gaze * min(10, lens_r - 6)
         pupil_y = lens_y + 2 - pose.look_up * 5
         squint = ease_in_out_cubic((pose.smile - 0.76) / 0.12)

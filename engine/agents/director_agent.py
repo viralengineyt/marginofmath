@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from engine.llm_client import generate_json
+from engine.renderer.shot_recipes import resolve_shot_recipe
 
 
 def direct(theme, models, beats, format_name):
@@ -37,9 +38,10 @@ def direct(theme, models, beats, format_name):
                     or shot.get('transition') not in ('quick', 'settled')):
                 raise ValueError(f"invalid shot {spec['index']}")
             directed.append(dict(beat, pose=shot['pose'], camera_motion=shot['camera'],
+                                 shot_recipe=resolve_shot_recipe(beat, shot.get('recipe')),
                                  transition_sec=.24 if shot['transition']=='quick' else .52))
         print(f'Gemini directed {len(beats)} {format_name} shots.', flush=True)
         return directed
     except (RuntimeError, ValueError) as exc:
         print(f'Director unavailable ({exc}); using approved staging.', flush=True)
-        return beats
+        return [dict(b, shot_recipe=resolve_shot_recipe(b)) for b in beats]

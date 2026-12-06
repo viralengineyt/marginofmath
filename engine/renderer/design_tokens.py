@@ -1,70 +1,149 @@
-"""Shared brand tokens, cubic-bezier easing, fonts, micro-beat slicing, and media tools."""
+"""Shared brand tokens, palettes, cubic-bezier easing, fonts, safe-zone boxes, and media tools."""
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
+import shutil
 import wave
 
 from PIL import ImageFont
 
-PALETTE = {
-    'bg': '#16202A',
-    'bg_top': (22, 32, 42),
-    'bg_bot': (30, 44, 58),
-    'surface': '#1D2A36',
-    'surface_alt': '#243442',
-    'border': '#324556',
-    'parchment': '#F4F1EA',
-    'parchment_alt': '#EAE4D7',
-    'parchment_border': '#CFC7B6',
-    'ink': '#F4F1EA',
-    'dark_ink': '#16202A',
-    'muted': '#B5C0CA',
-    'muted_dark': '#4A5968',
-    'gold': '#E0A938',
-    'gold_on_light': '#B87D14',
-    'teal': '#2A8C82',
-    'teal_bright': '#47B5A9',
-    'teal_on_light': '#1F6E66',
-    'cobalt': '#2A8C82',
-    'cobalt_soft': '#E0A938',
-    'gain': '#2A8C82',
-    'gain_bg': '#174E49',
-    'loss': '#E06C65',
-    'loss_on_light': '#B42318',
-    'loss_bg': '#6E2626',
-    'amber': '#E0A938',
+PALETTES = {
+    'warm_ivory': {
+        'bg': '#FAF9F5',
+        'bg_top': (250, 249, 245),
+        'bg_bot': (242, 239, 230),
+        'surface': '#F0EEE6',
+        'surface_alt': '#E6E2D5',
+        'border': '#D5CFC0',
+        'dark_surface': '#1F1E1D',
+        'dark_surface_alt': '#2C2A28',
+        'dark_border': '#3F3C39',
+        'parchment': '#FAF9F5',
+        'parchment_alt': '#F0EEE6',
+        'parchment_border': '#D5CFC0',
+        'ink': '#1F1E1D',
+        'light_ink': '#FAF9F5',
+        'dark_ink': '#1F1E1D',
+        'muted': '#6A655E',
+        'muted_on_dark': '#C4BEB4',
+        'muted_dark': '#6A655E',
+        'accent': '#D97757',
+        'accent_on_light': '#B85334',
+        'terracotta': '#D97757',
+        'gold': '#E0A938',
+        'gold_on_light': '#9E680C',
+        'teal': '#2A8C82',
+        'teal_bright': '#47B5A9',
+        'teal_on_light': '#1F6E66',
+        'cobalt': '#1D5CE6',
+        'cobalt_soft': '#6D9BFF',
+        'gain': '#2A8C82',
+        'gain_bg': '#E2F1EE',
+        'loss': '#D97757',
+        'loss_on_light': '#B43C25',
+        'loss_bg': '#F9E6E0',
+        'amber': '#E0A938',
+        'shadow': '#DDD7C9',
+        'shadow_soft': '#EAE5D9',
+        'callout_surface': 'light',
+    },
+    'cobalt_ivory': {
+        'bg': '#F7F5EB',
+        'bg_top': (247, 245, 235),
+        'bg_bot': (239, 235, 220),
+        'surface': '#EFECE0',
+        'surface_alt': '#E4DFCE',
+        'border': '#CFC8B4',
+        'dark_surface': '#1F1E1D',
+        'dark_surface_alt': '#2C2A28',
+        'dark_border': '#3F3C39',
+        'parchment': '#F7F5EB',
+        'parchment_alt': '#EFECE0',
+        'parchment_border': '#CFC8B4',
+        'ink': '#1F1E1D',
+        'light_ink': '#F7F5EB',
+        'dark_ink': '#1F1E1D',
+        'muted': '#635E56',
+        'muted_on_dark': '#C4BEB4',
+        'muted_dark': '#635E56',
+        'accent': '#1D5CE6',
+        'accent_on_light': '#1649BA',
+        'terracotta': '#D97757',
+        'gold': '#E0A938',
+        'gold_on_light': '#9E680C',
+        'teal': '#2A8C82',
+        'teal_bright': '#47B5A9',
+        'teal_on_light': '#1F6E66',
+        'cobalt': '#1D5CE6',
+        'cobalt_soft': '#6D9BFF',
+        'gain': '#2A8C82',
+        'gain_bg': '#E2F1EE',
+        'loss': '#D97757',
+        'loss_on_light': '#B43C25',
+        'loss_bg': '#F9E6E0',
+        'amber': '#E0A938',
+        'shadow': '#D8D2C0',
+        'shadow_soft': '#E6E1D1',
+        'callout_surface': 'dark',
+    },
 }
 
+PALETTE = PALETTES['warm_ivory']
 
-def surface_tokens(surface: str = 'dark') -> dict[str, str]:
-    """Return high-contrast text, number, and accent colors for a dark or light surface."""
-    if surface == 'light':
+
+def get_palette(theme_cfg: dict | None = None) -> dict:
+    """Resolve the active palette ('warm_ivory' default or 'cobalt_ivory' comparison variant)."""
+    variant = os.environ.get('MARGINOFMATH_PALETTE') or (theme_cfg or {}).get('visuals', {}).get('palette_variant', 'warm_ivory')
+    return PALETTES.get(variant, PALETTE)
+
+
+def surface_tokens(surface: str = 'light', theme_cfg: dict | None = None) -> dict[str, str]:
+    """Return high-contrast text, number, and accent colors for a light or dark surface."""
+    pal = get_palette(theme_cfg)
+    if surface == 'dark':
         return {
-            'bg': PALETTE['parchment'],
-            'bg_alt': PALETTE['parchment_alt'],
-            'border': PALETTE['parchment_border'],
-            'text': PALETTE['dark_ink'],
-            'muted': PALETTE['muted_dark'],
-            'number': PALETTE['gold_on_light'],
-            'accent': PALETTE['teal_on_light'],
-            'gain': PALETTE['teal_on_light'],
-            'loss': PALETTE['loss_on_light'],
+            'bg': pal['dark_surface'],
+            'bg_alt': pal['dark_surface_alt'],
+            'border': pal['dark_border'],
+            'text': pal['light_ink'],
+            'muted': pal['muted_on_dark'],
+            'number': pal['gold'],
+            'accent': pal['accent'],
+            'teal': pal['teal_bright'],
+            'gain': pal['teal_bright'],
+            'loss': pal['loss'],
+            'shadow': '#121110',
+            'shadow_soft': '#1A1917',
         }
     return {
-        'bg': PALETTE['surface'],
-        'bg_alt': PALETTE['surface_alt'],
-        'border': PALETTE['border'],
-        'text': PALETTE['ink'],
-        'muted': PALETTE['muted'],
-        'number': PALETTE['gold'],
-        'accent': PALETTE['teal_bright'],
-        'gain': PALETTE['teal_bright'],
-        'loss': PALETTE['loss'],
+        'bg': pal['surface'],
+        'bg_alt': pal['surface_alt'],
+        'border': pal['border'],
+        'text': pal['dark_ink'],
+        'muted': pal['muted_dark'],
+        'number': pal['gold_on_light'],
+        'accent': pal['accent_on_light'],
+        'teal': pal['teal_on_light'],
+        'gain': pal['teal_on_light'],
+        'loss': pal['loss_on_light'],
+        'shadow': pal['shadow'],
+        'shadow_soft': pal['shadow_soft'],
     }
 
+
+DEFAULT_SERIF_FONTS = (
+    'config/themes/money_psychology/assets/fonts/PlayfairDisplay-Bold.ttf',
+    'config/themes/money_psychology/assets/fonts/Newsreader-Bold.ttf',
+    'C:/Windows/Fonts/georgiab.ttf',
+    'C:/Windows/Fonts/cambriab.ttf',
+    'C:/Windows/Fonts/timesbd.ttf',
+    '/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf',
+    '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
+)
 
 DEFAULT_SANS_FONTS = (
     'config/themes/money_psychology/assets/fonts/Montserrat-Bold.ttf',
@@ -110,7 +189,7 @@ def cubic_bezier_ease(t: float, x1: float = 0.22, y1: float = 1.0, x2: float = 0
     return 3.0 * inv * inv * u * y1 + 3.0 * inv * u * u * y2 + u * u * u
 
 
-@lru_cache(maxsize=128)
+@lru_cache(maxsize=160)
 def _cached_font(candidates: tuple[str, ...], size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     for raw in candidates:
         path = Path(raw)
@@ -126,6 +205,12 @@ def _cached_font(candidates: tuple[str, ...], size: int) -> ImageFont.FreeTypeFo
     return ImageFont.load_default(size=size)
 
 
+def load_serif_font(theme_cfg: dict | None, size: int):
+    """Load the classic editorial serif font for 3-6 word hooks."""
+    candidates = tuple((theme_cfg or {}).get('visuals', {}).get('serif_font_candidates', ())) + DEFAULT_SERIF_FONTS
+    return _cached_font(candidates, size)
+
+
 def load_sans_font(theme_cfg: dict | None, size: int):
     """Load the primary editorial sans-serif font."""
     candidates = tuple((theme_cfg or {}).get('visuals', {}).get('font_candidates', ())) + DEFAULT_SANS_FONTS
@@ -138,12 +223,44 @@ def load_mono_font(theme_cfg: dict | None, size: int):
     return _cached_font(candidates, size)
 
 
-def fit_font(draw, theme_cfg: dict | None, text: str, size: int, max_width: float, *, mono: bool = False):
+def fit_font(draw, theme_cfg: dict | None, text: str, size: int, max_width: float, *, mono: bool = False, serif: bool = False):
     """Shrink font size cleanly until text fits within max_width."""
-    loader = load_mono_font if mono else load_sans_font
+    loader = load_mono_font if mono else (load_serif_font if serif else load_sans_font)
     while size > 14 and draw.textlength(text, font=loader(theme_cfg, size)) > max_width:
         size -= 2
     return loader(theme_cfg, size)
+
+
+def tabular_text_length(draw, text: str, font) -> float:
+    """Measure string width with fixed-advance tabular lining digits."""
+    if not text:
+        return 0.0
+    digit_adv = max(draw.textlength(d, font=font) for d in '0123456789')
+    return sum(digit_adv if ch.isdigit() else draw.textlength(ch, font=font) for ch in text)
+
+
+def draw_tabular_text(draw, xy: tuple[float, float], text: str, font, fill, *, anchor: str = 'mm') -> None:
+    """Render figures and counters with fixed-advance tabular digit alignment (tnum)."""
+    if not text:
+        return
+    digit_adv = max(draw.textlength(d, font=font) for d in '0123456789')
+    total_w = sum(digit_adv if ch.isdigit() else draw.textlength(ch, font=font) for ch in text)
+    x, y = xy
+    if anchor.startswith('m'):
+        cursor = x - total_w / 2.0
+    elif anchor.startswith('r'):
+        cursor = x - total_w
+    else:
+        cursor = x
+    v_anchor = anchor[1] if len(anchor) > 1 else 'm'
+    for ch in text:
+        if ch.isdigit():
+            glyph_w = draw.textlength(ch, font=font)
+            draw.text((cursor + (digit_adv - glyph_w) / 2.0, y), ch, font=font, fill=fill, anchor=f'l{v_anchor}')
+            cursor += digit_adv
+        else:
+            draw.text((cursor, y), ch, font=font, fill=fill, anchor=f'l{v_anchor}')
+            cursor += draw.textlength(ch, font=font)
 
 
 def tracked_text_length(draw, text: str, font, tracking: float = 0.05) -> float:
@@ -175,14 +292,13 @@ def draw_tracked_text(draw, xy: tuple[float, float], text: str, font, fill, *,
         cursor += draw.textlength(ch, font=font) + step
 
 
-def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str = 'dark',
+def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str = 'light',
                          radius: int = 18, accent_bar: str | None = None,
-                         accent_side: str = 'top') -> dict[str, str]:
+                         accent_side: str = 'top', theme_cfg: dict | None = None) -> dict[str, str]:
     """Draw a layered editorial plate with soft drop shadow, crisp border, and surface-adaptive tokens."""
     x0, y0, x1, y1 = box
-    tokens = surface_tokens(surface)
-    # Soft multi-step drop shadow
-    for spread, offset_y, shade in ((10, 10, '#0B1117'), (5, 5, '#0D151D')):
+    tokens = surface_tokens(surface, theme_cfg)
+    for spread, offset_y, shade in ((8, 8, tokens['shadow_soft']), (4, 4, tokens['shadow'])):
         draw.rounded_rectangle((x0 - spread // 3, y0 + offset_y, x1 + spread // 3, y1 + offset_y),
                                radius=radius + 2, fill=shade)
     draw.rounded_rectangle((x0, y0, x1, y1), radius=radius,
@@ -193,6 +309,31 @@ def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str =
         else:
             draw.rounded_rectangle((x0 + 16, y0, x1 - 16, y0 + 6), radius=3, fill=accent_bar)
     return tokens
+
+
+def shorts_safe_boxes(theme_cfg: dict | None = None) -> dict[str, tuple[int, int, int, int]]:
+    """Return strict non-overlapping bounding boxes for 1080x1920 Shorts layout."""
+    safe = (theme_cfg or {}).get('visuals', {}).get('safe_zone', {})
+    x_min = int(safe.get('x_min', 80))
+    x_max = int(safe.get('x_max', 900))
+    y_min = int(safe.get('y_min', 220))
+    caption_y = int(safe.get('caption_y', 1365))
+    return {
+        'header': (x_min, y_min, x_max, y_min + 150),
+        'stage': (x_min, y_min + 166, x_max, caption_y - 115),
+        'timeline': (x_min + 16, caption_y - 98, x_max - 16, caption_y - 34),
+        'caption': (x_min, caption_y - 20, x_max, caption_y + 110),
+    }
+
+
+def boxes_overlap(a: tuple[int, int, int, int], b: tuple[int, int, int, int], pad: int = 0) -> bool:
+    """Return True if two (x0, y0, x1, y1) bounding boxes overlap within pad px."""
+    return not (
+        a[2] + pad <= b[0]
+        or b[2] + pad <= a[0]
+        or a[3] + pad <= b[1]
+        or b[3] + pad <= a[1]
+    )
 
 
 def micro_beat_slices(

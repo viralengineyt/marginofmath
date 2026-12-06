@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+from engine.agents.script_packaging_rules import strip_channel_suffix
 import random
 import re
 
@@ -15,7 +16,8 @@ def _clean_text(value: str) -> str:
 
 def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str, list[str]]:
     cfg = theme_cfg['publishing']
-    title = (_clean_text(script_data['title']) or 'Everyday Money Math')[:100]
+    cleaned_title = strip_channel_suffix(_clean_text(script_data['title']))
+    title = (cleaned_title or 'Everyday Money Math')[:100]
     summary = _clean_text(script_data['description'])
     footer = cfg['disclaimer']
     if hashtags := cfg.get('description_hashtags'):

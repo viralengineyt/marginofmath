@@ -115,22 +115,93 @@ def speech_levels(wav_path, fps):
     return levels
 
 
-def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design):
+def detect_rhythm_beats(wav_path: Path, *, min_gap_sec: float = 0.24) -> list[float]:
+    """Detect speech/BGM onset & beat timestamps using librosa when available, else pure-stdlib WAV flux."""
+    if not wav_path.exists():
+        return []
+    try:
+        import librosa  # type: ignore
+
+        y, sr = librosa.load(str(wav_path), sr=None, mono=True)
+        onsets = librosa.onset.onset_detect(y=y, sr=sr, units='time', backtrack=False)
+        _, beats = librosa.beat.beat_track(y=y, sr=sr, units='time')
+        combined = sorted({round(float(t), 3) for t in list(onsets) + list(beats) if t >= 0.0})
+        filtered: list[float] = []
+        for t in combined:
+            if not filtered or t - filtered[-1] >= min_gap_sec:
+                filtered.append(t)
+        return filtered
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    with wave.open(str(wav_path), 'rb') as source:
+        samples = array('h', source.readframes(source.getnframes()))
+        rate = max(1, source.getframerate())
+    win = max(1, round(rate * 0.05))
+    energies: list[float] = []
+    for i in range(0, len(samples), win):
+        seg = samples[i:i + win]
+        if seg:
+            energies.append(math.sqrt(sum(x * x for x in seg) / len(seg)))
+    if len(energies) < 3:
+        return []
+    flux = [max(0.0, energies[i] - energies[i - 1]) for i in range(1, len(energies))]
+    mean_flux = sum(flux) / max(1, len(flux))
+    thresh = max(180.0, mean_flux * 1.45)
+    peaks: list[float] = []
+    for idx in range(1, len(flux) - 1):
+        if flux[idx] >= thresh and flux[idx] >= flux[idx - 1] and flux[idx] >= flux[idx + 1]:
+            t = round((idx + 1) * 0.05, 3)
+            if not peaks or t - peaks[-1] >= min_gap_sec:
+                peaks.append(t)
+    return peaks
+
+
+def snap_to_beat(t: float, beat_times: list[float], max_snap: float = 0.14) -> float:
+    """Snap a transition, card reveal, or counter tick onto the nearest rhythm beat within max_snap."""
+    if not beat_times:
+        return t
+    nearest = min(beat_times, key=lambda b: abs(b - t))
+    return nearest if abs(nearest - t) <= max_snap else t
+
+
+def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhythm_beats=None):
     inputs = ['-f', 'concat', '-safe', '0', '-i', str(concat_txt)]
     if sound_design:
-        # Band-limited room tone; each prop sound has a short physical decay.
-        inputs += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:a=0.005:d={duration}:seed=17']
+        # Band-limited room tone + subtle editorial micro-SFX (paper, whoosh, tick, stamp).
+        inputs += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:a=0.0045:d={duration}:seed=17']
         chain = ['[1:a]lowpass=f=680[room]']
         tracks = ['[0:a]', '[room]']
-        cues = {'escalation': 'anoisesrc=color=white:a=0.028:d=0.15:seed=21,highpass=f=2400',
-                'pause': 'sine=f=170:d=0.10,volume=0.32',
-                'revelation': 'sine=f=710:d=0.085,volume=0.20'}
-        for i, beat in enumerate(beats):
-            tone = cues.get(beat['story_role'])
+        cues = {
+            'hook': 'anoisesrc=color=white:a=0.016:d=0.09:seed=11,bandpass=f=1800:w=900',       # paper flick
+            'escalation': 'anoisesrc=color=white:a=0.022:d=0.14:seed=21,highpass=f=2400',     # paper/whoosh
+            'pause': 'sine=f=170:d=0.10,volume=0.22',                                         # soft breath
+            'revelation': 'sine=f=760:d=0.065,volume=0.16',                                   # crisp tick
+            'payoff': 'sine=f=135:d=0.09,volume=0.28',                                        # stamp thud
+        }
+        cue_idx = 0
+        for beat in beats:
+            tone = cues.get(beat.get('story_role'))
             if tone:
-                at = round(beat['start'] * 1000)
-                chain.append(f'{tone},afade=t=in:d=0.008,afade=t=out:st=0.016:d=0.065,adelay={at}[cue{i}]')
-                tracks.append(f'[cue{i}]')
+                at = round(max(0.0, beat['start']) * 1000)
+                chain.append(f'{tone},afade=t=in:d=0.006,afade=t=out:st=0.016:d=0.055,adelay={at}[cue{cue_idx}]')
+                tracks.append(f'[cue{cue_idx}]')
+                cue_idx += 1
+            if beat.get('story_role') == 'revelation':
+                # Add subtle counter ticks aligned to rhythm beats during the math reveal (capped at 4 ticks).
+                rev_beats = [b for b in (rhythm_beats or []) if beat['start'] + 0.20 <= b <= beat['end'] - 0.15][:4]
+                if not rev_beats:
+                    span = max(0.4, beat['end'] - beat['start'])
+                    rev_beats = [beat['start'] + span * k / 4.0 for k in (1, 2, 3)]
+                for tb in rev_beats:
+                    at = round(tb * 1000)
+                    chain.append(
+                        f'sine=f=980:d=0.032,volume=0.09,afade=t=in:d=0.003,afade=t=out:st=0.008:d=0.022,adelay={at}[cue{cue_idx}]'
+                    )
+                    tracks.append(f'[cue{cue_idx}]')
+                    cue_idx += 1
         chain.append(''.join(tracks) + f'amix=inputs={len(tracks)}:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1[mix]')
         inputs += ['-filter_complex', ';'.join(chain), '-map', '[mix]']
     _run_ffmpeg(*inputs, '-c:a', 'aac', '-b:a', '192k', '-ar', sr, '-ac', '2', str(out_aac))
@@ -228,12 +299,14 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             cursor += _ffprobe_duration(silence)
 
         segment_ends.append(len(seg_files))
+        rhythm_beats = [round(beat_start + rb, 3) for rb in detect_rhythm_beats(wav_path)] if spoken else []
         timed_beats.append({
             **beat,
             'start': beat_start,
             'voice_start': voice_start,
             'voice_end': voice_end,
             'speech_levels': speech_levels(wav_path, theme_cfg['visuals']['fps']) if spoken else [],
+            'rhythm_beats': rhythm_beats,
             'speech_windows': [
                 (max(beat_start, beat_start + mark['start'] - trim_start),
                  min(speech_end, beat_start + mark['end'] - trim_start))
@@ -294,5 +367,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
-    mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'))
+    all_rhythm_beats = sorted(rb for b in timed_beats for rb in b.get('rhythm_beats', []))
+    mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'),
+                   rhythm_beats=all_rhythm_beats)
     return cursor, timed_beats
