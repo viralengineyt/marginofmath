@@ -29,7 +29,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'schedule' && 'main' || github.sha }}
+          ref: main
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -61,7 +61,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git commit -m "chore: update analytics state and strategy weights [skip ci]"
             for i in 1 2 3; do
-              if git pull --rebase origin main && git push; then
+              if git pull --rebase origin main && git push origin HEAD:main; then
                 exit 0
               fi
               sleep 3
