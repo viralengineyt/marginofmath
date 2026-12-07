@@ -102,9 +102,15 @@ def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
 
 
 def main() -> None:
-    parser = ArgumentParser(description='Render and optionally upload a Margin of Math Short.')
+    parser = ArgumentParser(description='Render and optionally upload a Margin of Math Short or long-form preview.')
     parser.add_argument('--preview', type=Path, metavar='MP4', help='Save the verified render locally for review.')
-    parser.add_argument('--sample', action='store_true', help='Render a zero-API-cost local sample Short preview.')
+    parser.add_argument('--sample', action='store_true', help='Render a zero-API-cost local sample preview.')
+    parser.add_argument('--longform', action='store_true',
+                        help='Run local 16:9 landscape long-form preview/sample instead of a 9:16 Short (never uploads).')
+    parser.add_argument('--tier', choices=['auto', 'standard_4_5m', 'extended_7_9m', 'pilot_8_9m'], default='auto',
+                        help='Long-form duration tier when --longform is set.')
+    parser.add_argument('--thumbnail', type=Path, default=None,
+                        help='Optional 1280x720 thumbnail PNG output path when --longform is set.')
     parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
                         help='Override palette variant (warm_ivory or cobalt_ivory).')
     args = parser.parse_args()
@@ -115,6 +121,26 @@ def main() -> None:
     )
     if args.palette:
         theme_cfg.setdefault('visuals', {})['palette_variant'] = args.palette
+    if args.longform:
+        from engine.weekly_episode import main as weekly_main, render_sample_longform_preview
+
+        out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
+        if args.sample:
+            render_sample_longform_preview(theme_cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail)
+            return
+        import sys
+        argv = ['engine.weekly_episode', '--preview', str(out_mp4)]
+        if args.palette:
+            argv.extend(['--palette', args.palette])
+        if args.thumbnail:
+            argv.extend(['--thumbnail', str(args.thumbnail)])
+        old_argv = sys.argv
+        try:
+            sys.argv = argv
+            weekly_main()
+        finally:
+            sys.argv = old_argv
+        return
     if args.sample:
         render_sample_preview(theme_cfg, args.preview or Path('tmp/margin-of-math-preview.mp4'))
         return

@@ -30,8 +30,10 @@ from engine.agents.strategy_store import (
 from engine.agents.uploader_agent import _build_reach_metadata, upload_video
 from engine.weekly_episode import (
     build_chapters,
+    build_sample_longform_episode,
     plan_longform_episode,
     render_longform_thumbnail,
+    render_sample_longform_preview,
     resolve_weekly_slot,
     validate_longform_episode,
 )
@@ -322,6 +324,38 @@ class TestBatch4SprintRollout(unittest.TestCase):
         ypp_now = evaluate_ypp_readiness({'videos': []})
         self.assertTrue(ypp_now['originality_non_repetitive_hygiene']['passed'])
         self.assertEqual(LOCKED_GUARDRAILS['resolution'], [1080, 1920])
+
+    def test_sample_longform_episodes_honor_conditional_tiers_and_cli_runner(self):
+        history = [{'video_id': '8rx-tYq4nOo', 'title': 'Would You Spend $14 to Save $6 on Shipping?'}]
+        pilot_plan = plan_longform_episode(history, self.theme_cfg, analytics_state={'videos': []})
+        pilot_ep = build_sample_longform_episode(pilot_plan, self.theme_cfg)
+        self.assertEqual(pilot_ep['duration_tier'], 'pilot_8_9m')
+        self.assertEqual(validate_longform_episode(pilot_ep, pilot_plan, history), '')
+
+        std_plan = plan_longform_episode(
+            history + [{'video_id': 'p1', 'pilot_id': pilot_plan['pilot_id'], 'is_pilot_8_9m': True}],
+            self.theme_cfg,
+            analytics_state={'videos': [{'video_id': 'p1', 'metrics': {'averageViewDuration': 290.0}}]},
+            topic_candidate={'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping'},
+        )
+        std_ep = build_sample_longform_episode(std_plan, self.theme_cfg)
+        self.assertEqual(std_ep['duration_tier'], 'standard_4_5m')
+        self.assertEqual(validate_longform_episode(std_ep, std_plan, history), '')
+
+        with TemporaryDirectory() as tmp:
+            out_mp4 = Path(tmp) / 'longform-preview.mp4'
+            out_thumb = Path(tmp) / 'longform-thumb.png'
+            with patch('engine.weekly_episode.render') as mock_render:
+                def _fake_render(ep, cfg, models, work, output, pilot, **kwargs):
+                    ep['chapters'] = [{'start_sec': 0.0, 'timestamp': '0:00', 'label': 'Act I'}]
+                    output.write_bytes(b'MP4')
+                mock_render.side_effect = _fake_render
+                res = render_sample_longform_preview(
+                    self.theme_cfg, out_mp4, tier='standard_4_5m', thumbnail_path=out_thumb,
+                )
+            self.assertEqual(res['duration_tier'], 'standard_4_5m')
+            self.assertTrue(out_mp4.exists())
+            self.assertTrue(out_thumb.exists())
 
 
 if __name__ == '__main__':

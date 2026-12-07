@@ -3,8 +3,8 @@
 Automated educational video pipeline (Finley, 9:16 Shorts and 16:9 weekly episodes) built on Python, Gemini, Pillow, and FFmpeg.
 
 ## Entrypoints
-- `main.py`: Short pipeline CLI (`--sample`, `--preview <mp4>`, or full publish via `engine/orchestrator.py`).
-- `engine/weekly_episode.py`: Weekly 1080p episode pipeline (`--publish` for scheduled upload).
+- `main.py`: Short & local long-form preview CLI (`--sample`, `--preview <mp4>`, `--longform`, or full publish via `engine/orchestrator.py`).
+- `engine/weekly_episode.py`: Weekly 1080p episode pipeline (`--sample`, `--preview <mp4>`, `--tier`, or `--publish` for scheduled upload).
 - `analytics_loop.py`: Guardrailed YouTube Analytics (`SHORTS_FEED` + long-form) self-tuning loop (`--dry-run` supported).
 - `engine/agents/analytics_ingestion.py`: YouTube Analytics (`yt-analytics.readonly`) ingestion into `data/analytics_insights.json` and `data/analytics_insights.md`.
 

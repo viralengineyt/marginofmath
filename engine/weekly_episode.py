@@ -36,6 +36,7 @@ from engine.renderer.design_tokens import (
     draw_tracked_text,
     ffmpeg_bin,
     fit_font,
+    get_palette,
     load_mono_font,
     load_sans_font,
     micro_beat_slices,
@@ -516,19 +517,20 @@ def comparison_receipts(draw, cfg, scene, t, cues):
 
 def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s):
     """Render micro-beat progress, act kicker, and animated side-by-side comparison cards for any landscape scene."""
-    dark = surface_tokens('dark')
+    pal = get_palette(cfg)
+    dark = surface_tokens('dark', cfg)
     stage_key = _normalize_stage_name(s.get('stage'))
     stage_kicker = _STAGE_LABELS.get(stage_key, '')
     if stage_kicker:
         draw_tracked_text(draw, (1820, 62), stage_kicker,
-                          load_sans_font(cfg, 20), PALETTE['teal'], tracking=0.05, anchor='rm', uppercase=True)
+                          load_sans_font(cfg, 20), pal['teal_bright'], tracking=0.05, anchor='rm', uppercase=True)
     draw_tracked_text(draw, (1820, 94), f'BEAT {scene_idx + 1:02d}/{n_scenes:02d}',
                       load_mono_font(cfg, 24), dark['number'], tracking=0.05, anchor='rm', uppercase=True)
     seg_w = 48
     start_x = 1820 - n_subs * (seg_w + 8) + 8
     for k in range(n_subs):
         sx = start_x + k * (seg_w + 8)
-        fill = PALETTE['teal'] if k <= sub_idx else dark['border']
+        fill = pal['teal'] if k <= sub_idx else dark['border']
         draw.rounded_rectangle((sx, 118, sx + seg_w, 126), radius=4, fill=fill)
 
     evidence = s['evidence'].strip()
@@ -542,9 +544,9 @@ def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_ela
             u = cubic_bezier_ease(age / 0.28)
             dy = round(14 * (1.0 - u))
             draw_editorial_plate(draw, (cx, 250 + dy, cx + 544, 520 + dy), surface='dark',
-                                 radius=18, accent_bar=PALETTE['gold'] if idx == 0 else PALETTE['teal'])
+                                 radius=18, accent_bar=pal['gold'] if idx == 0 else pal['teal'], theme_cfg=cfg)
             draw_tracked_text(draw, (cx + 32, 304 + dy), label, load_sans_font(cfg, 26),
-                              dark['number'] if idx == 0 else dark['accent'],
+                              dark['number'] if idx == 0 else dark['teal'],
                               tracking=0.05, anchor='lm', uppercase=True)
             draw.text((cx + 272, 405 + dy), val,
                       font=fit_font(draw, cfg, val, 58, 480, mono=True),
@@ -555,7 +557,7 @@ def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_ela
         u = cubic_bezier_ease(sub_elapsed / 0.28)
         dy = round(12 * (1.0 - u))
         draw_editorial_plate(draw, (620, 260 + dy, 1820, 410 + dy), surface='dark',
-                             radius=18, accent_bar=PALETTE['teal'], accent_side='left')
+                             radius=18, accent_bar=pal['teal'], accent_side='left', theme_cfg=cfg)
         draw_tracked_text(draw, (665, 302 + dy), f'KEY TAKEAWAY · {sub_idx + 1}/{n_subs}',
                           load_sans_font(cfg, 22), dark['number'], tracking=0.05, anchor='lm', uppercase=True)
         _lettering(draw, cfg, (665, 360 + dy), evidence, 44, 1110, dark['text'],
@@ -565,6 +567,8 @@ def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_ela
 def _draw_landscape_caption(draw, cfg, chunk, t):
     if not chunk:
         return
+    pal = get_palette(cfg)
+    dark = surface_tokens('dark', cfg)
     timings = chunk.get('words') or []
     tokens = [w['word'] for w in timings] if timings else chunk.get('text', '').split()
     if not tokens:
@@ -576,11 +580,11 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
     x = cx - total_w / 2
     y = 995
     draw_editorial_plate(draw, (round(x - 28), y - 36, round(x + total_w + 28), y + 36),
-                         surface='dark', radius=16)
+                         surface='dark', radius=16, theme_cfg=cfg)
     for word, timing in zip(tokens, timings or [None] * len(tokens)):
         w_len = draw.textlength(word, font=font)
         active = timing and timing['start'] <= t < timing['end']
-        color = PALETTE['gold'] if active else PALETTE['light_ink']
+        color = pal['gold'] if active else dark['text']
         draw.text((x, y), word, font=font, fill=color, anchor='lm')
         x += w_len + gap
 
@@ -695,9 +699,12 @@ def resolve_weekly_slot(
     return 'midweek' if day < 5 else 'weekend'
 
 
-def render(episode, cfg, models, work, output, pilot, *, duration_range=None, target_mid_sec=None):
+def render(episode, cfg, models, work, output, pilot, *, duration_range=None, target_mid_sec=None, offline_director=False):
     beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in episode['scenes']]
-    shots = direct(cfg, models, beats, 'landscape')
+    if offline_director:
+        shots = [dict(b, shot_recipe='landscape', transition_sec=0.34) for b in beats]
+    else:
+        shots = direct(cfg, models, beats, 'landscape')
     clips = []
     timings = []
     ff = ffmpeg_bin()
@@ -732,9 +739,14 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     cues = []
     cursor = 0.0
     for index, clip in enumerate(clips):
+        clip_dur = len(clip) / 24000
         if index in (2, 4, 8):
-            cues.append(dict(start=cursor, story_role='escalation' if index == 2 else 'revelation'))
-        cursor += len(clip) / 24000
+            cues.append(dict(
+                start=cursor,
+                end=cursor + clip_dur,
+                story_role='escalation' if index == 2 else 'revelation',
+            ))
+        cursor += clip_dur
     mixed = work / 'weekly.m4a'
     mix_soundtrack(concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -765,11 +777,13 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             }.items()}
             start_bar = bar_cue(marks)
             d = ImageDraw.Draw(bg)
-            _lettering(d, cfg, (76, 128), s['heading'], 92, 1280, PALETTE['ink'])
+            dark_tok = surface_tokens('dark', cfg)
+            pal = get_palette(cfg)
+            _lettering(d, cfg, (76, 128), s['heading'], 92, 1280, dark_tok['text'])
             draw_editorial_plate(d, (620, 680, 1820, 900), surface='dark',
-                                 radius=18, accent_bar=PALETTE['gold'])
+                                 radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
             revealed = bg.copy()
-            _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), s['evidence'], 76, 1090, PALETTE['gold'], True)
+            _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), s['evidence'], 76, 1090, dark_tok['number'], True)
 
             prev_pose = shots[max(0, i - 1)]['pose']
             last_sub = -1
@@ -825,14 +839,488 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     episode['chapters'] = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
 
 
+def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
+    """Build a zero-API-cost 3-act everyday case study matching the resolved conditional tier."""
+    del cfg
+    tier = str(plan.get('duration_tier') or 'standard_4_5m')
+    if tier in ('pilot_8_9m', 'extended_7_9m'):
+        scenes = [
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'Four Thousand Cash Dilemma',
+                'evidence': '$4,000 at 4% vs Cash',
+                'spoken_text': (
+                    'Paying off a four thousand dollar loan at four percent interest or keeping four thousand dollars '
+                    'in cash sounds like a simple debt-free win, until one surprise bill arrives on Tuesday. '
+                    'After months of strict budgeting, you finally see four thousand dollars sitting in checking right '
+                    'across from a car balance with four thousand dollars left. Clearing that note today feels clean, '
+                    'responsible, and emotionally rewarding on payday.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'Why Debt Payoff Tempts Us',
+                'evidence': 'Zero monthly bill feels safe',
+                'spoken_text': (
+                    'Every personal finance slogan tells households to hate debt and wipe balances out the second '
+                    'spare cash shows up. Seeing a three hundred fifty dollar monthly car payment vanish promises '
+                    'immediate breathing room in next month’s budget. That visible monthly relief tricks smart savers '
+                    'into ignoring what happens the morning their liquid checking cushion drops straight down to zero.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'The Overlooked Liquidity Gap',
+                'evidence': 'Buffer drops from $4,000 to $0',
+                'spoken_text': (
+                    'Debt payoff is a one-way door in a tight month. Once four thousand dollars leaves your bank account '
+                    'to retire a four percent car note, you cannot ask the lender to mail two thousand dollars back '
+                    'when a dental crown, boiler valve, or transmission repair hits. Giving up cash trades four percent '
+                    'interest for complete vulnerability to high-cost emergency borrowing.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'Two Household Paths Diverge',
+                'evidence': 'Path A: $0 cash vs Path B: $4,000',
+                'spoken_text': (
+                    'Let us put two identical households side by side over twelve months using clean, comparable dollars. '
+                    'Household Alpha drains every dollar of its four thousand dollar emergency reserve on day one to own '
+                    'the car outright. Household Bravo keeps all four thousand dollars in a plain four percent savings '
+                    'account and keeps making regular scheduled payments on the car.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'Sticker Rate vs Real Cost',
+                'evidence': '4% APR = $160 per year',
+                'spoken_text': (
+                    'Before any surprise happens, look closely at the actual annual dollar stake of that four percent '
+                    'interest rate. Four percent on four thousand dollars equals roughly one hundred sixty dollars over '
+                    'an entire year, or slightly above thirteen dollars a month. Many people picture thousands in wasted '
+                    'interest when the real cost is about the price of one weekday lunch.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'When Surprise Bills Strike',
+                'evidence': '$2,000 repair on 24% card',
+                'spoken_text': (
+                    'Real households rarely run twelve straight months without a single unexpected expense. Suppose in '
+                    'month four a transmission sensor or urgent home plumbing leak demands two thousand dollars up front. '
+                    'Household Alpha now holds zero cash and must put two thousand dollars onto a twenty-four percent '
+                    'credit card, turning a mild four percent note into an expensive crisis.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Step One: Alpha Savings',
+                'evidence': '4% avoided = +$160/yr',
+                'spoken_text': (
+                    'Let us walk through the twelve-month receipt step by step for Household Alpha first. By paying off '
+                    'four thousand dollars on day one, Alpha avoids roughly one hundred sixty dollars of car interest '
+                    'for the year. On paper, before any repair enters the picture, Alpha starts one hundred sixty dollars '
+                    'ahead compared with an account earning zero percent.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Step Two: 24% Card Spike',
+                'evidence': '24% on $2,000 = $480/yr',
+                'spoken_text': (
+                    'Now plug the two thousand dollar surprise repair into Household Alpha’s receipt at twenty-four percent '
+                    'card interest. Twenty-four percent on two thousand dollars generates four hundred eighty dollars in '
+                    'annualized interest charges if carried across a year, or forty dollars every single month until cleared. '
+                    'Even paying it down over six months adds roughly one hundred forty dollars in fees.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Step Three: Bravo Cash Yield',
+                'evidence': '4% savings offsets $160',
+                'spoken_text': (
+                    'Next examine Household Bravo across the exact same twelve months and repair bill. Bravo kept four '
+                    'thousand dollars in a four percent liquid savings account while paying four percent on the loan, '
+                    'earning roughly one hundred sixty dollars in bank interest that offsets the loan interest nearly '
+                    'dollar for dollar before taxes, leaving zero net interest penalty.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Step Four: Paying With Cash',
+                'evidence': '$4,000 - $2,000 = $2,000 left',
+                'spoken_text': (
+                    'When the two thousand dollar bill arrives in month four, Bravo transfers cash straight out of savings '
+                    'without touching a credit card or paying a single dollar of twenty-four percent interest. Two thousand '
+                    'dollars still remains in the checking buffer for rent, groceries, and utility bills, while Bravo’s '
+                    'car note continues shrinking peacefully on its scheduled four percent track.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'The Turning Point Receipt',
+                'evidence': '$320 net swing in Year 1',
+                'spoken_text': (
+                    'Put both year-end receipts side by side and the turning point jumps off the page immediately. '
+                    'Alpha saved one hundred sixty dollars on the car loan, then lost four hundred eighty dollars to '
+                    'high-rate emergency card interest, ending three hundred twenty dollars behind. Bravo paid zero card '
+                    'interest and preserved an intact two thousand dollar safety cushion.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Hidden Overdraft Multiplier',
+                'evidence': '3 x $35 overdraft = $105',
+                'spoken_text': (
+                    'Even if Alpha dodges a credit card and stretches checking to cover rent, running at zero buffer adds '
+                    'silent penalty costs. Three thirty-five dollar overdrafts or one late utility fee during a tight '
+                    'paycheck cycle instantly erase one hundred five dollars of that one hundred sixty dollar loan savings. '
+                    'Thin cash margins magnify every small timing mismatch between bills.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Edge Case: High APR Debt',
+                'evidence': '22% card > 4% savings',
+                'spoken_text': (
+                    'Now stress-test the opposite edge case so the rule stays honest. What if the debt is not a four '
+                    'percent car note, but a twenty-two percent retail credit card balance? At twenty-two percent, four '
+                    'thousand dollars costs eight hundred eighty dollars a year, far above any savings yield. Keeping a '
+                    'starter one thousand dollar buffer and attacking twenty-two percent debt flips the winner.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Edge Case: Six-Month Fund',
+                'evidence': '$12,000 buffer changes math',
+                'spoken_text': (
+                    'Here is the second reversal point where prepaying a four percent loan makes total sense. Suppose a '
+                    'household already holds twelve thousand dollars covering six full months of essential rent and food, '
+                    'plus four thousand extra dollars sitting idle in a zero-interest account. Prepaying the four percent '
+                    'loan with surplus cash never puts core liquidity at risk.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Break-Even Buffer Threshold',
+                'evidence': '1-month essentials floor',
+                'spoken_text': (
+                    'Look at the mathematical break-even point between debt speed and cash safety. Whenever prepaying '
+                    'low-rate debt pushes liquid cash below one full month of essential household bills, a single modest '
+                    'emergency forces borrowing at five to six times the loan rate. Above three months of core expenses, '
+                    'extra principal payments carry almost zero liquidity penalty.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Tax Drag on Savings Yield',
+                'evidence': '4% gross vs ~3% after tax',
+                'spoken_text': (
+                    'Let us also check after-tax bank interest so our math stays realistic in both the US and UK. If '
+                    'income taxes take twenty-five percent of bank interest, a four percent savings account nets three '
+                    'percent, creating a tiny one percent spread, or forty dollars per year on four thousand dollars. '
+                    'Paying forty dollars a year for four thousand dollars of instant liquidity is cheap insurance.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Three-Question Stress Test',
+                'evidence': 'Rate gap vs Buffer months',
+                'spoken_text': (
+                    'Before sending extra cash toward any loan, run this quick three-part stress test on one sheet of '
+                    'paper. First, compare the loan interest rate directly against your safest liquid savings rate. '
+                    'Second, measure how many months of groceries and housing remain after the payment. Third, price '
+                    'your fallback borrowing cost if a two thousand dollar bill hits tomorrow.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'Buffer-First Decision Rule',
+                'evidence': 'Protect buffer below 6% APR',
+                'spoken_text': (
+                    'Cheap debt feels heavy emotionally, yet illiquidity is what actually breaks a household budget in '
+                    'a crisis. Protect your essential cash buffer first whenever your loan rate sits below six percent, '
+                    'and accelerate principal payments only with genuine surplus cash above that floor. Keep a resilient '
+                    'emergency buffer before rushing to clear low-rate debt.'
+                ),
+            },
+        ]
+        return {
+            'title': 'Pay Off a $4,000 4% Loan or Keep Your Cash Buffer?',
+            'thumbnail_text': '$4K 4% LOAN vs BUFFER',
+            'description': (
+                'Finley runs a 3-act household cash-buffer case study comparing a $4,000 loan at 4% APR against '
+                'keeping an emergency reserve for US and UK budgets.'
+            ),
+            'tags': ['debt vs savings', 'emergency fund', 'personal finance math', '4% loan vs cash'],
+            'duration_tier': tier,
+            'pilot_id': str(plan.get('pilot_id') or ''),
+            'is_pilot': bool(plan.get('is_pilot')),
+            'topic_id': 'money-01',
+            'topic_pillar': 'savings_vs_investing',
+            'stages': list(plan.get('acts') or _THREE_ACT_OUTLINE),
+            'scenes': scenes,
+        }
+
+    scenes = [
+        {
+            'stage': 'setup_and_trap',
+            'heading': 'The Free Shipping Trap',
+            'evidence': '$6 fee vs $14 add-on',
+            'spoken_text': (
+                'Adding a fourteen dollar bottle of soap to avoid a six dollar delivery fee raises your checkout '
+                'total by eight dollars, yet shoppers do it every evening. On screen, thirty dollars sits in your '
+                'basket right next to a bold banner promising free shipping at forty dollars. Paying six dollars for '
+                'nothing feels painful, while tossing one extra item in feels smart.'
+            ),
+        },
+        {
+            'stage': 'setup_and_trap',
+            'heading': 'Why Zero Feels Like Free',
+            'evidence': '$30 basket + $6 shipping',
+            'spoken_text': (
+                'Behavioral math calls this the zero-price illusion because a zero next to shipping hides the real '
+                'item added to the bill. Instead of evaluating whether you actually need fourteen dollar soap this '
+                'week, your brain celebrates deleting a six dollar fee. Checkout pages highlight the waived delivery '
+                'charge in bright green while keeping the higher total quietly below.'
+            ),
+        },
+        {
+            'stage': 'setup_and_trap',
+            'heading': 'Two Receipts Side by Side',
+            'evidence': '$36 vs $44 checkout',
+            'spoken_text': (
+                'Compare the exact two receipts at the moment you click buy. Receipt Alpha keeps the thirty dollar '
+                'basket, pays six dollars for shipping, and stops at thirty-six dollars leaving your bank account. '
+                'Receipt Bravo adds a fourteen dollar soap bottle to hit forty-four dollars, gets zero shipping, and '
+                'leaves you eight dollars poorer tonight.'
+            ),
+        },
+        {
+            'stage': 'setup_and_trap',
+            'heading': 'The Impulse Upgrade Cost',
+            'evidence': '$8 extra cash gone today',
+            'spoken_text': (
+                'Notice that nobody forced that fourteen dollar extra bottle into your Tuesday budget. If you walked '
+                'into a neighborhood shop and saw a six dollar delivery coupon that required spending fourteen dollars '
+                'on random clutter, you would walk straight past it. Online thresholds disguise that exact eight dollar '
+                'overpayment inside a convenience badge.'
+            ),
+        },
+        {
+            'stage': 'math_simulation',
+            'heading': 'When You Already Needed It',
+            'evidence': 'Planned $14 soap flips it',
+            'spoken_text': (
+                'Now let us test the realistic consumer counter-case across two weeks instead of one evening. Suppose '
+                'you truly run out of that exact fourteen dollar soap every month and were going to order it in five '
+                'days anyway. Under those strict conditions, Receipt Alpha later pays another delivery fee or makes an '
+                'extra trip across town.'
+            ),
+        },
+        {
+            'stage': 'math_simulation',
+            'heading': 'Two-Trip Receipt Comparison',
+            'evidence': '$50 two trips vs $44 once',
+            'spoken_text': (
+                'Add the second planned order onto Receipt Alpha to make the two timelines genuinely comparable. Thirty '
+                'dollars plus six dollars tonight is thirty-six dollars, and ordering fourteen dollar soap next week '
+                'with zero fee still reaches fifty dollars if shipping repeats, or forty-four dollars if shipped free. '
+                'Combining planned staples genuinely saves six dollars.'
+            ),
+        },
+        {
+            'stage': 'math_simulation',
+            'heading': 'Unplanned Clutter Math',
+            'evidence': '52 weeks x $8 = $416/yr',
+            'spoken_text': (
+                'Look at what happens when the extra fourteen dollar item is an impulse filler you never planned to '
+                'replace. Across twenty-six biweekly online orders in a year, adding an eight dollar net margin leak '
+                'every checkout quietly drains two hundred eight dollars. If a household falls for that lure weekly, '
+                'the leak climbs to four hundred sixteen dollars.'
+            ),
+        },
+        {
+            'stage': 'math_simulation',
+            'heading': 'Hidden Return Friction',
+            'evidence': 'Unused item = 100% loss',
+            'spoken_text': (
+                'Cart-padding carries a second hidden cost that never appears on the checkout confirmation screen: '
+                'storage clutter and expiry waste. Half-used sauces, backup cables, or impulse snacks bought purely to '
+                'clear a forty dollar threshold lose one hundred percent of their fourteen dollar price tag whenever '
+                'they sit untouched in a cupboard.'
+            ),
+        },
+        {
+            'stage': 'edge_cases_and_rule',
+            'heading': 'The True Break-Even Rule',
+            'evidence': 'Staple cost > fee + storage',
+            'spoken_text': (
+                'So where does the calculation cleanly reverse in your favor? Adding an item to unlock free shipping wins '
+                'only when three tests hold together: you already consume that item regularly, you buy it at its normal '
+                'unit price without markup, and combining orders avoids a second paid trip or delivery charge later.'
+            ),
+        },
+        {
+            'stage': 'edge_cases_and_rule',
+            'heading': 'Edge Case: Wait Until Friday',
+            'evidence': 'Wait 4 days = $0 fee',
+            'spoken_text': (
+                'Notice the simplest third option that checkout timers want you to forget: waiting four days. Keeping '
+                'your thirty dollar item in a saved list until normal household staples bring the cart naturally above '
+                'forty dollars eliminates both the six dollar shipping fee and the fourteen dollar filler spend at the '
+                'same time.'
+            ),
+        },
+        {
+            'stage': 'edge_cases_and_rule',
+            'heading': 'Three-Second Cart Audit',
+            'evidence': 'Ask: Needed this before?',
+            'spoken_text': (
+                'Before tapping checkout on any cart below a free-shipping threshold, pause for three seconds and run '
+                'one honest question. Would I pay full cash for this extra item on a separate zero-promotion Tuesday? '
+                'If the answer is no, paying the smaller six dollar delivery fee actually leaves more cash in your pocket.'
+            ),
+        },
+        {
+            'stage': 'edge_cases_and_rule',
+            'heading': 'Final Checkout Takeaway',
+            'evidence': 'Compare total out-of-pocket',
+            'spoken_text': (
+                'Never let a six dollar shipping badge bully you into spending fourteen unplanned dollars just to feel '
+                'clever at checkout. Always judge the entire final receipt leaving your checking account rather than '
+                'chasing a zero on one line item. Compare the full total before adding items just to waive a fee.'
+            ),
+        },
+    ]
+    return {
+        'title': 'Spend $14 to Save $6 on Shipping? The Checkout Trap',
+        'thumbnail_text': '$6 FEE vs $14 ADD-ON',
+        'description': (
+            'Finley breaks down the $6 shipping fee vs $14 cart-filler math across three acts to show when free '
+            'shipping saves money and when it leaks $8.'
+        ),
+        'tags': ['free shipping trap', 'checkout math', 'personal finance', 'smart spending'],
+        'duration_tier': 'standard_4_5m',
+        'pilot_id': '',
+        'is_pilot': False,
+        'topic_id': 'shipping-threshold',
+        'topic_pillar': 'hidden_fees',
+        'stages': list(plan.get('acts') or _THREE_ACT_OUTLINE),
+        'scenes': scenes,
+    }
+
+
+def render_sample_longform_preview(
+    cfg: dict,
+    preview_path: Path,
+    *,
+    tier: str = 'auto',
+    thumbnail_path: Path | None = None,
+) -> dict:
+    """Render a zero-API-cost local long-form preview (honoring 4-5m vs 7-9m rules) without uploading."""
+    history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else [{'video_id': 'seed', 'title': 'Seed'}]
+    analytics_state = load_analytics_state(DEFAULT_ANALYTICS_STATE_PATH)
+    if tier == 'standard_4_5m':
+        plan = plan_longform_episode(
+            history, cfg, analytics_state=analytics_state,
+            topic_candidate={'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping'},
+        )
+        # Ensure explicit 4-5m request honors standard_4_5m even when pilot is pending.
+        if plan['duration_tier'] != 'standard_4_5m':
+            std = (cfg.get('longform') or {}).get('tiers', {}).get('standard_4_5m') or _DEFAULT_LONGFORM_TIERS['standard_4_5m']
+            plan = {
+                'duration_tier': 'standard_4_5m',
+                'is_pilot': False,
+                'pilot_id': '',
+                'duration_sec': list(std['duration_sec']),
+                'target_mid_sec': int(std['target_mid_sec']),
+                'word_count': list(std['word_count']),
+                'target_words': int(std['target_words']),
+                'scene_count': list(std['scene_count']),
+                'min_stages': int(std['min_stages']),
+                'stages': list(_TWO_STAGE_OUTLINE),
+                'acts': list(_THREE_ACT_OUTLINE),
+                'topic': {'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping', 'topic_pillar': 'hidden_fees'},
+                'rollout_gate': 'tight_topic_4_5m',
+            }
+    elif tier in ('extended_7_9m', 'pilot_8_9m'):
+        tier_cfg = (
+            (cfg.get('longform') or {}).get('pilot_8_9m')
+            if tier == 'pilot_8_9m'
+            else (cfg.get('longform') or {}).get('tiers', {}).get('extended_7_9m')
+        ) or _DEFAULT_LONGFORM_TIERS['extended_7_9m']
+        plan = {
+            'duration_tier': tier,
+            'is_pilot': tier == 'pilot_8_9m',
+            'pilot_id': str((cfg.get('longform') or {}).get('pilot_8_9m', {}).get('pilot_id', 'pilot-8-9m-2026-12')) if tier == 'pilot_8_9m' else '',
+            'duration_sec': list(tier_cfg['duration_sec']),
+            'target_mid_sec': int(tier_cfg['target_mid_sec']),
+            'word_count': list(tier_cfg['word_count']),
+            'target_words': int(tier_cfg['target_words']),
+            'scene_count': list(tier_cfg['scene_count']),
+            'min_stages': int(tier_cfg['min_stages']),
+            'stages': list(_THREE_STAGE_OUTLINE),
+            'acts': list(_THREE_ACT_OUTLINE),
+            'topic': {'id': 'money-01', 'idea': 'When paying off low-rate debt reduces the cash buffer', 'topic_pillar': 'savings_vs_investing'},
+            'rollout_gate': 'active_8_9m_pilot' if tier == 'pilot_8_9m' else 'extended_3plus_stages',
+        }
+    else:
+        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state)
+
+    episode = build_sample_longform_episode(plan, cfg)
+    validation_err = validate_longform_episode(episode, plan, [])
+    if validation_err:
+        raise RuntimeError(f'Sample long-form failed validation: {validation_err}')
+
+    closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']))
+    episode['scenes'][-1]['spoken_text'] += ' ' + closing
+
+    models = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    thumb_out = thumbnail_path or preview_path.with_name(f'{preview_path.stem}-thumb.png')
+    with TemporaryDirectory(prefix='marginofmath-longform-sample-') as td:
+        render(
+            episode, cfg, models, Path(td), preview_path, False,
+            duration_range=tuple(plan['duration_sec']),
+            target_mid_sec=plan['target_mid_sec'],
+            offline_director=True,
+        )
+    render_longform_thumbnail(episode, cfg, thumb_out)
+    chapters = episode.get('chapters') or []
+    print(f'Sample long-form preview rendered: {preview_path} ({plan["duration_tier"]}, {len(chapters)} chapters, thumb={thumb_out})', flush=True)
+    return {
+        'video_path': str(preview_path),
+        'thumbnail_path': str(thumb_out),
+        'duration_tier': plan['duration_tier'],
+        'chapters': chapters,
+        'title': episode['title'],
+    }
+
+
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--publish', action='store_true')
+    parser = argparse.ArgumentParser(description='Render or publish a Margin of Math long-form episode.')
+    parser.add_argument('--publish', action='store_true', help='Publish scheduled episode to YouTube.')
+    parser.add_argument('--preview', type=Path, metavar='MP4', default=None,
+                        help='Save local long-form preview MP4 without uploading to YouTube.')
+    parser.add_argument('--sample', action='store_true',
+                        help='Render a zero-API-cost local long-form sample preview without uploading.')
+    parser.add_argument('--tier', choices=['auto', 'standard_4_5m', 'extended_7_9m', 'pilot_8_9m'], default='auto',
+                        help='Long-form duration tier (auto obeys conditional 4-5m vs 7-9m/pilot rules).')
+    parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
+                        help='Override palette variant (warm_ivory or cobalt_ivory).')
+    parser.add_argument('--thumbnail', type=Path, default=None, help='Optional output path for 1280x720 thumbnail PNG.')
     parser.add_argument('--plan-only', action='store_true', help='Print resolved conditional/pilot long-form plan and exit.')
     parser.add_argument('--slot', choices=['auto', 'midweek', 'bonus', 'weekend'], default='auto',
                         help='Target weekly release slot (Wed midweek, Sat weekend, or optional Mon bonus slot).')
     args = parser.parse_args()
     cfg = yaml.safe_load((THEME / 'theme.yaml').read_text(encoding='utf8'))
+    if args.palette:
+        cfg.setdefault('visuals', {})['palette_variant'] = args.palette
+    if args.sample:
+        out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
+        render_sample_longform_preview(cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail)
+        return
     models = yaml.safe_load(Path('config/models.yaml').read_text())
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else []
     analytics_state = load_analytics_state(DEFAULT_ANALYTICS_STATE_PATH)
@@ -846,10 +1334,11 @@ def main():
     slot = resolve_weekly_slot(now_utc, explicit_slot=args.slot, enable_third_slot=enable_third)
     if args.publish and any(r.get('week') == week and r.get('slot', 'weekend') == slot for r in history):
         return
-    ingest_youtube_analytics(longform_path=HISTORY)
+    if args.publish:
+        ingest_youtube_analytics(longform_path=HISTORY)
     with TemporaryDirectory() as td:
         work = Path(td)
-        output = (work if args.publish else Path('tmp')) / 'weekly-episode.mp4'
+        output = (work / 'weekly-episode.mp4') if args.publish else (args.preview or Path('tmp/weekly-episode.mp4'))
         feedback = ''
         is_shipping_pilot = not history
         duration_range = (180, 240) if is_shipping_pilot else tuple(plan['duration_sec'])
@@ -870,6 +1359,11 @@ def main():
                 if is_shipping_pilot or attempt == 2:
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
+        if not args.publish:
+            thumb_out = args.thumbnail or output.with_name(f'{output.stem}-thumb.png')
+            render_longform_thumbnail(episode, cfg, thumb_out)
+            print(f'Long-form preview rendered: {output} (thumb={thumb_out})', flush=True)
+            return
         if args.publish:
             from engine.agents.uploader_agent import upload_video
             cfg['publishing']['description_hashtags'] = [

@@ -210,9 +210,10 @@ def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhyth
                 cue_idx += 1
             if beat.get('story_role') == 'revelation':
                 # Add subtle counter ticks aligned to rhythm beats during the math reveal (capped at 4 ticks).
-                rev_beats = [b for b in (rhythm_beats or []) if beat['start'] + 0.20 <= b <= beat['end'] - 0.15][:4]
+                beat_end = beat.get('end', beat['start'] + 2.0)
+                rev_beats = [b for b in (rhythm_beats or []) if beat['start'] + 0.20 <= b <= beat_end - 0.15][:4]
                 if not rev_beats:
-                    span = max(0.4, beat['end'] - beat['start'])
+                    span = max(0.4, beat_end - beat['start'])
                     rev_beats = [beat['start'] + span * k / 4.0 for k in (1, 2, 3)]
                 for tb in rev_beats:
                     at = round(tb * 1000)
