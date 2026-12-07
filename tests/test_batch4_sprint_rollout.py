@@ -128,7 +128,7 @@ class TestBatch4SprintRollout(unittest.TestCase):
     def test_everyday_45_55s_story_arc_short_validation_and_director_gate(self):
         script = _story_arc_short_script()
         words = sum(len(b['spoken_text'].split()) for b in script['beats'])
-        self.assertTrue(105 <= words <= 132, f'Expected 105-132 words, got {words}')
+        self.assertTrue(112 <= words <= 138, f'Expected 112-138 words, got {words}')
         self.assertEqual(validate_script(self.theme_cfg['script'], script, story_mode=True), '')
         self.assertTrue(evaluate_director_gate(self.theme_cfg, script, check_media=False).passed)
 

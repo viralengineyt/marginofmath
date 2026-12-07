@@ -158,10 +158,11 @@ def validate_experiment(script_data: dict, experiment: dict) -> str:
 
 def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
-    story_mode: bool = False,
+    story_mode: bool | None = None,
 ) -> tuple[bool, str]:
     cfg = theme_cfg['script']
-    reason = validate_script(cfg, script_data, experiment, story_mode=story_mode)
+    is_story_mode = (experiment is None) if story_mode is None else bool(story_mode and experiment is None)
+    reason = validate_script(cfg, script_data, experiment, story_mode=is_story_mode)
     if reason:
         return False, reason
 

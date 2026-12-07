@@ -20,8 +20,9 @@ from engine.llm_client import generate_json
 def write_script(
     theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None, *,
     previous_script: dict | None = None, experiment: dict | None = None,
-    story_mode: bool = False,
+    story_mode: bool | None = None,
 ) -> dict:
+    is_story_mode = (experiment is None) if story_mode is None else bool(story_mode and experiment is None)
     cfg = theme_cfg['script']
     prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
     agent_cfg = models_cfg['agents']['script']
@@ -49,7 +50,7 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
-        story_words = cfg.get('story_word_count') or [105, 132]
+        story_words = cfg.get('story_word_count') or [112, 138]
         insights_note += (
             f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
             'with a clear US/UK household human stake, turning-point variable before the pause, worked calculation, '
@@ -134,6 +135,6 @@ def write_script(
         title=str(raw.get('title', '')),
     )
     raw['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw, topic)
-    if story_mode and not experiment:
+    if is_story_mode:
         raw['story_arc'] = 'everyday_45_55s'
     return raw

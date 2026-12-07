@@ -339,8 +339,8 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
                                               audio_cfg.get('caption_pause_sec', 0.24)),
         })
 
-    low, high = audio_cfg.get('duration_sec', (20, 59))
-    final_window = audio_cfg.get('final_duration_sec')
+    low, high = audio_cfg.get('duration_sec', (40.0, 51.0))
+    final_window = audio_cfg.get('final_duration_sec', (45, 55))
     if not final_window and not low <= cursor <= high:
         change = 'add a short, concrete example line' if cursor < low else 'cut setup and compress the explanation'
         raise PacingError(f'Synthesized runtime is {cursor:.1f}s (allowed {low}–{high}s); {change}.')
