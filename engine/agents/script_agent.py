@@ -47,15 +47,19 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
-    if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers')):
+    if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers') or topic.get('blocked_closings')):
         insights_note += (
             '\nAvoid repeating recent hooks: ' + json.dumps(topic.get('blocked_hooks', []), ensure_ascii=False)
-            + ' and previous video numbers: ' + json.dumps(topic.get('blocked_last_numbers', []), ensure_ascii=False)
+            + ', previous video numbers: ' + json.dumps(topic.get('blocked_last_numbers', []), ensure_ascii=False)
+            + ', and recent closing lines: ' + json.dumps(topic.get('blocked_closings', []), ensure_ascii=False)
         )
     prompt = (
         f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
-        'Return a JSON object with title (max 85 characters), description (two sentences), '
-        'tags (3–5 relevant strings) and beats (5–6 objects). Each beat has:\n'
+        'Return a JSON object with title (max 85 characters), description (two varied US/UK personal finance '
+        'search-friendly sentences stating the decision and stake), tags (3–5 specific US/UK personal finance '
+        'search strings), margin_rule (7–13 words starting with "Margin Rule:", landing one memorable '
+        'single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive '
+        'question, subscribe plea, or meta-stamp), and beats (5–6 objects). Each beat has:\n'
         '- story_role, spoken_text, badge_text (empty if unused)\n'
         f"- scene: {', '.join(cfg['scenes'])}\n"
         f"- pose: {', '.join(cfg['poses'])}\n"
@@ -98,6 +102,8 @@ def write_script(
             beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
         if isinstance(beat.get('chart'), dict) and isinstance(beat['chart'].get('title'), str):
             beat['chart']['title'] = strip_banned_meta_labels(beat['chart']['title'])
+    if isinstance(raw.get('margin_rule'), str):
+        raw['margin_rule'] = strip_banned_meta_labels(raw['margin_rule'])
     raw['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
         topic.get('id', ''), topic.get('bucket', ''), str(raw.get('title', ''))
     )

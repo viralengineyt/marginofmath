@@ -18,5 +18,6 @@ These rules apply across both 9:16 Shorts (`engine/agents/script_agent.py`, `eng
 - Never include `| Margin of Math` (or `- Margin of Math`) in titles; `engine/agents/uploader_agent.py` strips any stray channel suffix.
 - Match currency symbols (`$`, `£`, `€`) and headline numbers between title and script.
 - Cut repeated arithmetic recaps in the middle of the script.
-- Drop verbal "subscribe" / "like and subscribe" / "follow for more" outros.
-- End on one clean takeaway or a single binary-choice question/CTA—never stacked double CTAs or awkward third-person phrasing (e.g., "Share this with a friend who... so they...").
+- Drop verbal "subscribe" / "like and subscribe" / "follow for more" outros and third-person phrasing (e.g., "Share this with a friend who... so they...").
+- For 9:16 Shorts, land a crisp, memorable single-takeaway financial insight or recurring `"Margin Rule"` payoff rather than a generic passive question, and pair each Short upload with a relevant long-form explainer from `memory/longform.json` plus varied US/UK search/browse tags and descriptions.
+- For 16:9 weekly episodes, target 4–5 minutes on tighter topics and 7–9 minutes (or the designated 8–9 minute pilot) ONLY when 3+ distinct math stages are genuinely warranted (`Setup & Trap` -> `Step-by-Step Math/Simulation` -> `Edge Cases & Decision Rule`), ending on one clean takeaway followed by one closing binary-choice question without stacked CTAs.

@@ -168,7 +168,7 @@ def evaluate_director_gate(
         + [str(b.get('spoken_text', '')) for b in beats]
     )
     closing = script_data.get('closing_line') or (beats[-1].get('spoken_text', '') if beats else '')
-    if ending_err := validate_ending_and_ctas(closing, full_text):
+    if ending_err := validate_ending_and_ctas(closing, full_text, video_format='short'):
         return GateResult(passed=False, failing_stage='script', reasons=[ending_err], scope='Audio/Captions')
 
     if has_banned_meta_label(str(script_data.get('title', ''))) or has_banned_meta_label(str(script_data.get('description', ''))):

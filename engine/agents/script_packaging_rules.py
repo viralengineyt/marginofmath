@@ -68,6 +68,14 @@ _CTA_PHRASE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_PASSIVE_SHORT_ENDING_RE = re.compile(
+    r'\b(?:'
+    r'what\s+do\s+you\s+think|which\s+(?:side|option|one)\s+(?:wins|would\s+you\s+pick)|'
+    r'which\s+wins\s+in\s+your\s+week'
+    r')\b',
+    re.IGNORECASE,
+)
+
 _CURRENCY_RE = re.compile(r'[$£€]')
 _HEADLINE_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?%?')
 _DOUBLE_CLAIM_RE = re.compile(r'\b(?:double|doubles|doubled|2x|twice\s+as\s+much)\b', re.IGNORECASE)
@@ -193,8 +201,13 @@ def validate_title_and_math_consistency(title: str, full_text: str) -> str:
     return ''
 
 
-def validate_ending_and_ctas(closing_text: str, full_text: str) -> str:
-    """Enforce no verbal subscribe outros, no stacked CTAs, and no awkward third-person phrasing."""
+def validate_ending_and_ctas(
+    closing_text: str,
+    full_text: str,
+    *,
+    video_format: str | None = None,
+) -> str:
+    """Enforce no verbal subscribe outros, no stacked CTAs, no awkward third-person phrasing, and crisp Short takeaways."""
     if _VERBAL_SUBSCRIBE_RE.search(full_text):
         return 'Drop verbal "subscribe" / "follow for more" outros.'
     if _THIRD_PERSON_CTA_RE.search(full_text):
@@ -206,6 +219,9 @@ def validate_ending_and_ctas(closing_text: str, full_text: str) -> str:
     if question_count > 1 or (question_count >= 1 and cta_hits >= 1) or cta_hits > 1:
         return 'End on one clean takeaway or a single binary-choice question/CTA without stacking.'
 
+    if video_format == 'short' and (tail.endswith('?') or _PASSIVE_SHORT_ENDING_RE.search(tail)):
+        return 'End Shorts on a crisp single-takeaway financial insight or "Margin Rule" payoff rather than a passive question.'
+
     return ''
 
 
@@ -216,12 +232,13 @@ def validate_packaging(
     full_text: str,
     *,
     require_hook_numbers: bool = True,
+    video_format: str | None = None,
 ) -> str:
-    """Run all Batch 2 script and packaging checks and return the first error, or ''."""
+    """Run all script and packaging checks and return the first error, or ''."""
     for check in (
         validate_hook_opening(opening_text, require_numbers=require_hook_numbers),
         validate_title_and_math_consistency(title, full_text),
-        validate_ending_and_ctas(closing_text, full_text),
+        validate_ending_and_ctas(closing_text, full_text, video_format=video_format),
     ):
         if check:
             return check

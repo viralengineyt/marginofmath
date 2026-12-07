@@ -17,6 +17,14 @@ from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
 from engine.agents.script_packaging_rules import validate_packaging
+from engine.agents.strategy_store import (
+    DEFAULT_ANALYTICS_STATE_PATH,
+    DEFAULT_STRATEGY_WEIGHTS_PATH,
+    WEIGHT_FLOOR,
+    infer_topic_pillar,
+    load_analytics_state,
+    load_strategy_weights,
+)
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError
@@ -42,20 +50,364 @@ HISTORY = Path('memory/longform.json')
 FPS = 24
 SAMPLES = 24000 // FPS
 
+_DEFAULT_LONGFORM_TIERS = {
+    'standard_4_5m': {
+        'duration_sec': [240, 300],
+        'target_mid_sec': 270,
+        'word_count': [520, 780],
+        'target_words': 640,
+        'scene_count': [10, 15],
+        'min_stages': 2,
+    },
+    'extended_7_9m': {
+        'duration_sec': [420, 540],
+        'target_mid_sec': 480,
+        'word_count': [920, 1360],
+        'target_words': 1120,
+        'scene_count': [15, 22],
+        'min_stages': 3,
+    },
+}
+_DEFAULT_PILOT_CFG = {
+    'enabled': True,
+    'pilot_id': 'pilot-8-9m-2026-12',
+    'duration_sec': [480, 540],
+    'target_mid_sec': 510,
+    'word_count': [1050, 1380],
+    'target_words': 1200,
+    'scene_count': [16, 22],
+    'min_stages': 3,
+    'preferred_themes': ['money-01', 'money-35', 'money-05'],
+    'default_theme_id': 'money-01',
+    'require_pilot_evaluation': True,
+    'min_avd_sec_for_rollout': 240,
+}
+_DEFAULT_EXTENDED_TOPIC_IDS = frozenset({
+    'money-01', 'money-05', 'money-08', 'money-17', 'money-20', 'money-24',
+    'money-25', 'money-26', 'money-30', 'money-33', 'money-35', 'money-36',
+    'money-37', 'money-40', 'money-51',
+})
+_THREE_STAGE_OUTLINE = [
+    'Setup & Trap',
+    'Step-by-Step Math/Simulation',
+    'Edge Cases & Decision Rule',
+]
+_TWO_STAGE_OUTLINE = [
+    'Setup & Comparison',
+    'Break-Even & Takeaway',
+]
+_STAGE_ALIASES = {
+    'setup': 'setup_and_trap',
+    'trap': 'setup_and_trap',
+    'setup_and_trap': 'setup_and_trap',
+    'setup_trap': 'setup_and_trap',
+    'math': 'math_simulation',
+    'simulation': 'math_simulation',
+    'math_simulation': 'math_simulation',
+    'step_by_step_math': 'math_simulation',
+    'edge': 'edge_cases_and_rule',
+    'edge_cases': 'edge_cases_and_rule',
+    'decision_rule': 'edge_cases_and_rule',
+    'edge_cases_and_rule': 'edge_cases_and_rule',
+}
 
-def draft(history, cfg, models, pacing_feedback=""):
+
+def _load_longform_catalog(cfg: dict | None) -> list[dict]:
+    catalog_path = Path(((cfg or {}).get('topic') or {}).get('catalog_path', THEME / 'topics.json'))
+    if not catalog_path.exists():
+        return []
+    try:
+        rows = json.loads(catalog_path.read_text(encoding='utf-8'))
+        return [r for r in rows if isinstance(r, dict) and r.get('id')]
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def warrants_extended_depth(topic: dict | None, cfg: dict | None = None) -> bool:
+    """Return True only when the topic genuinely requires 3+ distinct math/simulation stages."""
+    if not isinstance(topic, dict):
+        return False
+    if topic.get('warrants_extended') is True:
+        return True
+    if topic.get('warrants_extended') is False:
+        return False
+    if isinstance(topic.get('depth_stages'), (int, float)) and topic['depth_stages'] >= 3:
+        return True
+    if isinstance(topic.get('stages'), list) and len(topic['stages']) >= 3:
+        return True
+
+    lf_cfg = (cfg or {}).get('longform') or {}
+    ext_ids = set(lf_cfg.get('extended_topic_ids') or _DEFAULT_EXTENDED_TOPIC_IDS)
+    tid = str(topic.get('id') or '').strip()
+    if tid in ext_ids:
+        return True
+    if tid:
+        # Catalogued topics outside extended_topic_ids are tighter comparisons suited to 4-5m.
+        return False
+
+    blob = f"{topic.get('idea', '')} {topic.get('title', '')} {topic.get('scenario', '')}".casefold()
+    multi_stage_terms = (
+        'low-rate loan', 'cash buffer', 'true hourly', 'real hourly', 'commute',
+        'renting', 'buying', 'compounding', 'snowball', 'avalanche',
+        'deductible', 'marginal rate', 'effective tax',
+    )
+    return any(term in blob for term in multi_stage_terms)
+
+
+def _pilot_avd_status(
+    history: list[dict],
+    pilot_cfg: dict,
+    analytics_state: dict | None,
+) -> tuple[bool, bool, dict | None]:
+    """Return (pilot_published, rollout_unlocked, pilot_record)."""
+    pilot_id = str(pilot_cfg.get('pilot_id') or 'pilot-8-9m-2026-12')
+    pilot_rec = next(
+        (r for r in history if r.get('pilot_id') == pilot_id or r.get('is_pilot_8_9m') is True),
+        None,
+    )
+    if pilot_rec is None:
+        return False, False, None
+
+    if not pilot_cfg.get('require_pilot_evaluation', True):
+        return True, True, pilot_rec
+
+    min_avd = float(pilot_cfg.get('min_avd_sec_for_rollout', 240.0))
+    pilot_vid = str(pilot_rec.get('video_id') or '').strip()
+    videos = (analytics_state or {}).get('videos') or []
+    matched = next((v for v in videos if v.get('video_id') == pilot_vid), None)
+    metrics = matched.get('metrics') if isinstance(matched, dict) else None
+    if isinstance(metrics, dict) and metrics.get('averageViewDuration') is not None:
+        avd = float(metrics['averageViewDuration'])
+        return True, avd >= min_avd, pilot_rec
+    return True, False, pilot_rec
+
+
+def _pick_longform_topic(
+    history: list[dict],
+    cfg: dict | None,
+    *,
+    preferred_ids: list[str] | None = None,
+    strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+) -> dict:
+    catalog = _load_longform_catalog(cfg)
+    used_ids = {str(r.get('topic_id') or '').strip() for r in history if r.get('topic_id')}
+    used_titles = {str(r.get('title') or '').casefold().strip() for r in history if r.get('title')}
+    if preferred_ids:
+        for tid in preferred_ids:
+            match = next((row for row in catalog if row.get('id') == tid and tid not in used_ids), None)
+            if match is not None:
+                return {**match, 'topic_pillar': infer_topic_pillar(match['id'], match.get('bucket', ''), match.get('idea', ''))}
+        first_pref = next((row for row in catalog if row.get('id') == preferred_ids[0]), None)
+        if first_pref is not None:
+            return {**first_pref, 'topic_pillar': infer_topic_pillar(first_pref['id'], first_pref.get('bucket', ''), first_pref.get('idea', ''))}
+
+    if not catalog:
+        return {
+            'id': 'money-01',
+            'bucket': 'Contrarian Debt & Rate Math',
+            'idea': 'Paying Off a Low-Rate Loan vs. Investing/Cash Buffer',
+            'topic_pillar': 'savings_vs_investing',
+        }
+
+    candidates = [r for r in catalog if r['id'] not in used_ids and r.get('idea', '').casefold() not in used_titles] or catalog
+    weights_map = load_strategy_weights(strategy_weights_path).get('weights', {}).get('topic_pillar', {})
+    scored = sorted(
+        candidates,
+        key=lambda row: float(weights_map.get(infer_topic_pillar(row['id'], row.get('bucket', ''), row.get('idea', '')), WEIGHT_FLOOR)),
+        reverse=True,
+    )
+    chosen = scored[0]
+    return {
+        **chosen,
+        'topic_pillar': infer_topic_pillar(chosen['id'], chosen.get('bucket', ''), chosen.get('idea', '')),
+    }
+
+
+def plan_longform_episode(
+    history: list[dict],
+    cfg: dict | None,
+    analytics_state: dict | None = None,
+    *,
+    topic_candidate: dict | None = None,
+    strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+) -> dict:
+    """Resolve duration tier (4-5m tight, 7-9m multi-stage, or single 8-9m pilot) without padding."""
+    lf_cfg = (cfg or {}).get('longform') or {}
+    tiers = lf_cfg.get('tiers') or _DEFAULT_LONGFORM_TIERS
+    pilot_cfg = {**_DEFAULT_PILOT_CFG, **(lf_cfg.get('pilot_8_9m') or {})}
+
+    pilot_published, rollout_unlocked, _ = _pilot_avd_status(history, pilot_cfg, analytics_state)
+    if lf_cfg.get('rollout_approved') is True:
+        rollout_unlocked = True
+
+    if pilot_cfg.get('enabled', True) and not pilot_published:
+        preferred = list(pilot_cfg.get('preferred_themes') or _DEFAULT_PILOT_CFG['preferred_themes'])
+        topic = topic_candidate or _pick_longform_topic(
+            history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
+        )
+        return {
+            'duration_tier': 'pilot_8_9m',
+            'is_pilot': True,
+            'pilot_id': str(pilot_cfg['pilot_id']),
+            'duration_sec': list(pilot_cfg.get('duration_sec', [480, 540])),
+            'target_mid_sec': int(pilot_cfg.get('target_mid_sec', 510)),
+            'word_count': list(pilot_cfg.get('word_count', [1050, 1380])),
+            'target_words': int(pilot_cfg.get('target_words', 1200)),
+            'scene_count': list(pilot_cfg.get('scene_count', [16, 22])),
+            'min_stages': int(pilot_cfg.get('min_stages', 3)),
+            'stages': list(_THREE_STAGE_OUTLINE),
+            'topic': topic,
+            'rollout_gate': 'active_8_9m_pilot',
+        }
+
+    topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
+    if rollout_unlocked and warrants_extended_depth(topic, cfg):
+        tier = tiers.get('extended_7_9m') or _DEFAULT_LONGFORM_TIERS['extended_7_9m']
+        return {
+            'duration_tier': 'extended_7_9m',
+            'is_pilot': False,
+            'pilot_id': '',
+            'duration_sec': list(tier.get('duration_sec', [420, 540])),
+            'target_mid_sec': int(tier.get('target_mid_sec', 480)),
+            'word_count': list(tier.get('word_count', [920, 1360])),
+            'target_words': int(tier.get('target_words', 1120)),
+            'scene_count': list(tier.get('scene_count', [15, 22])),
+            'min_stages': int(tier.get('min_stages', 3)),
+            'stages': list(_THREE_STAGE_OUTLINE),
+            'topic': topic,
+            'rollout_gate': 'extended_3plus_stages',
+        }
+
+    std = tiers.get('standard_4_5m') or _DEFAULT_LONGFORM_TIERS['standard_4_5m']
+    gate_status = 'awaiting_pilot_avd_evaluation' if (pilot_published and not rollout_unlocked) else 'tight_topic_4_5m'
+    return {
+        'duration_tier': 'standard_4_5m',
+        'is_pilot': False,
+        'pilot_id': '',
+        'duration_sec': list(std.get('duration_sec', [240, 300])),
+        'target_mid_sec': int(std.get('target_mid_sec', 270)),
+        'word_count': list(std.get('word_count', [520, 780])),
+        'target_words': int(std.get('target_words', 640)),
+        'scene_count': list(std.get('scene_count', [10, 15])),
+        'min_stages': int(std.get('min_stages', 2)),
+        'stages': list(_TWO_STAGE_OUTLINE),
+        'topic': topic,
+        'rollout_gate': gate_status,
+    }
+
+
+def _normalize_stage_name(raw: str | None) -> str:
+    key = re.sub(r'[^a-z0-9]+', '_', str(raw or '').strip().casefold()).strip('_')
+    return _STAGE_ALIASES.get(key, key)
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {w for w in re.findall(r'[a-z0-9]+', (text or '').casefold()) if len(w) >= 4}
+
+
+def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) -> str:
+    """Validate long-form schema, depth-gated stages, anti-padding uniqueness, and packaging rules."""
+    if not isinstance(episode, dict):
+        return 'Episode must be a JSON object.'
+    scenes = episode.get('scenes')
+    min_sc, max_sc = plan['scene_count']
+    if not isinstance(scenes, list) or not min_sc <= len(scenes) <= max_sc:
+        return f'Expected {min_sc}-{max_sc} scenes for {plan["duration_tier"]}.'
+
+    for idx, s in enumerate(scenes):
+        if not isinstance(s, dict):
+            return f'Scene {idx} must be an object.'
+        if not all(isinstance(s.get(k), str) and s[k].strip() for k in ('heading', 'evidence', 'spoken_text')):
+            return f'Scene {idx} requires non-empty heading, evidence, and spoken_text.'
+        if len(s['heading']) > 28 or len(s['evidence']) > 42:
+            return f'Scene {idx} exceeds heading (28) or evidence (42) char limit.'
+        sc_words = len(s['spoken_text'].split())
+        if not 15 <= sc_words <= 115:
+            return f'Scene {idx} has {sc_words} words (keep each scene 15-115 words with zero filler).'
+
+    if not all(isinstance(episode.get(k), str) and episode[k].strip() for k in ('title', 'description')):
+        return 'Missing non-empty title or description.'
+    if not isinstance(episode.get('tags'), list) or not episode['tags'] or not all(isinstance(t, str) and t.strip() for t in episode['tags']):
+        return 'Provide non-empty tags list.'
+    if episode['title'].casefold() in {str(r.get('title', '')).casefold() for r in history}:
+        return 'Episode title duplicates an existing release.'
+
+    min_w, max_w = plan['word_count']
+    total_words = sum(len(s['spoken_text'].split()) for s in scenes)
+    if not min_w <= total_words <= max_w:
+        return f'Total spoken words {total_words} outside {min_w}-{max_w} for {plan["duration_tier"]}.'
+
+    # Anti-padding guardrail: reject duplicate headings or repetitive scenes.
+    headings_seen: set[str] = set()
+    scene_token_sets: list[set[str]] = []
+    for idx, s in enumerate(scenes):
+        h_key = s['heading'].strip().casefold()
+        if h_key in headings_seen:
+            return f'Duplicate scene heading {s["heading"]!r} suggests padded repetition.'
+        headings_seen.add(h_key)
+        toks = _content_tokens(s['spoken_text'])
+        for prev_idx, prev_toks in enumerate(scene_token_sets):
+            if toks and prev_toks:
+                sim = len(toks & prev_toks) / len(toks | prev_toks)
+                if sim >= 0.70:
+                    return f'Scene {idx} repeats scene {prev_idx} too closely (anti-padding check).'
+        scene_token_sets.append(toks)
+
+    if plan.get('min_stages', 2) >= 3:
+        stage_seq = [_normalize_stage_name(s.get('stage')) for s in scenes if s.get('stage')]
+        distinct_stages = list(dict.fromkeys(st for st in stage_seq if st))
+        if len(distinct_stages) < 3:
+            ep_stages = [s for s in (episode.get('stages') or []) if isinstance(s, str) and s.strip()]
+            if len(set(ep_stages)) < 3:
+                return 'Extended 7-9m / 8-9m pilot requires at least 3 distinct stages across scenes.'
+        else:
+            stage_counts = {st: stage_seq.count(st) for st in distinct_stages}
+            if min(stage_counts.values()) < 2:
+                return 'Each of the 3 stages in extended/pilot mode needs at least 2 worked scenes.'
+
+    full_text = ' '.join(
+        [episode['title'], episode['description']]
+        + [f"{s['heading']} {s['evidence']} {s['spoken_text']}" for s in scenes]
+    )
+    packaging_error = validate_packaging(
+        episode['title'],
+        scenes[0]['spoken_text'],
+        scenes[-1]['spoken_text'],
+        full_text,
+        require_hook_numbers=True,
+        video_format='long',
+    )
+    if packaging_error:
+        return packaging_error
+    return ''
+
+
+def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_state=None):
     if not history:
         rows = json.loads((THEME / 'shipping_pilot/scenes.json').read_text(encoding='utf-8-sig'))
         return dict(
             title='Would You Spend $14 to Save $6 on Shipping?',
             description='Finley compares two receipts and finds the eight-dollar turning point.',
             tags=['free shipping', 'checkout math', 'Finley'],
+            duration_tier='shipping_pilot',
             scenes=[dict(heading=h, evidence=e, spoken_text=s) for h, e, s in rows],
         )
+    resolved_plan = plan or plan_longform_episode(history, cfg, analytics_state=analytics_state)
     model = models['agents']['script']
     recent_scripts = load_recent_scripts()
     retention_ctx = load_retention_context()
-    prompt = (THEME / 'longform_prompt.md').read_text() + '\nRecent episodes: ' + json.dumps([r['title'] for r in history[-40:]])
+    tier_brief = (
+        f"\nAssigned duration tier: {resolved_plan['duration_tier']} "
+        f"(target_words={resolved_plan['target_words']}, word_count={resolved_plan['word_count']}, "
+        f"scene_count={resolved_plan['scene_count']}, duration_sec={resolved_plan['duration_sec']}, "
+        f"required_stages={resolved_plan['stages']}).\n"
+        f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
+    )
+    prompt = (
+        (THEME / 'longform_prompt.md').read_text(encoding='utf-8')
+        + tier_brief
+        + '\nRecent episodes: ' + json.dumps([r['title'] for r in history[-40:]])
+    )
     if recent_scripts:
         prompt += '\nRecent scripts (avoid duplicating scenarios, opening hooks, or back-to-back key numbers): ' + json.dumps(
             [{'title': r.get('title'), 'hook_line': r.get('hook_line'), 'key_numbers': r.get('key_numbers')} for r in recent_scripts[-8:]],
@@ -64,42 +416,17 @@ def draft(history, cfg, models, pacing_feedback=""):
     if retention_ctx:
         prompt += '\nRetention insights: ' + json.dumps(retention_ctx, ensure_ascii=False)
     prompt += pacing_feedback
+    timeout = 150 if resolved_plan['min_stages'] >= 3 else 120
     for _ in range(3):
-        episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=120)
-        if not isinstance(episode, dict):
-            continue
-        scenes = episode.get('scenes')
-        if not isinstance(scenes, list) or not 8 <= len(scenes) <= 12:
-            continue
-        if not all(
-            isinstance(s, dict)
-            and all(isinstance(s.get(k), str) and s[k].strip() for k in ('heading', 'evidence', 'spoken_text'))
-            and len(s['heading']) <= 28 and len(s['evidence']) <= 42
-            for s in scenes
-        ):
-            continue
-        if (not all(isinstance(episode.get(k), str) and episode[k].strip() for k in ('title', 'description'))
-                or not isinstance(episode.get('tags'), list) or not all(isinstance(t, str) for t in episode['tags'])):
-            continue
-        if episode['title'].casefold() in {r['title'].casefold() for r in history} or not 400 <= sum(len(s['spoken_text'].split()) for s in scenes) <= 720:
-            continue
-        full_text = ' '.join(
-            [episode['title'], episode['description']]
-            + [f"{s['heading']} {s['evidence']} {s['spoken_text']}" for s in scenes]
-        )
-        packaging_error = validate_packaging(
-            episode['title'],
-            scenes[0]['spoken_text'],
-            scenes[-1]['spoken_text'],
-            full_text,
-            require_hook_numbers=True,
-        )
-        if packaging_error:
-            prompt += '\nCorrect this issue: ' + packaging_error
+        episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=timeout)
+        validation_err = validate_longform_episode(episode, resolved_plan, history)
+        if validation_err:
+            prompt += '\nCorrect this issue: ' + validation_err
             continue
         review = generate_json(
             prompt=(
                 'Independently recalculate every example and verify realistic consumer premises. '
+                f"Confirm the script matches {resolved_plan['duration_tier']} ({resolved_plan['stages']}) with ZERO filler or padded recaps. "
                 'Approve only accurate educational narration with a concrete numerical sentence-one hook, '
                 'pain-point title matching script currency and numbers (never call +50% "doubles"), '
                 'no repeated middle arithmetic recaps, no verbal subscribe outros, and one clean takeaway '
@@ -109,6 +436,11 @@ def draft(history, cfg, models, pacing_feedback=""):
             model=models['agents']['critic']['primary'], timeout_sec=100,
         )
         if review.get('approved') is True:
+            episode['duration_tier'] = resolved_plan['duration_tier']
+            episode['pilot_id'] = resolved_plan.get('pilot_id', '')
+            episode['is_pilot'] = bool(resolved_plan.get('is_pilot'))
+            episode['topic_id'] = resolved_plan['topic'].get('id', '')
+            episode['topic_pillar'] = resolved_plan['topic'].get('topic_pillar', '')
             return episode
         prompt += '\nCorrect this issue: ' + str(review.get('reason'))
     raise ValueError('No weekly episode passed review.')
@@ -231,7 +563,7 @@ def _micro_pose_for_slice(scene_idx, n_scenes, sub_idx, n_subs, base_pose, slice
     return cycle[(scene_idx + sub_idx) % len(cycle)] if sub_idx > 0 else base_pose
 
 
-def render(episode, cfg, models, work, output, pilot):
+def render(episode, cfg, models, work, output, pilot, *, duration_range=None, target_mid_sec=None):
     beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in episode['scenes']]
     shots = direct(cfg, models, beats, 'landscape')
     clips = []
@@ -249,10 +581,15 @@ def render(episode, cfg, models, work, output, pilot):
         pcm.extend([0] * (frames * SAMPLES - len(pcm)))
         clips.append(pcm)
         timings.append(marks)
-    if not 180 * 24000 <= sum(map(len, clips)) <= 240 * 24000:
+    low_sec, high_sec = duration_range or ((180, 240) if pilot else (240, 300))
+    mid_sec = target_mid_sec or round((low_sec + high_sec) / 2)
+    if not low_sec * 24000 <= sum(map(len, clips)) <= high_sec * 24000:
         seconds = sum(map(len, clips)) / 24000
         words = sum(len(s['spoken_text'].split()) for s in shots)
-        raise PacingError(f'Last narration measured {seconds:.1f}s. Target about {round(words * 207 / seconds)} words, including closing.')
+        raise PacingError(
+            f'Last narration measured {seconds:.1f}s (expected {low_sec}-{high_sec}s). '
+            f'Target about {round(words * mid_sec / max(1.0, seconds))} words, including closing.'
+        )
     wav = work / 'voice.wav'
     with wave.open(str(wav), 'wb') as audio:
         audio.setparams((1, 2, 24000, 0, 'NONE', ''))
@@ -358,10 +695,16 @@ def render(episode, cfg, models, work, output, pilot):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--publish', action='store_true')
+    parser.add_argument('--plan-only', action='store_true', help='Print resolved conditional/pilot long-form plan and exit.')
     args = parser.parse_args()
     cfg = yaml.safe_load((THEME / 'theme.yaml').read_text(encoding='utf8'))
     models = yaml.safe_load(Path('config/models.yaml').read_text())
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else []
+    analytics_state = load_analytics_state(DEFAULT_ANALYTICS_STATE_PATH)
+    plan = plan_longform_episode(history, cfg, analytics_state=analytics_state)
+    if args.plan_only:
+        print(json.dumps(plan, indent=2, ensure_ascii=False))
+        return
     week = datetime.now(timezone.utc).strftime('%G-W%V')
     day = datetime.now(timezone.utc).weekday()
     slot = 'midweek' if day < 5 else 'weekend'
@@ -372,17 +715,23 @@ def main():
         work = Path(td)
         output = (work if args.publish else Path('tmp')) / 'weekly-episode.mp4'
         feedback = ''
+        is_shipping_pilot = not history
+        duration_range = (180, 240) if is_shipping_pilot else tuple(plan['duration_sec'])
+        target_mid = 207 if is_shipping_pilot else plan['target_mid_sec']
         for attempt in range(3):
-            episode = draft(history, cfg, models, feedback)
+            episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
             closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']))
             episode['scenes'][-1]['spoken_text'] += ' ' + closing
             try:
-                render(episode, cfg, models, work, output, not history)
+                render(
+                    episode, cfg, models, work, output, is_shipping_pilot,
+                    duration_range=duration_range, target_mid_sec=target_mid,
+                )
                 if args.publish:
-                    record_recent_script(episode, video_format='longform')
+                    record_recent_script(episode, topic=plan.get('topic'), video_format='longform')
                 break
             except PacingError as exc:
-                if not history or attempt == 2:
+                if is_shipping_pilot or attempt == 2:
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
         if args.publish:
@@ -390,8 +739,18 @@ def main():
             cfg['publishing']['description_hashtags'] = [
                 t for t in cfg['publishing']['description_hashtags'] if t.casefold() != '#shorts'
             ]
-            record = upload_video(output, episode, cfg, video_format='long')
-            history.append(dict(**record, week=week, slot=slot))
+            record = upload_video(output, episode, cfg, video_format='long', topic=plan.get('topic'))
+            history.append(dict(
+                **record,
+                week=week,
+                slot=slot,
+                duration_tier=plan['duration_tier'],
+                pilot_id=plan.get('pilot_id', ''),
+                is_pilot_8_9m=bool(plan.get('is_pilot')),
+                topic_id=plan['topic'].get('id', ''),
+                stages=plan['stages'],
+                target_duration_sec=plan['target_mid_sec'],
+            ))
             HISTORY.write_text(json.dumps(history, indent=2) + '\n', encoding='utf8')
 
 

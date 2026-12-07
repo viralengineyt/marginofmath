@@ -154,9 +154,40 @@ def pick_topic(
     candidates = [
         row for row in catalog
         if row['id'] not in recent_ids and row['idea'].casefold() not in recent_titles
-    ] or catalog
+    ]
+    if not candidates:
+        cooldown_count = max(0, min(len(catalog) - 1, 6))
+        cooldown_ids = {
+            r.get('topic_id') for r in history[-cooldown_count:] if r.get('topic_id')
+        } | {
+            e.get('topic_id') for e in recent_scripts[-cooldown_count:] if e.get('topic_id')
+        }
+        candidates = [row for row in catalog if row['id'] not in cooldown_ids] or catalog
+
     last_bucket = history[-1].get('bucket') if history else None
+    last_pillar = ''
+    if history:
+        last_rec = history[-1]
+        last_pillar = infer_topic_pillar(
+            str(last_rec.get('topic_id', '')),
+            str(last_rec.get('bucket', '')),
+            str(last_rec.get('title', '')),
+            str(last_rec.get('opening_hook', '')),
+        )
+    elif recent_scripts:
+        last_entry = recent_scripts[-1]
+        last_pillar = infer_topic_pillar(
+            str(last_entry.get('topic_id', '')),
+            '',
+            str(last_entry.get('title', '')),
+            str(last_entry.get('hook_line', '')),
+        )
     candidates = [row for row in candidates if row['bucket'] != last_bucket] or candidates
+    if last_pillar:
+        candidates = [
+            row for row in candidates
+            if infer_topic_pillar(row['id'], row.get('bucket', ''), row.get('idea', '')) != last_pillar
+        ] or candidates
     recent_openers = {
         record.get('opening_scene') or (record.get('scenes_used') or [None])[0]
         for record in history[-2:]
@@ -188,6 +219,11 @@ def pick_topic(
         for entry in recent_scripts[-5:]
         if entry.get('hook_line')
     ]
+    blocked_closings = [
+        str(entry.get('closing_line', '')).strip()
+        for entry in recent_scripts[-5:]
+        if entry.get('closing_line')
+    ]
     last_numbers = recent_scripts[-1].get('key_numbers', []) if recent_scripts else []
 
     gate_context = (
@@ -195,6 +231,7 @@ def pick_topic(
         + '- Avoid repeating these recent titles/angles: ' + json.dumps([record.get('title') for record in recent[-12:]], ensure_ascii=False)
         + '\n- Avoid duplicating these recent scenarios: ' + json.dumps(blocked_scenarios[-10:], ensure_ascii=False)
         + '\n- Do NOT reuse these recent opening hooks: ' + json.dumps(blocked_hooks, ensure_ascii=False)
+        + '\n- Do NOT repeat these recent closing lines / Margin Rules: ' + json.dumps(blocked_closings, ensure_ascii=False)
         + '\n- Do NOT reuse the immediately preceding video\'s key numbers: ' + json.dumps(last_numbers, ensure_ascii=False)
     )
     if retention_context:
@@ -268,6 +305,8 @@ def pick_topic(
         result['retention_guidance'] = retention_context
     if blocked_hooks:
         result['blocked_hooks'] = blocked_hooks
+    if blocked_closings:
+        result['blocked_closings'] = blocked_closings
     if last_numbers:
         result['blocked_last_numbers'] = last_numbers
     return result

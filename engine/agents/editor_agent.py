@@ -261,7 +261,7 @@ def render_short(theme_cfg, script_data, work_dir):
     work_dir.mkdir(parents=True, exist_ok=True)
     if theme_cfg.get('outro'):
         spoken = ' '.join(b['spoken_text'] for b in script_data['beats'])
-        closing = closing_line(theme_cfg['outro'], spoken)
+        closing = closing_line(theme_cfg['outro'], spoken, video_format='short', script_data=script_data)
         script_data['closing_line'] = closing
         theme_cfg = dict(theme_cfg, outro=dict(theme_cfg['outro'], spoken_text=closing))
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.

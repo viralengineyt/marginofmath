@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser
+import csv
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -238,13 +239,13 @@ def _query_longform_metrics(
 
 
 def _normalize_metric_row(row: dict[str, Any], *, source: str) -> dict[str, Any]:
-    views = int(row.get('views') or 0)
+    views = int(float(row.get('views') or 0))
     engaged_raw = row.get('engagedViews')
-    engaged_views = int(engaged_raw) if engaged_raw is not None else views
+    engaged_views = int(float(engaged_raw)) if engaged_raw is not None else views
     avg_dur = round(float(row.get('averageViewDuration') or 0.0), 2)
     avg_pct = round(float(row.get('averageViewPercentage') or 0.0), 2)
-    subs = int(row.get('subscribersGained') or 0)
-    return {
+    subs = int(float(row.get('subscribersGained') or 0))
+    out: dict[str, Any] = {
         'traffic_source': source,
         'views': views,
         'engagedViews': engaged_views,
@@ -252,6 +253,148 @@ def _normalize_metric_row(row: dict[str, Any], *, source: str) -> dict[str, Any]
         'averageViewPercentage': avg_pct,
         'subscribersGained': subs,
     }
+    for opt_key in ('stayedToWatchPct', 'earlyRetentionPct', 'midRetentionPct'):
+        if row.get(opt_key) is not None:
+            out[opt_key] = round(float(row[opt_key]), 2)
+    return out
+
+
+def _format_duration_mmss(seconds: float | None) -> str | None:
+    if seconds is None:
+        return None
+    total = max(0, round(float(seconds)))
+    mins, secs = divmod(total, 60)
+    return f'{mins}m {secs:02d}s'
+
+
+def _parse_duration_cell(raw: Any) -> float | None:
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    if ':' in text:
+        parts = [p.strip() for p in text.split(':')]
+        try:
+            nums = [float(p) for p in parts]
+        except ValueError:
+            return None
+        if len(nums) == 2:
+            return round(nums[0] * 60.0 + nums[1], 2)
+        if len(nums) == 3:
+            return round(nums[0] * 3600.0 + nums[1] * 60.0 + nums[2], 2)
+        return None
+    try:
+        return round(float(text.rstrip('sS')), 2)
+    except ValueError:
+        return None
+
+
+def _parse_num_cell(raw: Any) -> float | None:
+    if raw is None:
+        return None
+    cleaned = str(raw).strip().replace(',', '').rstrip('%')
+    if not cleaned or cleaned in ('-', '--', 'N/A', 'nan'):
+        return None
+    try:
+        return float(cleaned)
+    except ValueError:
+        return None
+
+
+def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """Merge YouTube Studio channel_report.csv metrics into analytics_state videos without inventing rows."""
+    if not csv_path.exists():
+        return state, 0
+    updated = json.loads(json.dumps(state))
+    videos = updated.get('videos', [])
+    by_id = {str(v.get('video_id', '')).strip(): v for v in videos if v.get('video_id')}
+    by_title = {
+        re.sub(r'[^a-z0-9]+', ' ', str(v.get('title', '')).casefold()).strip(): v
+        for v in videos
+        if v.get('title')
+    }
+
+    matched = 0
+    with csv_path.open('r', encoding='utf-8-sig', newline='') as fh:
+        reader = csv.DictReader(fh)
+        for raw_row in reader:
+            norm = {str(k).strip().casefold(): v for k, v in raw_row.items() if k is not None}
+            vid = str(norm.get('content') or norm.get('video id') or norm.get('video') or '').strip()
+            if vid.casefold() == 'total':
+                continue
+            target = by_id.get(vid)
+            if target is None:
+                raw_title = str(norm.get('video title') or norm.get('title') or '').strip()
+                tkey = re.sub(r'[^a-z0-9]+', ' ', raw_title.casefold()).strip()
+                target = by_title.get(tkey)
+            if target is None:
+                continue
+
+            views = _parse_num_cell(norm.get('views'))
+            engaged = _parse_num_cell(norm.get('engaged views') or norm.get('engagedviews'))
+            stayed = _parse_num_cell(norm.get('stayed to watch') or norm.get('stayed to watch (%)') or norm.get('stayedtowatchpct'))
+            avg_pct = _parse_num_cell(norm.get('average percentage viewed') or norm.get('average percentage viewed (%)') or norm.get('averageviewpercentage'))
+            avg_dur = _parse_duration_cell(norm.get('average view duration') or norm.get('averageviewduration'))
+            subs = _parse_num_cell(norm.get('subscribers') or norm.get('subscribers gained') or norm.get('subscribersgained'))
+
+            if views is None and engaged is None and avg_pct is None and avg_dur is None:
+                continue
+            if engaged is None and views is not None and stayed is not None:
+                engaged = round(views * max(0.0, min(1.0, stayed / 100.0)))
+
+            source = 'SHORTS_FEED' if target.get('format') == 'short' else 'LONGFORM'
+            row_payload: dict[str, Any] = {
+                'views': views or 0,
+                'engagedViews': engaged if engaged is not None else (views or 0),
+                'averageViewDuration': avg_dur or 0.0,
+                'averageViewPercentage': avg_pct or 0.0,
+                'subscribersGained': subs or 0,
+            }
+            if stayed is not None:
+                row_payload['stayedToWatchPct'] = stayed
+            target['metrics'] = _normalize_metric_row(row_payload, source=source)
+            matched += 1
+    return updated, matched
+
+
+def _short_scoring_components(
+    item: dict[str, Any],
+    *,
+    now: datetime,
+) -> tuple[dict[str, Any], float]:
+    m = item['metrics']
+    pub = _parse_iso_utc(item.get('publish_timestamp'))
+    age_days = ((now - pub).total_seconds() / 86400.0) if pub is not None else 7.0
+    maturity_w = 1.0 if age_days >= 7.0 else 0.7
+
+    views = float(m.get('views') or 0.0)
+    engaged = float(m.get('engagedViews') if m.get('engagedViews') is not None else views)
+    avg_pct = float(m.get('averageViewPercentage') or 0.0)
+    subs = float(m.get('subscribersGained') or 0.0)
+
+    if m.get('stayedToWatchPct') is not None:
+        stayed_rate = max(0.0, min(1.0, float(m['stayedToWatchPct']) / 100.0))
+    elif views > 0:
+        stayed_rate = max(0.0, min(1.0, engaged / views))
+    else:
+        stayed_rate = 0.0
+
+    early_ret_pct = float(m.get('earlyRetentionPct') or m.get('hook_retention_pct') or (stayed_rate * 100.0))
+    hook_survival_pct = round(0.65 * (stayed_rate * 100.0) + 0.35 * early_ret_pct, 2)
+    mid_retention_pct = round(float(m.get('midRetentionPct') or avg_pct), 2)
+    subs_per_1k = (subs * 1000.0 / max(1.0, engaged)) if engaged > 0 else 0.0
+
+    return {
+        'views': views,
+        'engaged': engaged,
+        'avg_pct': avg_pct,
+        'subs': subs,
+        'stayed_rate': stayed_rate,
+        'hook_survival_pct': hook_survival_pct,
+        'mid_retention_pct': mid_retention_pct,
+        'subs_per_1k': subs_per_1k,
+    }, maturity_w
 
 
 def compute_shorts_baseline(
@@ -260,9 +403,9 @@ def compute_shorts_baseline(
     now: datetime,
     window_days: int = BASELINE_WINDOW_DAYS,
 ) -> dict[str, Any]:
-    """Compute trailing 30-day rolling baseline across mature Shorts with SHORTS_FEED metrics."""
+    """Compute trailing 30-day rolling baseline across mature Shorts prioritizing Stayed-to-Watch & Subscriber Conversion."""
     cutoff = now - timedelta(days=window_days)
-    eligible: list[tuple[dict[str, Any], float]] = []
+    eligible: list[tuple[dict[str, Any], dict[str, Any], float]] = []
     for item in shorts:
         if item.get('format') != 'short':
             continue
@@ -277,9 +420,8 @@ def compute_shorts_baseline(
         avg_pct = float(m.get('averageViewPercentage') or 0.0)
         if views <= 0 and engaged <= 0 and avg_pct <= 0:
             continue
-        age_days = (now - pub).total_seconds() / 86400.0
-        maturity_w = 1.0 if age_days >= 7.0 else 0.7
-        eligible.append((item, maturity_w))
+        comp, maturity_w = _short_scoring_components(item, now=now)
+        eligible.append((item, comp, maturity_w))
 
     if not eligible:
         return {
@@ -287,28 +429,38 @@ def compute_shorts_baseline(
             'sample_count': 0,
             'mean_engaged_views': None,
             'mean_average_view_percentage': None,
+            'mean_stayed_to_watch_rate': None,
+            'mean_subs_per_1k_engaged': None,
             'scored_videos': [],
         }
 
-    total_w = sum(w for _, w in eligible)
-    mean_engaged = sum(float((it['metrics'].get('engagedViews') or 0)) * w for it, w in eligible) / total_w
-    mean_pct = sum(float((it['metrics'].get('averageViewPercentage') or 0.0)) * w for it, w in eligible) / total_w
+    total_w = sum(w for _, _, w in eligible)
+    mean_engaged = sum(comp['engaged'] * w for _, comp, w in eligible) / total_w
+    mean_pct = sum(comp['avg_pct'] * w for _, comp, w in eligible) / total_w
+    mean_stayed = sum(comp['stayed_rate'] * w for _, comp, w in eligible) / total_w
+    mean_hook_surv = sum(comp['hook_survival_pct'] * w for _, comp, w in eligible) / total_w
+    mean_sub_conv = sum(comp['subs_per_1k'] * w for _, comp, w in eligible) / total_w
 
     scored: list[dict[str, Any]] = []
-    for item, maturity_w in eligible:
-        m = item['metrics']
-        engaged = float(m.get('engagedViews') if m.get('engagedViews') is not None else (m.get('views') or 0))
-        avg_pct = float(m.get('averageViewPercentage') or 0.0)
-        eng_ratio = min(2.0, max(0.4, engaged / max(1.0, mean_engaged)))
-        ret_ratio = min(2.0, max(0.4, avg_pct / max(1.0, mean_pct)))
-        composite = round(0.45 * eng_ratio + 0.55 * ret_ratio, 4)
+    for item, comp, maturity_w in eligible:
+        stayed_ratio = min(2.0, max(0.4, comp['hook_survival_pct'] / max(1.0, mean_hook_surv)))
+        eng_ratio = min(2.0, max(0.4, comp['engaged'] / max(1.0, mean_engaged)))
+        ret_ratio = min(2.0, max(0.4, comp['avg_pct'] / max(1.0, mean_pct)))
+        sub_ratio = min(2.0, max(0.4, comp['subs_per_1k'] / mean_sub_conv)) if mean_sub_conv > 0 else 1.0
+        composite = round(0.35 * stayed_ratio + 0.25 * eng_ratio + 0.20 * ret_ratio + 0.20 * sub_ratio, 4)
         scored.append({
             'video_id': item['video_id'],
             'topic_pillar': item.get('topic_pillar'),
             'hook_pattern': item.get('hook_pattern'),
             'visual_recipe': item.get('visual_recipe'),
-            'engagedViews': int(engaged),
-            'averageViewPercentage': round(avg_pct, 2),
+            'views': int(comp['views']),
+            'engagedViews': int(comp['engaged']),
+            'stayed_to_watch_rate': round(comp['stayed_rate'], 4),
+            'hook_survival_pct': comp['hook_survival_pct'],
+            'mid_retention_pct': comp['mid_retention_pct'],
+            'averageViewPercentage': round(comp['avg_pct'], 2),
+            'subscribersGained': int(comp['subs']),
+            'subs_per_1k_engaged': round(comp['subs_per_1k'], 2),
             'maturity_weight': maturity_w,
             'score': composite,
         })
@@ -318,6 +470,115 @@ def compute_shorts_baseline(
         'sample_count': len(eligible),
         'mean_engaged_views': round(mean_engaged, 2),
         'mean_average_view_percentage': round(mean_pct, 2),
+        'mean_stayed_to_watch_rate': round(mean_stayed, 4),
+        'mean_hook_survival_pct': round(mean_hook_surv, 2),
+        'mean_subs_per_1k_engaged': round(mean_sub_conv, 2),
+        'scored_videos': scored,
+    }
+
+
+def compute_longform_baseline(
+    videos: list[dict[str, Any]],
+    *,
+    now: datetime,
+    window_days: int = BASELINE_WINDOW_DAYS,
+    pilot_min_avd_sec: float = 240.0,
+) -> dict[str, Any]:
+    """Score mature long-form explainers separately (AVD, retention, subscriber conversion) without mixing into Shorts."""
+    cutoff = now - timedelta(days=window_days)
+    eligible: list[tuple[dict[str, Any], float]] = []
+    for item in videos:
+        if item.get('format') != 'long':
+            continue
+        pub = _parse_iso_utc(item.get('publish_timestamp'))
+        if pub is None or pub < cutoff or pub > now - timedelta(hours=MATURE_MIN_AGE_HOURS):
+            continue
+        m = item.get('metrics')
+        if not isinstance(m, dict):
+            continue
+        views = float(m.get('views') or 0)
+        avd = float(m.get('averageViewDuration') or 0.0)
+        avg_pct = float(m.get('averageViewPercentage') or 0.0)
+        if views <= 0 and avd <= 0 and avg_pct <= 0:
+            continue
+        age_days = (now - pub).total_seconds() / 86400.0
+        eligible.append((item, 1.0 if age_days >= 7.0 else 0.7))
+
+    if not eligible:
+        return {
+            'window_days': window_days,
+            'sample_count': 0,
+            'mean_views': None,
+            'mean_average_view_duration_sec': None,
+            'mean_average_view_percentage': None,
+            'mean_subs_per_1k_views': None,
+            'pilot_evaluation': None,
+            'scored_videos': [],
+        }
+
+    total_w = sum(w for _, w in eligible)
+    mean_views = sum(float(it['metrics'].get('views') or 0) * w for it, w in eligible) / total_w
+    mean_avd = sum(float(it['metrics'].get('averageViewDuration') or 0.0) * w for it, w in eligible) / total_w
+    mean_pct = sum(float(it['metrics'].get('averageViewPercentage') or 0.0) * w for it, w in eligible) / total_w
+    mean_sub_conv = sum(
+        (float(it['metrics'].get('subscribersGained') or 0) * 1000.0 / max(1.0, float(it['metrics'].get('views') or 0))) * w
+        for it, w in eligible
+    ) / total_w
+
+    scored: list[dict[str, Any]] = []
+    pilot_eval: dict[str, Any] | None = None
+    for item, maturity_w in eligible:
+        m = item['metrics']
+        views = float(m.get('views') or 0)
+        avd = float(m.get('averageViewDuration') or 0.0)
+        avg_pct = float(m.get('averageViewPercentage') or 0.0)
+        subs = int(m.get('subscribersGained') or 0)
+        subs_per_1k = (subs * 1000.0 / max(1.0, views)) if views > 0 else 0.0
+
+        avd_ratio = min(2.0, max(0.4, avd / max(1.0, mean_avd)))
+        pct_ratio = min(2.0, max(0.4, avg_pct / max(1.0, mean_pct)))
+        sub_ratio = min(2.0, max(0.4, subs_per_1k / mean_sub_conv)) if mean_sub_conv > 0 else 1.0
+        views_ratio = min(2.0, max(0.4, views / max(1.0, mean_views)))
+        composite = round(0.40 * avd_ratio + 0.30 * pct_ratio + 0.20 * sub_ratio + 0.10 * views_ratio, 4)
+
+        row = {
+            'video_id': item['video_id'],
+            'title': item.get('title', ''),
+            'topic_pillar': item.get('topic_pillar'),
+            'duration_tier': item.get('duration_tier', ''),
+            'pilot_id': item.get('pilot_id', ''),
+            'views': int(views),
+            'averageViewDuration': round(avd, 2),
+            'averageViewDurationFormatted': _format_duration_mmss(avd),
+            'averageViewPercentage': round(avg_pct, 2),
+            'subscribersGained': subs,
+            'subs_per_1k_views': round(subs_per_1k, 2),
+            'maturity_weight': maturity_w,
+            'score': composite,
+        }
+        scored.append(row)
+
+        if item.get('pilot_id') or item.get('duration_tier') == 'pilot_8_9m' or float(item.get('duration_sec') or 0.0) >= 420.0:
+            pilot_eval = {
+                'pilot_video_id': item['video_id'],
+                'pilot_id': item.get('pilot_id') or 'pilot_8_9m',
+                'average_view_duration_sec': round(avd, 2),
+                'average_view_duration_formatted': _format_duration_mmss(avd),
+                'average_view_percentage': round(avg_pct, 2),
+                'subscribers_gained': subs,
+                'meets_rollout_threshold': avd >= pilot_min_avd_sec,
+                'rollout_threshold_sec': pilot_min_avd_sec,
+            }
+
+    return {
+        'window_days': window_days,
+        'sample_count': len(eligible),
+        'mean_views': round(mean_views, 2),
+        'mean_average_view_duration_sec': round(mean_avd, 2),
+        'mean_average_view_duration_formatted': _format_duration_mmss(mean_avd),
+        'mean_average_view_percentage': round(mean_pct, 2),
+        'mean_subs_per_1k_views': round(mean_sub_conv, 2),
+        'pilot_evaluation': pilot_eval,
         'scored_videos': scored,
     }
 
@@ -326,20 +587,43 @@ def tune_strategy_weights(
     current_weights: dict[str, Any],
     baseline: dict[str, Any],
     *,
+    longform_baseline: dict[str, Any] | None = None,
     min_samples: int = MIN_SAMPLE_THRESHOLD,
     learning_rate: float = 0.15,
 ) -> tuple[dict[str, Any], bool, list[str]]:
-    """Update clamped strategy weights if sample threshold is met; return (new_weights, shifted, observations)."""
+    """Update clamped Shorts strategy weights if sample threshold is met; score long-form separately."""
     updated = json.loads(json.dumps(current_weights))
     updated['baseline'] = {
         'window_days': baseline['window_days'],
         'sample_count': baseline['sample_count'],
         'mean_engaged_views': baseline['mean_engaged_views'],
         'mean_average_view_percentage': baseline['mean_average_view_percentage'],
+        'mean_stayed_to_watch_rate': baseline.get('mean_stayed_to_watch_rate'),
+        'mean_subs_per_1k_engaged': baseline.get('mean_subs_per_1k_engaged'),
     }
+    if longform_baseline is not None:
+        updated['longform_baseline'] = {
+            'window_days': longform_baseline['window_days'],
+            'sample_count': longform_baseline['sample_count'],
+            'mean_views': longform_baseline['mean_views'],
+            'mean_average_view_duration_sec': longform_baseline['mean_average_view_duration_sec'],
+            'mean_average_view_duration_formatted': longform_baseline.get('mean_average_view_duration_formatted'),
+            'mean_average_view_percentage': longform_baseline['mean_average_view_percentage'],
+            'mean_subs_per_1k_views': longform_baseline.get('mean_subs_per_1k_views'),
+            'pilot_evaluation': longform_baseline.get('pilot_evaluation'),
+        }
+        updated.setdefault('diagnostics', {})['longform'] = {
+            'sample_count': longform_baseline['sample_count'],
+            'videos': longform_baseline.get('scored_videos', []),
+            'pilot_evaluation': longform_baseline.get('pilot_evaluation'),
+        }
+
     scored = baseline.get('scored_videos') or []
     if baseline['sample_count'] < min_samples or not scored:
         return updated, False, []
+
+    base_hook = float(baseline.get('mean_hook_survival_pct') or (baseline.get('mean_stayed_to_watch_rate') or 0.5) * 100.0)
+    base_ret = float(baseline.get('mean_average_view_percentage') or 50.0)
 
     dimensions: tuple[tuple[str, tuple[str, ...]], ...] = (
         ('topic_pillar', TOPIC_PILLARS),
@@ -368,6 +652,10 @@ def tune_strategy_weights(
             mean_score = sum(r['score'] * r['maturity_weight'] for r in rows) / max(1e-6, w_sum)
             mean_eng = sum(r['engagedViews'] for r in rows) / len(rows)
             mean_ret = sum(r['averageViewPercentage'] for r in rows) / len(rows)
+            mean_stayed = sum(r.get('stayed_to_watch_rate', 0.0) for r in rows) / len(rows)
+            mean_hook_surv = sum(r.get('hook_survival_pct', 0.0) for r in rows) / len(rows)
+            mean_mid_ret = sum(r.get('mid_retention_pct', r['averageViewPercentage']) for r in rows) / len(rows)
+            mean_sub_conv = sum(r.get('subs_per_1k_engaged', 0.0) for r in rows) / len(rows)
 
             # Damped nudge proportional to deviation from 1.0 baseline, clamped strictly to [0.15, 0.45].
             confidence = min(1.0, len(rows) / 3.0)
@@ -378,36 +666,62 @@ def tune_strategy_weights(
                 'samples': len(rows),
                 'mean_score': round(mean_score, 3),
                 'mean_engaged_views': round(mean_eng, 1),
+                'mean_stayed_to_watch_pct': round(mean_stayed * 100.0, 1),
+                'mean_hook_survival_pct': round(mean_hook_surv, 1),
+                'mean_mid_retention_pct': round(mean_mid_ret, 1),
                 'mean_average_view_percentage': round(mean_ret, 1),
+                'mean_subs_per_1k_engaged': round(mean_sub_conv, 2),
                 'weight': new_w,
             }
 
         updated['diagnostics'][dim] = dim_diag
 
-        # Generate at most one concise data-backed observation per dimension when >=2 samples exist for a leader.
+        # Generate concise data-backed observations distinguishing hook survival from mid-video retention.
         qualified = [(k, d) for k, d in dim_diag.items() if d.get('samples', 0) >= 2]
         if qualified:
             best_k, best_d = max(qualified, key=lambda kv: kv[1]['mean_score'])
             if best_d['mean_score'] >= 1.10:
                 obs = (
                     f"[{dim}:{best_k}] Outperforming 30d Shorts baseline "
-                    f"(score={best_d['mean_score']:.2f}, avg_engaged={best_d['mean_engaged_views']:.0f}, "
+                    f"(score={best_d['mean_score']:.2f}, stayed={best_d['mean_stayed_to_watch_pct']:.1f}%, "
+                    f"subs_per_1k={best_d['mean_subs_per_1k_engaged']:.1f}, "
                     f"avg_retention={best_d['mean_average_view_percentage']:.1f}%, n={best_d['samples']}; "
                     f"weight={best_d['weight']:.2f})."
                 )
                 if not observation_violates_guardrails(obs):
                     observations.append(obs)
             else:
-                lag_k, lag_d = min(qualified, key=lambda kv: kv[1]['mean_score'])
-                if lag_d['mean_score'] <= 0.85:
+                split_diag = [
+                    (k, d) for k, d in qualified
+                    if d['mean_hook_survival_pct'] >= base_hook * 1.05
+                    and d['mean_mid_retention_pct'] <= base_ret * 0.85
+                ]
+                if split_diag:
+                    sp_k, sp_d = split_diag[0]
                     obs = (
-                        f"[{dim}:{lag_k}] Trailing 30d Shorts baseline "
-                        f"(score={lag_d['mean_score']:.2f}, avg_engaged={lag_d['mean_engaged_views']:.0f}, "
-                        f"avg_retention={lag_d['mean_average_view_percentage']:.1f}%, n={lag_d['samples']}; "
-                        f"weight={lag_d['weight']:.2f})."
+                        f"[{dim}:{sp_k}] Hook survived ({sp_d['mean_hook_survival_pct']:.1f}% stayed) "
+                        f"but mid-video retention trailed ({sp_d['mean_mid_retention_pct']:.1f}% vs {base_ret:.1f}%, "
+                        f"n={sp_d['samples']}); tighten middle proof pacing without changing hook (weight={sp_d['weight']:.2f})."
                     )
                     if not observation_violates_guardrails(obs):
                         observations.append(obs)
+                else:
+                    lag_k, lag_d = min(qualified, key=lambda kv: kv[1]['mean_score'])
+                    if lag_d['mean_score'] <= 0.85:
+                        hook_note = (
+                            'low stayed-to-watch hook'
+                            if lag_d['mean_hook_survival_pct'] <= base_hook * 0.85
+                            else 'trailing retention/conversion'
+                        )
+                        obs = (
+                            f"[{dim}:{lag_k}] Trailing 30d Shorts baseline on {hook_note} "
+                            f"(score={lag_d['mean_score']:.2f}, stayed={lag_d['mean_stayed_to_watch_pct']:.1f}%, "
+                            f"subs_per_1k={lag_d['mean_subs_per_1k_engaged']:.1f}, "
+                            f"avg_retention={lag_d['mean_average_view_percentage']:.1f}%, n={lag_d['samples']}; "
+                            f"weight={lag_d['weight']:.2f})."
+                        )
+                        if not observation_violates_guardrails(obs):
+                            observations.append(obs)
 
     updated['updated_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     return updated, True, observations
@@ -494,6 +808,7 @@ def run_analytics_loop(
     now: datetime | None = None,
     history_path: Path | None = None,
     longform_path: Path | None = None,
+    csv_path: Path | None = None,
 ) -> dict[str, Any]:
     """Execute one cycle of the YouTube Analytics fetcher and guardrailed strategy weight tuner."""
     ref_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -550,6 +865,11 @@ def run_analytics_loop(
 
     fetch_iso = ref_now.isoformat(timespec='seconds')
     updated_state = json.loads(json.dumps(state))
+    csv_matched = 0
+    if csv_path is not None and csv_path.exists():
+        updated_state, csv_matched = import_channel_report_csv(csv_path, updated_state)
+        if fetch_status.startswith('fallback_') and csv_matched > 0:
+            fetch_status = 'csv_seeded'
     updated_state['last_sync_status'] = fetch_status
     for item in updated_state.get('videos', []):
         vid = item.get('video_id')
@@ -561,9 +881,11 @@ def run_analytics_loop(
             item['last_analytics_fetch'] = fetch_iso
 
     baseline = compute_shorts_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
+    longform_baseline = compute_longform_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
     new_weights, shifted, observations = tune_strategy_weights(
         weights,
         baseline,
+        longform_baseline=longform_baseline,
         min_samples=min_samples,
     )
     rules_changed, rule_lines = update_learned_edit_rules(
@@ -575,17 +897,19 @@ def run_analytics_loop(
 
     if not dry_run:
         save_analytics_state(updated_state, state_path)
-        if shifted or not weights_path.exists():
+        if shifted or longform_baseline['sample_count'] > 0 or not weights_path.exists():
             save_strategy_weights(new_weights, weights_path)
 
     return {
         'dry_run': dry_run,
         'status': fetch_status,
+        'csv_matched_count': csv_matched,
         'mature_shorts_count': len(mature_shorts),
         'mature_longform_count': len(mature_longs),
         'fetched_shorts_count': len(fetched_shorts),
         'fetched_longform_count': len(fetched_longs),
         'baseline': new_weights['baseline'],
+        'longform_baseline': new_weights.get('longform_baseline'),
         'weights_shifted': shifted,
         'weights': new_weights['weights'],
         'rules_updated': rules_changed,
@@ -602,6 +926,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--state-path', type=Path, default=DEFAULT_ANALYTICS_STATE_PATH)
     parser.add_argument('--weights-path', type=Path, default=DEFAULT_STRATEGY_WEIGHTS_PATH)
     parser.add_argument('--rules-path', type=Path, default=DEFAULT_LEARNED_RULES_PATH)
+    parser.add_argument('--csv', type=Path, default=None, help='Optional YouTube Studio channel_report.csv to seed metrics.')
     args = parser.parse_args(argv)
 
     summary = run_analytics_loop(
@@ -611,6 +936,7 @@ def main(argv: list[str] | None = None) -> int:
         state_path=args.state_path,
         weights_path=args.weights_path,
         rules_path=args.rules_path,
+        csv_path=args.csv,
     )
     print(json.dumps(summary, indent=2))
     return 0

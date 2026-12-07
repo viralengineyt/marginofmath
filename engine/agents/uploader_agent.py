@@ -1,7 +1,16 @@
 from datetime import datetime, timedelta, timezone
+import json
 import os
 from pathlib import Path
-from engine.agents.script_packaging_rules import strip_channel_suffix
+import random
+import re
+import zlib
+
+from google.oauth2.credentials import Credentials
+from googleapiclient.discovery import build
+from googleapiclient.http import MediaFileUpload
+
+from engine.agents.script_packaging_rules import strip_banned_meta_labels, strip_channel_suffix
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     infer_hook_pattern,
@@ -11,35 +20,304 @@ from engine.agents.strategy_store import (
     record_video_upload,
 )
 from engine.renderer.design_tokens import probe_media
-import random
-import re
 
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
+DEFAULT_LONGFORM_PATH = Path('memory/longform.json')
+DEFAULT_HISTORY_PATH = Path('memory/history.json')
+
+_STOPWORDS = frozenset({
+    'the', 'and', 'for', 'with', 'that', 'this', 'your', 'you', 'why', 'how', 'when',
+    'what', 'can', 'more', 'less', 'cost', 'costs', 'money', 'math', 'save', 'pay',
+    'paid', 'much', 'just', 'into', 'from', 'than', 'actually', 'really',
+})
+
+_PILLAR_DISCOVERY_TAGS: dict[str, list[str]] = {
+    'compounding': [
+        'compound interest', 'wealth building', 'long term investing', 'time value of money',
+        'US personal finance', 'UK personal finance', 'investing math', 'financial literacy',
+    ],
+    'inflation_drag': [
+        'inflation math', 'purchasing power', 'real returns', 'cost of living',
+        'UK personal finance', 'US personal finance', 'cash savings', 'salary inflation',
+    ],
+    'unit_price_math': [
+        'unit price math', 'grocery savings', 'supermarket math', 'shrinkflation',
+        'UK grocery tips', 'US grocery budget', 'smart shopping', 'bulk buying math',
+    ],
+    'hidden_fees': [
+        'hidden fees', 'checkout fees', 'subscription audit', 'everyday money leaks',
+        'US personal finance', 'UK personal finance', 'cost of living', 'smart spending',
+    ],
+    'savings_vs_investing': [
+        'debt vs savings', 'emergency fund', 'APR math', 'smart money habits',
+        'US personal finance', 'UK personal finance', 'household budget', 'cash buffer',
+    ],
+    'behavioral_trap': [
+        'behavioral finance', 'money psychology', 'spending habits', 'impulse spending',
+        'US personal finance', 'UK personal finance', 'smart spending', 'decision math',
+    ],
+}
+
+_PILLAR_HASHTAGS: dict[str, list[str]] = {
+    'compounding': ['#CompoundInterest', '#WealthMath', '#InvestingMath', '#TimeValue'],
+    'inflation_drag': ['#InflationMath', '#PurchasingPower', '#CostOfLiving', '#RealReturns'],
+    'unit_price_math': ['#UnitPrice', '#GroceryMath', '#SmartShopping', '#Shrinkflation'],
+    'hidden_fees': ['#HiddenFees', '#CheckoutMath', '#MoneyLeaks', '#SubscriptionAudit'],
+    'savings_vs_investing': ['#DebtVsSavings', '#EmergencyFund', '#HouseholdBudget', '#APRMath'],
+    'behavioral_trap': ['#BehavioralFinance', '#MoneyPsychology', '#SpendingHabits', '#SmartSpending'],
+}
+
+_GENERAL_US_UK_HASHTAGS: tuple[str, ...] = (
+    '#PersonalFinance', '#MoneyMath', '#CostOfLiving', '#FinancialLiteracy', '#SmartMoney',
+)
+
+_COMPANION_TEMPLATES: tuple[str, ...] = (
+    'Full {duration_label} breakdown — {title}: {url}',
+    'Watch the full {duration_label} explainer ({title}): {url}',
+    'Next watch ({duration_label} deep dive) — {title}: {url}',
+    'See the complete {duration_label} receipt math — {title}: {url}',
+)
+
+
+def _format_companion_duration_label(entry: dict) -> str:
+    tier = str(entry.get('duration_tier') or '').strip()
+    if tier == 'pilot_8_9m':
+        return '8–9 min'
+    if tier == 'extended_7_9m':
+        return '7–9 min'
+    if tier == 'standard_4_5m':
+        return '4–5 min'
+    dur = float(entry.get('duration_sec') or entry.get('target_duration_sec') or 0.0)
+    if dur >= 465.0:
+        return '8–9 min'
+    if dur >= 390.0:
+        return '7–9 min'
+    if dur >= 225.0:
+        return '4–5 min'
+    if dur > 0.0:
+        return '3–4 min'
+    return 'full'
+
+_TAKEAWAY_TEMPLATES: tuple[str, ...] = (
+    '{rule}',
+    'Takeaway: {rule}',
+    'Rule to remember — {rule}',
+)
 
 
 def _clean_text(value: str) -> str:
-    return re.sub(r'[<>\x00-\x1f\x7f]', ' ', value).strip()
+    return re.sub(r'[<>\x00-\x1f\x7f]', ' ', value or '').strip()
 
 
-def _build_reach_metadata(script_data: dict, theme_cfg: dict) -> tuple[str, str, list[str]]:
+def _content_tokens(*texts: str) -> set[str]:
+    tokens: set[str] = set()
+    for text in texts:
+        for word in re.findall(r'[a-z0-9]+', (text or '').casefold()):
+            if len(word) >= 3 and word not in _STOPWORDS:
+                tokens.add(word)
+    return tokens
+
+
+def _rotate_list(items: list[str], offset: int) -> list[str]:
+    if not items:
+        return []
+    shift = offset % len(items)
+    return items[shift:] + items[:shift]
+
+
+def _load_longform_entries(longform_path: Path) -> list[dict]:
+    if not longform_path or not longform_path.exists():
+        return []
+    try:
+        raw = json.loads(longform_path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return []
+    if not isinstance(raw, list):
+        return []
+    return [row for row in raw if isinstance(row, dict) and str(row.get('video_id', '')).strip()]
+
+
+def select_companion_explainer(
+    script_data: dict,
+    theme_cfg: dict | None = None,
+    *,
+    topic: dict | None = None,
+    longform_path: Path = DEFAULT_LONGFORM_PATH,
+) -> dict | None:
+    """Pair a Short with the most relevant uploaded 3-4 minute long-form explainer."""
+    del theme_cfg
+    explainers = _load_longform_entries(longform_path)
+    if not explainers:
+        return None
+
+    short_title = strip_channel_suffix(_clean_text(str(script_data.get('title', ''))))
+    short_desc = _clean_text(str(script_data.get('description', '')))
+    short_topic_id = str((topic or {}).get('id') or script_data.get('topic_id') or '').strip()
+    short_bucket = str((topic or {}).get('bucket') or '').strip()
+    beat_text = ' '.join(
+        str(b.get('spoken_text', ''))
+        for b in (script_data.get('beats') or [])
+        if isinstance(b, dict)
+    )
+    short_pillar = str(
+        (topic or {}).get('topic_pillar')
+        or script_data.get('topic_pillar')
+        or infer_topic_pillar(short_topic_id, short_bucket, short_title, beat_text)
+    )
+    short_tokens = _content_tokens(
+        short_title,
+        short_desc,
+        ' '.join(str(t) for t in (script_data.get('tags') or [])),
+        beat_text,
+        str((topic or {}).get('idea', '')),
+        str((topic or {}).get('scenario', '')),
+    )
+
+    best_entry: dict | None = None
+    best_score = -1.0
+    best_reason = 'latest_explainer'
+
+    for idx, entry in enumerate(explainers):
+        vid = str(entry.get('video_id', '')).strip()
+        exp_title = strip_channel_suffix(_clean_text(str(entry.get('title', ''))))
+        if not vid or not exp_title:
+            continue
+        exp_topic_id = str(entry.get('topic_id', '')).strip()
+        exp_pillar = str(
+            entry.get('topic_pillar')
+            or infer_topic_pillar(exp_topic_id, '', exp_title, str(entry.get('description', '')))
+        )
+        exp_tokens = _content_tokens(
+            exp_title,
+            str(entry.get('description', '')),
+            ' '.join(str(t) for t in (entry.get('tags') or [])),
+        )
+        overlap = len(short_tokens & exp_tokens)
+
+        score = idx * 0.01
+        reasons: list[str] = []
+        if short_topic_id and exp_topic_id and short_topic_id == exp_topic_id:
+            score += 100.0
+            reasons.append('exact_topic')
+        if short_pillar and exp_pillar == short_pillar:
+            score += 40.0
+            reasons.append('same_pillar')
+        if overlap:
+            score += overlap * 6.0
+            reasons.append('keyword_overlap')
+        reason = '+'.join(reasons) if reasons else 'latest_explainer'
+
+        if score > best_score:
+            best_score = score
+            best_reason = reason
+            best_entry = {
+                'video_id': vid,
+                'title': exp_title,
+                'url': f'https://youtu.be/{vid}',
+                'topic_pillar': exp_pillar,
+                'duration_label': _format_companion_duration_label(entry),
+                'match_score': round(score, 2),
+                'match_reason': reason,
+            }
+
+    return best_entry
+
+
+def _build_reach_metadata(
+    script_data: dict,
+    theme_cfg: dict,
+    *,
+    video_format: str | None = None,
+    topic: dict | None = None,
+    companion_explainer: dict | None = None,
+    longform_path: Path | None = None,
+    history_path: Path | None = None,
+) -> tuple[str, str, list[str]]:
     cfg = theme_cfg['publishing']
+    fmt = normalize_video_format(video_format, script_data)
     cleaned_title = strip_channel_suffix(_clean_text(script_data['title']))
     title = (cleaned_title or 'Everyday Money Math')[:100]
-    summary = _clean_text(script_data['description'])
+    summary = strip_banned_meta_labels(_clean_text(script_data.get('description', '')))
+
+    topic_id = str((topic or {}).get('id') or script_data.get('topic_id') or '').strip()
+    bucket = str((topic or {}).get('bucket') or '').strip()
+    pillar = str(
+        (topic or {}).get('topic_pillar')
+        or script_data.get('topic_pillar')
+        or infer_topic_pillar(topic_id, bucket, title, summary)
+    )
+
+    history_count = 0
+    if history_path and history_path.exists():
+        try:
+            hist = json.loads(history_path.read_text(encoding='utf-8'))
+            if isinstance(hist, list):
+                history_count = len(hist)
+        except (OSError, json.JSONDecodeError):
+            history_count = 0
+    seed = zlib.crc32(f'{title}|{topic_id}|{pillar}|{history_count}'.encode('utf-8'))
+
+    if fmt == 'short' and companion_explainer is None and longform_path is not None:
+        companion_explainer = select_companion_explainer(
+            script_data, theme_cfg, topic=topic, longform_path=longform_path,
+        )
+
+    body_parts = [summary] if summary else []
+    if fmt == 'short':
+        takeaway = strip_banned_meta_labels(
+            _clean_text(str(script_data.get('margin_rule') or script_data.get('closing_line') or ''))
+        )
+        if takeaway and not takeaway.endswith('?') and takeaway.casefold() not in summary.casefold():
+            if takeaway.casefold().startswith('margin rule'):
+                body_parts.append(takeaway)
+            else:
+                tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
+                body_parts.append(tpl.format(rule=takeaway))
+        if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
+            comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
+            comp_url = str(companion_explainer.get('url') or f"https://youtu.be/{companion_explainer['video_id']}")
+            duration_label = str(companion_explainer.get('duration_label') or 'full')
+            comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
+            body_parts.append(comp_tpl.format(title=comp_title, url=comp_url, duration_label=duration_label))
+
+    # Build varied, non-repetitive US/UK hashtags (4-5 per upload instead of identical wall of 9).
+    pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)
+    general_tags = _rotate_list(list(_GENERAL_US_UK_HASHTAGS), seed // 5)
+    hashtag_candidates = ['#MarginOfMath']
+    if fmt == 'short':
+        hashtag_candidates.append('#Shorts')
+    hashtag_candidates.extend(pillar_tags[:2])
+    hashtag_candidates.extend(general_tags[:2])
+
+    hashtags: list[str] = []
+    seen_hash: set[str] = set()
+    for tag in hashtag_candidates:
+        if fmt != 'short' and tag.casefold() == '#shorts':
+            continue
+        key = tag.casefold()
+        if key not in seen_hash:
+            seen_hash.add(key)
+            hashtags.append(tag)
+        if len(hashtags) >= 5:
+            break
+
     footer = cfg['disclaimer']
-    if hashtags := cfg.get('description_hashtags'):
+    if hashtags:
         footer += '\n\n' + ' '.join(hashtags)
+    body_text = '\n\n'.join(part for part in body_parts if part)
     budget = 5000 - len(('\n\n' + footer).encode('utf-8'))
-    description = summary.encode('utf-8')[:max(0, budget)].decode('utf-8', errors='ignore')
+    description = body_text.encode('utf-8')[:max(0, budget)].decode('utf-8', errors='ignore')
     description = f'{description}\n\n{footer}'.strip()
+
+    raw_tags = list(script_data.get('tags') or [])
+    pillar_discovery = _rotate_list(list(_PILLAR_DISCOVERY_TAGS.get(pillar, [])), seed // 7)
+    raw_tags.extend(pillar_discovery)
+    raw_tags.extend(_rotate_list(list(cfg.get('tags', [])), seed))
 
     tags = []
     seen = set()
     cost = 0
-    for raw in script_data['tags'] + cfg.get('tags', []):
-        tag = _clean_text(raw).strip('#').strip()
+    for raw in raw_tags:
+        tag = strip_banned_meta_labels(_clean_text(str(raw)).strip('#').strip())
         key = tag.casefold()
         tagged_cost = len(tag.encode('utf-8')) + int(bool(tags)) + (2 if ' ' in tag else 0)
         if tag and key not in seen and cost + tagged_cost <= 500:
@@ -73,6 +351,7 @@ def _tag_upload_state(
     script_data: dict,
     video_format: str | None = None,
     topic: dict | None = None,
+    companion_video_id: str = '',
     analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
 ) -> dict:
     """Extract feature tags and persist an uploaded video to analytics_state.json."""
@@ -107,6 +386,9 @@ def _tag_upload_state(
         duration_sec=duration_sec,
         title=title,
         topic_id=topic_id,
+        companion_video_id=companion_video_id,
+        duration_tier=str(script_data.get('duration_tier') or ''),
+        pilot_id=str(script_data.get('pilot_id') or ''),
         state_path=analytics_state_path,
     )
 
@@ -119,9 +401,25 @@ def upload_video(
     video_format: str | None = None,
     topic: dict | None = None,
     analytics_state_path: Path | None = DEFAULT_ANALYTICS_STATE_PATH,
+    longform_path: Path = DEFAULT_LONGFORM_PATH,
+    history_path: Path = DEFAULT_HISTORY_PATH,
 ) -> dict:
     cfg = theme_cfg['publishing']
-    title, description, tags = _build_reach_metadata(script_data, theme_cfg)
+    fmt = normalize_video_format(video_format, script_data)
+    companion = (
+        select_companion_explainer(script_data, theme_cfg, topic=topic, longform_path=longform_path)
+        if fmt == 'short'
+        else None
+    )
+    title, description, tags = _build_reach_metadata(
+        script_data,
+        theme_cfg,
+        video_format=fmt,
+        topic=topic,
+        companion_explainer=companion,
+        longform_path=longform_path,
+        history_path=history_path,
+    )
     status = {
         'privacyStatus': cfg.get('upload_visibility', 'private'),
         'containsSyntheticMedia': cfg.get('contains_synthetic_media', True),
@@ -158,7 +456,14 @@ def upload_video(
         _, response = request.next_chunk(num_retries=2)
     if not response.get('id'):
         raise RuntimeError('YouTube upload returned no video ID.')
-    result = {'video_id': response['id'], 'title': title}
+    result: dict = {'video_id': response['id'], 'title': title}
+    if companion:
+        result['companion_explainer'] = companion
+        print(
+            f"Companion explainer for YouTube Studio Related Video: "
+            f"\"{companion['title']}\" ({companion['video_id']}) -> {companion['url']}",
+            flush=True,
+        )
     if status['privacyStatus'] == 'public':
         if response.get('status', {}).get('privacyStatus') != 'public':
             raise RuntimeError(f"YouTube accepted {response['id']} but did not confirm public visibility.")
@@ -177,8 +482,9 @@ def upload_video(
             publish_timestamp=publish_ts,
             video_path=video_path,
             script_data=script_data,
-            video_format=video_format,
+            video_format=fmt,
             topic=topic,
+            companion_video_id=(companion or {}).get('video_id', ''),
             analytics_state_path=analytics_state_path,
         )
         result['topic_pillar'] = tagged['topic_pillar']

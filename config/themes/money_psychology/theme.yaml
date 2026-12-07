@@ -72,6 +72,18 @@ outro:
   video_path: config/themes/money_psychology/assets/subscribe-outro.mp4
   spoken_text: "Which side of the math wins in your week?"
   takeaway_fallback: "Compare the full total before the next trade-off."
+  short_takeaway_default: "Margin Rule: check the full total before the next trade-off."
+  margin_rules:
+    - ["bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation", "Margin Rule: price the unit weight, never the size of the bag."]
+    - ["shipping|delivery|cart|basket", "Margin Rule: never spend extra dollars just to dodge a smaller fee."]
+    - ["refills?|add-ons?", "Margin Rule: divide the bundle by real uses before tapping buy."]
+    - ["fees?|tickets?|takeout|cashback|rewards?|bogo", "Margin Rule: judge every deal by the final receipt, never the sticker."]
+    - ["subscriptions?|free trials?|autopay|recurring", "Margin Rule: price every monthly plan as its full annual bill."]
+    - ["interest|apr|installments?|minimum payments?|loans?|debt", "Margin Rule: compare total dollars out, never just the monthly bill."]
+    - ["hourly|commute|raise|overtime|salary|paycheck", "Margin Rule: divide net pay by every hour the job actually takes."]
+    - ["deductibles?|premiums?|warrant(?:y|ies)|rent(?:ing)?|depreciation", "Margin Rule: price the likely annual total, never the monthly teaser."]
+    - ["compounding|inflation|purchasing power|rule of 72|idle cash", "Margin Rule: small steady percentages beat big one-off headline promises."]
+    - ["sunk cost|impulse|decoy|mental accounting|opportunity cost", "Margin Rule: price what each dollar gives up next, not what you already spent."]
   share_lines:
     - ["bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation", "Do you grab the bulk pack or check the unit price first?"]
     - ["shipping|delivery|cart|basket", "Next checkout, do you pay the delivery fee or pad the cart?"]
@@ -106,7 +118,44 @@ compliance:
     - "get rich quick"
 
 topic:
-  story_topics: [money-01, money-03, money-11, money-12, money-14, money-26, shipping-threshold, recovery-base]
+  story_topics:
+    - money-01
+    - money-03
+    - money-04
+    - money-05
+    - money-08
+    - money-09
+    - money-10
+    - money-11
+    - money-12
+    - money-13
+    - money-14
+    - money-15
+    - money-16
+    - money-17
+    - money-18
+    - money-19
+    - money-20
+    - money-21
+    - money-23
+    - money-24
+    - money-25
+    - money-26
+    - money-28
+    - money-29
+    - money-30
+    - money-33
+    - money-35
+    - money-37
+    - money-41
+    - money-44
+    - money-46
+    - money-49
+    - money-52
+    - money-53
+    - money-55
+    - shipping-threshold
+    - recovery-base
   catalog_path: config/themes/money_psychology/topics.json
   prompt_path: config/themes/money_psychology/topic_prompt.md
 
@@ -127,3 +176,53 @@ script:
 director:
   prompt_path: config/themes/money_psychology/director_prompt.md
   poses: [neutral, thinking, explaining, stressed, confident, looking_left, looking_right, pointing_a, pointing_b, pointing_left, pointing_right]
+
+longform:
+  default_tier: "standard_4_5m"
+  tiers:
+    standard_4_5m:
+      duration_sec: [240, 300]
+      target_mid_sec: 270
+      word_count: [520, 780]
+      target_words: 640
+      scene_count: [10, 15]
+      min_stages: 2
+    extended_7_9m:
+      duration_sec: [420, 540]
+      target_mid_sec: 480
+      word_count: [920, 1360]
+      target_words: 1120
+      scene_count: [15, 22]
+      min_stages: 3
+  pilot_8_9m:
+    enabled: true
+    pilot_id: "pilot-8-9m-2026-12"
+    duration_sec: [480, 540]
+    target_mid_sec: 510
+    word_count: [1050, 1380]
+    target_words: 1200
+    scene_count: [16, 22]
+    min_stages: 3
+    preferred_themes:
+      - "money-01"
+      - "money-35"
+      - "money-05"
+    default_theme_id: "money-01"
+    require_pilot_evaluation: true
+    min_avd_sec_for_rollout: 240
+  extended_topic_ids:
+    - "money-01"
+    - "money-05"
+    - "money-08"
+    - "money-17"
+    - "money-20"
+    - "money-24"
+    - "money-25"
+    - "money-26"
+    - "money-30"
+    - "money-33"
+    - "money-35"
+    - "money-36"
+    - "money-37"
+    - "money-40"
+    - "money-51"

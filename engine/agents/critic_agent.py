@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import re
 
-from engine.agents.script_packaging_rules import has_banned_meta_label, validate_packaging
+from engine.agents.script_packaging_rules import has_banned_meta_label, validate_ending_and_ctas, validate_packaging
 from engine.llm_client import generate_json
 
 
@@ -21,6 +21,14 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
     tags = script_data.get('tags')
     if not isinstance(tags, list) or not 3 <= len(tags) <= 5 or not all(isinstance(tag, str) and tag.strip() for tag in tags):
         return 'Provide three to five nonempty, relevant tags.'
+    margin_rule = script_data.get('margin_rule')
+    if margin_rule is not None:
+        if not isinstance(margin_rule, str) or not 1 <= len(margin_rule.strip()) <= 105:
+            return 'Provide a nonempty margin_rule of at most 105 characters.'
+        if has_banned_meta_label(margin_rule):
+            return 'Remove banned meta-labels from margin_rule.'
+        if rule_err := validate_ending_and_ctas(margin_rule, margin_rule, video_format='short'):
+            return rule_err
 
     for beat in beats:
         role = beat['story_role']
@@ -93,6 +101,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         return f'Narration has {words} words. Target the configured range {cfg["word_count"]}.'
 
     text_parts = [script_data['title'], script_data['description']]
+    if isinstance(margin_rule, str) and margin_rule.strip():
+        text_parts.append(margin_rule.strip())
     for b in beats:
         text_parts.extend([b.get('spoken_text', ''), b.get('badge_text', '')])
         for c in b.get('choices') or []:
@@ -111,6 +121,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
         beats[-1]['spoken_text'],
         ' '.join(text_parts),
         require_hook_numbers=(experiment is None),
+        video_format='short',
     )
     if packaging_error:
         return packaging_error

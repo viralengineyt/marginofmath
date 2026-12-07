@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": null,
+  "updated_at": "2026-12-07T09:35:00+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -8,39 +8,66 @@
     "baseline_window_days": 30,
     "mature_min_age_hours": 24,
     "shorts_only_retention_scoring": true,
+    "longform_scored_separately": true,
     "locked_brand_rules": true
+  },
+  "scoring_weights": {
+    "shorts": {
+      "stayed_to_watch": 0.35,
+      "engaged_views": 0.25,
+      "early_and_overall_retention": 0.20,
+      "subscriber_conversion_per_1k_engaged": 0.20
+    },
+    "longform": {
+      "average_view_duration": 0.40,
+      "average_view_percentage": 0.30,
+      "subscriber_conversion_per_1k_views": 0.20,
+      "views": 0.10
+    }
   },
   "baseline": {
     "window_days": 30,
     "sample_count": 0,
     "mean_engaged_views": null,
-    "mean_average_view_percentage": null
+    "mean_average_view_percentage": null,
+    "mean_stayed_to_watch_rate": null,
+    "mean_subs_per_1k_engaged": null
+  },
+  "longform_baseline": {
+    "window_days": 30,
+    "sample_count": 0,
+    "mean_views": null,
+    "mean_average_view_duration_sec": null,
+    "mean_average_view_percentage": null,
+    "mean_subs_per_1k_views": null,
+    "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.1667,
-      "inflation_drag": 0.1667,
-      "unit_price_math": 0.1667,
-      "hidden_fees": 0.1667,
-      "savings_vs_investing": 0.1667,
-      "behavioral_trap": 0.1667
+      "compounding": 0.19,
+      "inflation_drag": 0.15,
+      "unit_price_math": 0.16,
+      "hidden_fees": 0.28,
+      "savings_vs_investing": 0.30,
+      "behavioral_trap": 0.16
     },
     "hook_pattern": {
-      "binary_choice_question": 0.25,
-      "contrarian_claim": 0.25,
-      "numeric_paradox": 0.25,
-      "hidden_cost_reveal": 0.25
+      "binary_choice_question": 0.30,
+      "contrarian_claim": 0.22,
+      "numeric_paradox": 0.16,
+      "hidden_cost_reveal": 0.32
     },
     "visual_recipe": {
-      "comparison_cards": 0.25,
-      "shelf_props": 0.25,
-      "animated_curve": 0.25,
-      "receipt_breakdown": 0.25
+      "comparison_cards": 0.33,
+      "shelf_props": 0.18,
+      "animated_curve": 0.21,
+      "receipt_breakdown": 0.28
     }
   },
   "diagnostics": {
     "topic_pillar": {},
     "hook_pattern": {},
-    "visual_recipe": {}
+    "visual_recipe": {},
+    "longform": {}
   }
 }

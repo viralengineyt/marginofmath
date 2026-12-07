@@ -13,3 +13,7 @@
 - `engine/agents/topic_agent.py` (`pick_topic`) must read `data/analytics_insights.json` (or `.md` fallback) and `memory/recent_scripts.json` before selecting a topic/angle.
 - Block duplicate scenarios, back-to-back identical key numbers (such as `$120` vs. `$132`), and back-to-back identical opening hooks.
 - Pass retention insights to topic selection and script generation to sharpen opening hooks, mid-video pacing, and story-matched endings.
+
+## Analytics Loop & Strategy Weights
+- `analytics_loop.py` keeps `SHORTS_FEED` and long-form scoring strictly separated, prioritizing Shorts Stayed-to-Watch (`engagedViews / views` + early retention) and Subscriber Conversion (`subscribersGained` per 1,000 engaged views), while tracking long-form `averageViewDuration` and `pilot_8_9m` rollout readiness separately.
+- Seeded priors and bounded updates live in `strategy_weights.json` (`[0.15, 0.45]`) and `config/learned_edit_rules.md`; `GEMINI.md` stays concise and static.

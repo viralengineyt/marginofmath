@@ -176,13 +176,39 @@ def default_strategy_weights() -> dict[str, Any]:
             'baseline_window_days': BASELINE_WINDOW_DAYS,
             'mature_min_age_hours': MATURE_MIN_AGE_HOURS,
             'shorts_only_retention_scoring': True,
+            'longform_scored_separately': True,
             'locked_brand_rules': True,
+        },
+        'scoring_weights': {
+            'shorts': {
+                'stayed_to_watch': 0.35,
+                'engaged_views': 0.25,
+                'early_and_overall_retention': 0.20,
+                'subscriber_conversion_per_1k_engaged': 0.20,
+            },
+            'longform': {
+                'average_view_duration': 0.40,
+                'average_view_percentage': 0.30,
+                'subscriber_conversion_per_1k_views': 0.20,
+                'views': 0.10,
+            },
         },
         'baseline': {
             'window_days': BASELINE_WINDOW_DAYS,
             'sample_count': 0,
             'mean_engaged_views': None,
             'mean_average_view_percentage': None,
+            'mean_stayed_to_watch_rate': None,
+            'mean_subs_per_1k_engaged': None,
+        },
+        'longform_baseline': {
+            'window_days': BASELINE_WINDOW_DAYS,
+            'sample_count': 0,
+            'mean_views': None,
+            'mean_average_view_duration_sec': None,
+            'mean_average_view_percentage': None,
+            'mean_subs_per_1k_views': None,
+            'pilot_evaluation': None,
         },
         'weights': {
             'topic_pillar': {k: round(1.0 / len(TOPIC_PILLARS), 4) for k in TOPIC_PILLARS},
@@ -193,6 +219,7 @@ def default_strategy_weights() -> dict[str, Any]:
             'topic_pillar': {},
             'hook_pattern': {},
             'visual_recipe': {},
+            'longform': {},
         },
     }
 
@@ -203,6 +230,12 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
     raw = load_json_safe(path, None)
     if not isinstance(raw, dict):
         return base
+    if isinstance(raw.get('guardrails'), dict):
+        base['guardrails'].update(raw['guardrails'])
+    if isinstance(raw.get('scoring_weights'), dict):
+        for fmt_key in ('shorts', 'longform'):
+            if isinstance(raw['scoring_weights'].get(fmt_key), dict):
+                base['scoring_weights'][fmt_key].update(raw['scoring_weights'][fmt_key])
     raw_weights = raw.get('weights') if isinstance(raw.get('weights'), dict) else {}
     for dim, keys in (
         ('topic_pillar', TOPIC_PILLARS),
@@ -216,6 +249,8 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
                 base['weights'][dim][k] = clamp_weight(val)
     if isinstance(raw.get('baseline'), dict):
         base['baseline'].update(raw['baseline'])
+    if isinstance(raw.get('longform_baseline'), dict):
+        base['longform_baseline'].update(raw['longform_baseline'])
     if isinstance(raw.get('diagnostics'), dict):
         base['diagnostics'].update(raw['diagnostics'])
     if raw.get('updated_at'):
@@ -399,6 +434,9 @@ def record_video_upload(
     duration_sec: float,
     title: str = '',
     topic_id: str = '',
+    companion_video_id: str = '',
+    duration_tier: str = '',
+    pilot_id: str = '',
     state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
 ) -> dict[str, Any]:
     """Upsert an uploaded video's immutable feature tags into analytics_state.json."""
@@ -422,6 +460,18 @@ def record_video_upload(
         'metrics': existing.get('metrics') if isinstance(existing, dict) else None,
         'last_analytics_fetch': existing.get('last_analytics_fetch') if isinstance(existing, dict) else None,
     }
+    if companion_video_id:
+        entry['companion_video_id'] = companion_video_id
+    elif isinstance(existing, dict) and existing.get('companion_video_id'):
+        entry['companion_video_id'] = existing['companion_video_id']
+    if duration_tier:
+        entry['duration_tier'] = duration_tier
+    elif isinstance(existing, dict) and existing.get('duration_tier'):
+        entry['duration_tier'] = existing['duration_tier']
+    if pilot_id:
+        entry['pilot_id'] = pilot_id
+    elif isinstance(existing, dict) and existing.get('pilot_id'):
+        entry['pilot_id'] = existing['pilot_id']
     if existing is not None:
         existing.update(entry)
     else:
@@ -495,6 +545,10 @@ def sync_history_to_analytics_state(
             'metrics': None,
             'last_analytics_fetch': None,
         }
+        if item.get('duration_tier'):
+            entry['duration_tier'] = item['duration_tier']
+        if item.get('pilot_id'):
+            entry['pilot_id'] = item['pilot_id']
         state['videos'].append(entry)
         known[vid] = entry
         changed = True
