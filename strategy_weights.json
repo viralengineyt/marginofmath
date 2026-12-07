@@ -62,13 +62,26 @@
       "shelf_props": 0.18,
       "animated_curve": 0.21,
       "receipt_breakdown": 0.28
+    },
+    "thumbnail_archetype": {
+      "split_contrast": 0.25,
+      "stake_callout": 0.25,
+      "three_panel_arc": 0.25,
+      "meter_verdict": 0.25
     }
   },
   "diagnostics": {
     "topic_pillar": {},
     "hook_pattern": {},
     "visual_recipe": {},
+    "thumbnail_archetype": {},
     "longform": {}
+  },
+  "thumbnail_experiments": {
+    "baseline_ctr_pct": 1.49,
+    "exploration_floor": 0.15,
+    "min_impressions_threshold": 100,
+    "archetypes": {}
   },
   "ypp_readiness": {
     "target_monetization_date": "2027-02-01",

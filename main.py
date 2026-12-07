@@ -111,6 +111,10 @@ def main() -> None:
                         help='Long-form duration tier when --longform is set.')
     parser.add_argument('--thumbnail', type=Path, default=None,
                         help='Optional 1280x720 thumbnail PNG output path when --longform is set.')
+    parser.add_argument('--thumb-archetype',
+                        choices=['auto', 'split_contrast', 'stake_callout', 'three_panel_arc', 'meter_verdict'],
+                        default='auto',
+                        help='Optional 1280x720 thumbnail archetype override when --longform is set.')
     parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
                         help='Override palette variant (warm_ivory or cobalt_ivory).')
     args = parser.parse_args()
@@ -125,8 +129,11 @@ def main() -> None:
         from engine.weekly_episode import main as weekly_main, render_sample_longform_preview
 
         out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
+        arch_override = None if args.thumb_archetype == 'auto' else args.thumb_archetype
         if args.sample:
-            render_sample_longform_preview(theme_cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail)
+            render_sample_longform_preview(
+                theme_cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail, thumb_archetype=arch_override,
+            )
             return
         import sys
         argv = ['engine.weekly_episode', '--preview', str(out_mp4)]
@@ -136,6 +143,8 @@ def main() -> None:
             argv.extend(['--palette', args.palette])
         if args.thumbnail:
             argv.extend(['--thumbnail', str(args.thumbnail)])
+        if args.thumb_archetype:
+            argv.extend(['--thumb-archetype', args.thumb_archetype])
         old_argv = sys.argv
         try:
             sys.argv = argv

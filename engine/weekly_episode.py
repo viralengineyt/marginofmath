@@ -24,6 +24,7 @@ from engine.agents.strategy_store import (
     infer_topic_pillar,
     load_analytics_state,
     load_strategy_weights,
+    select_thumbnail_archetype,
 )
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
@@ -50,6 +51,7 @@ from engine.renderer.finley_rig import FEET_BOT_NORM, render_finley_rig
 from engine.renderer.pilot_art import set_art
 from engine.renderer.shot_recipes import act_backdrop_colors
 from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
+from engine.renderer.thumbnail import THUMBNAIL_ARCHETYPES, render_thumbnail_archetype
 
 THEME = Path('config/themes/money_psychology')
 HISTORY = Path('memory/longform.json')
@@ -301,6 +303,24 @@ def _build_tier_plan(
     }
 
 
+def _attach_thumbnail_plan(
+    plan: dict,
+    history: list[dict],
+    strategy_weights_path: Path,
+) -> dict:
+    last_archetype = next(
+        (str(r.get('thumbnail_archetype') or '').strip() for r in reversed(history) if isinstance(r, dict) and r.get('thumbnail_archetype')),
+        None,
+    )
+    arch, variant = select_thumbnail_archetype(
+        weights_path=strategy_weights_path,
+        exclude_archetype=last_archetype,
+    )
+    plan['thumbnail_archetype'] = arch
+    plan['thumbnail_variant'] = variant
+    return plan
+
+
 def plan_longform_episode(
     history: list[dict],
     cfg: dict | None,
@@ -320,21 +340,21 @@ def plan_longform_episode(
         topic = topic_candidate or _pick_longform_topic(
             history, cfg, require_three_stages=False, strategy_weights_path=strategy_weights_path,
         )
-        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'explicit_standard_4_5m')
+        return _attach_thumbnail_plan(_build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'explicit_standard_4_5m'), history, strategy_weights_path)
 
     if requested_tier == 'pilot_8_9m':
         preferred = list(pilot_cfg.get('preferred_themes') or _DEFAULT_PILOT_CFG['preferred_themes'])
         topic = topic_candidate or _pick_longform_topic(
             history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
         )
-        return _build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot')
+        return _attach_thumbnail_plan(_build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot'), history, strategy_weights_path)
 
     if requested_tier == 'extended_7_9m':
         topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
-        return _build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages')
+        return _attach_thumbnail_plan(_build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages'), history, strategy_weights_path)
 
     if topic_candidate is not None and not warrants_extended_depth(topic_candidate, cfg):
-        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic_candidate, 'tight_topic_4_5m')
+        return _attach_thumbnail_plan(_build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic_candidate, 'tight_topic_4_5m'), history, strategy_weights_path)
 
     pilot_published, rollout_unlocked, _ = _pilot_avd_status(history, pilot_cfg, analytics_state)
     if lf_cfg.get('rollout_approved') is True or not pilot_cfg.get('require_pilot_evaluation', False):
@@ -346,15 +366,15 @@ def plan_longform_episode(
             history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
         )
         if warrants_extended_depth(topic, cfg):
-            return _build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot')
-        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m')
+            return _attach_thumbnail_plan(_build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot'), history, strategy_weights_path)
+        return _attach_thumbnail_plan(_build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m'), history, strategy_weights_path)
 
     topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
     if not warrants_extended_depth(topic, cfg):
-        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m')
+        return _attach_thumbnail_plan(_build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m'), history, strategy_weights_path)
     if rollout_unlocked:
-        return _build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages')
-    return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'awaiting_pilot_avd_evaluation')
+        return _attach_thumbnail_plan(_build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages'), history, strategy_weights_path)
+    return _attach_thumbnail_plan(_build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'awaiting_pilot_avd_evaluation'), history, strategy_weights_path)
 
 
 def _normalize_stage_name(raw: str | None) -> str:
@@ -519,6 +539,8 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
             episode['is_pilot'] = bool(resolved_plan.get('is_pilot'))
             episode['topic_id'] = resolved_plan['topic'].get('id', '')
             episode['topic_pillar'] = resolved_plan['topic'].get('topic_pillar', '')
+            episode['thumbnail_archetype'] = episode.get('thumbnail_archetype') or resolved_plan.get('thumbnail_archetype', 'split_contrast')
+            episode['thumbnail_variant'] = episode.get('thumbnail_variant') or resolved_plan.get('thumbnail_variant', 'split_contrast_v1')
             return episode
         prompt += '\nCorrect this issue: ' + str(review.get('reason'))
     raise ValueError('No weekly episode passed review.')
@@ -750,52 +772,19 @@ def build_chapters(scenes: list[dict], durations_sec: list[float]) -> list[dict]
     return chapters
 
 
-def render_longform_thumbnail(episode: dict, cfg: dict, out_path: Path) -> Path:
-    """Render a 1280x720 high-contrast Margin of Math thumbnail with Finley and zero meta-stamps."""
-    w, h = 1280, 720
-    canvas = Image.new('RGB', (w, h), '#16202A')
-    draw = ImageDraw.Draw(canvas)
-    for y in range(h):
-        shade = round(22 + 12 * y / h)
-        draw.line((0, y, w, y), fill=(shade, shade + 10, shade + 22))
-
-    draw_editorial_plate(draw, (64, 72, 820, 648), surface='light', radius=24, accent_bar=PALETTE['gold'])
-    headline = strip_banned_meta_labels(str(episode.get('thumbnail_text') or '').strip())
-    if not headline:
-        raw_title = strip_banned_meta_labels(str(episode.get('title') or 'Everyday Money Math')).strip()
-        headline = ' '.join(raw_title.split()[:5])
-
-    vs_match = re.match(r'^(.+?)\s+(?:vs\.?|versus)\s+(.+)$', headline, re.IGNORECASE)
-    draw_tracked_text(draw, (110, 128), '@MARGINOFMATH', load_sans_font(cfg, 24), '#6A655E', tracking=0.08, anchor='lm', uppercase=True)
-    if vs_match:
-        left_txt = vs_match.group(1).strip()
-        right_txt = vs_match.group(2).strip()
-        draw_editorial_plate(draw, (108, 190, 776, 360), surface='dark', radius=18, accent_bar=PALETTE['terracotta'])
-        draw.text((146, 275), left_txt, font=fit_font(draw, cfg, left_txt, 66, 590, mono=any(c.isdigit() for c in left_txt)), fill='#D97757', anchor='lm')
-        draw_editorial_plate(draw, (108, 390, 776, 560), surface='dark', radius=18, accent_bar=PALETTE['teal'])
-        draw.text((146, 475), right_txt, font=fit_font(draw, cfg, right_txt, 66, 590, mono=any(c.isdigit() for c in right_txt)), fill='#2A8C82', anchor='lm')
-        draw_editorial_plate(draw, (382, 344, 502, 406), surface='dark', radius=16)
-        draw.text((442, 375), 'VS', font=load_sans_font(cfg, 34), fill='#E0A938', anchor='mm')
-    else:
-        words = headline.split()
-        mid = max(1, (len(words) + 1) // 2)
-        line1 = ' '.join(words[:mid])
-        line2 = ' '.join(words[mid:])
-        draw.text((110, 270), line1, font=fit_font(draw, cfg, line1, 78, 660), fill='#1F1E1D', anchor='lm')
-        if line2:
-            draw.text((110, 390), line2, font=fit_font(draw, cfg, line2, 78, 660), fill='#D97757', anchor='lm')
-        sub_ev = strip_banned_meta_labels(str((episode.get('scenes') or [{}])[0].get('evidence', ''))).strip()
-        if sub_ev:
-            draw.text((110, 520), sub_ev, font=fit_font(draw, cfg, sub_ev, 42, 660, mono=True), fill='#1F6E66', anchor='lm')
-
-    tie_hex = (cfg.get('visuals') or {}).get('accent_tie_hex', PALETTE['cobalt'])
-    rig = render_finley_rig('confident', 'confident', 1.0, False, 0, fps=24, pose_elapsed=0.6, speech_energy=0.0, tie_hex=tie_hex)
-    rig.thumbnail((420, 620), Image.Resampling.LANCZOS)
-    canvas.paste(rig, (1240 - rig.width, 720 - rig.height), rig)
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out_path, format='PNG')
-    return out_path
+def render_longform_thumbnail(
+    episode: dict,
+    cfg: dict,
+    out_path: Path,
+    *,
+    archetype: str | None = None,
+) -> Path:
+    """Render a signature 1280x720 Margin of Math thumbnail and attach variant metadata."""
+    meta = render_thumbnail_archetype(episode, cfg, out_path, archetype=archetype)
+    episode['thumbnail_archetype'] = meta['archetype']
+    episode['thumbnail_variant'] = meta['variant_id']
+    episode['thumbnail_headline_tokens'] = meta['headline_tokens']
+    return Path(meta['thumbnail_path'])
 
 
 def resolve_weekly_slot(
@@ -1229,7 +1218,9 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
         ]
         return {
             'title': 'Pay Off a $4,000 4% Loan or Keep Your Cash Buffer?',
-            'thumbnail_text': '$4K 4% LOAN vs BUFFER',
+            'thumbnail_text': '$4K LOAN vs BUFFER',
+            'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
+            'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
             'description': (
                 'Finley runs a 3-act household cash-buffer case study comparing a $4,000 loan at 4% APR against '
                 'keeping an emergency reserve for US and UK budgets.'
@@ -1377,7 +1368,9 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
     ]
     return {
         'title': 'Spend $14 to Save $6 on Shipping? The Checkout Trap',
-        'thumbnail_text': '$6 FEE vs $14 ADD-ON',
+        'thumbnail_text': '$6 FEE vs $14',
+        'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
+        'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
         'description': (
             'Finley breaks down the $6 shipping fee vs $14 cart-filler math across three acts to show when free '
             'shipping saves money and when it leaks $8.'
@@ -1399,6 +1392,7 @@ def render_sample_longform_preview(
     *,
     tier: str = 'auto',
     thumbnail_path: Path | None = None,
+    thumb_archetype: str | None = None,
 ) -> dict:
     """Render a zero-API-cost local long-form preview (honoring 4-5m vs 7-9m rules) without uploading."""
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else [{'video_id': 'seed', 'title': 'Seed'}]
@@ -1430,12 +1424,19 @@ def render_sample_longform_preview(
             target_mid_sec=plan['target_mid_sec'],
             offline_director=True,
         )
-    render_longform_thumbnail(episode, cfg, thumb_out)
+    chosen_arch = thumb_archetype if thumb_archetype in THUMBNAIL_ARCHETYPES else None
+    render_longform_thumbnail(episode, cfg, thumb_out, archetype=chosen_arch)
     chapters = episode.get('chapters') or []
-    print(f'Sample long-form preview rendered: {preview_path} ({plan["duration_tier"]}, {len(chapters)} chapters, thumb={thumb_out})', flush=True)
+    print(
+        f"Sample long-form preview rendered: {preview_path} ({plan['duration_tier']}, "
+        f"{len(chapters)} chapters, thumb={thumb_out}, archetype={episode.get('thumbnail_archetype')})",
+        flush=True,
+    )
     return {
         'video_path': str(preview_path),
         'thumbnail_path': str(thumb_out),
+        'thumbnail_archetype': episode.get('thumbnail_archetype', ''),
+        'thumbnail_variant': episode.get('thumbnail_variant', ''),
         'duration_tier': plan['duration_tier'],
         'chapters': chapters,
         'title': episode['title'],
@@ -1454,6 +1455,8 @@ def main():
     parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
                         help='Override palette variant (warm_ivory or cobalt_ivory).')
     parser.add_argument('--thumbnail', type=Path, default=None, help='Optional output path for 1280x720 thumbnail PNG.')
+    parser.add_argument('--thumb-archetype', choices=['auto', *THUMBNAIL_ARCHETYPES], default='auto',
+                        help='Optional 1280x720 thumbnail archetype override (default: weighted CTR experiment).')
     parser.add_argument('--plan-only', action='store_true', help='Print resolved conditional/pilot long-form plan and exit.')
     parser.add_argument('--slot', choices=['auto', 'midweek', 'bonus', 'weekend'], default='auto',
                         help='Target weekly release slot (Wed midweek, Sat weekend, or optional Mon bonus slot).')
@@ -1461,9 +1464,12 @@ def main():
     cfg = yaml.safe_load((THEME / 'theme.yaml').read_text(encoding='utf8'))
     if args.palette:
         cfg.setdefault('visuals', {})['palette_variant'] = args.palette
+    arch_override = None if args.thumb_archetype == 'auto' else args.thumb_archetype
     if args.sample:
         out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
-        render_sample_longform_preview(cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail)
+        render_sample_longform_preview(
+            cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail, thumb_archetype=arch_override,
+        )
         return
     models = yaml.safe_load(Path('config/models.yaml').read_text())
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else []
@@ -1505,15 +1511,19 @@ def main():
                 feedback = '\nMeasured pacing correction: ' + str(exc)
         if not args.publish:
             thumb_out = args.thumbnail or output.with_name(f'{output.stem}-thumb.png')
-            render_longform_thumbnail(episode, cfg, thumb_out)
-            print(f'Long-form preview rendered: {output} (thumb={thumb_out})', flush=True)
+            render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override)
+            print(
+                f"Long-form preview rendered: {output} (thumb={thumb_out}, "
+                f"archetype={episode.get('thumbnail_archetype')})",
+                flush=True,
+            )
             return
         if args.publish:
             from engine.agents.uploader_agent import upload_video
             cfg['publishing']['description_hashtags'] = [
                 t for t in cfg['publishing']['description_hashtags'] if t.casefold() != '#shorts'
             ]
-            thumb_path = render_longform_thumbnail(episode, cfg, work / 'thumbnail.png')
+            thumb_path = render_longform_thumbnail(episode, cfg, work / 'thumbnail.png', archetype=arch_override)
             record = upload_video(
                 output, episode, cfg, video_format='long', topic=plan.get('topic'),
                 thumbnail_path=thumb_path,
@@ -1528,6 +1538,8 @@ def main():
                 topic_id=plan['topic'].get('id', ''),
                 stages=plan['stages'],
                 target_duration_sec=plan['target_mid_sec'],
+                thumbnail_archetype=episode.get('thumbnail_archetype', ''),
+                thumbnail_variant=episode.get('thumbnail_variant', ''),
                 description=episode.get('description', ''),
                 tags=episode.get('tags', []),
                 chapters=episode.get('chapters', []),

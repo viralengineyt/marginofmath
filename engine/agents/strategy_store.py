@@ -37,6 +37,13 @@ VISUAL_RECIPES: tuple[str, ...] = (
     'receipt_breakdown',
 )
 
+THUMBNAIL_ARCHETYPES: tuple[str, ...] = (
+    'split_contrast',
+    'stake_callout',
+    'three_panel_arc',
+    'meter_verdict',
+)
+
 WEIGHT_FLOOR = 0.15
 WEIGHT_CEILING = 0.45
 MIN_SAMPLE_THRESHOLD = 3
@@ -45,6 +52,8 @@ MATURE_MIN_AGE_HOURS = 24
 MAX_PERFORMANCE_OBSERVATIONS = 8
 YPP_TARGET_WATCH_HOURS = 4000.0
 YPP_TARGET_DATE = '2027-02-01'
+BASELINE_THUMBNAIL_CTR_PCT = 1.49
+MIN_THUMBNAIL_IMPRESSIONS = 100
 
 # Immutable visual, character, and cadence guardrails that the self-updater may never modify.
 LOCKED_GUARDRAILS: dict[str, Any] = {
@@ -216,12 +225,20 @@ def default_strategy_weights() -> dict[str, Any]:
             'topic_pillar': {k: round(1.0 / len(TOPIC_PILLARS), 4) for k in TOPIC_PILLARS},
             'hook_pattern': {k: 0.25 for k in HOOK_PATTERNS},
             'visual_recipe': {k: 0.25 for k in VISUAL_RECIPES},
+            'thumbnail_archetype': {k: 0.25 for k in THUMBNAIL_ARCHETYPES},
         },
         'diagnostics': {
             'topic_pillar': {},
             'hook_pattern': {},
             'visual_recipe': {},
+            'thumbnail_archetype': {},
             'longform': {},
+        },
+        'thumbnail_experiments': {
+            'baseline_ctr_pct': BASELINE_THUMBNAIL_CTR_PCT,
+            'exploration_floor': WEIGHT_FLOOR,
+            'min_impressions_threshold': MIN_THUMBNAIL_IMPRESSIONS,
+            'archetypes': {},
         },
         'ypp_readiness': {
             'target_monetization_date': YPP_TARGET_DATE,
@@ -251,6 +268,7 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         ('topic_pillar', TOPIC_PILLARS),
         ('hook_pattern', HOOK_PATTERNS),
         ('visual_recipe', VISUAL_RECIPES),
+        ('thumbnail_archetype', THUMBNAIL_ARCHETYPES),
     ):
         dim_map = raw_weights.get(dim) if isinstance(raw_weights.get(dim), dict) else {}
         for k in keys:
@@ -263,6 +281,8 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         base['longform_baseline'].update(raw['longform_baseline'])
     if isinstance(raw.get('diagnostics'), dict):
         base['diagnostics'].update(raw['diagnostics'])
+    if isinstance(raw.get('thumbnail_experiments'), dict):
+        base['thumbnail_experiments'].update(raw['thumbnail_experiments'])
     if isinstance(raw.get('ypp_readiness'), dict):
         base['ypp_readiness'].update(raw['ypp_readiness'])
     if raw.get('updated_at'):
@@ -273,7 +293,7 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
 def save_strategy_weights(payload: dict[str, Any], path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> None:
     """Persist clamped strategy_weights.json atomically."""
     weights = payload.get('weights', {})
-    for dim in ('topic_pillar', 'hook_pattern', 'visual_recipe'):
+    for dim in ('topic_pillar', 'hook_pattern', 'visual_recipe', 'thumbnail_archetype'):
         if isinstance(weights.get(dim), dict):
             weights[dim] = {k: clamp_weight(v) for k, v in weights[dim].items()}
     atomic_write_json(path, payload)
@@ -394,6 +414,19 @@ def weighted_choice_from_weights(
     return picker.choices(options, weights=weights, k=1)[0]
 
 
+def select_thumbnail_archetype(
+    *,
+    weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+    exclude_archetype: str | None = None,
+    rng: random.Random | None = None,
+) -> tuple[str, str]:
+    """Sample a bounded long-form thumbnail archetype respecting exploration floor and avoiding repeats."""
+    weights = load_strategy_weights(weights_path).get('weights', {}).get('thumbnail_archetype', {})
+    options = [a for a in THUMBNAIL_ARCHETYPES if a != exclude_archetype] or list(THUMBNAIL_ARCHETYPES)
+    chosen = weighted_choice_from_weights(options, weights, rng=rng)
+    return chosen, f'{chosen}_v1'
+
+
 def default_analytics_state() -> dict[str, Any]:
     """Return initial structure for analytics_state.json."""
     return {
@@ -449,6 +482,8 @@ def record_video_upload(
     companion_video_id: str = '',
     duration_tier: str = '',
     pilot_id: str = '',
+    thumbnail_archetype: str = '',
+    thumbnail_variant: str = '',
     state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
 ) -> dict[str, Any]:
     """Upsert an uploaded video's immutable feature tags into analytics_state.json."""
@@ -484,6 +519,14 @@ def record_video_upload(
         entry['pilot_id'] = pilot_id
     elif isinstance(existing, dict) and existing.get('pilot_id'):
         entry['pilot_id'] = existing['pilot_id']
+    if thumbnail_archetype:
+        entry['thumbnail_archetype'] = thumbnail_archetype
+    elif isinstance(existing, dict) and existing.get('thumbnail_archetype'):
+        entry['thumbnail_archetype'] = existing['thumbnail_archetype']
+    if thumbnail_variant:
+        entry['thumbnail_variant'] = thumbnail_variant
+    elif isinstance(existing, dict) and existing.get('thumbnail_variant'):
+        entry['thumbnail_variant'] = existing['thumbnail_variant']
     if existing is not None:
         existing.update(entry)
     else:
@@ -561,6 +604,10 @@ def sync_history_to_analytics_state(
             entry['duration_tier'] = item['duration_tier']
         if item.get('pilot_id'):
             entry['pilot_id'] = item['pilot_id']
+        if item.get('thumbnail_archetype'):
+            entry['thumbnail_archetype'] = item['thumbnail_archetype']
+        if item.get('thumbnail_variant'):
+            entry['thumbnail_variant'] = item['thumbnail_variant']
         state['videos'].append(entry)
         known[vid] = entry
         changed = True

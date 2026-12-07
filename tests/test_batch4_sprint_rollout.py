@@ -22,12 +22,19 @@ import analytics_loop
 from engine.agents.critic_agent import validate_script
 from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.strategy_store import (
+    BASELINE_THUMBNAIL_CTR_PCT,
     LOCKED_GUARDRAILS,
+    THUMBNAIL_ARCHETYPES,
+    WEIGHT_CEILING,
+    WEIGHT_FLOOR,
     evaluate_ypp_readiness,
+    load_analytics_state,
     load_strategy_weights,
     record_video_upload,
+    select_thumbnail_archetype,
 )
 from engine.agents.uploader_agent import _build_reach_metadata, upload_video
+from engine.renderer.thumbnail import render_thumbnail_archetype
 from engine.weekly_episode import (
     build_chapters,
     build_sample_longform_episode,
@@ -429,6 +436,80 @@ class TestBatch4SprintRollout(unittest.TestCase):
         ep = build_sample_longform_episode(plan, self.theme_cfg)
         cl = closing_line(self.theme_cfg['outro'], ' '.join(s['spoken_text'] for s in ep['scenes']), script_data=ep)
         self.assertIn('cash buffer', cl.lower())
+
+    def test_signature_thumbnail_archetypes_safe_zones_and_ctr_loop(self):
+        episode = {
+            'title': 'Pay Off a $4,000 4% Loan or Keep Your Cash Buffer?',
+            'thumbnail_text': '$4K LOAN vs BUFFER',
+            'scenes': [{'evidence': '$4,000 at 4% vs Cash'}],
+        }
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            for arch in THUMBNAIL_ARCHETYPES:
+                out_png = tmp_dir / f'{arch}.png'
+                meta = render_thumbnail_archetype(episode, self.theme_cfg, out_png, archetype=arch)
+                self.assertTrue(out_png.exists())
+                with Image.open(out_png) as im:
+                    self.assertEqual(im.size, (1280, 720))
+                self.assertTrue(2 <= meta['word_count'] <= 4, f'{arch} word count {meta["word_count"]} out of 2-4 range')
+                self.assertEqual(meta['geometry_issues'], [], f'{arch} geometry issues: {meta["geometry_issues"]}')
+
+            # Variant selector respects exploration floor and avoids immediate consecutive repeats.
+            weights_path = tmp_dir / 'strategy_weights.json'
+            weights_path.write_text(Path('strategy_weights.json').read_text(encoding='utf-8'), encoding='utf-8')
+            for _ in range(8):
+                chosen, variant = select_thumbnail_archetype(weights_path=weights_path, exclude_archetype='split_contrast')
+                self.assertNotEqual(chosen, 'split_contrast')
+                self.assertTrue(variant.startswith(chosen))
+
+            # CTR learning loop updates bounded thumbnail_archetype weights vs 1.49% baseline.
+            state_path = tmp_dir / 'analytics_state.json'
+            rules_path = tmp_dir / 'learned_edit_rules.md'
+            rules_path.write_text('# Rules\n\n## Active Rules\n', encoding='utf-8')
+            now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+
+            for vid, arch in (
+                ('lf_win1', 'split_contrast'),
+                ('lf_win2', 'split_contrast'),
+                ('lf_low1', 'three_panel_arc'),
+            ):
+                record_video_upload(
+                    video_id=vid,
+                    publish_timestamp=(now - timedelta(days=3)).isoformat(),
+                    video_format='long',
+                    topic_pillar='savings_vs_investing',
+                    hook_pattern='hidden_cost_reveal',
+                    visual_recipe='comparison_cards',
+                    duration_sec=500.0,
+                    thumbnail_archetype=arch,
+                    thumbnail_variant=f'{arch}_v1',
+                    state_path=state_path,
+                )
+
+            csv_path = tmp_dir / 'thumb_report.csv'
+            csv_path.write_text(
+                'Content,Video title,Views,Impressions,Impressions click-through rate (%),Average view duration,Average percentage viewed,Watch time (hours),Subscribers\n'
+                'lf_win1,Loan Win 1,900,400,3.10,5:10,62.0,77.5,14\n'
+                'lf_win2,Loan Win 2,820,350,2.85,5:02,60.0,68.8,12\n'
+                'lf_low1,Loan Low 1,320,450,0.72,4:15,51.0,22.7,3\n',
+                encoding='utf-8',
+            )
+            summary = analytics_loop.run_analytics_loop(
+                dry_run=False, state_path=state_path, weights_path=weights_path,
+                rules_path=rules_path, csv_path=csv_path, now=now,
+            )
+            self.assertTrue(summary['weights_shifted'])
+            self.assertEqual(summary['thumbnail_ctr']['baseline_ctr_pct'], BASELINE_THUMBNAIL_CTR_PCT)
+            t_weights = summary['weights']['thumbnail_archetype']
+            self.assertGreater(t_weights['split_contrast'], t_weights['three_panel_arc'])
+            for val in t_weights.values():
+                self.assertGreaterEqual(val, WEIGHT_FLOOR)
+                self.assertLessEqual(val, WEIGHT_CEILING)
+
+            saved_state = load_analytics_state(state_path)
+            self.assertEqual(saved_state['videos'][0]['thumbnail_archetype'], 'split_contrast')
+            rules_txt = rules_path.read_text(encoding='utf-8')
+            self.assertIn('thumbnail_archetype:split_contrast', rules_txt)
 
 
 if __name__ == '__main__':

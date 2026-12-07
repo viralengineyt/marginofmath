@@ -12,6 +12,7 @@ import sys
 from typing import Any
 
 from engine.agents.strategy_store import (
+    BASELINE_THUMBNAIL_CTR_PCT,
     BASELINE_WINDOW_DAYS,
     DEFAULT_ANALYTICS_STATE_PATH,
     DEFAULT_LEARNED_RULES_PATH,
@@ -21,6 +22,8 @@ from engine.agents.strategy_store import (
     MATURE_MIN_AGE_HOURS,
     MAX_PERFORMANCE_OBSERVATIONS,
     MIN_SAMPLE_THRESHOLD,
+    MIN_THUMBNAIL_IMPRESSIONS,
+    THUMBNAIL_ARCHETYPES,
     TOPIC_PILLARS,
     VISUAL_RECIPES,
     WEIGHT_CEILING,
@@ -261,6 +264,11 @@ def _normalize_metric_row(row: dict[str, Any], *, source: str) -> dict[str, Any]
     }
     if est_mins_raw is not None:
         out['estimatedMinutesWatched'] = round(max(0.0, float(est_mins_raw)), 2)
+    if row.get('impressions') is not None:
+        out['impressions'] = max(0, int(float(row['impressions'])))
+    ctr_raw = row.get('thumbnailCtrPct') if row.get('thumbnailCtrPct') is not None else row.get('impressionsClickThroughRate')
+    if ctr_raw is not None:
+        out['thumbnailCtrPct'] = round(max(0.0, float(ctr_raw)), 2)
     for opt_key in ('stayedToWatchPct', 'earlyRetentionPct', 'midRetentionPct'):
         if row.get(opt_key) is not None:
             out[opt_key] = round(float(row[opt_key]), 2)
@@ -347,10 +355,22 @@ def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[di
             subs = _parse_num_cell(norm.get('subscribers') or norm.get('subscribers gained') or norm.get('subscribersgained'))
             watch_hours = _parse_num_cell(norm.get('watch time (hours)') or norm.get('watch time hours'))
             est_mins = _parse_num_cell(norm.get('estimated minutes watched') or norm.get('estimatedminuteswatched'))
+            impressions = _parse_num_cell(norm.get('impressions'))
+            ctr_pct = _parse_num_cell(
+                norm.get('impressions click-through rate (%)')
+                or norm.get('impressions click-through rate')
+                or norm.get('thumbnail click-through rate (%)')
+                or norm.get('thumbnail click-through rate')
+                or norm.get('ctr (%)')
+                or norm.get('ctr')
+            )
             if est_mins is None and watch_hours is not None:
                 est_mins = watch_hours * 60.0
 
-            if views is None and engaged is None and avg_pct is None and avg_dur is None:
+            if (
+                views is None and engaged is None and avg_pct is None and avg_dur is None
+                and impressions is None and ctr_pct is None
+            ):
                 continue
             if engaged is None and views is not None and stayed is not None:
                 engaged = round(views * max(0.0, min(1.0, stayed / 100.0)))
@@ -365,6 +385,10 @@ def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[di
             }
             if est_mins is not None:
                 row_payload['estimatedMinutesWatched'] = est_mins
+            if impressions is not None:
+                row_payload['impressions'] = impressions
+            if ctr_pct is not None:
+                row_payload['thumbnailCtrPct'] = ctr_pct
             if stayed is not None:
                 row_payload['stayedToWatchPct'] = stayed
             target['metrics'] = _normalize_metric_row(row_payload, source=source)
@@ -612,6 +636,142 @@ def compute_longform_baseline(
         'pilot_evaluation': pilot_eval,
         'scored_videos': scored,
     }
+
+
+def compute_thumbnail_ctr_scoring(
+    videos: list[dict[str, Any]],
+    *,
+    now: datetime,
+    window_days: int = BASELINE_WINDOW_DAYS,
+    baseline_ctr_pct: float = BASELINE_THUMBNAIL_CTR_PCT,
+    min_impressions: int = MIN_THUMBNAIL_IMPRESSIONS,
+) -> dict[str, Any]:
+    """Score mature long-form thumbnail archetypes by impression-weighted CTR vs 1.49% baseline."""
+    cutoff = now - timedelta(days=window_days)
+    grouped: dict[str, list[dict[str, Any]]] = {k: [] for k in THUMBNAIL_ARCHETYPES}
+    for item in videos:
+        if item.get('format') != 'long':
+            continue
+        pub = _parse_iso_utc(item.get('publish_timestamp'))
+        if pub is None or pub < cutoff or pub > now - timedelta(hours=MATURE_MIN_AGE_HOURS):
+            continue
+        m = item.get('metrics')
+        if not isinstance(m, dict):
+            continue
+        impressions = int(float(m.get('impressions') or 0))
+        ctr_raw = m.get('thumbnailCtrPct') if m.get('thumbnailCtrPct') is not None else m.get('impressionsClickThroughRate')
+        if impressions <= 0 or ctr_raw is None:
+            continue
+        arch = str(item.get('thumbnail_archetype') or '').strip()
+        if arch not in grouped:
+            continue
+        grouped[arch].append({
+            'video_id': item['video_id'],
+            'impressions': impressions,
+            'ctr_pct': float(ctr_raw),
+        })
+
+    archetypes_summary: dict[str, Any] = {}
+    total_impressions = 0
+    weighted_ctr_sum = 0.0
+    for arch in THUMBNAIL_ARCHETYPES:
+        rows = grouped[arch]
+        if not rows:
+            archetypes_summary[arch] = {'samples': 0, 'impressions': 0, 'mean_ctr_pct': None}
+            continue
+        imp_sum = sum(r['impressions'] for r in rows)
+        mean_ctr = sum(r['ctr_pct'] * r['impressions'] for r in rows) / max(1, imp_sum)
+        total_impressions += imp_sum
+        weighted_ctr_sum += mean_ctr * imp_sum
+        archetypes_summary[arch] = {
+            'samples': len(rows),
+            'impressions': imp_sum,
+            'mean_ctr_pct': round(mean_ctr, 2),
+            'delta_vs_baseline_pct': round(mean_ctr - baseline_ctr_pct, 2),
+            'qualified': imp_sum >= min_impressions,
+        }
+
+    return {
+        'baseline_ctr_pct': baseline_ctr_pct,
+        'min_impressions_threshold': min_impressions,
+        'total_impressions': total_impressions,
+        'overall_mean_ctr_pct': round(weighted_ctr_sum / max(1, total_impressions), 2) if total_impressions > 0 else None,
+        'archetypes': archetypes_summary,
+    }
+
+
+def tune_thumbnail_weights(
+    current_weights: dict[str, Any],
+    ctr_summary: dict[str, Any],
+    *,
+    learning_rate: float = 0.18,
+) -> tuple[dict[str, Any], bool, list[str]]:
+    """Update bounded thumbnail archetype weights against the 1.49% baseline CTR while preserving exploration floor."""
+    updated = json.loads(json.dumps(current_weights))
+    weights_map = updated.setdefault('weights', {}).setdefault('thumbnail_archetype', {k: 0.25 for k in THUMBNAIL_ARCHETYPES})
+    baseline_ctr = float(ctr_summary.get('baseline_ctr_pct') or BASELINE_THUMBNAIL_CTR_PCT)
+    min_imp = int(ctr_summary.get('min_impressions_threshold') or MIN_THUMBNAIL_IMPRESSIONS)
+
+    shifted = False
+    observations: list[str] = []
+    diag: dict[str, Any] = {}
+    arch_rows = ctr_summary.get('archetypes') or {}
+    qualified_items: list[tuple[str, dict[str, Any]]] = []
+
+    for arch in THUMBNAIL_ARCHETYPES:
+        cur_w = clamp_weight(float(weights_map.get(arch, 0.25)), WEIGHT_FLOOR, WEIGHT_CEILING)
+        info = arch_rows.get(arch) or {'samples': 0, 'impressions': 0, 'mean_ctr_pct': None}
+        imp = int(info.get('impressions') or 0)
+        mean_ctr = info.get('mean_ctr_pct')
+        if mean_ctr is not None and imp >= min_imp:
+            confidence = min(1.0, imp / 500.0)
+            rel_delta = max(-0.8, min(1.5, (float(mean_ctr) - baseline_ctr) / max(0.1, baseline_ctr)))
+            new_w = clamp_weight(cur_w * (1.0 + learning_rate * confidence * rel_delta), WEIGHT_FLOOR, WEIGHT_CEILING)
+            if abs(new_w - cur_w) >= 1e-4:
+                shifted = True
+            weights_map[arch] = new_w
+            row_diag = {
+                **info,
+                'weight': new_w,
+            }
+            diag[arch] = row_diag
+            qualified_items.append((arch, row_diag))
+        else:
+            weights_map[arch] = cur_w
+            diag[arch] = {**info, 'weight': cur_w}
+
+    updated.setdefault('diagnostics', {})['thumbnail_archetype'] = diag
+    updated['thumbnail_experiments'] = {
+        'baseline_ctr_pct': baseline_ctr,
+        'exploration_floor': WEIGHT_FLOOR,
+        'min_impressions_threshold': min_imp,
+        'overall_mean_ctr_pct': ctr_summary.get('overall_mean_ctr_pct'),
+        'archetypes': diag,
+    }
+
+    if qualified_items:
+        best_arch, best_d = max(qualified_items, key=lambda kv: kv[1]['mean_ctr_pct'])
+        if best_d['mean_ctr_pct'] >= baseline_ctr * 1.15:
+            obs = (
+                f"[thumbnail_archetype:{best_arch}] Outperforming {baseline_ctr:.2f}% CTR baseline "
+                f"(ctr={best_d['mean_ctr_pct']:.2f}%, impressions={best_d['impressions']}, n={best_d['samples']}; "
+                f"weight={best_d['weight']:.2f})."
+            )
+            if not observation_violates_guardrails(obs):
+                observations.append(obs)
+        lag_arch, lag_d = min(qualified_items, key=lambda kv: kv[1]['mean_ctr_pct'])
+        if lag_d['mean_ctr_pct'] <= baseline_ctr * 0.85:
+            obs = (
+                f"[thumbnail_archetype:{lag_arch}] Trailing {baseline_ctr:.2f}% CTR baseline "
+                f"(ctr={lag_d['mean_ctr_pct']:.2f}%, impressions={lag_d['impressions']}, n={lag_d['samples']}; "
+                f"weight={lag_d['weight']:.2f})."
+            )
+            if not observation_violates_guardrails(obs):
+                observations.append(obs)
+
+    if shifted:
+        updated['updated_at'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    return updated, shifted, observations
 
 
 def tune_strategy_weights(
@@ -915,6 +1075,13 @@ def run_analytics_loop(
 
     baseline = compute_shorts_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
     longform_baseline = compute_longform_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
+    thumb_ctr = compute_thumbnail_ctr_scoring(
+        updated_state.get('videos', []),
+        now=ref_now,
+        window_days=days,
+        baseline_ctr_pct=float(weights.get('thumbnail_experiments', {}).get('baseline_ctr_pct', BASELINE_THUMBNAIL_CTR_PCT)),
+        min_impressions=int(weights.get('thumbnail_experiments', {}).get('min_impressions_threshold', MIN_THUMBNAIL_IMPRESSIONS)),
+    )
     ypp_readiness = evaluate_ypp_readiness(
         updated_state,
         recent_scripts_path=Path('memory/recent_scripts.json'),
@@ -928,6 +1095,9 @@ def run_analytics_loop(
         longform_baseline=longform_baseline,
         min_samples=min_samples,
     )
+    new_weights, thumb_shifted, thumb_obs = tune_thumbnail_weights(new_weights, thumb_ctr)
+    shifted = shifted or thumb_shifted
+    observations = observations + thumb_obs
     new_weights.setdefault('ypp_readiness', {}).update({
         'target_monetization_date': ypp_readiness['target_date'],
         'target_public_watch_hours': ypp_readiness['target_public_watch_hours'],
@@ -957,6 +1127,7 @@ def run_analytics_loop(
         'fetched_longform_count': len(fetched_longs),
         'baseline': new_weights['baseline'],
         'longform_baseline': new_weights.get('longform_baseline'),
+        'thumbnail_ctr': new_weights.get('thumbnail_experiments'),
         'weights_shifted': shifted,
         'weights': new_weights['weights'],
         'rules_updated': rules_changed,

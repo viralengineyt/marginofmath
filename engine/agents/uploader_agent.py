@@ -404,6 +404,8 @@ def _tag_upload_state(
         companion_video_id=companion_video_id,
         duration_tier=str(script_data.get('duration_tier') or ''),
         pilot_id=str(script_data.get('pilot_id') or ''),
+        thumbnail_archetype=str(script_data.get('thumbnail_archetype') or ''),
+        thumbnail_variant=str(script_data.get('thumbnail_variant') or ''),
         state_path=analytics_state_path,
     )
 
@@ -525,4 +527,7 @@ def upload_video(
         result['hook_pattern'] = tagged['hook_pattern']
         result['visual_recipe'] = tagged['visual_recipe']
         result['duration_sec'] = tagged['duration_sec']
+        if tagged.get('thumbnail_archetype'):
+            result['thumbnail_archetype'] = tagged['thumbnail_archetype']
+            result['thumbnail_variant'] = tagged.get('thumbnail_variant', '')
     return result
