@@ -1,0 +1,225 @@
+[
+  {
+    "created_at": "2026-12-01T12:09:02.755112+00:00",
+    "format": "short",
+    "topic_id": "",
+    "topic_idea": "",
+    "scenario": "The $4,200 'Quiet' Subscription Trap",
+    "title": "The $4,200 'Quiet' Subscription Trap",
+    "hook_line": "",
+    "key_numbers": [
+      "$4,200"
+    ],
+    "opening_scene": "",
+    "closing_line": ""
+  },
+  {
+    "created_at": "",
+    "format": "short",
+    "topic_id": "",
+    "topic_idea": "",
+    "scenario": "The 15% Promotion Trap That Actually Cuts Your Pay | Margin of Math",
+    "title": "The 15% Promotion Trap That Actually Cuts Your Pay | Margin of Math",
+    "hook_line": "",
+    "key_numbers": [
+      "15"
+    ],
+    "opening_scene": "",
+    "closing_line": ""
+  },
+  {
+    "created_at": "",
+    "format": "short",
+    "topic_id": "",
+    "topic_idea": "",
+    "scenario": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
+    "title": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
+    "hook_line": "",
+    "key_numbers": [],
+    "opening_scene": "",
+    "closing_line": ""
+  },
+  {
+    "created_at": "2026-12-01T20:35:50.208369+00:00",
+    "format": "short",
+    "topic_id": "money-12",
+    "topic_idea": "",
+    "scenario": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+    "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+    "hook_line": "Big bags can cost more per gram.",
+    "key_numbers": [],
+    "opening_scene": "grocery_aisle",
+    "closing_line": ""
+  },
+  {
+    "created_at": "2026-12-02T04:42:12.557765+00:00",
+    "format": "short",
+    "topic_id": "money-12",
+    "topic_idea": "",
+    "scenario": "Why Bulk Packs Can Cost More",
+    "title": "Why Bulk Packs Can Cost More",
+    "hook_line": "These oats cost a quarter more.",
+    "key_numbers": [],
+    "opening_scene": "grocery_aisle",
+    "closing_line": ""
+  },
+  {
+    "created_at": "2026-12-03T03:48:10.979768+00:00",
+    "format": "short",
+    "topic_id": "money-14",
+    "topic_idea": "",
+    "scenario": "Why Cheap Tickets Often Cost More at Checkout",
+    "title": "Why Cheap Tickets Often Cost More at Checkout",
+    "hook_line": "Cheap tickets can cost more.",
+    "key_numbers": [],
+    "opening_scene": "checkout_counter",
+    "closing_line": ""
+  },
+  {
+    "created_at": "2026-12-03T13:45:49.357901+00:00",
+    "format": "short",
+    "topic_id": "money-14",
+    "topic_idea": "",
+    "scenario": "Why Cheaper Takeout Costs More",
+    "title": "Why Cheaper Takeout Costs More",
+    "hook_line": "Cheaper takeout can cost more.",
+    "key_numbers": [],
+    "opening_scene": "checkout_counter",
+    "closing_line": ""
+  },
+  {
+    "created_at": "2026-12-03T20:41:30.539489+00:00",
+    "format": "short",
+    "topic_id": "money-35",
+    "topic_idea": "",
+    "scenario": "Why Higher Pay Can Mean Less Per Hour",
+    "title": "Why Higher Pay Can Mean Less Per Hour",
+    "hook_line": "Higher pay, less per hour.",
+    "key_numbers": [],
+    "opening_scene": "office_desk",
+    "closing_line": "Share this with a friend who only looks at the headline paycheck."
+  },
+  {
+    "created_at": "2026-12-04T04:04:48.604877+00:00",
+    "format": "short",
+    "topic_id": "money-35",
+    "topic_idea": "",
+    "scenario": "Your True Hourly Rate After Commute and Time",
+    "title": "Your True Hourly Rate After Commute and Time",
+    "hook_line": "Higher pay, less per hour.",
+    "key_numbers": [],
+    "opening_scene": "office_desk",
+    "closing_line": "Share this with a friend who only looks at the headline paycheck."
+  },
+  {
+    "created_at": "2026-12-04T11:36:42.935880+00:00",
+    "format": "short",
+    "topic_id": "money-11",
+    "topic_idea": "",
+    "scenario": "The BOGO Trap That Doubles Your Spend",
+    "title": "The BOGO Trap That Doubles Your Spend",
+    "hook_line": "Do bogo deals save money?",
+    "key_numbers": [],
+    "opening_scene": "grocery_aisle",
+    "closing_line": "Share this with a friend who always grabs the giant pack so they save too!"
+  },
+  {
+    "created_at": "2026-12-04T19:51:26.866232+00:00",
+    "format": "short",
+    "topic_id": "money-26",
+    "topic_idea": "",
+    "scenario": "The Hidden Cost of Cheaper Condos",
+    "title": "The Hidden Cost of Cheaper Condos",
+    "hook_line": "Which condo actually costs less?",
+    "key_numbers": [],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Share this with a friend who checks the final total before tapping buy."
+  },
+  {
+    "created_at": "2026-12-05T03:37:18.611784+00:00",
+    "format": "short",
+    "topic_id": "shipping-threshold",
+    "topic_idea": "",
+    "scenario": "The Shipping Threshold Trap",
+    "title": "The Shipping Threshold Trap",
+    "hook_line": "Which option would you pick?",
+    "key_numbers": [],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Share this with a friend who always pads their cart for free shipping."
+  },
+  {
+    "created_at": "2026-12-05T11:27:07.027536+00:00",
+    "format": "short",
+    "topic_id": "recovery-base",
+    "topic_idea": "",
+    "scenario": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+    "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+    "hook_line": "Which gain restores your money?",
+    "key_numbers": [
+      "50",
+      "100"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Share this with a friend who likes checking the real math."
+  },
+  {
+    "created_at": "2026-12-05T19:37:02.076159+00:00",
+    "format": "short",
+    "topic_id": "money-01",
+    "topic_idea": "",
+    "scenario": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+    "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+    "hook_line": "Which option would you pick?",
+    "key_numbers": [],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Share this with a friend before they pick the smaller monthly payment."
+  },
+  {
+    "created_at": "2026-12-06T03:21:07.342653+00:00",
+    "format": "short",
+    "topic_id": "money-03",
+    "topic_idea": "",
+    "scenario": "Why 0% Installment Plans Can Cost More Than Cash",
+    "title": "Why 0% Installment Plans Can Cost More Than Cash",
+    "hook_line": "Which payment option costs less?",
+    "key_numbers": [
+      "0"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Share this with a friend who checks the final total before tapping buy."
+  },
+  {
+    "created_at": "2026-12-06T11:31:42.620880+00:00",
+    "format": "short",
+    "topic_id": "recovery-base",
+    "topic_idea": "",
+    "scenario": "The Recovery Illusion",
+    "title": "The Recovery Illusion",
+    "hook_line": "Does fifty percent restore it?",
+    "key_numbers": [],
+    "opening_scene": "office_desk",
+    "closing_line": "Share this with a friend who likes checking the real math."
+  },
+  {
+    "created_at": "2026-12-07T03:34:21+00:00",
+    "format": "short",
+    "topic_id": "money-01",
+    "topic_idea": "When paying off low-rate debt reduces the cash buffer",
+    "scenario": "Seated in his living room during a sudden power outage, Finley reaches first for his banking app to clear a remaining $4,000 car loan at 3% interest using his exact $4,000 emergency cash buffer. He overlooks that replacing an unexpected appliance failure on a credit card at 22% interest requires liquid cash. Clearing the cheap debt eliminates his buffer, forcing him to borrow $1,000 at 22% over 1 year, adding $120 in interest that completely erases the $120 annual savings from the wiped 3% loan.",
+    "title": "Why wiping out cheap car debt drains your cash",
+    "hook_line": "Clear four thousand debt or keep cash?",
+    "key_numbers": [
+      "$4,000",
+      "3",
+      "22",
+      "$1,000",
+      "1 year",
+      "$120",
+      "$220",
+      "$100",
+      "20"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Would you keep the cash buffer or pay down the balance first?"
+  }
+]
