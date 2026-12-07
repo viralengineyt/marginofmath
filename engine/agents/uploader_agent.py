@@ -204,6 +204,10 @@ def select_companion_explainer(
         if overlap:
             score += overlap * 6.0
             reasons.append('keyword_overlap')
+        tier = str(entry.get('duration_tier') or '').strip()
+        if tier in ('extended_7_9m', 'pilot_8_9m') or float(entry.get('duration_sec') or 0.0) >= 420.0:
+            score += 4.0
+            reasons.append('watch_hour_depth')
         reason = '+'.join(reasons) if reasons else 'latest_explainer'
 
         if score > best_score:
@@ -214,6 +218,7 @@ def select_companion_explainer(
                 'title': exp_title,
                 'url': f'https://youtu.be/{vid}',
                 'topic_pillar': exp_pillar,
+                'duration_tier': tier,
                 'duration_label': _format_companion_duration_label(entry),
                 'match_score': round(score, 2),
                 'match_reason': reason,
@@ -278,6 +283,16 @@ def _build_reach_metadata(
             duration_label = str(companion_explainer.get('duration_label') or 'full')
             comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
             body_parts.append(comp_tpl.format(title=comp_title, url=comp_url, duration_label=duration_label))
+    elif fmt == 'long':
+        chapters = script_data.get('chapters')
+        if isinstance(chapters, list) and chapters:
+            chap_lines = [
+                f"{c.get('timestamp', '0:00')} {_clean_text(str(c.get('label', '')))}"
+                for c in chapters
+                if isinstance(c, dict) and c.get('timestamp') and c.get('label')
+            ]
+            if chap_lines:
+                body_parts.append('Chapters:\n' + '\n'.join(chap_lines))
 
     # Build varied, non-repetitive US/UK hashtags (4-5 per upload instead of identical wall of 9).
     pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)
@@ -403,6 +418,7 @@ def upload_video(
     analytics_state_path: Path | None = DEFAULT_ANALYTICS_STATE_PATH,
     longform_path: Path = DEFAULT_LONGFORM_PATH,
     history_path: Path = DEFAULT_HISTORY_PATH,
+    thumbnail_path: Path | None = None,
 ) -> dict:
     cfg = theme_cfg['publishing']
     fmt = normalize_video_format(video_format, script_data)
@@ -457,8 +473,26 @@ def upload_video(
     if not response.get('id'):
         raise RuntimeError('YouTube upload returned no video ID.')
     result: dict = {'video_id': response['id'], 'title': title}
+    if thumbnail_path is not None and thumbnail_path.exists() and fmt == 'long':
+        try:
+            youtube.thumbnails().set(
+                videoId=response['id'],
+                media_body=MediaFileUpload(str(thumbnail_path), mimetype='image/png'),
+            ).execute()
+            result['thumbnail_uploaded'] = True
+        except Exception as exc:
+            result['thumbnail_uploaded'] = False
+            print(f"Custom thumbnail upload skipped for {response['id']}: {exc}", flush=True)
     if companion:
+        handoff = {
+            'video_id': companion['video_id'],
+            'title': companion['title'],
+            'url': companion['url'],
+            'duration_label': companion.get('duration_label', 'full'),
+            'studio_action': 'Set as Related Video in YouTube Studio Shorts editor',
+        }
         result['companion_explainer'] = companion
+        result['related_video_handoff'] = handoff
         print(
             f"Companion explainer for YouTube Studio Related Video: "
             f"\"{companion['title']}\" ({companion['video_id']}) -> {companion['url']}",

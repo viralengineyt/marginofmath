@@ -69,5 +69,13 @@
     "hook_pattern": {},
     "visual_recipe": {},
     "longform": {}
+  },
+  "ypp_readiness": {
+    "target_monetization_date": "2027-02-01",
+    "target_public_watch_hours": 4000.0,
+    "shorts_feed_counts_for_watch_hours": false,
+    "qualified_longform_watch_hours": 0.0,
+    "two_step_verification_studio_earn_tab": "manual_check_required",
+    "originality_non_repetitive_hygiene": true
   }
 }

@@ -62,8 +62,9 @@ audio:
   hook_gain_db: 1.0
   hook_max_sec: 2.0
   caption_pause_sec: 0.24
-  duration_sec: [27.5, 35.6]
-  final_duration_sec: [30, 38]
+  duration_sec: [27.5, 51.0]
+  final_duration_sec: [30, 55]
+  story_final_duration_sec: [45, 55]
   max_proof_hold_sec: 3
   sound_design: true
   sample_rate: 44100
@@ -164,7 +165,8 @@ script:
   critic_prompt_path: config/themes/money_psychology/critic_prompt.md
   require_choices: true
   hook_words: [4, 7]
-  word_count: [68, 90]
+  word_count: [68, 140]
+  story_word_count: [105, 132]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]
@@ -179,6 +181,10 @@ director:
 
 longform:
   default_tier: "standard_4_5m"
+  cadence:
+    default_slots_ist: ["Wed 20:47", "Sat 20:47"]
+    optional_third_slot_ist: "Mon 20:47"
+    enable_third_slot: false
   tiers:
     standard_4_5m:
       duration_sec: [240, 300]

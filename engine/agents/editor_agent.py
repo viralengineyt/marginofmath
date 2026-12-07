@@ -264,6 +264,11 @@ def render_short(theme_cfg, script_data, work_dir):
         closing = closing_line(theme_cfg['outro'], spoken, video_format='short', script_data=script_data)
         script_data['closing_line'] = closing
         theme_cfg = dict(theme_cfg, outro=dict(theme_cfg['outro'], spoken_text=closing))
+    if script_data.get('story_arc') == 'everyday_45_55s' and theme_cfg.get('audio', {}).get('story_final_duration_sec'):
+        theme_cfg = dict(
+            theme_cfg,
+            audio=dict(theme_cfg['audio'], final_duration_sec=theme_cfg['audio']['story_final_duration_sec']),
+        )
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'

@@ -43,6 +43,8 @@ MIN_SAMPLE_THRESHOLD = 3
 BASELINE_WINDOW_DAYS = 30
 MATURE_MIN_AGE_HOURS = 24
 MAX_PERFORMANCE_OBSERVATIONS = 8
+YPP_TARGET_WATCH_HOURS = 4000.0
+YPP_TARGET_DATE = '2027-02-01'
 
 # Immutable visual, character, and cadence guardrails that the self-updater may never modify.
 LOCKED_GUARDRAILS: dict[str, Any] = {
@@ -221,6 +223,14 @@ def default_strategy_weights() -> dict[str, Any]:
             'visual_recipe': {},
             'longform': {},
         },
+        'ypp_readiness': {
+            'target_monetization_date': YPP_TARGET_DATE,
+            'target_public_watch_hours': YPP_TARGET_WATCH_HOURS,
+            'shorts_feed_counts_for_watch_hours': False,
+            'qualified_longform_watch_hours': 0.0,
+            'two_step_verification_studio_earn_tab': 'manual_check_required',
+            'originality_non_repetitive_hygiene': True,
+        },
     }
 
 
@@ -253,6 +263,8 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         base['longform_baseline'].update(raw['longform_baseline'])
     if isinstance(raw.get('diagnostics'), dict):
         base['diagnostics'].update(raw['diagnostics'])
+    if isinstance(raw.get('ypp_readiness'), dict):
+        base['ypp_readiness'].update(raw['ypp_readiness'])
     if raw.get('updated_at'):
         base['updated_at'] = raw['updated_at']
     return base
@@ -577,3 +589,80 @@ def observation_violates_guardrails(text: str) -> bool:
         r'2\s+long-form',
     )
     return any(re.search(pat, lower) for pat in forbidden_patterns)
+
+
+def evaluate_ypp_readiness(
+    analytics_state: dict[str, Any] | None = None,
+    *,
+    recent_scripts_path: Path = Path('memory/recent_scripts.json'),
+    history_path: Path = Path('memory/history.json'),
+    longform_path: Path = Path('memory/longform.json'),
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Evaluate pre-Feb 1 YPP readiness: qualified long-form watch hours, non-repetitive hygiene, and 2SV check."""
+    ref_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    target_dt = datetime(2027, 2, 1, 0, 0, tzinfo=timezone.utc)
+    days_remaining = max(0, (target_dt.date() - ref_now.date()).days)
+
+    videos = (analytics_state or {}).get('videos') or []
+    longform_minutes = 0.0
+    longform_count = 0
+    for item in videos:
+        if item.get('format') != 'long':
+            continue
+        longform_count += 1
+        m = item.get('metrics')
+        if not isinstance(m, dict):
+            continue
+        mins = m.get('estimatedMinutesWatched')
+        if mins is None and m.get('views') is not None and m.get('averageViewDuration') is not None:
+            mins = float(m['views']) * float(m['averageViewDuration']) / 60.0
+        if mins is not None:
+            longform_minutes += max(0.0, float(mins))
+
+    qualified_hours = round(longform_minutes / 60.0, 2)
+    remaining_hours = round(max(0.0, YPP_TARGET_WATCH_HOURS - qualified_hours), 2)
+    required_daily_hours = round(remaining_hours / max(1, days_remaining), 2)
+
+    recent_entries = load_json_safe(recent_scripts_path, []) or []
+    history_entries = load_json_safe(history_path, []) or []
+    longform_entries = load_json_safe(longform_path, []) or []
+
+    def _dup_count(items: list[Any]) -> int:
+        titles = [
+            str(r.get('title', '')).strip().casefold()
+            for r in items
+            if isinstance(r, dict) and str(r.get('title', '')).strip()
+        ]
+        return len(titles) - len(set(titles))
+
+    duplicate_title_count = _dup_count(history_entries) + _dup_count(longform_entries) + _dup_count(recent_entries)
+    meta_stamp_hits = sum(
+        1
+        for r in recent_entries
+        if isinstance(r, dict) and (
+            has_banned_meta_label(str(r.get('title', '')))
+            or has_banned_meta_label(str(r.get('hook_line', '')))
+            or has_banned_meta_label(str(r.get('closing_line', '')))
+        )
+    )
+    originality_ok = duplicate_title_count == 0 and meta_stamp_hits == 0
+
+    return {
+        'target_date': YPP_TARGET_DATE,
+        'days_remaining': days_remaining,
+        'target_public_watch_hours': YPP_TARGET_WATCH_HOURS,
+        'qualified_longform_watch_hours': qualified_hours,
+        'remaining_watch_hours': remaining_hours,
+        'required_daily_watch_hours': required_daily_hours,
+        'longform_videos_tracked': longform_count,
+        'shorts_feed_counts_for_watch_hours': False,
+        'originality_non_repetitive_hygiene': {
+            'passed': originality_ok,
+            'duplicate_title_count': duplicate_title_count,
+            'meta_stamp_hits': meta_stamp_hits,
+        },
+        'two_step_verification_studio_earn_tab': (
+            'Manual check required: verify 2-Step Verification is enabled in YouTube Studio -> Earn tab before 2027-02-01.'
+        ),
+    }

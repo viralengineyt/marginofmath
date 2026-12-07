@@ -45,9 +45,11 @@ def run_pipeline(
             feedback = None
             script = None
         print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
+        is_story_mode = experiment is None
         script = write_script(theme_cfg, models_cfg, topic, feedback, previous_script=script,
-                              experiment=experiment)
-        approved, reason = critique_script(theme_cfg, models_cfg, script, experiment=experiment)
+                              experiment=experiment, story_mode=is_story_mode)
+        approved, reason = critique_script(theme_cfg, models_cfg, script, experiment=experiment,
+                                           story_mode=is_story_mode)
         if not approved:
             feedback = reason
             print(f'Script review: {reason}', flush=True)

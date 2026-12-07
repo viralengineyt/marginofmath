@@ -25,8 +25,11 @@ from engine.agents.strategy_store import (
     VISUAL_RECIPES,
     WEIGHT_CEILING,
     WEIGHT_FLOOR,
+    YPP_TARGET_DATE,
+    YPP_TARGET_WATCH_HOURS,
     atomic_write_text,
     clamp_weight,
+    evaluate_ypp_readiness,
     load_analytics_state,
     load_strategy_weights,
     observation_violates_guardrails,
@@ -245,6 +248,9 @@ def _normalize_metric_row(row: dict[str, Any], *, source: str) -> dict[str, Any]
     avg_dur = round(float(row.get('averageViewDuration') or 0.0), 2)
     avg_pct = round(float(row.get('averageViewPercentage') or 0.0), 2)
     subs = int(float(row.get('subscribersGained') or 0))
+    est_mins_raw = row.get('estimatedMinutesWatched')
+    if est_mins_raw is None and source == 'LONGFORM' and views > 0 and avg_dur > 0:
+        est_mins_raw = views * avg_dur / 60.0
     out: dict[str, Any] = {
         'traffic_source': source,
         'views': views,
@@ -253,6 +259,8 @@ def _normalize_metric_row(row: dict[str, Any], *, source: str) -> dict[str, Any]
         'averageViewPercentage': avg_pct,
         'subscribersGained': subs,
     }
+    if est_mins_raw is not None:
+        out['estimatedMinutesWatched'] = round(max(0.0, float(est_mins_raw)), 2)
     for opt_key in ('stayedToWatchPct', 'earlyRetentionPct', 'midRetentionPct'):
         if row.get(opt_key) is not None:
             out[opt_key] = round(float(row[opt_key]), 2)
@@ -337,6 +345,10 @@ def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[di
             avg_pct = _parse_num_cell(norm.get('average percentage viewed') or norm.get('average percentage viewed (%)') or norm.get('averageviewpercentage'))
             avg_dur = _parse_duration_cell(norm.get('average view duration') or norm.get('averageviewduration'))
             subs = _parse_num_cell(norm.get('subscribers') or norm.get('subscribers gained') or norm.get('subscribersgained'))
+            watch_hours = _parse_num_cell(norm.get('watch time (hours)') or norm.get('watch time hours'))
+            est_mins = _parse_num_cell(norm.get('estimated minutes watched') or norm.get('estimatedminuteswatched'))
+            if est_mins is None and watch_hours is not None:
+                est_mins = watch_hours * 60.0
 
             if views is None and engaged is None and avg_pct is None and avg_dur is None:
                 continue
@@ -351,6 +363,8 @@ def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[di
                 'averageViewPercentage': avg_pct or 0.0,
                 'subscribersGained': subs or 0,
             }
+            if est_mins is not None:
+                row_payload['estimatedMinutesWatched'] = est_mins
             if stayed is not None:
                 row_payload['stayedToWatchPct'] = stayed
             target['metrics'] = _normalize_metric_row(row_payload, source=source)
@@ -527,12 +541,15 @@ def compute_longform_baseline(
 
     scored: list[dict[str, Any]] = []
     pilot_eval: dict[str, Any] | None = None
+    total_longform_minutes = 0.0
     for item, maturity_w in eligible:
         m = item['metrics']
         views = float(m.get('views') or 0)
         avd = float(m.get('averageViewDuration') or 0.0)
         avg_pct = float(m.get('averageViewPercentage') or 0.0)
         subs = int(m.get('subscribersGained') or 0)
+        est_mins = float(m['estimatedMinutesWatched']) if m.get('estimatedMinutesWatched') is not None else (views * avd / 60.0)
+        total_longform_minutes += max(0.0, est_mins)
         subs_per_1k = (subs * 1000.0 / max(1.0, views)) if views > 0 else 0.0
 
         avd_ratio = min(2.0, max(0.4, avd / max(1.0, mean_avd)))
@@ -570,6 +587,11 @@ def compute_longform_baseline(
                 'rollout_threshold_sec': pilot_min_avd_sec,
             }
 
+    qualified_hours = round(total_longform_minutes / 60.0, 2)
+    target_dt = datetime(2027, 2, 1, 0, 0, tzinfo=timezone.utc)
+    days_remaining = max(0, (target_dt.date() - now.date()).days)
+    remaining_hours = round(max(0.0, YPP_TARGET_WATCH_HOURS - qualified_hours), 2)
+
     return {
         'window_days': window_days,
         'sample_count': len(eligible),
@@ -578,6 +600,15 @@ def compute_longform_baseline(
         'mean_average_view_duration_formatted': _format_duration_mmss(mean_avd),
         'mean_average_view_percentage': round(mean_pct, 2),
         'mean_subs_per_1k_views': round(mean_sub_conv, 2),
+        'qualified_longform_watch_hours': qualified_hours,
+        'watch_hour_sprint': {
+            'target_date': YPP_TARGET_DATE,
+            'days_remaining': days_remaining,
+            'target_watch_hours': YPP_TARGET_WATCH_HOURS,
+            'remaining_watch_hours': remaining_hours,
+            'required_daily_watch_hours': round(remaining_hours / max(1, days_remaining), 2),
+            'shorts_feed_excluded': True,
+        },
         'pilot_evaluation': pilot_eval,
         'scored_videos': scored,
     }
@@ -610,6 +641,8 @@ def tune_strategy_weights(
             'mean_average_view_duration_formatted': longform_baseline.get('mean_average_view_duration_formatted'),
             'mean_average_view_percentage': longform_baseline['mean_average_view_percentage'],
             'mean_subs_per_1k_views': longform_baseline.get('mean_subs_per_1k_views'),
+            'qualified_longform_watch_hours': longform_baseline.get('qualified_longform_watch_hours', 0.0),
+            'watch_hour_sprint': longform_baseline.get('watch_hour_sprint'),
             'pilot_evaluation': longform_baseline.get('pilot_evaluation'),
         }
         updated.setdefault('diagnostics', {})['longform'] = {
@@ -882,12 +915,26 @@ def run_analytics_loop(
 
     baseline = compute_shorts_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
     longform_baseline = compute_longform_baseline(updated_state.get('videos', []), now=ref_now, window_days=days)
+    ypp_readiness = evaluate_ypp_readiness(
+        updated_state,
+        recent_scripts_path=Path('memory/recent_scripts.json'),
+        history_path=history_path or Path('memory/history.json'),
+        longform_path=longform_path or Path('memory/longform.json'),
+        now=ref_now,
+    )
     new_weights, shifted, observations = tune_strategy_weights(
         weights,
         baseline,
         longform_baseline=longform_baseline,
         min_samples=min_samples,
     )
+    new_weights.setdefault('ypp_readiness', {}).update({
+        'target_monetization_date': ypp_readiness['target_date'],
+        'target_public_watch_hours': ypp_readiness['target_public_watch_hours'],
+        'shorts_feed_counts_for_watch_hours': False,
+        'qualified_longform_watch_hours': ypp_readiness['qualified_longform_watch_hours'],
+        'originality_non_repetitive_hygiene': ypp_readiness['originality_non_repetitive_hygiene']['passed'],
+    })
     rules_changed, rule_lines = update_learned_edit_rules(
         observations,
         rules_path=rules_path,
@@ -914,6 +961,7 @@ def run_analytics_loop(
         'weights': new_weights['weights'],
         'rules_updated': rules_changed,
         'observations': rule_lines or observations,
+        'ypp_readiness': ypp_readiness,
         'locked_guardrails_intact': LOCKED_GUARDRAILS['resolution'] == [1080, 1920],
     }
 
@@ -921,6 +969,7 @@ def run_analytics_loop(
 def main(argv: list[str] | None = None) -> int:
     parser = ArgumentParser(description='Run @marginofmath automated YouTube Analytics feedback loop.')
     parser.add_argument('--dry-run', action='store_true', help='Simulate fetch and scoring without writing files.')
+    parser.add_argument('--ypp-check', action='store_true', help='Print pre-Feb 1 YPP readiness summary without mutating files.')
     parser.add_argument('--days', type=int, default=BASELINE_WINDOW_DAYS, help='Trailing baseline window in days (default: 30).')
     parser.add_argument('--min-samples', type=int, default=MIN_SAMPLE_THRESHOLD, help='Minimum mature Shorts before tuning weights.')
     parser.add_argument('--state-path', type=Path, default=DEFAULT_ANALYTICS_STATE_PATH)
@@ -928,6 +977,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--rules-path', type=Path, default=DEFAULT_LEARNED_RULES_PATH)
     parser.add_argument('--csv', type=Path, default=None, help='Optional YouTube Studio channel_report.csv to seed metrics.')
     args = parser.parse_args(argv)
+
+    if args.ypp_check:
+        state = load_analytics_state(args.state_path)
+        print(json.dumps(evaluate_ypp_readiness(state), indent=2))
+        return 0
 
     summary = run_analytics_loop(
         dry_run=args.dry_run,

@@ -13,12 +13,14 @@ from engine.agents.strategy_store import (
     weighted_choice_from_weights,
 )
 from engine.agents.topic_agent import load_retention_context
+from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
 
 
 def write_script(
     theme_cfg: dict, models_cfg: dict, topic: dict, feedback: str | None = None, *,
     previous_script: dict | None = None, experiment: dict | None = None,
+    story_mode: bool = False,
 ) -> dict:
     cfg = theme_cfg['script']
     prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
@@ -47,6 +49,23 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
+        story_words = cfg.get('story_word_count') or [105, 132]
+        insights_note += (
+            f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
+            'with a clear US/UK household human stake, turning-point variable before the pause, worked calculation, '
+            'and a single-takeaway Margin Rule payoff.'
+        )
+        companion = select_companion_explainer(
+            {'title': str(topic.get('title') or topic.get('idea') or ''), 'description': str(topic.get('scenario') or '')},
+            theme_cfg,
+            topic=topic,
+            longform_path=DEFAULT_LONGFORM_PATH,
+        )
+        if companion:
+            insights_note += (
+                f"\nCompanion explainer context (Short serves as a focused story beat feeding into): "
+                f"{companion['title']!r} ({companion.get('duration_label', 'full')})."
+            )
     if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers') or topic.get('blocked_closings')):
         insights_note += (
             '\nAvoid repeating recent hooks: ' + json.dumps(topic.get('blocked_hooks', []), ensure_ascii=False)
@@ -115,4 +134,6 @@ def write_script(
         title=str(raw.get('title', '')),
     )
     raw['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw, topic)
+    if story_mode and not experiment:
+        raw['story_arc'] = 'everyday_45_55s'
     return raw

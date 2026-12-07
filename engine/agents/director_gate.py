@@ -158,7 +158,11 @@ def evaluate_director_gate(
 ) -> GateResult:
     """Run all Director gate checks and identify the single failing stage for selective loop-back."""
     if script_cfg := theme_cfg.get('script'):
-        err = validate_script(script_cfg, script_data)
+        err = validate_script(
+            script_cfg,
+            script_data,
+            story_mode=(script_data.get('story_arc') == 'everyday_45_55s'),
+        )
         if err:
             return GateResult(passed=False, failing_stage='script', reasons=[err], scope='Shorts')
 
@@ -230,7 +234,13 @@ def evaluate_director_gate(
         return GateResult(passed=False, failing_stage='renderer', reasons=palette_issues, scope='Global')
 
     if check_media and video_path is not None:
-        ok, reason = inspect_video(video_path, theme_cfg)
+        media_cfg = theme_cfg
+        if script_data.get('story_arc') == 'everyday_45_55s' and theme_cfg.get('audio', {}).get('story_final_duration_sec'):
+            media_cfg = dict(
+                theme_cfg,
+                audio=dict(theme_cfg['audio'], final_duration_sec=theme_cfg['audio']['story_final_duration_sec']),
+            )
+        ok, reason = inspect_video(video_path, media_cfg)
         if not ok:
             stage = 'script' if 'duration' in reason.lower() else 'renderer'
             return GateResult(passed=False, failing_stage=stage, reasons=[reason], scope='Shorts')

@@ -239,6 +239,9 @@ def pick_topic(
     gate_context += (
         f'\n- Strategy weights selection: topic_pillar={topic_pillar}, '
         f'target_hook_pattern={target_hook_pattern}, target_visual_recipe={target_visual_recipe}.'
+        '\n- Everyday US/UK story focus: ground the scenario in real household money math '
+        '(commute vs. real hourly pay, draining cash for low-rate debt vs. emergency buffer, '
+        'housing/rent/mortgage trade-offs, or hidden fees/subscriptions) with a clear human stake and turning point.'
     )
 
     agent_cfg = models_cfg['agents']['topic']
@@ -264,7 +267,7 @@ def pick_topic(
             raw = {}
         candidate_angle = {
             key: raw[key].strip()
-            for key in ('title', 'contrarian_objection', 'scenario', 'math_insight')
+            for key in ('title', 'contrarian_objection', 'scenario', 'math_insight', 'human_stake', 'turning_point')
             if isinstance(raw, dict) and isinstance(raw.get(key), str) and raw[key].strip()
         }
         if not all(key in candidate_angle for key in ('scenario', 'contrarian_objection', 'math_insight')):

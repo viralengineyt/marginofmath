@@ -16,7 +16,7 @@ import yaml
 from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
-from engine.agents.script_packaging_rules import validate_packaging
+from engine.agents.script_packaging_rules import has_banned_meta_label, strip_banned_meta_labels, validate_packaging
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     DEFAULT_STRATEGY_WEIGHTS_PATH,
@@ -92,22 +92,41 @@ _THREE_STAGE_OUTLINE = [
     'Step-by-Step Math/Simulation',
     'Edge Cases & Decision Rule',
 ]
+_THREE_ACT_OUTLINE = [
+    'Act I: Setup & Temptation',
+    'Act II: Hidden Math & Turning Point',
+    'Act III: Decision Rule & Edge Cases',
+]
 _TWO_STAGE_OUTLINE = [
     'Setup & Comparison',
     'Break-Even & Takeaway',
 ]
+_STAGE_LABELS = {
+    'setup_and_trap': 'ACT I · SETUP & TEMPTATION',
+    'math_simulation': 'ACT II · HIDDEN MATH',
+    'edge_cases_and_rule': 'ACT III · DECISION RULE',
+}
 _STAGE_ALIASES = {
     'setup': 'setup_and_trap',
     'trap': 'setup_and_trap',
+    'act_1': 'setup_and_trap',
+    'act_1_setup_and_temptation': 'setup_and_trap',
+    'setup_and_temptation': 'setup_and_trap',
     'setup_and_trap': 'setup_and_trap',
     'setup_trap': 'setup_and_trap',
     'math': 'math_simulation',
     'simulation': 'math_simulation',
+    'act_2': 'math_simulation',
+    'act_2_hidden_math_and_turning_point': 'math_simulation',
+    'hidden_math_and_turning_point': 'math_simulation',
     'math_simulation': 'math_simulation',
     'step_by_step_math': 'math_simulation',
     'edge': 'edge_cases_and_rule',
     'edge_cases': 'edge_cases_and_rule',
     'decision_rule': 'edge_cases_and_rule',
+    'act_3': 'edge_cases_and_rule',
+    'act_3_decision_rule_and_edge_cases': 'edge_cases_and_rule',
+    'decision_rule_and_edge_cases': 'edge_cases_and_rule',
     'edge_cases_and_rule': 'edge_cases_and_rule',
 }
 
@@ -256,6 +275,7 @@ def plan_longform_episode(
             'scene_count': list(pilot_cfg.get('scene_count', [16, 22])),
             'min_stages': int(pilot_cfg.get('min_stages', 3)),
             'stages': list(_THREE_STAGE_OUTLINE),
+            'acts': list(_THREE_ACT_OUTLINE),
             'topic': topic,
             'rollout_gate': 'active_8_9m_pilot',
         }
@@ -274,6 +294,7 @@ def plan_longform_episode(
             'scene_count': list(tier.get('scene_count', [15, 22])),
             'min_stages': int(tier.get('min_stages', 3)),
             'stages': list(_THREE_STAGE_OUTLINE),
+            'acts': list(_THREE_ACT_OUTLINE),
             'topic': topic,
             'rollout_gate': 'extended_3plus_stages',
         }
@@ -291,6 +312,7 @@ def plan_longform_episode(
         'scene_count': list(std.get('scene_count', [10, 15])),
         'min_stages': int(std.get('min_stages', 2)),
         'stages': list(_TWO_STAGE_OUTLINE),
+        'acts': list(_THREE_ACT_OUTLINE),
         'topic': topic,
         'rollout_gate': gate_status,
     }
@@ -365,8 +387,15 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
             if min(stage_counts.values()) < 2:
                 return 'Each of the 3 stages in extended/pilot mode needs at least 2 worked scenes.'
 
+    if episode.get('thumbnail_text') is not None:
+        t_text = episode.get('thumbnail_text')
+        if not isinstance(t_text, str) or not 1 <= len(t_text.strip()) <= 28:
+            return 'Provide thumbnail_text of at most 28 characters.'
+        if has_banned_meta_label(t_text):
+            return 'Remove banned meta-labels from thumbnail_text.'
+
     full_text = ' '.join(
-        [episode['title'], episode['description']]
+        [episode['title'], episode['description'], str(episode.get('thumbnail_text') or '')]
         + [f"{s['heading']} {s['evidence']} {s['spoken_text']}" for s in scenes]
     )
     packaging_error = validate_packaging(
@@ -486,8 +515,13 @@ def comparison_receipts(draw, cfg, scene, t, cues):
 
 
 def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s):
-    """Render micro-beat progress and animated side-by-side comparison cards for any landscape scene."""
+    """Render micro-beat progress, act kicker, and animated side-by-side comparison cards for any landscape scene."""
     dark = surface_tokens('dark')
+    stage_key = _normalize_stage_name(s.get('stage'))
+    stage_kicker = _STAGE_LABELS.get(stage_key, '')
+    if stage_kicker:
+        draw_tracked_text(draw, (1820, 62), stage_kicker,
+                          load_sans_font(cfg, 20), PALETTE['teal'], tracking=0.05, anchor='rm', uppercase=True)
     draw_tracked_text(draw, (1820, 94), f'BEAT {scene_idx + 1:02d}/{n_scenes:02d}',
                       load_mono_font(cfg, 24), dark['number'], tracking=0.05, anchor='rm', uppercase=True)
     seg_w = 48
@@ -561,6 +595,104 @@ def _micro_pose_for_slice(scene_idx, n_scenes, sub_idx, n_subs, base_pose, slice
         return 'confident'
     cycle = ['looking_right', 'explaining', 'pointing_right', 'confident']
     return cycle[(scene_idx + sub_idx) % len(cycle)] if sub_idx > 0 else base_pose
+
+
+def _format_timestamp(seconds: float) -> str:
+    total = max(0, int(round(seconds)))
+    mins, secs = divmod(total, 60)
+    return f'{mins}:{secs:02d}'
+
+
+def build_chapters(scenes: list[dict], durations_sec: list[float]) -> list[dict]:
+    """Build YouTube chapter markers starting at 0:00 across the 3-act case study."""
+    if not scenes or not durations_sec or len(scenes) != len(durations_sec):
+        return []
+    act_titles = {
+        'setup_and_trap': 'Act I: Setup & Temptation',
+        'math_simulation': 'Act II: Hidden Math & Turning Point',
+        'edge_cases_and_rule': 'Act III: Decision Rule & Edge Cases',
+    }
+    chapters: list[dict] = []
+    cursor = 0.0
+    last_stage = None
+    for idx, (scene, dur) in enumerate(zip(scenes, durations_sec)):
+        norm_stage = _normalize_stage_name(scene.get('stage'))
+        heading = strip_banned_meta_labels(str(scene.get('heading') or f'Part {idx + 1}')).strip()
+        if idx == 0:
+            label = f"{act_titles.get(norm_stage, 'Act I: Setup & Temptation')} — {heading}" if heading else act_titles.get(norm_stage, 'Introduction')
+            chapters.append({'start_sec': 0.0, 'timestamp': '0:00', 'label': label[:72]})
+            last_stage = norm_stage or 'act_1'
+        elif norm_stage and norm_stage != last_stage and cursor >= 10.0:
+            label = f"{act_titles.get(norm_stage, heading)} — {heading}" if heading else act_titles.get(norm_stage, heading)
+            chapters.append({'start_sec': round(cursor, 1), 'timestamp': _format_timestamp(cursor), 'label': label[:72]})
+            last_stage = norm_stage
+        elif not norm_stage and idx in (len(scenes) // 3, (2 * len(scenes)) // 3) and cursor - chapters[-1]['start_sec'] >= 15.0:
+            chapters.append({'start_sec': round(cursor, 1), 'timestamp': _format_timestamp(cursor), 'label': heading[:72]})
+        cursor += float(dur)
+    return chapters
+
+
+def render_longform_thumbnail(episode: dict, cfg: dict, out_path: Path) -> Path:
+    """Render a 1280x720 high-contrast Margin of Math thumbnail with Finley and zero meta-stamps."""
+    w, h = 1280, 720
+    canvas = Image.new('RGB', (w, h), '#16202A')
+    draw = ImageDraw.Draw(canvas)
+    for y in range(h):
+        shade = round(22 + 12 * y / h)
+        draw.line((0, y, w, y), fill=(shade, shade + 10, shade + 22))
+
+    draw_editorial_plate(draw, (64, 72, 820, 648), surface='light', radius=24, accent_bar=PALETTE['gold'])
+    headline = strip_banned_meta_labels(str(episode.get('thumbnail_text') or '').strip())
+    if not headline:
+        raw_title = strip_banned_meta_labels(str(episode.get('title') or 'Everyday Money Math')).strip()
+        headline = ' '.join(raw_title.split()[:5])
+
+    vs_match = re.match(r'^(.+?)\s+(?:vs\.?|versus)\s+(.+)$', headline, re.IGNORECASE)
+    draw_tracked_text(draw, (110, 128), '@MARGINOFMATH', load_sans_font(cfg, 24), '#6A655E', tracking=0.08, anchor='lm', uppercase=True)
+    if vs_match:
+        left_txt = vs_match.group(1).strip()
+        right_txt = vs_match.group(2).strip()
+        draw_editorial_plate(draw, (108, 190, 776, 360), surface='dark', radius=18, accent_bar=PALETTE['terracotta'])
+        draw.text((146, 275), left_txt, font=fit_font(draw, cfg, left_txt, 66, 590, mono=any(c.isdigit() for c in left_txt)), fill='#D97757', anchor='lm')
+        draw_editorial_plate(draw, (108, 390, 776, 560), surface='dark', radius=18, accent_bar=PALETTE['teal'])
+        draw.text((146, 475), right_txt, font=fit_font(draw, cfg, right_txt, 66, 590, mono=any(c.isdigit() for c in right_txt)), fill='#2A8C82', anchor='lm')
+        draw_editorial_plate(draw, (382, 344, 502, 406), surface='dark', radius=16)
+        draw.text((442, 375), 'VS', font=load_sans_font(cfg, 34), fill='#E0A938', anchor='mm')
+    else:
+        words = headline.split()
+        mid = max(1, (len(words) + 1) // 2)
+        line1 = ' '.join(words[:mid])
+        line2 = ' '.join(words[mid:])
+        draw.text((110, 270), line1, font=fit_font(draw, cfg, line1, 78, 660), fill='#1F1E1D', anchor='lm')
+        if line2:
+            draw.text((110, 390), line2, font=fit_font(draw, cfg, line2, 78, 660), fill='#D97757', anchor='lm')
+        sub_ev = strip_banned_meta_labels(str((episode.get('scenes') or [{}])[0].get('evidence', ''))).strip()
+        if sub_ev:
+            draw.text((110, 520), sub_ev, font=fit_font(draw, cfg, sub_ev, 42, 660, mono=True), fill='#1F6E66', anchor='lm')
+
+    tie_hex = (cfg.get('visuals') or {}).get('accent_tie_hex', PALETTE['cobalt'])
+    rig = render_finley_rig('confident', 'confident', 1.0, False, 0, fps=24, pose_elapsed=0.6, speech_energy=0.0, tie_hex=tie_hex)
+    rig.thumbnail((420, 620), Image.Resampling.LANCZOS)
+    canvas.paste(rig, (1240 - rig.width, 720 - rig.height), rig)
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_path, format='PNG')
+    return out_path
+
+
+def resolve_weekly_slot(
+    now_utc: datetime,
+    *,
+    explicit_slot: str = 'auto',
+    enable_third_slot: bool = False,
+) -> str:
+    """Resolve weekly long-form publishing slot cleanly across 2/wk (Wed/Sat) or optional 3rd slot."""
+    if explicit_slot in ('midweek', 'bonus', 'weekend'):
+        return explicit_slot
+    day = now_utc.weekday()
+    if enable_third_slot and day in (0, 1):
+        return 'bonus'
+    return 'midweek' if day < 5 else 'weekend'
 
 
 def render(episode, cfg, models, work, output, pilot, *, duration_range=None, target_mid_sec=None):
@@ -690,12 +822,15 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
         if encoder.wait():
             raise RuntimeError('Video encode failed')
     subprocess.run([ff, '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
+    episode['chapters'] = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--publish', action='store_true')
     parser.add_argument('--plan-only', action='store_true', help='Print resolved conditional/pilot long-form plan and exit.')
+    parser.add_argument('--slot', choices=['auto', 'midweek', 'bonus', 'weekend'], default='auto',
+                        help='Target weekly release slot (Wed midweek, Sat weekend, or optional Mon bonus slot).')
     args = parser.parse_args()
     cfg = yaml.safe_load((THEME / 'theme.yaml').read_text(encoding='utf8'))
     models = yaml.safe_load(Path('config/models.yaml').read_text())
@@ -705,10 +840,11 @@ def main():
     if args.plan_only:
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         return
-    week = datetime.now(timezone.utc).strftime('%G-W%V')
-    day = datetime.now(timezone.utc).weekday()
-    slot = 'midweek' if day < 5 else 'weekend'
-    if args.publish and any(r['week'] == week and r.get('slot', 'weekend') == slot for r in history):
+    now_utc = datetime.now(timezone.utc)
+    week = now_utc.strftime('%G-W%V')
+    enable_third = bool((cfg.get('longform') or {}).get('cadence', {}).get('enable_third_slot', False))
+    slot = resolve_weekly_slot(now_utc, explicit_slot=args.slot, enable_third_slot=enable_third)
+    if args.publish and any(r.get('week') == week and r.get('slot', 'weekend') == slot for r in history):
         return
     ingest_youtube_analytics(longform_path=HISTORY)
     with TemporaryDirectory() as td:
@@ -739,7 +875,11 @@ def main():
             cfg['publishing']['description_hashtags'] = [
                 t for t in cfg['publishing']['description_hashtags'] if t.casefold() != '#shorts'
             ]
-            record = upload_video(output, episode, cfg, video_format='long', topic=plan.get('topic'))
+            thumb_path = render_longform_thumbnail(episode, cfg, work / 'thumbnail.png')
+            record = upload_video(
+                output, episode, cfg, video_format='long', topic=plan.get('topic'),
+                thumbnail_path=thumb_path,
+            )
             history.append(dict(
                 **record,
                 week=week,
@@ -750,6 +890,9 @@ def main():
                 topic_id=plan['topic'].get('id', ''),
                 stages=plan['stages'],
                 target_duration_sec=plan['target_mid_sec'],
+                description=episode.get('description', ''),
+                tags=episode.get('tags', []),
+                chapters=episode.get('chapters', []),
             ))
             HISTORY.write_text(json.dumps(history, indent=2) + '\n', encoding='utf8')
 

@@ -6,7 +6,7 @@ from engine.agents.script_packaging_rules import has_banned_meta_label, validate
 from engine.llm_client import generate_json
 
 
-def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
+def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode: bool = False) -> str:
     beats = script_data.get('beats')
     if not isinstance(beats, list) or len(beats) not in (5, 6) or not all(isinstance(b, dict) for b in beats):
         return 'Expected five or six beat objects.'
@@ -97,7 +97,12 @@ def validate_script(cfg: dict, script_data: dict, experiment=None) -> str:
     if len({b['scene'] for b in beats if b['story_role'] != 'pause'}) < 2:
         return 'Use at least two distinct non-pause scenes.'
     words = sum(len(b['spoken_text'].split()) for b in beats)
-    if not cfg['word_count'][0] <= words <= cfg['word_count'][1]:
+    is_story_arc = experiment is None and (story_mode or script_data.get('story_arc') == 'everyday_45_55s')
+    if is_story_arc and cfg.get('story_word_count'):
+        sw_low, sw_high = cfg['story_word_count']
+        if not sw_low <= words <= sw_high:
+            return f'Narration has {words} words. Target {sw_low}–{sw_high} words for a 45–55s everyday story-arc Short.'
+    elif not cfg['word_count'][0] <= words <= cfg['word_count'][1]:
         return f'Narration has {words} words. Target the configured range {cfg["word_count"]}.'
 
     text_parts = [script_data['title'], script_data['description']]
@@ -153,9 +158,10 @@ def validate_experiment(script_data: dict, experiment: dict) -> str:
 
 def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
+    story_mode: bool = False,
 ) -> tuple[bool, str]:
     cfg = theme_cfg['script']
-    reason = validate_script(cfg, script_data, experiment)
+    reason = validate_script(cfg, script_data, experiment, story_mode=story_mode)
     if reason:
         return False, reason
 
