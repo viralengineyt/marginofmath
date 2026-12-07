@@ -29,21 +29,26 @@ from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError
 from engine.renderer.closing import closing_line
+from engine.renderer.compositor import _chunk_caption_pairs
 from engine.renderer.design_tokens import (
     PALETTE,
     cubic_bezier_ease,
     draw_editorial_plate,
+    draw_tabular_text,
     draw_tracked_text,
     ffmpeg_bin,
     fit_font,
     get_palette,
     load_mono_font,
     load_sans_font,
+    load_serif_font,
     micro_beat_slices,
     surface_tokens,
+    tabular_text_length,
 )
-from engine.renderer.finley_rig import render_finley_rig
+from engine.renderer.finley_rig import FEET_BOT_NORM, render_finley_rig
 from engine.renderer.pilot_art import set_art
+from engine.renderer.shot_recipes import act_backdrop_colors
 from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
 
 THEME = Path('config/themes/money_psychology')
@@ -63,8 +68,8 @@ _DEFAULT_LONGFORM_TIERS = {
     'extended_7_9m': {
         'duration_sec': [420, 540],
         'target_mid_sec': 480,
-        'word_count': [920, 1360],
-        'target_words': 1120,
+        'word_count': [1050, 1450],
+        'target_words': 1260,
         'scene_count': [15, 22],
         'min_stages': 3,
     },
@@ -74,20 +79,17 @@ _DEFAULT_PILOT_CFG = {
     'pilot_id': 'pilot-8-9m-2026-12',
     'duration_sec': [480, 540],
     'target_mid_sec': 510,
-    'word_count': [1050, 1380],
-    'target_words': 1200,
+    'word_count': [1050, 1480],
+    'target_words': 1330,
     'scene_count': [16, 22],
     'min_stages': 3,
     'preferred_themes': ['money-01', 'money-35', 'money-05'],
     'default_theme_id': 'money-01',
-    'require_pilot_evaluation': True,
+    'require_pilot_evaluation': False,
     'min_avd_sec_for_rollout': 240,
 }
-_DEFAULT_EXTENDED_TOPIC_IDS = frozenset({
-    'money-01', 'money-05', 'money-08', 'money-17', 'money-20', 'money-24',
-    'money-25', 'money-26', 'money-30', 'money-33', 'money-35', 'money-36',
-    'money-37', 'money-40', 'money-51',
-})
+_DEFAULT_COMPACT_TOPIC_IDS = frozenset({'shipping-threshold'})
+_CANONICAL_STAGES = ('setup_and_trap', 'math_simulation', 'edge_cases_and_rule')
 _THREE_STAGE_OUTLINE = [
     'Setup & Trap',
     'Step-by-Step Math/Simulation',
@@ -144,34 +146,29 @@ def _load_longform_catalog(cfg: dict | None) -> list[dict]:
 
 
 def warrants_extended_depth(topic: dict | None, cfg: dict | None = None) -> bool:
-    """Return True only when the topic genuinely requires 3+ distinct math/simulation stages."""
+    """Default everyday money topics to 8-9m (3 stages); return False only when <3 stages are explicit."""
     if not isinstance(topic, dict):
+        return False
+    if topic.get('warrants_extended') is False:
         return False
     if topic.get('warrants_extended') is True:
         return True
-    if topic.get('warrants_extended') is False:
+    if str(topic.get('duration_tier') or '').strip() == 'standard_4_5m':
         return False
-    if isinstance(topic.get('depth_stages'), (int, float)) and topic['depth_stages'] >= 3:
-        return True
-    if isinstance(topic.get('stages'), list) and len(topic['stages']) >= 3:
-        return True
+    if isinstance(topic.get('depth_stages'), (int, float)):
+        return float(topic['depth_stages']) >= 3
+    if isinstance(topic.get('min_stages'), (int, float)):
+        return float(topic['min_stages']) >= 3
+    if isinstance(topic.get('stages'), list):
+        distinct = {str(s).strip().casefold() for s in topic['stages'] if isinstance(s, str) and s.strip()}
+        return len(distinct) >= 3
 
     lf_cfg = (cfg or {}).get('longform') or {}
-    ext_ids = set(lf_cfg.get('extended_topic_ids') or _DEFAULT_EXTENDED_TOPIC_IDS)
+    compact_ids = set(lf_cfg.get('compact_topic_ids') or _DEFAULT_COMPACT_TOPIC_IDS)
     tid = str(topic.get('id') or '').strip()
-    if tid in ext_ids:
-        return True
-    if tid:
-        # Catalogued topics outside extended_topic_ids are tighter comparisons suited to 4-5m.
+    if tid and tid in compact_ids:
         return False
-
-    blob = f"{topic.get('idea', '')} {topic.get('title', '')} {topic.get('scenario', '')}".casefold()
-    multi_stage_terms = (
-        'low-rate loan', 'cash buffer', 'true hourly', 'real hourly', 'commute',
-        'renting', 'buying', 'compounding', 'snowball', 'avalanche',
-        'deductible', 'marginal rate', 'effective tax',
-    )
-    return any(term in blob for term in multi_stage_terms)
+    return True
 
 
 def _pilot_avd_status(
@@ -188,7 +185,7 @@ def _pilot_avd_status(
     if pilot_rec is None:
         return False, False, None
 
-    if not pilot_cfg.get('require_pilot_evaluation', True):
+    if not pilot_cfg.get('require_pilot_evaluation', False):
         return True, True, pilot_rec
 
     min_avd = float(pilot_cfg.get('min_avd_sec_for_rollout', 240.0))
@@ -207,6 +204,7 @@ def _pick_longform_topic(
     cfg: dict | None,
     *,
     preferred_ids: list[str] | None = None,
+    require_three_stages: bool = True,
     strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
 ) -> dict:
     catalog = _load_longform_catalog(cfg)
@@ -230,6 +228,8 @@ def _pick_longform_topic(
         }
 
     candidates = [r for r in catalog if r['id'] not in used_ids and r.get('idea', '').casefold() not in used_titles] or catalog
+    if require_three_stages:
+        candidates = [r for r in candidates if warrants_extended_depth(r, cfg)] or candidates
     weights_map = load_strategy_weights(strategy_weights_path).get('weights', {}).get('topic_pillar', {})
     scored = sorted(
         candidates,
@@ -243,65 +243,47 @@ def _pick_longform_topic(
     }
 
 
-def plan_longform_episode(
-    history: list[dict],
-    cfg: dict | None,
-    analytics_state: dict | None = None,
-    *,
-    topic_candidate: dict | None = None,
-    strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+def _build_tier_plan(
+    tier_name: str,
+    tiers: dict,
+    pilot_cfg: dict,
+    topic: dict,
+    rollout_gate: str,
 ) -> dict:
-    """Resolve duration tier (4-5m tight, 7-9m multi-stage, or single 8-9m pilot) without padding."""
-    lf_cfg = (cfg or {}).get('longform') or {}
-    tiers = lf_cfg.get('tiers') or _DEFAULT_LONGFORM_TIERS
-    pilot_cfg = {**_DEFAULT_PILOT_CFG, **(lf_cfg.get('pilot_8_9m') or {})}
-
-    pilot_published, rollout_unlocked, _ = _pilot_avd_status(history, pilot_cfg, analytics_state)
-    if lf_cfg.get('rollout_approved') is True:
-        rollout_unlocked = True
-
-    if pilot_cfg.get('enabled', True) and not pilot_published:
-        preferred = list(pilot_cfg.get('preferred_themes') or _DEFAULT_PILOT_CFG['preferred_themes'])
-        topic = topic_candidate or _pick_longform_topic(
-            history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
-        )
+    if tier_name == 'pilot_8_9m':
         return {
             'duration_tier': 'pilot_8_9m',
             'is_pilot': True,
-            'pilot_id': str(pilot_cfg['pilot_id']),
+            'pilot_id': str(pilot_cfg.get('pilot_id') or 'pilot-8-9m-2026-12'),
             'duration_sec': list(pilot_cfg.get('duration_sec', [480, 540])),
             'target_mid_sec': int(pilot_cfg.get('target_mid_sec', 510)),
-            'word_count': list(pilot_cfg.get('word_count', [1050, 1380])),
-            'target_words': int(pilot_cfg.get('target_words', 1200)),
+            'word_count': list(pilot_cfg.get('word_count', [1050, 1480])),
+            'target_words': int(pilot_cfg.get('target_words', 1330)),
             'scene_count': list(pilot_cfg.get('scene_count', [16, 22])),
             'min_stages': int(pilot_cfg.get('min_stages', 3)),
             'stages': list(_THREE_STAGE_OUTLINE),
             'acts': list(_THREE_ACT_OUTLINE),
             'topic': topic,
-            'rollout_gate': 'active_8_9m_pilot',
+            'rollout_gate': rollout_gate,
         }
-
-    topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
-    if rollout_unlocked and warrants_extended_depth(topic, cfg):
-        tier = tiers.get('extended_7_9m') or _DEFAULT_LONGFORM_TIERS['extended_7_9m']
+    if tier_name == 'extended_7_9m':
+        ext = tiers.get('extended_7_9m') or _DEFAULT_LONGFORM_TIERS['extended_7_9m']
         return {
             'duration_tier': 'extended_7_9m',
             'is_pilot': False,
             'pilot_id': '',
-            'duration_sec': list(tier.get('duration_sec', [420, 540])),
-            'target_mid_sec': int(tier.get('target_mid_sec', 480)),
-            'word_count': list(tier.get('word_count', [920, 1360])),
-            'target_words': int(tier.get('target_words', 1120)),
-            'scene_count': list(tier.get('scene_count', [15, 22])),
-            'min_stages': int(tier.get('min_stages', 3)),
+            'duration_sec': list(ext.get('duration_sec', [420, 540])),
+            'target_mid_sec': int(ext.get('target_mid_sec', 480)),
+            'word_count': list(ext.get('word_count', [1050, 1450])),
+            'target_words': int(ext.get('target_words', 1260)),
+            'scene_count': list(ext.get('scene_count', [15, 22])),
+            'min_stages': int(ext.get('min_stages', 3)),
             'stages': list(_THREE_STAGE_OUTLINE),
             'acts': list(_THREE_ACT_OUTLINE),
             'topic': topic,
-            'rollout_gate': 'extended_3plus_stages',
+            'rollout_gate': rollout_gate,
         }
-
     std = tiers.get('standard_4_5m') or _DEFAULT_LONGFORM_TIERS['standard_4_5m']
-    gate_status = 'awaiting_pilot_avd_evaluation' if (pilot_published and not rollout_unlocked) else 'tight_topic_4_5m'
     return {
         'duration_tier': 'standard_4_5m',
         'is_pilot': False,
@@ -315,8 +297,64 @@ def plan_longform_episode(
         'stages': list(_TWO_STAGE_OUTLINE),
         'acts': list(_THREE_ACT_OUTLINE),
         'topic': topic,
-        'rollout_gate': gate_status,
+        'rollout_gate': rollout_gate,
     }
+
+
+def plan_longform_episode(
+    history: list[dict],
+    cfg: dict | None,
+    analytics_state: dict | None = None,
+    *,
+    topic_candidate: dict | None = None,
+    tier: str = 'auto',
+    strategy_weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+) -> dict:
+    """Default to 8-9m (pilot_8_9m / extended_7_9m) for 3-stage stories, falling back to 4-5m only when <3 stages."""
+    lf_cfg = (cfg or {}).get('longform') or {}
+    tiers = lf_cfg.get('tiers') or _DEFAULT_LONGFORM_TIERS
+    pilot_cfg = {**_DEFAULT_PILOT_CFG, **(lf_cfg.get('pilot_8_9m') or {})}
+    requested_tier = str(tier or 'auto').strip() or 'auto'
+
+    if requested_tier == 'standard_4_5m':
+        topic = topic_candidate or _pick_longform_topic(
+            history, cfg, require_three_stages=False, strategy_weights_path=strategy_weights_path,
+        )
+        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'explicit_standard_4_5m')
+
+    if requested_tier == 'pilot_8_9m':
+        preferred = list(pilot_cfg.get('preferred_themes') or _DEFAULT_PILOT_CFG['preferred_themes'])
+        topic = topic_candidate or _pick_longform_topic(
+            history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
+        )
+        return _build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot')
+
+    if requested_tier == 'extended_7_9m':
+        topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
+        return _build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages')
+
+    if topic_candidate is not None and not warrants_extended_depth(topic_candidate, cfg):
+        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic_candidate, 'tight_topic_4_5m')
+
+    pilot_published, rollout_unlocked, _ = _pilot_avd_status(history, pilot_cfg, analytics_state)
+    if lf_cfg.get('rollout_approved') is True or not pilot_cfg.get('require_pilot_evaluation', False):
+        rollout_unlocked = True
+
+    if pilot_cfg.get('enabled', True) and not pilot_published:
+        preferred = list(pilot_cfg.get('preferred_themes') or _DEFAULT_PILOT_CFG['preferred_themes'])
+        topic = topic_candidate or _pick_longform_topic(
+            history, cfg, preferred_ids=preferred, strategy_weights_path=strategy_weights_path,
+        )
+        if warrants_extended_depth(topic, cfg):
+            return _build_tier_plan('pilot_8_9m', tiers, pilot_cfg, topic, 'active_8_9m_pilot')
+        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m')
+
+    topic = topic_candidate or _pick_longform_topic(history, cfg, strategy_weights_path=strategy_weights_path)
+    if not warrants_extended_depth(topic, cfg):
+        return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'tight_topic_4_5m')
+    if rollout_unlocked:
+        return _build_tier_plan('extended_7_9m', tiers, pilot_cfg, topic, 'extended_3plus_stages')
+    return _build_tier_plan('standard_4_5m', tiers, pilot_cfg, topic, 'awaiting_pilot_avd_evaluation')
 
 
 def _normalize_stage_name(raw: str | None) -> str:
@@ -360,14 +398,19 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
     if not min_w <= total_words <= max_w:
         return f'Total spoken words {total_words} outside {min_w}-{max_w} for {plan["duration_tier"]}.'
 
-    # Anti-padding guardrail: reject duplicate headings or repetitive scenes.
+    # Anti-padding guardrail: reject duplicate headings, duplicate evidence, or repetitive scenes.
     headings_seen: set[str] = set()
+    evidence_seen: set[str] = set()
     scene_token_sets: list[set[str]] = []
     for idx, s in enumerate(scenes):
         h_key = s['heading'].strip().casefold()
         if h_key in headings_seen:
             return f'Duplicate scene heading {s["heading"]!r} suggests padded repetition.'
         headings_seen.add(h_key)
+        e_key = s['evidence'].strip().casefold()
+        if e_key in evidence_seen:
+            return f'Duplicate scene evidence {s["evidence"]!r} suggests padded repetition.'
+        evidence_seen.add(e_key)
         toks = _content_tokens(s['spoken_text'])
         for prev_idx, prev_toks in enumerate(scene_token_sets):
             if toks and prev_toks:
@@ -377,16 +420,20 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         scene_token_sets.append(toks)
 
     if plan.get('min_stages', 2) >= 3:
-        stage_seq = [_normalize_stage_name(s.get('stage')) for s in scenes if s.get('stage')]
-        distinct_stages = list(dict.fromkeys(st for st in stage_seq if st))
-        if len(distinct_stages) < 3:
-            ep_stages = [s for s in (episode.get('stages') or []) if isinstance(s, str) and s.strip()]
-            if len(set(ep_stages)) < 3:
-                return 'Extended 7-9m / 8-9m pilot requires at least 3 distinct stages across scenes.'
-        else:
-            stage_counts = {st: stage_seq.count(st) for st in distinct_stages}
-            if min(stage_counts.values()) < 2:
-                return 'Each of the 3 stages in extended/pilot mode needs at least 2 worked scenes.'
+        stage_seq = [_normalize_stage_name(s.get('stage')) for s in scenes]
+        if any(not st for st in stage_seq):
+            return 'Extended 7-9m / 8-9m pilot requires every scene to declare a stage across Act I -> Act II -> Act III.'
+        distinct_stages = list(dict.fromkeys(stage_seq))
+        if len(distinct_stages) < 3 or any(st not in _CANONICAL_STAGES for st in distinct_stages):
+            return 'Extended 7-9m / 8-9m pilot requires at least 3 distinct stages across scenes (setup_and_trap -> math_simulation -> edge_cases_and_rule).'
+        if distinct_stages != list(_CANONICAL_STAGES):
+            return 'Scenes must progress in Act I -> Act II -> Act III order (setup_and_trap -> math_simulation -> edge_cases_and_rule).'
+        stage_positions = [_CANONICAL_STAGES.index(st) for st in stage_seq]
+        if stage_positions != sorted(stage_positions):
+            return 'Scenes must progress monotonically from Act I -> Act II -> Act III without jumping backward.'
+        stage_counts = {st: stage_seq.count(st) for st in distinct_stages}
+        if min(stage_counts.values()) < 2:
+            return 'Each of the 3 stages in extended/pilot mode needs at least 2 worked scenes.'
 
     if episode.get('thumbnail_text') is not None:
         t_text = episode.get('thumbnail_text')
@@ -455,9 +502,10 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
             continue
         review = generate_json(
             prompt=(
-                'Independently recalculate every example and verify realistic consumer premises. '
+                'Independently recalculate every example and verify realistic US/UK household premises. '
                 f"Confirm the script matches {resolved_plan['duration_tier']} ({resolved_plan['stages']}) with ZERO filler or padded recaps. "
-                'Approve only accurate educational narration with a concrete numerical sentence-one hook, '
+                'Approve only accurate educational narration that opens naturally on sentence one inside a concrete '
+                'everyday money situation with exact numbers (no clunky "hook" framing or slide-deck recaps), '
                 'pain-point title matching script currency and numbers (never call +50% "doubles"), '
                 'no repeated middle arithmetic recaps, no verbal subscribe outros, and one clean takeaway '
                 'or single binary-choice ending without stacked CTAs or third-person phrasing. '
@@ -515,53 +563,86 @@ def comparison_receipts(draw, cfg, scene, t, cues):
             draw.text((x + 510, y), value, font=load_mono_font(cfg, 40), anchor='rm', fill=val_col)
 
 
-def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s):
-    """Render micro-beat progress, act kicker, and animated side-by-side comparison cards for any landscape scene."""
+def _draw_landscape_story_backdrop(cfg, stage_key: str = '') -> Image.Image:
+    """Render a clean 1920x1080 Warm Editorial Ivory story backdrop with subtle warm floor and glow."""
+    w, h = 1920, 1080
     pal = get_palette(cfg)
-    dark = surface_tokens('dark', cfg)
-    stage_key = _normalize_stage_name(s.get('stage'))
-    stage_kicker = _STAGE_LABELS.get(stage_key, '')
-    if stage_kicker:
-        draw_tracked_text(draw, (1820, 62), stage_kicker,
-                          load_sans_font(cfg, 20), pal['teal_bright'], tracking=0.05, anchor='rm', uppercase=True)
-    draw_tracked_text(draw, (1820, 94), f'BEAT {scene_idx + 1:02d}/{n_scenes:02d}',
-                      load_mono_font(cfg, 24), dark['number'], tracking=0.05, anchor='rm', uppercase=True)
-    seg_w = 48
-    start_x = 1820 - n_subs * (seg_w + 8) + 8
-    for k in range(n_subs):
-        sx = start_x + k * (seg_w + 8)
-        fill = pal['teal'] if k <= sub_idx else dark['border']
-        draw.rounded_rectangle((sx, 118, sx + seg_w, 126), radius=4, fill=fill)
+    role_map = {
+        'setup_and_trap': 'escalation',
+        'math_simulation': 'revelation',
+        'edge_cases_and_rule': 'payoff',
+    }
+    top_rgb, bot_rgb = act_backdrop_colors(role_map.get(stage_key, ''), pal)
+    canvas = Image.new('RGBA', (w, h), (*top_rgb, 255))
+    draw = ImageDraw.Draw(canvas, 'RGBA')
+    for band in range(0, h, 16):
+        ratio = min(1.0, band / max(1, h))
+        r = round(top_rgb[0] + (bot_rgb[0] - top_rgb[0]) * ratio)
+        g = round(top_rgb[1] + (bot_rgb[1] - top_rgb[1]) * ratio)
+        b = round(top_rgb[2] + (bot_rgb[2] - top_rgb[2]) * ratio)
+        draw.rectangle((0, band, w, band + 16), fill=(r, g, b, 255))
 
-    evidence = s['evidence'].strip()
+    floor_y = 870
+    draw.rectangle((0, floor_y, w, h), fill=pal['surface'])
+    draw.line((0, floor_y, w, floor_y), fill=pal['border'], width=1)
+
+    glow_layer = Image.new('RGBA', (w, h))
+    glow_draw = ImageDraw.Draw(glow_layer, 'RGBA')
+    for step in range(6, 0, -1):
+        frac = step / 6.0
+        alpha = round(14 * (1.0 - frac * 0.7))
+        glow_draw.ellipse(
+            (310 - 290 * frac, 560 - 320 * frac, 310 + 290 * frac, 560 + 320 * frac),
+            fill=(224, 169, 56, alpha),
+        )
+    canvas.alpha_composite(glow_layer)
+    return canvas.convert('RGB')
+
+
+def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s, *, scene_t: float | None = None):
+    """Render one calm, clutter-free Warm Editorial Ivory story visual without slide-deck HUDs or OPTION boxes."""
+    del scene_idx, n_scenes, n_subs
+    pal = get_palette(cfg)
+    tok = surface_tokens('light', cfg)
+    evidence = strip_banned_meta_labels(str(s.get('evidence') or '')).strip()
+    if not evidence:
+        return
+
+    anim_t = sub_elapsed if (scene_t is None and sub_idx == 0) else (scene_t if scene_t is not None else 1.0)
+    u = cubic_bezier_ease(anim_t / 0.36)
+    dy = round(12 * (1.0 - u))
+
     vs_match = re.match(r'^(.+?)\s+(?:versus|vs\.?)\s+(.+)$', evidence, re.IGNORECASE)
     if vs_match:
         left_txt, right_txt = vs_match.group(1).strip(), vs_match.group(2).strip()
-        for idx, (cx, label, val) in enumerate(((640, 'OPTION A', left_txt), (1250, 'OPTION B', right_txt))):
-            age = sub_elapsed - idx * 0.16
-            if age < 0:
-                continue
-            u = cubic_bezier_ease(age / 0.28)
-            dy = round(14 * (1.0 - u))
-            draw_editorial_plate(draw, (cx, 250 + dy, cx + 544, 520 + dy), surface='dark',
-                                 radius=18, accent_bar=pal['gold'] if idx == 0 else pal['teal'], theme_cfg=cfg)
-            draw_tracked_text(draw, (cx + 32, 304 + dy), label, load_sans_font(cfg, 26),
-                              dark['number'] if idx == 0 else dark['teal'],
-                              tracking=0.05, anchor='lm', uppercase=True)
-            draw.text((cx + 272, 405 + dy), val,
-                      font=fit_font(draw, cfg, val, 58, 480, mono=True),
-                      fill=dark['text'], anchor='mm')
+        x0, y0, x1, y1 = 640, 295 + dy, 1820, 565 + dy
+        draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
+                             radius=20, accent_bar=pal['teal'], theme_cfg=cfg)
+        mid_x = (x0 + x1) // 2
+        mid_y = (y0 + y1) // 2
+        draw.line((mid_x, y0 + 38, mid_x, y1 - 38), fill=tok['border'], width=1)
+        draw.rounded_rectangle((mid_x - 24, mid_y - 18, mid_x + 24, mid_y + 18),
+                               radius=10, fill=tok['bg_alt'], outline=tok['border'], width=1)
+        draw.text((mid_x, mid_y), 'vs', font=load_sans_font(cfg, 20), fill=tok['muted'], anchor='mm')
+
+        for cx, txt, col in ((915, left_txt, tok['loss']), (1545, right_txt, tok['gain'])):
+            has_num = any(ch.isdigit() for ch in txt)
+            font = fit_font(draw, cfg, txt, 50, 480, mono=has_num)
+            if has_num:
+                draw_tabular_text(draw, (cx, mid_y), txt, font, col, anchor='mm')
+            else:
+                draw.text((cx, mid_y), txt, font=font, fill=col, anchor='mm')
         return
 
-    if sub_idx > 0 or scene_idx > 0:
-        u = cubic_bezier_ease(sub_elapsed / 0.28)
-        dy = round(12 * (1.0 - u))
-        draw_editorial_plate(draw, (620, 260 + dy, 1820, 410 + dy), surface='dark',
-                             radius=18, accent_bar=pal['teal'], accent_side='left', theme_cfg=cfg)
-        draw_tracked_text(draw, (665, 302 + dy), f'KEY TAKEAWAY · {sub_idx + 1}/{n_subs}',
-                          load_sans_font(cfg, 22), dark['number'], tracking=0.05, anchor='lm', uppercase=True)
-        _lettering(draw, cfg, (665, 360 + dy), evidence, 44, 1110, dark['text'],
-                   money=any(ch.isdigit() for ch in evidence))
+    x0, y0, x1, y1 = 660, 315 + dy, 1800, 520 + dy
+    draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
+                         radius=20, accent_bar=pal['teal'], accent_side='left', theme_cfg=cfg)
+    has_num = any(ch.isdigit() for ch in evidence)
+    font = fit_font(draw, cfg, evidence, 50, 1020, mono=has_num)
+    if has_num:
+        draw_tabular_text(draw, (720, (y0 + y1) // 2), evidence, font, tok['text'], anchor='lm')
+    else:
+        draw.text((720, (y0 + y1) // 2), evidence, font=font, fill=tok['text'], anchor='lm')
 
 
 def _draw_landscape_caption(draw, cfg, chunk, t):
@@ -570,22 +651,55 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
     pal = get_palette(cfg)
     dark = surface_tokens('dark', cfg)
     timings = chunk.get('words') or []
-    tokens = [w['word'] for w in timings] if timings else chunk.get('text', '').split()
-    if not tokens:
+    if timings:
+        paired = [(strip_banned_meta_labels(tm['word']), tm) for tm in timings]
+        paired = [(w, tm) for w, tm in paired if w]
+    else:
+        cleaned = strip_banned_meta_labels(chunk.get('text', ''))
+        paired = [(w, None) for w in cleaned.split() if w]
+    if not paired:
         return
+    if len(paired) > 3:
+        groups = _chunk_caption_pairs(paired)
+        chosen = groups[0]
+        if timings:
+            for grp in groups:
+                end_tm = next((tm for _, tm in reversed(grp) if tm), None)
+                if end_tm is None or t < end_tm['end']:
+                    chosen = grp
+                    break
+            else:
+                chosen = groups[-1]
+        paired = chosen
+
+    tokens = [w for w, _ in paired]
     font = load_sans_font(cfg, 40)
-    gap = 14
-    total_w = sum(draw.textlength(w, font=font) for w in tokens) + gap * max(0, len(tokens) - 1)
-    cx = 1220
-    x = cx - total_w / 2
-    y = 995
-    draw_editorial_plate(draw, (round(x - 28), y - 36, round(x + total_w + 28), y + 36),
-                         surface='dark', radius=16, theme_cfg=cfg)
-    for word, timing in zip(tokens, timings or [None] * len(tokens)):
-        w_len = draw.textlength(word, font=font)
-        active = timing and timing['start'] <= t < timing['end']
-        color = pal['gold'] if active else dark['text']
-        draw.text((x, y), word, font=font, fill=color, anchor='lm')
+    gap = 15
+    widths = [tabular_text_length(draw, w, font) for w in tokens]
+    total_w = sum(widths) + gap * max(0, len(tokens) - 1)
+    cx = 1230
+    x = cx - total_w / 2.0
+    y = 945
+    draw_editorial_plate(draw, (round(x - 30), y - 36, round(x + total_w + 30), y + 36),
+                         surface='dark', radius=18, theme_cfg=cfg)
+
+    n_words = len(paired)
+    if timings and any(tm is not None for _, tm in paired):
+        active_idx = None
+        for idx_w, (_, tm) in enumerate(paired):
+            if tm and tm['start'] <= t < tm['end']:
+                active_idx = idx_w
+                break
+        if active_idx is None:
+            started = [idx_w for idx_w, (_, tm) in enumerate(paired) if tm and tm['start'] <= t]
+            active_idx = started[-1] if started else 0
+        highlight_upto = min(n_words - 1, max(1, active_idx)) if n_words >= 2 else 0
+    else:
+        highlight_upto = n_words - 1
+
+    for idx_w, ((word, _), w_len) in enumerate(zip(paired, widths)):
+        color = pal['gold'] if idx_w <= highlight_upto else dark['text']
+        draw_tabular_text(draw, (x, y), word, font, color, anchor='lm')
         x += w_len + gap
 
 
@@ -757,33 +871,44 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder:
         for i, (s, pcm) in enumerate(zip(shots, clips)):
-            scene = i if pilot else (2, 4, 5, 10)[i % 4]
-            if pilot and i == 5:
-                scene = 4
-            bg = set_art(scene, 3)
+            stage_key = _normalize_stage_name(s.get('stage'))
             marks = timings[i]
             scene_dur = len(pcm) / 24000
             slices = micro_beat_slices(scene_dur, marks)
             chunks = _caption_chunks(s['spoken_text'], marks, 0.0, 0.0, scene_dur,
                                      cfg['audio'].get('caption_pause_sec', 0.24))
-            pilot_cues = {name: cue_end(marks, phrase) for name, phrase in {
-                'basket': 'basket thirty dollars',
-                'delivery': 'delivery zero dollars' if i == 5 else 'delivery six dollars',
-                'soap': 'soap fourteen dollars',
-                'total': 'total forty four dollars' if i == 5 else 'total thirty six dollars',
-                'left_result': 'fifty dollars' if i == 8 else 'both paths land at forty four',
-                'right_result': 'nothing for soap' if i == 8 else 'both paths land at forty four',
-                'together': 'look at them together',
-            }.items()}
-            start_bar = bar_cue(marks)
-            d = ImageDraw.Draw(bg)
-            dark_tok = surface_tokens('dark', cfg)
             pal = get_palette(cfg)
-            _lettering(d, cfg, (76, 128), s['heading'], 92, 1280, dark_tok['text'])
-            draw_editorial_plate(d, (620, 680, 1820, 900), surface='dark',
-                                 radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
-            revealed = bg.copy()
-            _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), s['evidence'], 76, 1090, dark_tok['number'], True)
+            dark_tok = surface_tokens('dark', cfg)
+            heading = strip_banned_meta_labels(s['heading'])
+            if pilot:
+                scene = 4 if i == 5 else i
+                bg = set_art(scene, 3).copy()
+                pilot_cues = {name: cue_end(marks, phrase) for name, phrase in {
+                    'basket': 'basket thirty dollars',
+                    'delivery': 'delivery zero dollars' if i == 5 else 'delivery six dollars',
+                    'soap': 'soap fourteen dollars',
+                    'total': 'total forty four dollars' if i == 5 else 'total thirty six dollars',
+                    'left_result': 'fifty dollars' if i == 8 else 'both paths land at forty four',
+                    'right_result': 'nothing for soap' if i == 8 else 'both paths land at forty four',
+                    'together': 'look at them together',
+                }.items()}
+                start_bar = bar_cue(marks)
+                d = ImageDraw.Draw(bg)
+                _lettering(d, cfg, (76, 128), heading, 92, 1280, dark_tok['text'])
+                draw_editorial_plate(d, (620, 680, 1820, 900), surface='dark',
+                                     radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
+                revealed = bg.copy()
+                _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), strip_banned_meta_labels(s['evidence']), 76, 1090, dark_tok['number'], True)
+            else:
+                bg = _draw_landscape_story_backdrop(cfg, stage_key)
+                pilot_cues = {}
+                start_bar = float('inf')
+                d = ImageDraw.Draw(bg)
+                draw_tracked_text(d, (88, 62), '@MARGINOFMATH',
+                                  load_sans_font(cfg, 20), pal['muted'], tracking=0.08, anchor='lm', uppercase=True)
+                d.text((88, 118), heading, font=fit_font(d, cfg, heading, 56, 1740, serif=True), fill=pal['ink'], anchor='lm')
+                d.line((88, 168, 1832, 168), fill=pal['border'], width=1)
+                revealed = bg
 
             prev_pose = shots[max(0, i - 1)]['pose']
             last_sub = -1
@@ -804,16 +929,22 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                 sub_elapsed = t - slices[sub_idx][0]
                 target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx])
 
-                reveal_at = pilot_cues['total'] if pilot and i in (4, 5) else (0 if i == 0 else 1.0)
-                if pilot and i in (8, 10):
-                    reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
-                frame = (revealed if t >= reveal_at else bg).copy()
-                draw = ImageDraw.Draw(frame)
-                if pilot and i in (4, 5, 8, 10):
-                    comparison_receipts(draw, cfg, i, t, pilot_cues)
+                if pilot:
+                    reveal_at = pilot_cues['total'] if i in (4, 5) else (0 if i == 0 else 1.0)
+                    if i in (8, 10):
+                        reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
+                    frame = (revealed if t >= reveal_at else bg).copy()
+                    draw = ImageDraw.Draw(frame)
+                    if i in (4, 5, 8, 10):
+                        comparison_receipts(draw, cfg, i, t, pilot_cues)
+                    else:
+                        _draw_dynamic_stage(draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s, scene_t=t)
+                    progress_bar(frame, t, start_bar, (710, 445, 1360, 490), theme_cfg=cfg)
                 else:
-                    _draw_dynamic_stage(draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s)
-                progress_bar(frame, t, start_bar, (710, 445, 1360, 490))
+                    frame = bg.copy()
+                    draw = ImageDraw.Draw(frame)
+                    _draw_dynamic_stage(draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s, scene_t=t)
+
                 active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
                 _draw_landscape_caption(draw, cfg, active_chunk, t)
 
@@ -827,9 +958,16 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                 move = cubic_bezier_ease(t / 0.9)
                 motion = s.get('camera_motion')
                 scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
-                height = round(790 + 46 * scale)
-                rig.thumbnail((540, height), Image.Resampling.LANCZOS)
-                frame.paste(rig, (60, 1010 - rig.height), rig)
+                height = round((760 if not pilot else 790) + (30 if not pilot else 46) * scale)
+                rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
+                if pilot:
+                    frame.paste(rig, (60, 1010 - rig.height), rig)
+                else:
+                    finley_x = 310 - rig.width // 2
+                    feet_target_y = 925
+                    finley_y = feet_target_y - round(rig.height * FEET_BOT_NORM)
+                    draw.ellipse((225, feet_target_y - 10, 395, feet_target_y + 12), fill=pal['shadow'])
+                    frame.paste(rig, (finley_x, finley_y), rig)
                 encoder.stdin.write(frame.tobytes())
                 clock += 1
         encoder.stdin.close()
@@ -898,7 +1036,18 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                     'Before any surprise happens, look closely at the actual annual dollar stake of that four percent '
                     'interest rate. Four percent on four thousand dollars equals roughly one hundred sixty dollars over '
                     'an entire year, or slightly above thirteen dollars a month. Many people picture thousands in wasted '
-                    'interest when the real cost is about the price of one weekday lunch.'
+                    'interest when the real cost is about the price of one weekday lunch. Keeping that scale clear prevents costly panic moves.'
+                ),
+            },
+            {
+                'stage': 'setup_and_trap',
+                'heading': 'Car Equity Cannot Pay Bills',
+                'evidence': 'Paid-off car != cash',
+                'spoken_text': (
+                    'Think about how household emergencies behave in practice when checking hits zero. You cannot slice '
+                    'off a car fender or hand a lender your paid-off title at the pharmacy counter when an urgent expense '
+                    'shows up on Thursday afternoon. Equity locked inside a depreciating vehicle earns zero flexibility, '
+                    'whereas liquid cash in checking solves groceries, utilities, and emergency repairs the same hour.'
                 ),
             },
             {
@@ -909,7 +1058,7 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                     'Real households rarely run twelve straight months without a single unexpected expense. Suppose in '
                     'month four a transmission sensor or urgent home plumbing leak demands two thousand dollars up front. '
                     'Household Alpha now holds zero cash and must put two thousand dollars onto a twenty-four percent '
-                    'credit card, turning a mild four percent note into an expensive crisis.'
+                    'credit card, turning a mild four percent note into an expensive crisis that lingers for months.'
                 ),
             },
             {
@@ -979,6 +1128,28 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 ),
             },
             {
+                'stage': 'math_simulation',
+                'heading': 'Paycheck Timing Squeeze',
+                'evidence': '14-day bill gap = $75 cost',
+                'spoken_text': (
+                    'Consider a routine fourteen-day gap when auto insurance drafts on the first of the month while rent '
+                    'clears on the second and Friday’s paycheck posts on the fifth. Without a reserve cushion, households '
+                    'either trigger bounced-payment fees or float groceries on revolving credit at twenty-four percent APR, '
+                    'adding seventy-five dollars in friction across a single lean quarter. One thin margin quickly compounds into multiple fees.'
+                ),
+            },
+            {
+                'stage': 'math_simulation',
+                'heading': 'Rebuilding Buffer Slowness',
+                'evidence': '$250/mo = 16 months to refill',
+                'spoken_text': (
+                    'Look at the hidden recovery timeline after emptying your savings account to clear that four percent balance. '
+                    'If your household saves two hundred fifty dollars a month after rent and food, rebuilding a four thousand '
+                    'dollar cushion takes sixteen uninterrupted months. During that entire year and a third, every single '
+                    'unplanned bill lands straight on high-interest debt.'
+                ),
+            },
+            {
                 'stage': 'edge_cases_and_rule',
                 'heading': 'Edge Case: High APR Debt',
                 'evidence': '22% card > 4% savings',
@@ -998,6 +1169,17 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                     'household already holds twelve thousand dollars covering six full months of essential rent and food, '
                     'plus four thousand extra dollars sitting idle in a zero-interest account. Prepaying the four percent '
                     'loan with surplus cash never puts core liquidity at risk.'
+                ),
+            },
+            {
+                'stage': 'edge_cases_and_rule',
+                'heading': 'UK Overdraft & ISA Context',
+                'evidence': '£2,000 repair at 39.9% EAR',
+                'spoken_text': (
+                    'The same mathematics holds in British pounds when comparing a four percent personal loan against an '
+                    'arranged bank overdraft. Many UK current accounts charge nearly thirty-nine point nine percent EAR on '
+                    'unarranged or extended borrowing, while a cash ISA protects four thousand pounds tax-free. Losing '
+                    'instant access forces households into borrowing nearly ten times costlier than the car note.'
                 ),
             },
             {
@@ -1222,58 +1404,20 @@ def render_sample_longform_preview(
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else [{'video_id': 'seed', 'title': 'Seed'}]
     analytics_state = load_analytics_state(DEFAULT_ANALYTICS_STATE_PATH)
     if tier == 'standard_4_5m':
-        plan = plan_longform_episode(
-            history, cfg, analytics_state=analytics_state,
-            topic_candidate={'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping'},
-        )
-        # Ensure explicit 4-5m request honors standard_4_5m even when pilot is pending.
-        if plan['duration_tier'] != 'standard_4_5m':
-            std = (cfg.get('longform') or {}).get('tiers', {}).get('standard_4_5m') or _DEFAULT_LONGFORM_TIERS['standard_4_5m']
-            plan = {
-                'duration_tier': 'standard_4_5m',
-                'is_pilot': False,
-                'pilot_id': '',
-                'duration_sec': list(std['duration_sec']),
-                'target_mid_sec': int(std['target_mid_sec']),
-                'word_count': list(std['word_count']),
-                'target_words': int(std['target_words']),
-                'scene_count': list(std['scene_count']),
-                'min_stages': int(std['min_stages']),
-                'stages': list(_TWO_STAGE_OUTLINE),
-                'acts': list(_THREE_ACT_OUTLINE),
-                'topic': {'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping', 'topic_pillar': 'hidden_fees'},
-                'rollout_gate': 'tight_topic_4_5m',
-            }
+        sample_topic = {'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping', 'depth_stages': 2, 'topic_pillar': 'hidden_fees'}
+        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, topic_candidate=sample_topic, tier='standard_4_5m')
     elif tier in ('extended_7_9m', 'pilot_8_9m'):
-        tier_cfg = (
-            (cfg.get('longform') or {}).get('pilot_8_9m')
-            if tier == 'pilot_8_9m'
-            else (cfg.get('longform') or {}).get('tiers', {}).get('extended_7_9m')
-        ) or _DEFAULT_LONGFORM_TIERS['extended_7_9m']
-        plan = {
-            'duration_tier': tier,
-            'is_pilot': tier == 'pilot_8_9m',
-            'pilot_id': str((cfg.get('longform') or {}).get('pilot_8_9m', {}).get('pilot_id', 'pilot-8-9m-2026-12')) if tier == 'pilot_8_9m' else '',
-            'duration_sec': list(tier_cfg['duration_sec']),
-            'target_mid_sec': int(tier_cfg['target_mid_sec']),
-            'word_count': list(tier_cfg['word_count']),
-            'target_words': int(tier_cfg['target_words']),
-            'scene_count': list(tier_cfg['scene_count']),
-            'min_stages': int(tier_cfg['min_stages']),
-            'stages': list(_THREE_STAGE_OUTLINE),
-            'acts': list(_THREE_ACT_OUTLINE),
-            'topic': {'id': 'money-01', 'idea': 'When paying off low-rate debt reduces the cash buffer', 'topic_pillar': 'savings_vs_investing'},
-            'rollout_gate': 'active_8_9m_pilot' if tier == 'pilot_8_9m' else 'extended_3plus_stages',
-        }
+        sample_topic = {'id': 'money-01', 'idea': 'When paying off low-rate debt reduces the cash buffer', 'topic_pillar': 'savings_vs_investing'}
+        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, topic_candidate=sample_topic, tier=tier)
     else:
-        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state)
+        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, tier='auto')
 
     episode = build_sample_longform_episode(plan, cfg)
     validation_err = validate_longform_episode(episode, plan, [])
     if validation_err:
         raise RuntimeError(f'Sample long-form failed validation: {validation_err}')
 
-    closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']))
+    closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']), script_data=episode)
     episode['scenes'][-1]['spoken_text'] += ' ' + closing
 
     models = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
@@ -1324,7 +1468,7 @@ def main():
     models = yaml.safe_load(Path('config/models.yaml').read_text())
     history = json.loads(HISTORY.read_text(encoding='utf8')) if HISTORY.exists() else []
     analytics_state = load_analytics_state(DEFAULT_ANALYTICS_STATE_PATH)
-    plan = plan_longform_episode(history, cfg, analytics_state=analytics_state)
+    plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, tier=args.tier)
     if args.plan_only:
         print(json.dumps(plan, indent=2, ensure_ascii=False))
         return
@@ -1345,7 +1489,7 @@ def main():
         target_mid = 207 if is_shipping_pilot else plan['target_mid_sec']
         for attempt in range(3):
             episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
-            closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']))
+            closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']), script_data=episode)
             episode['scenes'][-1]['spoken_text'] += ' ' + closing
             try:
                 render(

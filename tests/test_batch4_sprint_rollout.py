@@ -330,13 +330,22 @@ class TestBatch4SprintRollout(unittest.TestCase):
         pilot_plan = plan_longform_episode(history, self.theme_cfg, analytics_state={'videos': []})
         pilot_ep = build_sample_longform_episode(pilot_plan, self.theme_cfg)
         self.assertEqual(pilot_ep['duration_tier'], 'pilot_8_9m')
+        self.assertGreaterEqual(len(pilot_ep['scenes']), 20)
         self.assertEqual(validate_longform_episode(pilot_ep, pilot_plan, history), '')
 
+        # Post-pilot auto default selects extended_7_9m for everyday 3-stage stories, falling back only when <3 stages.
+        post_pilot = history + [{'video_id': 'p1', 'pilot_id': pilot_plan['pilot_id'], 'is_pilot_8_9m': True}]
+        auto_ext_plan = plan_longform_episode(post_pilot, self.theme_cfg, analytics_state={'videos': []})
+        self.assertEqual(auto_ext_plan['duration_tier'], 'extended_7_9m')
+        self.assertEqual(auto_ext_plan['duration_sec'], [420, 540])
+        ext_ep = build_sample_longform_episode(auto_ext_plan, self.theme_cfg)
+        self.assertEqual(validate_longform_episode(ext_ep, auto_ext_plan, history), '')
+
         std_plan = plan_longform_episode(
-            history + [{'video_id': 'p1', 'pilot_id': pilot_plan['pilot_id'], 'is_pilot_8_9m': True}],
+            post_pilot,
             self.theme_cfg,
             analytics_state={'videos': [{'video_id': 'p1', 'metrics': {'averageViewDuration': 290.0}}]},
-            topic_candidate={'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping'},
+            topic_candidate={'id': 'shipping-threshold', 'idea': 'Spend $14 to Save $6 on Shipping', 'depth_stages': 2},
         )
         std_ep = build_sample_longform_episode(std_plan, self.theme_cfg)
         self.assertEqual(std_ep['duration_tier'], 'standard_4_5m')
@@ -351,11 +360,75 @@ class TestBatch4SprintRollout(unittest.TestCase):
                     output.write_bytes(b'MP4')
                 mock_render.side_effect = _fake_render
                 res = render_sample_longform_preview(
-                    self.theme_cfg, out_mp4, tier='standard_4_5m', thumbnail_path=out_thumb,
+                    self.theme_cfg, out_mp4, tier='auto', thumbnail_path=out_thumb,
                 )
-            self.assertEqual(res['duration_tier'], 'standard_4_5m')
+            self.assertEqual(res['duration_tier'], 'pilot_8_9m')
             self.assertTrue(out_mp4.exists())
             self.assertTrue(out_thumb.exists())
+
+        # main.py forwards --tier to engine.weekly_episode for non-sample --longform runs.
+        import main as root_main
+        with patch('engine.weekly_episode.main') as mock_weekly_main, patch.object(
+            sys, 'argv', ['main.py', '--longform', '--tier', 'extended_7_9m', '--palette', 'warm_ivory', '--preview', 'tmp/test.mp4'],
+        ):
+            def _capture_argv():
+                self.assertIn('--tier', sys.argv)
+                self.assertIn('extended_7_9m', sys.argv)
+                self.assertIn('--palette', sys.argv)
+                self.assertIn('warm_ivory', sys.argv)
+            mock_weekly_main.side_effect = _capture_argv
+            root_main.main()
+            mock_weekly_main.assert_called_once()
+
+    def test_clutter_free_warm_ivory_landscape_frames_and_story_closing(self):
+        from PIL import ImageDraw
+        from engine.renderer.closing import closing_line
+        from engine.weekly_episode import (
+            _draw_dynamic_stage,
+            _draw_landscape_caption,
+            _draw_landscape_story_backdrop,
+        )
+
+        bg = _draw_landscape_story_backdrop(self.theme_cfg, 'setup_and_trap')
+        self.assertEqual(bg.size, (1920, 1080))
+        # Top-left background is Warm Editorial Ivory (#FAF9F5), never dark slate #16202A.
+        tl = bg.getpixel((20, 20))
+        self.assertGreater(tl[0], 240)
+        self.assertGreater(tl[1], 240)
+        self.assertGreater(tl[2], 230)
+
+        # Render both a vs comparison scene and a single-evidence scene cleanly with gold 2-3 word captions.
+        draw = ImageDraw.Draw(bg)
+        _draw_dynamic_stage(
+            draw, self.theme_cfg, 0, 21, 0, 4, 0.5,
+            {'stage': 'setup_and_trap', 'heading': 'Four Thousand Cash Dilemma', 'evidence': '$4,000 at 4% vs Cash'},
+            scene_t=0.5,
+        )
+        _draw_landscape_caption(
+            draw,
+            self.theme_cfg,
+            {
+                'text': 'thousand dollars in',
+                'words': [
+                    {'word': 'thousand', 'start': 0.0, 'end': 0.25},
+                    {'word': 'dollars', 'start': 0.25, 'end': 0.50},
+                    {'word': 'in', 'start': 0.50, 'end': 0.75},
+                ],
+            },
+            0.10,
+        )
+        # Top-right corner remains completely free of ACT/BEAT HUD tags/bars.
+        top_right = bg.crop((1520, 30, 1890, 145))
+        for r, g, b in (top_right.get_flattened_data() if hasattr(top_right, 'get_flattened_data') else top_right.getdata()):
+            self.assertGreater(r, 230)
+            self.assertGreater(g, 230)
+
+        # Story-matched closing line for the sample loan-vs-cash episode picks the cash buffer question.
+        history = [{'video_id': '8rx-tYq4nOo', 'title': 'Would You Spend $14 to Save $6 on Shipping?'}]
+        plan = plan_longform_episode(history, self.theme_cfg, analytics_state={'videos': []})
+        ep = build_sample_longform_episode(plan, self.theme_cfg)
+        cl = closing_line(self.theme_cfg['outro'], ' '.join(s['spoken_text'] for s in ep['scenes']), script_data=ep)
+        self.assertIn('cash buffer', cl.lower())
 
 
 if __name__ == '__main__':

@@ -61,6 +61,14 @@ def closing_line(
 
     if (narration or '').rstrip().endswith('?'):
         return config.get('takeaway_fallback', 'Compare the full total before the next trade-off.')
+    if isinstance(script_data, dict):
+        primary_blob = ' '.join(
+            [str(script_data.get('title', '')), str((script_data.get('scenes') or [{}])[-1].get('spoken_text', ''))]
+        ).strip()
+        if primary_blob:
+            for terms, line in config.get('share_lines', []):
+                if re.search(r'\b(?:' + terms + r')\b', primary_blob, re.IGNORECASE):
+                    return line
     for terms, line in config.get('share_lines', []):
         if re.search(r'\b(?:' + terms + r')\b', narration, re.IGNORECASE):
             return line

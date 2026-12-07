@@ -78,7 +78,7 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         self.assertGreaterEqual(pilot_plan['min_stages'], 3)
         self.assertIn(pilot_plan['topic']['id'], ('money-01', 'money-35', 'money-05'))
 
-        # 2. Once the pilot has been published WITHOUT AVD evaluation yet, broader rollout stays gated at 4-5m.
+        # 2. With 8-9m as the primary default, post-pilot everyday 3-stage topics default to extended_7_9m (420-540s).
         post_pilot_history = history + [{
             'video_id': 'pilot-vid-1',
             'title': 'Paying Off a 4% Loan vs. Cash Buffer',
@@ -86,9 +86,37 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
             'is_pilot_8_9m': True,
             'topic_id': 'money-01',
         }]
-        gated_plan = plan_longform_episode(
+        default_ext_plan = plan_longform_episode(
             post_pilot_history,
             self.theme_cfg,
+            analytics_state={'videos': [{'video_id': 'pilot-vid-1', 'metrics': None}]},
+            topic_candidate={'id': 'money-35', 'idea': 'True Hourly Rate After Commute'},
+        )
+        self.assertEqual(default_ext_plan['duration_tier'], 'extended_7_9m')
+        self.assertEqual(default_ext_plan['duration_sec'], [420, 540])
+
+        # Everyday topics outside the old allowlist (e.g. money-12) also default to 8-9m unless <3 stages are explicit.
+        everyday_ext_plan = plan_longform_episode(
+            post_pilot_history,
+            self.theme_cfg,
+            analytics_state={'videos': []},
+            topic_candidate={'id': 'money-12', 'idea': 'Unit Price vs Package Price'},
+        )
+        self.assertEqual(everyday_ext_plan['duration_tier'], 'extended_7_9m')
+        self.assertEqual(everyday_ext_plan['duration_sec'], [420, 540])
+
+        # Opt-in pilot AVD gate still works when explicitly configured.
+        gated_cfg = {
+            **self.theme_cfg,
+            'longform': {
+                **self.theme_cfg['longform'],
+                'rollout_approved': False,
+                'pilot_8_9m': {**self.theme_cfg['longform']['pilot_8_9m'], 'require_pilot_evaluation': True},
+            },
+        }
+        gated_plan = plan_longform_episode(
+            post_pilot_history,
+            gated_cfg,
             analytics_state={'videos': [{'video_id': 'pilot-vid-1', 'metrics': None}]},
             topic_candidate={'id': 'money-35', 'idea': 'True Hourly Rate After Commute'},
         )
@@ -96,7 +124,7 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         self.assertEqual(gated_plan['duration_sec'], [240, 300])
         self.assertEqual(gated_plan['rollout_gate'], 'awaiting_pilot_avd_evaluation')
 
-        # 3. Once pilot AVD meets >=240s, 3+ stage topics unlock 7-9m while tighter topics remain 4-5m.
+        # 3. Once pilot AVD meets >=240s, 3-stage topics run 7-9m while explicit <3-stage topics fall back to 4-5m.
         evaluated_state = {
             'videos': [{
                 'video_id': 'pilot-vid-1',
@@ -106,7 +134,7 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         }
         ext_plan = plan_longform_episode(
             post_pilot_history,
-            self.theme_cfg,
+            gated_cfg,
             analytics_state=evaluated_state,
             topic_candidate={'id': 'money-35', 'idea': 'True Hourly Rate After Commute'},
         )
@@ -117,18 +145,21 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
             post_pilot_history,
             self.theme_cfg,
             analytics_state=evaluated_state,
-            topic_candidate={'id': 'money-12', 'idea': 'Unit Price vs Package Price'},
+            topic_candidate={'id': 'money-12', 'idea': 'Unit Price vs Package Price', 'depth_stages': 2},
         )
         self.assertEqual(tight_plan['duration_tier'], 'standard_4_5m')
         self.assertEqual(tight_plan['duration_sec'], [240, 300])
         self.assertFalse(warrants_extended_depth({'id': 'shipping-threshold'}, self.theme_cfg))
+        self.assertFalse(warrants_extended_depth({'id': 'money-12', 'stages': ['Setup', 'Payoff']}, self.theme_cfg))
+        self.assertFalse(warrants_extended_depth({'id': 'money-12', 'warrants_extended': False}, self.theme_cfg))
         self.assertTrue(warrants_extended_depth({'id': 'money-01'}, self.theme_cfg))
+        self.assertTrue(warrants_extended_depth({'id': 'money-12'}, self.theme_cfg))
 
     def test_validate_longform_enforces_stages_and_blocks_padding(self):
         history = [{'video_id': '8rx-tYq4nOo', 'title': 'Would You Spend $14 to Save $6 on Shipping?'}]
         pilot_plan = plan_longform_episode(history, self.theme_cfg)
 
-        # Valid 3-stage, 18-scene, ~1224-word pilot episode passes.
+        # Valid 3-stage, 18-scene, ~1240-word pilot episode passes.
         good_scenes = _make_scenes(18, stages=['setup_and_trap', 'math_simulation', 'edge_cases_and_rule'], words_per_scene=68)
         good_scenes[0]['spoken_text'] = 'Paying off $20 vs keeping $12 cash buffer changes everything. ' + good_scenes[0]['spoken_text']
         good_scenes[-1]['spoken_text'] += ' Check your cash buffer before prepaying low-rate debt.'
@@ -141,15 +172,28 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         }
         self.assertEqual(validate_longform_episode(good_ep, pilot_plan, history), '')
 
-        # Rejects missing 3rd stage (only 2 stages supplied for pilot/extended).
-        two_stage = dict(good_ep, stages=['Setup', 'Math'], scenes=_make_scenes(18, stages=['setup_and_trap', 'math_simulation'], words_per_scene=68))
+        # Rejects missing 3rd stage (even if top-level stages list claims 3 items).
+        two_stage = dict(good_ep, scenes=_make_scenes(18, stages=['setup_and_trap', 'math_simulation'], words_per_scene=68))
         two_stage['scenes'][0]['spoken_text'] = good_scenes[0]['spoken_text']
         err_stages = validate_longform_episode(two_stage, pilot_plan, history)
         self.assertIn('3 distinct stages', err_stages)
 
+        # Rejects backward stage regression (Act III jumping back to Act I/II).
+        regressed_scenes = [dict(s) for s in good_scenes]
+        regressed_scenes[8]['stage'] = 'edge_cases_and_rule'
+        regressed_scenes[9]['stage'] = 'math_simulation'
+        err_order = validate_longform_episode(dict(good_ep, scenes=regressed_scenes), pilot_plan, history)
+        self.assertIn('Act I -> Act II -> Act III', err_order)
+
+        # Rejects duplicate evidence lines.
+        dup_ev_scenes = [dict(s) for s in good_scenes]
+        dup_ev_scenes[5]['evidence'] = dup_ev_scenes[4]['evidence']
+        err_ev = validate_longform_episode(dict(good_ep, scenes=dup_ev_scenes), pilot_plan, history)
+        self.assertIn('duplicate scene evidence', err_ev.lower())
+
         # Rejects padded duplicate scenes.
         padded_scenes = list(good_scenes)
-        padded_scenes[5] = dict(good_scenes[4], heading='Step 6: Duplicate')
+        padded_scenes[5] = dict(good_scenes[4], heading='Step 6: Duplicate', evidence='$999 vs $888')
         padded = dict(good_ep, scenes=padded_scenes)
         err_pad = validate_longform_episode(padded, pilot_plan, history)
         self.assertIn('anti-padding', err_pad.lower())

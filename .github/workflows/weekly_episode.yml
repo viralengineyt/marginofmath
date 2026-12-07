@@ -19,6 +19,15 @@ on:
           - bonus
           - weekend
         default: auto
+      tier:
+        description: Long-form duration tier (auto defaults to 8-9m for 3-stage stories)
+        type: choice
+        options:
+          - auto
+          - pilot_8_9m
+          - extended_7_9m
+          - standard_4_5m
+        default: auto
 permissions:
   contents: write
 concurrency:
@@ -31,6 +40,7 @@ jobs:
     env:
       SHOULD_PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
       WEEKLY_SLOT: ${{ github.event_name == 'workflow_dispatch' && inputs.slot || 'auto' }}
+      LONGFORM_TIER: ${{ github.event_name == 'workflow_dispatch' && inputs.tier || 'auto' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -49,7 +59,7 @@ jobs:
         if: env.SHOULD_PUBLISH != 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python -m engine.weekly_episode
+        run: python -m engine.weekly_episode --tier "${LONGFORM_TIER:-auto}"
       - uses: actions/upload-artifact@v4
         if: env.SHOULD_PUBLISH != 'true'
         with:
@@ -63,7 +73,7 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python -m engine.weekly_episode --publish --slot "${WEEKLY_SLOT:-auto}"
+        run: python -m engine.weekly_episode --publish --slot "${WEEKLY_SLOT:-auto}" --tier "${LONGFORM_TIER:-auto}"
       - name: Record weekly release
         if: env.SHOULD_PUBLISH == 'true' && github.ref == 'refs/heads/main'
         run: |

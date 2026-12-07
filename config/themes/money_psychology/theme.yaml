@@ -180,7 +180,8 @@ director:
   poses: [neutral, thinking, explaining, stressed, confident, looking_left, looking_right, pointing_a, pointing_b, pointing_left, pointing_right]
 
 longform:
-  default_tier: "standard_4_5m"
+  default_tier: "extended_7_9m"
+  rollout_approved: true
   cadence:
     default_slots_ist: ["Wed 20:47", "Sat 20:47"]
     optional_third_slot_ist: "Mon 20:47"
@@ -196,8 +197,8 @@ longform:
     extended_7_9m:
       duration_sec: [420, 540]
       target_mid_sec: 480
-      word_count: [920, 1360]
-      target_words: 1120
+      word_count: [1050, 1450]
+      target_words: 1260
       scene_count: [15, 22]
       min_stages: 3
   pilot_8_9m:
@@ -205,8 +206,8 @@ longform:
     pilot_id: "pilot-8-9m-2026-12"
     duration_sec: [480, 540]
     target_mid_sec: 510
-    word_count: [1050, 1380]
-    target_words: 1200
+    word_count: [1050, 1480]
+    target_words: 1330
     scene_count: [16, 22]
     min_stages: 3
     preferred_themes:
@@ -214,8 +215,10 @@ longform:
       - "money-35"
       - "money-05"
     default_theme_id: "money-01"
-    require_pilot_evaluation: true
+    require_pilot_evaluation: false
     min_avd_sec_for_rollout: 240
+  compact_topic_ids:
+    - "shipping-threshold"
   extended_topic_ids:
     - "money-01"
     - "money-05"

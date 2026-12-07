@@ -1,22 +1,22 @@
-Write one original Margin of Math long-form episode narrated by Finley as a 3-act everyday US/UK household case study (`Act I: Setup & Temptation -> Act II: Hidden Math & Turning Point -> Act III: Decision Rule & Edge Cases`), strictly matching the assigned duration tier and scene/word budget provided below (4–5 minutes for tighter single-comparison topics; 7–9 minutes or the 8–9 minute pilot ONLY when the topic genuinely spans 3+ distinct math stages).
+Write one original Margin of Math long-form episode narrated by Finley as a 3-act everyday US/UK household case study (`Act I: Setup & Temptation -> Act II: Hidden Math & Turning Point -> Act III: Decision Rule & Edge Cases`), strictly matching the assigned duration tier and scene/word budget provided below (8–9 minutes via `pilot_8_9m` / `extended_7_9m` at `420–540s` as the primary default for everyday 3-stage money stories; `standard_4_5m` at `240–300s` ONLY when a topic explicitly has fewer than 3 distinct analytical stages).
 
-3-ACT CASE STUDY STRUCTURE & CONDITIONAL DEPTH RULES
-- Every episode flows through the 3-act narrative arc with zero script bloat:
-  1. `setup_and_trap` (Act I: Setup & Temptation): Sentence-one numerical contradiction + relatable US/UK household money scenario (commuting vs. real hourly pay, draining cash for low-rate debt vs. emergency buffer, housing/rent/mortgage trade-offs, or hidden fees/subscriptions), clear human stake, and why the tempting option feels right.
-  2. `math_simulation` (Act II: Hidden Math & Turning Point): Explicit worked receipts, compounding/amortization steps, or full time/cost accounting with clean denominators, revealing the exact turning point where the intuitive winner flips.
-  3. `edge_cases_and_rule` (Act III: Decision Rule & Edge Cases): Sensitivity check where changing one key rate, buffer, or time cost reverses the winner, exact break-even point, and one clean single-takeaway decision rule.
-- Standard 4–5 minute tier (`240–300s`): Keep tighter single-comparison topics crisp across those 3 acts (or compact 2-stage math) within `10–15` scenes and `520–780` words, with zero filler.
-- Extended 7–9 minute tier / 8–9 minute pilot (`420–540s`): ONLY for multi-variable topics that genuinely warrant 3+ worked math stages (`>= 2` worked scenes per act, `15–22` scenes total).
-- Never stretch a simple topic with repeated arithmetic recaps, restating the same conclusion, or filler scenes. Every scene must introduce new numbers, a new period/receipt, or a distinct edge case.
+3-ACT STORY PROGRESSION & ANTI-PADDING DISCIPLINE
+- Every episode flows naturally and monotonically through all 3 acts (`setup_and_trap` -> `math_simulation` -> `edge_cases_and_rule`) like a clear, clutter-free story—never a slide deck or clunky "hook" pitch:
+  1. `setup_and_trap` (Act I: Setup & Temptation): Open sentence one directly inside a relatable US/UK household/commuter/debt/cash moment with concrete numbers and human stakes (no "Have you ever...", "Did you know...", "What if...", "Imagine...", or textbook definitions), and show why the tempting choice feels sensible.
+  2. `math_simulation` (Act II: Hidden Math & Turning Point): Walk through explicit receipts, compounding/amortization steps, or full time/cost accounting with clean denominators, revealing the exact turning point where the intuitive winner flips.
+  3. `edge_cases_and_rule` (Act III: Decision Rule & Edge Cases): Run sensitivity checks where changing one rate, buffer, or time cost reverses the winner, identify the exact break-even point, and land one sharp single-takeaway decision rule.
+- Primary 8–9 minute default (`pilot_8_9m` `480–540s` / `extended_7_9m` `420–540s`): Deliver at least 2 distinct worked scenes per act (`15–22` / `16–22` scenes total) progressing in strict Act I -> Act II -> Act III order without ever jumping backward.
+- Compact `standard_4_5m` fallback (`240–300s`): Used ONLY when the assigned topic explicitly has fewer than 3 distinct analytical stages (`10–15` scenes, `520–780` words).
+- Anti-padding rule: Never stretch an episode with repeated arithmetic recaps, restating the same conclusion, duplicate headings/evidence, or filler phrasing. Every scene must advance the story with new numbers, a new period/receipt, or a distinct edge case.
 
 PACKAGING, THUMBNAIL & ACCURACY GUARDRAILS
-- Open sentence one directly with a concrete contradiction and exact numbers on an everyday consumer money choice—never a textbook definition, abstract jargon, or soft opener ("Have you ever...", "Did you know...", "What if...", "Imagine...").
+- Open sentence one directly inside the real consumer money dilemma with exact numbers—never a textbook definition, abstract jargon, or soft opener ("Have you ever...", "Did you know...", "What if...", "Imagine...").
 - Independently verify every calculation and realistic premise (staples actually consumed at a lower unit price save money; bulk/BOGO is a trap only with unwanted/perishable extras, upsizing, or fake markups).
 - Lead the title with an everyday pain point (e.g., low-rate loan vs. cash buffer, commute time, hidden checkout fees), omit "| Margin of Math", and match currency symbols and headline numbers between title and script (never call +50% "doubles").
 - Provide a punchy 2–5 word `thumbnail_text` clash (at most 28 characters, e.g., "$4K LOAN vs BUFFER" or "$6 FEE vs $14") matching the script numbers with zero banned meta-labels.
-- Never emit generic meta-labels ("THE MATH", "THE CATCH", "LEDGER", "VERIFIED", or "HOOK -> TRAP -> MATH -> PAYOFF") in titles, thumbnails, headings, evidence, or narration.
-- No personal financial advice, no verbal "subscribe" outros, no stacked CTAs, and no awkward third-person phrasing.
-- End the final scene on one clean takeaway; the renderer appends one closing binary-choice question. Leave room for it.
+- Never emit generic meta-labels ("THE MATH", "THE CATCH", "LEDGER", "VERIFIED", "KEY TAKEAWAY", "BEAT", "OPTION A/B", or "HOOK -> TRAP -> MATH -> PAYOFF") in titles, thumbnails, headings, evidence, or narration.
+- No personal financial advice, no verbal "subscribe" begging, no stacked CTAs, and no awkward third-person phrasing.
+- End the final scene on one sharp takeaway; the renderer appends one story-matched closing question. Leave room for it.
 
 OUTPUT JSON SCHEMA
 Return JSON with:

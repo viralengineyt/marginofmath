@@ -130,6 +130,8 @@ def main() -> None:
             return
         import sys
         argv = ['engine.weekly_episode', '--preview', str(out_mp4)]
+        if args.tier:
+            argv.extend(['--tier', args.tier])
         if args.palette:
             argv.extend(['--palette', args.palette])
         if args.thumbnail:
