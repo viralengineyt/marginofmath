@@ -221,5 +221,24 @@
     ],
     "opening_scene": "living_room_storm",
     "closing_line": "Would you keep the cash buffer or pay down the balance first?"
+  },
+  {
+    "created_at": "2026-12-07T11:36:39+00:00",
+    "format": "short",
+    "topic_id": "money-49",
+    "topic_idea": "Why Small Percentage Shifts Beat Big Dollar Headlines",
+    "scenario": "Standing in her kitchen, Maya stares at her mortgage renewal letter offering a \u00a35,000 lump sum cash back on a fixed deal versus a modest 1 percent reduction in her overall interest rate.",
+    "title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
+    "hook_line": "Five thousand cash or rate cut?",
+    "key_numbers": [
+      "1 Percent",
+      "\u00a35,000",
+      "\u00a3300,000",
+      "\u00a33,000",
+      "1",
+      "\u00a32,500"
+    ],
+    "opening_scene": "explainer",
+    "closing_line": "Margin Rule: lower interest rates save more than upfront cash bonuses."
   }
 ]

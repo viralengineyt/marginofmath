@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T03:34:22+00:00",
+  "updated_at": "2026-12-07T11:36:42+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -210,6 +210,20 @@
       "topic_id": "money-01",
       "metrics": null,
       "last_analytics_fetch": null
+    },
+    {
+      "video_id": "OJDde2y2x2s",
+      "publish_timestamp": "2026-12-07T12:07:39Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 45.03,
+      "title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
+      "topic_id": "money-49",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
     }
   ]
 }
