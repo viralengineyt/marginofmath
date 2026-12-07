@@ -151,17 +151,22 @@ def iter_short_frames(theme_cfg, beats, duration):
             m_idx = min(len(manim_frames) - 1, max(0, round(chart_elapsed * fps)))
             manim_frame = manim_frames[m_idx]
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
+        hook_speaking = first and t <= beat['voice_start'] + 0.02 and beat['voice_end'] > beat['voice_start']
+        energy = _speech_energy(beat, t, fps)
+        if hook_speaking and t < beat['voice_start']:
+            energy = max(energy, 0.58)
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
             badge_text=beat['badge_text'], caption_text=chunk.get('text', ''),
-            is_speaking=beat['voice_start'] <= t < beat['voice_end'], frame_idx=idx,
+            is_speaking=(beat['voice_start'] <= t < beat['voice_end']) or hook_speaking, frame_idx=idx,
             camera_motion='steady' if chart else beat['camera_motion'],
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
             choices=beats[0].get('choices') if active_idx < 2 else None,
+            choice_tones=beats[0].get('choice_tones') if active_idx < 2 else None,
             shot_role=beat.get('story_role'), shot_time=elapsed, shot_span=span,
             bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
-            previous_pose_elapsed=prior_elapsed, speech_energy=_speech_energy(beat, t, fps),
+            previous_pose_elapsed=prior_elapsed, speech_energy=energy,
             word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
             micro_tag=micro_tag, timeline_progress=t / max(0.05, duration),
             milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),

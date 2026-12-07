@@ -16,10 +16,10 @@ SAMPLE_SCRIPT = {
         {
             'story_role': 'hook',
             'scene': 'grocery_aisle',
-            'pose': 'neutral',
+            'pose': 'explaining',
             'camera_motion': 'zoom_in',
-            'spoken_text': 'Pay six dollars or spend ten?',
-            'badge_text': 'Compare per 100 g',
+            'spoken_text': 'Ten dollars costs more per gram?',
+            'badge_text': '25% higher unit cost',
             'choices': ['300 g for $6', '400 g for $10'],
             'pause_after_sec': 0.5,
         },

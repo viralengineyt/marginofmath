@@ -3,9 +3,9 @@
 These rules apply across both 9:16 Shorts (`engine/agents/script_agent.py`, `engine/agents/critic_agent.py`) and 16:9 weekly episodes (`engine/weekly_episode.py`), plus metadata packaging (`engine/agents/uploader_agent.py`).
 
 ## 1. Sentence-One Hook & High-Stakes Trade-Off
-- Open sentence one with a concrete contradiction and exact numbers on everyday consumer money choices (subscriptions, grocery unit prices, checkout/takeout/shipping fees, debt vs. cash buffer, lifestyle vs. compounding).
-- Create a sharp "what happens next?" curiosity gap immediately.
-- Never open with textbook definitions or abstract jargon (e.g., "Compound interest is...", "Opportunity cost means...").
+- Lead directly on word 1 with a concrete financial contradiction, dollar stake, or rate/percentage clash on everyday consumer money choices (debt vs. cash buffer, checkout/takeout/shipping fees, subscriptions, grocery unit prices, lifestyle vs. compounding).
+- Create a sharp "what happens next?" curiosity gap immediately within 0.0–2.0s.
+- Never open with textbook definitions, abstract jargon, or soft question openers ("Have you ever...", "Did you know...", "What if...", "Imagine...").
 - Assigned retention experiments in `engine/agents/analyst_agent.py` preserve their exact trial hook when `experiment` is provided.
 
 ## 2. Sound Math & Realistic Financial Nuance

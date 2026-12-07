@@ -18,6 +18,7 @@ from engine.renderer.design_tokens import (
     load_serif_font,
     shorts_safe_boxes,
     surface_tokens,
+    tabular_text_length,
     tracked_text_length,
 )
 from engine.renderer.finley_rig import FEET_BOT_NORM, HEAD_TOP_NORM, render_finley_rig
@@ -237,12 +238,50 @@ def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook:
         return None
     stage_top, stage_bot = stage_box[1], stage_box[3]
     if is_hook and choices and not (chart or bag_offers):
-        return (bounds[0], stage_top + 16, bounds[1], stage_top + 178)
+        return (bounds[0], stage_top + 16, bounds[1], stage_top + 236)
     col_left = max(bounds[0] + 350, 440)
     col_right = bounds[1]
     top = stage_top + 24
     bot = stage_bot - 16
     return (col_left, top, col_right, bot)
+
+
+_LOSS_CUE_RE = re.compile(r'\b(?:debt|apr|interest|fee|trap|loss|cost|waste|minimum|penalty|markup|late)\b', re.I)
+_GAIN_CUE_RE = re.compile(r'\b(?:cash|save|saved|buffer|smart|gain|invest|yield|all-in|early|compound)\b', re.I)
+_CLASH_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*%|[KkMmBb]|x)?')
+
+
+def _infer_hook_choice_tones(choices: list, choice_tones: list[str] | None = None) -> tuple[str, str]:
+    """Resolve terracotta ('loss') vs teal ('gain') tones for the two Frame-1 clash cards."""
+    if isinstance(choice_tones, (list, tuple)) and len(choice_tones) >= 2:
+        t0 = 'loss' if str(choice_tones[0]).lower() == 'loss' else 'gain'
+        t1 = 'loss' if str(choice_tones[1]).lower() == 'loss' else 'gain'
+        return t0, t1
+    if len(choices) >= 2 and isinstance(choices[0], dict) and isinstance(choices[1], dict):
+        t0 = 'loss' if choices[0].get('tone') == 'loss' else 'gain'
+        t1 = 'loss' if choices[1].get('tone') == 'loss' else 'gain'
+        return t0, t1
+    c0 = str(choices[0]) if len(choices) > 0 else ''
+    c1 = str(choices[1]) if len(choices) > 1 else ''
+    if _LOSS_CUE_RE.search(c0) and _GAIN_CUE_RE.search(c1):
+        return 'loss', 'gain'
+    return 'gain', 'loss'
+
+
+def _split_clash_anchor(label: str) -> tuple[str, str]:
+    """Split a choice label into (context_text, primary_dollar_or_percent_anchor)."""
+    matches = list(_CLASH_NUM_RE.finditer(label))
+    if not matches:
+        return '', label.strip()
+    # Prefer currency or percentage tokens over weight/count numbers when multiple exist.
+    primary = next(
+        (m for m in matches if any(sym in m.group(0) for sym in ('$','£','€','%'))),
+        matches[-1],
+    )
+    anchor = primary.group(0).strip()
+    ctx = (label[:primary.start()] + ' ' + label[primary.end():]).strip()
+    ctx = re.sub(r'\s{2,}', ' ', ctx).strip(' ·:-')
+    return ctx, anchor
 
 
 def _draw_bag_choice(draw, theme_cfg, offers, worked, col_box, elapsed, span, role):
@@ -526,70 +565,107 @@ def _draw_editorial_timeline(draw, theme_cfg, timeline_box, progress: float, mil
         draw_tabular_text(draw, (nx, track_y + 28), str(label), lbl_font, lbl_col, anchor=anchor)
 
 
+def _chunk_caption_pairs(paired: list[tuple[str, dict | None]]) -> list[list[tuple[str, dict | None]]]:
+    """Group caption word pairs into stable 2-3 word chunks without 1-word flicker."""
+    if len(paired) <= 3:
+        return [paired]
+    chunks: list[list[tuple[str, dict | None]]] = []
+    i = 0
+    while i < len(paired):
+        remaining = len(paired) - i
+        step = 2 if remaining in (2, 4) else 3
+        chunks.append(paired[i:i + step])
+        i += step
+    if len(chunks) >= 2 and len(chunks[-1]) == 1:
+        if len(chunks[-2]) == 2:
+            chunks[-2].append(chunks.pop()[0])
+        elif len(chunks[-2]) == 3:
+            chunks[-1].insert(0, chunks[-2].pop())
+    return chunks
+
+
 def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas_w: int = 1080):
-    """Render stable 2-3 word chunks centered via true bbox width in the lower safe zone (#E0A938 active word)."""
+    """Render stable 2-3 word chunks centered via true bbox width with #E0A938 active emphasis and tnum numerals."""
     text = strip_banned_meta_labels(text) if text else ''
     if not text:
         return
     left, top_y, right, bot_y = caption_box
-    center = canvas_w / 2.0
     max_width = right - left - 64
-    tokens = [strip_banned_meta_labels(timing['word']) for timing in timings] if timings else text.split()
-    tokens = [tok for tok in tokens if tok]
-    if not tokens:
-        return
-    font = load_sans_font(theme_cfg, 46)
-    joined = ' '.join(tokens)
-    font = fit_font(draw, theme_cfg, joined, 46, max_width)
-    gap = 16
-    words_layout = []
-    word_boxes = [draw.textbbox((0, 0), w, font=font) for w in tokens]
-    word_widths = [max(float(b[2] - b[0]), draw.textlength(w, font=font)) for w, b in zip(tokens, word_boxes)]
-    total_w = sum(word_widths) + gap * max(0, len(tokens) - 1)
-    if total_w <= max_width:
-        x = (canvas_w - total_w) / 2.0
-        baseline = (top_y + bot_y) / 2 + 12
-        for index, (word, w_len) in enumerate(zip(tokens, word_widths)):
-            timing = timings[index] if timings and index < len(timings) else None
-            words_layout.append((word, w_len, x, baseline, timing))
-            x += w_len + gap
+    if timings:
+        paired = [(strip_banned_meta_labels(tm['word']), tm) for tm in timings]
+        paired = [(w, tm) for w, tm in paired if w]
     else:
-        lines = [[]]
-        widths = [0.0]
-        for index, (word, w_len) in enumerate(zip(tokens, word_widths)):
-            if lines[-1] and widths[-1] + gap + w_len > max_width:
-                lines.append([])
-                widths.append(0.0)
-            widths[-1] += w_len + (gap if lines[-1] else 0)
-            lines[-1].append((index, word, w_len))
-        line_h = 54
-        start_y = (top_y + bot_y) / 2 - (len(lines) - 1) * line_h / 2 + 12
-        for li, (line, lw) in enumerate(zip(lines, widths)):
-            x = (canvas_w - lw) / 2.0
-            baseline = start_y + li * line_h
-            for index, word, w_len in line:
-                timing = timings[index] if timings and index < len(timings) else None
-                words_layout.append((word, w_len, x, baseline, timing))
-                x += w_len + gap
+        paired = [(w, None) for w in text.split() if w]
+    if not paired:
+        return
+
+    # Anti wall-of-text guard: window to a single 2-3 word phrase around current_t.
+    if len(paired) > 3:
+        groups = _chunk_caption_pairs(paired)
+        chosen = groups[0]
+        if timings:
+            for grp in groups:
+                end_tm = next((tm for _, tm in reversed(grp) if tm), None)
+                if end_tm is None or t < end_tm['end']:
+                    chosen = grp
+                    break
+            else:
+                chosen = groups[-1]
+        paired = chosen
+
+    tokens = [w for w, _ in paired]
+    gap = 18
+    font_size = 54
+    font = load_sans_font(theme_cfg, font_size)
+    while font_size > 24:
+        font = load_sans_font(theme_cfg, font_size)
+        w_try = [tabular_text_length(draw, w, font) for w in tokens]
+        if sum(w_try) + gap * max(0, len(tokens) - 1) <= max_width:
+            break
+        font_size -= 2
+
+    word_widths = [tabular_text_length(draw, w, font) for w in tokens]
+    total_w = sum(word_widths) + gap * max(0, len(tokens) - 1)
+    x = (canvas_w - total_w) / 2.0
+    baseline = (top_y + bot_y) / 2.0 + 14.0
+    words_layout = []
+    for (word, timing), w_len in zip(paired, word_widths):
+        words_layout.append((word, w_len, x, baseline, timing))
+        x += w_len + gap
 
     text_left = min(item[2] for item in words_layout)
     text_right = max(item[2] + item[1] for item in words_layout)
-    plate_w = (text_right - text_left) + 56
+    plate_w = (text_right - text_left) + 64
     plate_x0 = round((canvas_w - plate_w) / 2.0)
     plate_box = (
         plate_x0,
-        round(min(item[3] for item in words_layout) - 46),
+        round(baseline - 52),
         round(plate_x0 + plate_w),
-        round(max(item[3] for item in words_layout) + 18),
+        round(baseline + 20),
     )
     draw_editorial_plate(draw, plate_box, surface='dark', radius=18, theme_cfg=theme_cfg)
+
+    n_words = len(words_layout)
+    if timings and any(item[4] is not None for item in words_layout):
+        active_idx = None
+        for idx_w, (_, _, _, _, timing) in enumerate(words_layout):
+            if timing and timing['start'] <= t < timing['end']:
+                active_idx = idx_w
+                break
+        if active_idx is None:
+            started = [idx_w for idx_w, (_, _, _, _, timing) in enumerate(words_layout) if timing and timing['start'] <= t]
+            active_idx = started[-1] if started else 0
+        # Highlight 2-3 words at a time in #E0A938 gold (minimum 2 when >= 2 words exist).
+        highlight_upto = min(n_words - 1, max(1, active_idx)) if n_words >= 2 else 0
+    else:
+        highlight_upto = n_words - 1
+
     pal = get_palette(theme_cfg)
     ivory_rgb = pal['light_ink']
     gold_rgb = pal['gold']
-    for word, _, x, baseline, timing in words_layout:
-        active = bool(timing and timing['start'] <= t < timing['end'])
-        color = gold_rgb if active else ivory_rgb
-        draw.text((x, baseline), word, font=font, fill=color, anchor='ls')
+    for idx_w, (word, _, wx, w_base, _) in enumerate(words_layout):
+        color = gold_rgb if idx_w <= highlight_upto else ivory_rgb
+        draw_tabular_text(draw, (wx, w_base), word, font, color, anchor='ls')
 
 
 def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h):
@@ -669,7 +745,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
                  timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
                  manim_frame_path=None, prev_finley_placement=None, move_duration=0.50,
-                 chart_alpha=1.0, visual_recipe=None):
+                 chart_alpha=1.0, visual_recipe=None, choice_tones=None):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
@@ -760,7 +836,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
     frame = canvas.convert('RGB')
     if col_box and chart and card_opacity > 0.01:
-        fade_in = cubic_bezier_ease(min(1.0, effective_chart_t / 0.30))
+        fade_in = 1.0 if is_hook else cubic_bezier_ease(min(1.0, effective_chart_t / 0.30))
         alpha = fade_in * card_opacity
         if alpha < 0.99:
             card_layer = Image.new('RGBA', (w, h))
@@ -775,21 +851,27 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     if col_box and bag_offers:
         _draw_bag_choice(overlay, theme_cfg, bag_offers, worked_bags, col_box, shot_time, shot_span, shot_role)
     elif col_box and choices:
-        light = surface_tokens('light', theme_cfg)
+        dark = surface_tokens('dark', theme_cfg)
         stage_top = boxes['stage'][1]
         col_left, col_top, col_right, _ = col_box
-        hook_card_w = (bounds[1] - bounds[0] - 24) // 2
+        hook_card_w = (bounds[1] - bounds[0] - 28) // 2
         hook_boxes = [
-            (bounds[0], stage_top + 16, bounds[0] + hook_card_w, stage_top + 178),
-            (bounds[1] - hook_card_w, stage_top + 16, bounds[1], stage_top + 178),
+            (bounds[0], stage_top + 16, bounds[0] + hook_card_w, stage_top + 236),
+            (bounds[1] - hook_card_w, stage_top + 16, bounds[1], stage_top + 236),
         ]
-        card_h = 166
+        card_h = 186
         gap = 24
-        for i, label in enumerate(choices[:2]):
+        tones = _infer_hook_choice_tones(choices, choice_tones=choice_tones)
+        for i, raw_choice in enumerate(choices[:2]):
+            if isinstance(raw_choice, dict):
+                label = str(raw_choice.get('label', ''))
+                tag_label = str(raw_choice.get('tag', f'OPTION {chr(65 + i)}')).upper()
+            else:
+                label = str(raw_choice)
+                tag_label = f'OPTION {chr(65 + i)}'
             if is_hook:
-                dx, dy = deck_deal_offset(i, shot_time) if recipe == 'deck-deal-fly-in' else (0, round(12 * (1.0 - cubic_bezier_ease(shot_time / 0.28))))
-                hx0, hy0, hx1, hy1 = hook_boxes[i]
-                x0, y0, x1, y1 = hx0 + dx, hy0 + dy, hx1 + dx, hy1 + dy
+                # Frame-1 snap: zero slow fade-in or off-canvas fly-in delay at t=0.0s.
+                x0, y0, x1, y1 = hook_boxes[i]
             else:
                 ty0 = col_top + 48 + i * (card_h + gap)
                 tx0, ty0, tx1, ty1 = col_left, ty0, col_right, ty0 + card_h
@@ -802,15 +884,41 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                     y1 = round(hy1 + (ty1 - hy1) * u)
                 else:
                     x0, y0, x1, y1 = tx0, ty0, tx1, ty1
-            accent_c = pal['teal_on_light'] if i == 0 else pal['terracotta']
+
+            tone = tones[i]
+            accent_c = pal['loss'] if tone == 'loss' else pal['teal']
             draw_editorial_plate(overlay, (x0, y0, x1, y1),
-                                 surface='light', radius=16, accent_bar=accent_c, theme_cfg=theme_cfg)
-            draw_tracked_text(overlay, (x0 + 24, y0 + 36), f'OPTION {chr(65 + i)}',
+                                 surface='dark', radius=18, accent_bar=accent_c, theme_cfg=theme_cfg)
+            overlay.rounded_rectangle((x0, y0, x1, y1), radius=18, outline=accent_c, width=2)
+            overlay.rounded_rectangle((x0 + 18, y0 + 1, x1 - 18, y0 + 7), radius=3, fill=accent_c)
+            draw_tracked_text(overlay, (x0 + 24, y0 + 34), tag_label,
                               load_sans_font(theme_cfg, 20), accent_c, tracking=0.06, anchor='lm', uppercase=True)
-            overlay.line((x0 + 24, y0 + 62, x1 - 24, y0 + 62), fill=light['border'], width=1)
-            draw_tabular_text(overlay, ((x0 + x1) // 2, (y0 + 62 + y1) // 2), label,
-                              fit_font(overlay, theme_cfg, label, 44 if not is_hook else 38, (x1 - x0) - 48, mono=True),
-                              light['text'], anchor='mm')
+            overlay.line((x0 + 24, y0 + 58, x1 - 24, y0 + 58), fill=dark['border'], width=1)
+
+            ctx_text, anchor_text = _split_clash_anchor(label)
+            inner_w = (x1 - x0) - 48
+            cx = (x0 + x1) // 2
+            if ctx_text:
+                ctx_y = y0 + round((y1 - y0 - 58) * 0.29) + 58
+                num_y = y0 + round((y1 - y0 - 58) * 0.68) + 58
+                overlay.text((cx, ctx_y), ctx_text,
+                             font=fit_font(overlay, theme_cfg, ctx_text, 26, inner_w),
+                             fill=pal['light_ink'], anchor='mm')
+                draw_tabular_text(overlay, (cx, num_y), anchor_text,
+                                  fit_font(overlay, theme_cfg, anchor_text, 56, inner_w, mono=True),
+                                  accent_c, anchor='mm')
+            else:
+                draw_tabular_text(overlay, (cx, (y0 + 58 + y1) // 2), anchor_text,
+                                  fit_font(overlay, theme_cfg, anchor_text, 48, inner_w, mono=True),
+                                  accent_c, anchor='mm')
+
+        if is_hook and len(choices) >= 2:
+            vs_cx = (bounds[0] + bounds[1]) // 2
+            vs_cy = (hook_boxes[0][1] + hook_boxes[0][3]) // 2
+            overlay.rounded_rectangle((vs_cx - 28, vs_cy - 22, vs_cx + 28, vs_cy + 22),
+                                      radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
+            overlay.text((vs_cx, vs_cy), 'VS', font=load_sans_font(theme_cfg, 22),
+                         fill=pal['gold'], anchor='mm')
 
     _draw_headline(overlay, theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
     if timeline_progress is not None:

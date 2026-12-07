@@ -93,7 +93,7 @@ def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, paus
             prev = chunks[-1]
             prev_words = prev['words']
             prev_ended_sentence = prev_words[-1]['word'].rstrip('”’"\')]}').endswith(('.', '?', '!', '…'))
-            if not prev_ended_sentence and (group[0]['start'] - prev_words[-1]['end']) < 0.45:
+            if not prev_ended_sentence and (group[0]['start'] - prev_words[-1]['end']) < 0.75:
                 if len(prev_words) == 2:
                     prev_words.append(group[0])
                     prev['text'] = ' '.join(w['word'] for w in prev_words)
@@ -297,7 +297,8 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             boundaries = asyncio.run(_synth_tts(spoken, voice, segment_rate, pitch, raw_mp3))
             if not boundaries:
                 raise PacingError('The speech provider returned no word timings; retry narration.')
-            trim_start = max(0.0, boundaries[0]['start'] - 0.04)
+            lead_pad = 0.015 if idx == 0 else 0.04
+            trim_start = max(0.0, boundaries[0]['start'] - lead_pad)
             trim_end = boundaries[-1]['end'] + 0.12
             filters = [f'atrim=start={trim_start:.6f}:end={trim_end:.6f}', 'asetpts=PTS-STARTPTS']
             if idx == 0:

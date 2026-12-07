@@ -32,6 +32,15 @@ _TEXTBOOK_OPENING_RE = re.compile(
     re.IGNORECASE,
 )
 
+_SOFT_QUESTION_OPENER_RE = re.compile(
+    r'^\s*(?:'
+    r'have\s+you\s+ever|did\s+you\s+know|do\s+you\s+ever|ever\s+wondered|ever\s+noticed|'
+    r'what\s+if\s+you|imagine\s+(?:you|having|if)|let\'?s\s+(?:talk|look|break)|'
+    r'want\s+to\s+know|think\s+about\s+this|here\'?s\s+(?:why|how)\s+(?:people|most)'
+    r')\b',
+    re.IGNORECASE,
+)
+
 _VERBAL_SUBSCRIBE_RE = re.compile(
     r'\b(?:'
     r'subscribe|hit\s+subscribe|like\s+and\s+subscribe|smash\s+(?:that\s+)?like|'
@@ -141,12 +150,14 @@ def _normalize_numeric_tokens(text: str) -> set[str]:
 
 
 def validate_hook_opening(hook_text: str, *, require_numbers: bool = True) -> str:
-    """Enforce a concrete contradiction + numbers in sentence one, never textbook definitions."""
+    """Enforce a concrete contradiction + numbers on word 1, never textbook definitions or soft openers."""
     first = _first_sentence(hook_text)
     if not first:
         return 'Opening hook is empty.'
     if _TEXTBOOK_OPENING_RE.search(first):
         return 'Open with a concrete consumer money trade-off and curiosity gap, not a textbook definition.'
+    if _SOFT_QUESTION_OPENER_RE.search(first):
+        return 'Lead directly on word 1 with a concrete financial contradiction or dollar stake, not a soft question opener.'
     if require_numbers and not _has_concrete_number(first):
         return 'Open sentence one with exact numbers or a concrete price/time comparison.'
     return ''
