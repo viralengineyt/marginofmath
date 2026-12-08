@@ -45,7 +45,8 @@ def direct(theme, models, beats, format_name, *, visual_recipe: str | None = Non
     try:
         plan = generate_json(prompt=brief + '\n' + format_name + '\n' + json.dumps(requests),
                              model=model['primary'], thinking_level=model['thinking_level'],
-                             timeout_sec=model['timeout_sec'], fallback_model=model['fallback'])
+                             timeout_sec=model['timeout_sec'], fallback_model=model['fallback'],
+                             fallback_thinking_level=model.get('fallback_thinking_level'))
         shots = plan.get('shots') if isinstance(plan, dict) else None
         if not isinstance(shots, list) or len(shots) != len(beats):
             raise ValueError('incorrect shot count')

@@ -531,7 +531,11 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
                 'or single binary-choice ending without stacked CTAs or third-person phrasing. '
                 'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
             ),
-            model=models['agents']['critic']['primary'], timeout_sec=100,
+            model=models['agents']['critic']['primary'],
+            thinking_level=models['agents']['critic'].get('thinking_level'),
+            timeout_sec=100,
+            fallback_model=models['agents']['critic'].get('fallback'),
+            fallback_thinking_level=models['agents']['critic'].get('fallback_thinking_level'),
         )
         if review.get('approved') is True:
             episode['duration_tier'] = resolved_plan['duration_tier']

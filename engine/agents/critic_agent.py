@@ -118,7 +118,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     elif cfg.get('require_choices') and not (is_story_arc and has_opening_stake) and not has_opening_stake:
         return 'Give the hook a clear financial contrast/number or two distinct visible choices.'
 
-    hook_words_range = cfg.get('story_hook_words', [4, 13]) if is_story_arc else cfg['hook_words']
+    hook_words_range = cfg.get('story_hook_words', [4, 13]) if (is_story_arc or has_opening_stake) else cfg['hook_words']
     min_words, max_words = hook_words_range
     if not min_words <= len(hook['spoken_text'].split()) <= max_words:
         return f'Hook must be {min_words}–{max_words} words.'
@@ -145,10 +145,12 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     if isinstance(margin_rule, str) and margin_rule.strip():
         text_parts.append(margin_rule.strip())
     for b in beats:
-        text_parts.extend([b.get('spoken_text', ''), b.get('badge_text', '')])
+        text_parts.extend([str(b.get('spoken_text') or ''), str(b.get('badge_text') or '')])
         for c in b.get('choices') or []:
             if isinstance(c, str):
                 text_parts.append(c)
+            elif isinstance(c, dict) and isinstance(c.get('label'), str):
+                text_parts.append(c['label'])
         chart = b.get('chart')
         if isinstance(chart, dict):
             text_parts.append(str(chart.get('title', '')))
@@ -233,6 +235,8 @@ def critique_script(
         )
     except json.JSONDecodeError:
         return False, 'Critic returned invalid JSON.'
+    except RuntimeError as exc:
+        return False, f'Critic temporarily unavailable: {exc}'
     if not isinstance(verdict, dict) or type(verdict.get('approved')) is not bool:
         return False, 'Critic did not return a boolean approval.'
     return verdict['approved'], str(verdict.get('reason') or 'Revise the opening claim and proof.')
