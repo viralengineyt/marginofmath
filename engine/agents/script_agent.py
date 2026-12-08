@@ -80,7 +80,9 @@ def write_script(
         'search strings), margin_rule (7–13 words starting with "Margin Rule:", landing one memorable '
         'single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive '
         'question, subscribe plea, or meta-stamp), and beats (5–6 objects). Each beat has:\n'
-        '- story_role, spoken_text, badge_text (empty if unused)\n'
+        '- story_role, spoken_text, badge_text (max 34 chars; optional / empty "" if unused)\n'
+        '- optional hook choices (beat 0 only): ["Option A", "Option B"] (two distinct strings up to 28 chars each; '
+        'optional for story-driven Shorts when sentence one already states a clear financial contrast/stake)\n'
         f"- scene: {', '.join(cfg['scenes'])}\n"
         f"- pose: {', '.join(cfg['poses'])}\n"
         f"- camera_motion: {', '.join(cfg['camera_motions'])}\n"
@@ -120,6 +122,8 @@ def write_script(
             beat['pause_after_sec'] = experiment['thinking_pause_sec']
         if isinstance(beat.get('badge_text'), str):
             beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
+        elif beat.get('badge_text') is None:
+            beat['badge_text'] = ''
         if isinstance(beat.get('chart'), dict) and isinstance(beat['chart'].get('title'), str):
             beat['chart']['title'] = strip_banned_meta_labels(beat['chart']['title'])
     if isinstance(raw.get('margin_rule'), str):

@@ -174,11 +174,13 @@ def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None, c
         pairs = [(' '.join(words[:i]), ' '.join(words[i:])) for i in range(1, len(words))]
         lines = min(pairs, key=lambda pair: max(draw.textlength(line, font=font) for line in pair))
     widest = max(lines, key=lambda line: draw.textlength(line, font=font))
-    font = fit_font(draw, theme_cfg, widest, 62 if len(lines) == 1 else 54, max_width, serif=True)
+    font = fit_font(draw, theme_cfg, widest, 62 if len(lines) == 1 else 46, max_width, serif=True)
     draw.rounded_rectangle((center - 36, top_y, center + 36, top_y + 4), radius=2, fill=pal['accent'])
+    line_start_y = top_y + (44 if len(lines) == 1 else 38)
+    line_step_y = 48 if len(lines) > 1 else 56
     for i, line in enumerate(lines):
-        draw_tabular_text(draw, (center, top_y + 44 + i * 56), line, font, pal['ink'], anchor='mm')
-    rule_y = min(bot_y - 6, top_y + 44 + len(lines) * 56 - 14)
+        draw_tabular_text(draw, (center, line_start_y + i * line_step_y), line, font, pal['ink'], anchor='mm')
+    rule_y = min(bot_y - 6, line_start_y + (len(lines) - 1) * line_step_y + 34)
     draw.line((left, rule_y, right, rule_y), fill=pal['border'], width=1)
 
 

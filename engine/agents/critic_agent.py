@@ -2,8 +2,26 @@ import json
 from pathlib import Path
 import re
 
-from engine.agents.script_packaging_rules import has_banned_meta_label, validate_ending_and_ctas, validate_packaging
+from engine.agents.script_packaging_rules import (
+    has_banned_meta_label,
+    validate_ending_and_ctas,
+    validate_hook_opening,
+    validate_packaging,
+)
 from engine.llm_client import generate_json
+
+
+def _hook_has_clear_stake(hook: dict, choices: object) -> bool:
+    """Return True when the opening hook already presents a clear financial contrast/stake."""
+    spoken = str(hook.get('spoken_text') or '').strip()
+    if not spoken:
+        return False
+    if validate_hook_opening(spoken, require_numbers=True) == '':
+        return True
+    badge = str(hook.get('badge_text') or '').strip()
+    if len(badge.split()) >= 2 and validate_hook_opening(spoken, require_numbers=False) == '':
+        return True
+    return isinstance(choices, list) and len(choices) == 2 and validate_hook_opening(spoken, require_numbers=False) == ''
 
 
 def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode: bool = False) -> str:
@@ -23,8 +41,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
         return 'Provide three to five nonempty, relevant tags.'
     margin_rule = script_data.get('margin_rule')
     if margin_rule is not None:
-        if not isinstance(margin_rule, str) or not 1 <= len(margin_rule.strip()) <= 105:
-            return 'Provide a nonempty margin_rule of at most 105 characters.'
+        if not isinstance(margin_rule, str) or not 1 <= len(margin_rule.strip()) <= 120:
+            return 'Provide a nonempty margin_rule of at most 120 characters.'
         if has_banned_meta_label(margin_rule):
             return 'Remove banned meta-labels from margin_rule.'
         if rule_err := validate_ending_and_ctas(margin_rule, margin_rule, video_format='short'):
@@ -35,7 +53,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
         for key, options in (('scene', cfg['scenes']), ('pose', cfg['poses']), ('camera_motion', cfg['camera_motions'])):
             if beat.get(key) not in options:
                 return f'Invalid {key} on {role}.'
-        text, badge = beat.get('spoken_text'), beat.get('badge_text')
+        text = beat.get('spoken_text')
+        badge = '' if beat.get('badge_text') is None else beat.get('badge_text')
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
         if has_banned_meta_label(text) or has_banned_meta_label(badge):
@@ -81,23 +100,40 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
 
     hook = beats[0]
     choices = hook.get('choices')
-    if cfg.get('require_choices') and not (
-        isinstance(choices, list) and len(choices) == 2
-        and all(isinstance(label, str) and 0 < len(label.strip()) <= 22 for label in choices)
-        and choices[0].strip().casefold() != choices[1].strip().casefold()
-    ):
-        return 'Give the hook two distinct visible choices, at most 22 characters each.'
-    min_words, max_words = cfg['hook_words']
+    is_story_arc = experiment is None and (story_mode or script_data.get('story_arc') == 'everyday_45_55s')
+    has_opening_stake = experiment is None and _hook_has_clear_stake(hook, choices)
+    max_choice_chars = 30 if (is_story_arc or has_opening_stake) else 22
+
+    if choices is not None and choices != []:
+        normalized_choices = [
+            (c.get('label', '') if isinstance(c, dict) else c)
+            for c in choices
+        ] if isinstance(choices, list) else []
+        if not (
+            isinstance(choices, list) and len(normalized_choices) == 2
+            and all(isinstance(label, str) and 0 < len(label.strip()) <= max_choice_chars for label in normalized_choices)
+            and normalized_choices[0].strip().casefold() != normalized_choices[1].strip().casefold()
+        ):
+            return f'Give the hook two distinct visible choices, at most {max_choice_chars} characters each.'
+    elif cfg.get('require_choices') and not (is_story_arc and has_opening_stake) and not has_opening_stake:
+        return 'Give the hook a clear financial contrast/number or two distinct visible choices.'
+
+    hook_words_range = cfg.get('story_hook_words', [4, 13]) if is_story_arc else cfg['hook_words']
+    min_words, max_words = hook_words_range
     if not min_words <= len(hook['spoken_text'].split()) <= max_words:
         return f'Hook must be {min_words}–{max_words} words.'
-    if not 2 <= len(hook['badge_text'].split()) <= 4:
-        return 'Give the hook a concrete 2–4 word badge.'
+    hook_badge = (hook.get('badge_text') or '').strip()
+    badge_words = len(hook_badge.split()) if hook_badge else 0
+    if experiment is not None or not (is_story_arc or has_opening_stake):
+        if not 2 <= badge_words <= 4:
+            return 'Give the hook a concrete 2–4 word badge.'
+    elif badge_words > 6:
+        return 'Keep any optional opening badge concise (at most 6 words and 34 characters).'
     if hook['camera_motion'] not in ('steady', 'zoom_in') or hook['pose'] not in cfg['hook_poses']:
         return 'Open with a front-facing pose and steady camera or a modest push.'
     if len({b['scene'] for b in beats if b['story_role'] != 'pause'}) < 2:
         return 'Use at least two distinct non-pause scenes.'
     words = sum(len(b['spoken_text'].split()) for b in beats)
-    is_story_arc = experiment is None and (story_mode or script_data.get('story_arc') == 'everyday_45_55s')
     if is_story_arc and cfg.get('story_word_count'):
         sw_low, sw_high = cfg['story_word_count']
         if not sw_low <= words <= sw_high:
@@ -181,6 +217,11 @@ def critique_script(
     prompt = Path(cfg['critic_prompt_path']).read_text(encoding='utf-8')
     if experiment:
         prompt += '\nCheck that this assigned trial preserves its example numbers and proof order: ' + json.dumps(experiment, ensure_ascii=False)
+    elif is_story_mode:
+        prompt += (
+            '\nStory-mode guidance: do NOT reject a 45–55s everyday story Short solely for omitting `choices` or a '
+            '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake.'
+        )
     try:
         verdict = generate_json(
             prompt=prompt + '\n' + json.dumps(script_data, ensure_ascii=False),

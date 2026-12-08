@@ -132,28 +132,55 @@ def _normalize_numeric_tokens(text: str) -> set[str]:
         if core:
             tokens.add(core)
     words = re.findall(r'[a-z]+', text.lower())
+    total = 0
+    current = 0
+    active = False
+
+    def _flush() -> None:
+        nonlocal total, current, active
+        if active:
+            tokens.add(str(total + current))
+        total = 0
+        current = 0
+        active = False
+
     i = 0
     while i < len(words):
         w = words[i]
+        if w == 'and' and active and i + 1 < len(words) and (
+            words[i + 1] in _ONES or words[i + 1] in _TEENS or words[i + 1] in _TENS or words[i + 1] in ('hundred', 'thousand')
+        ):
+            i += 1
+            continue
         if w in _TENS:
-            if i + 1 < len(words) and words[i + 1] in _ONES:
-                tokens.add(str(_TENS[w] + _ONES[words[i + 1]]))
-                i += 2
-                continue
-            tokens.add(str(_TENS[w]))
+            if active and 0 < current < 10:
+                # Spoken decimals like "two fifty" ($2.50) or "seven fifty" ($7.50).
+                dec_str = f'{current}.{_TENS[w]}'.rstrip('0').rstrip('.')
+                tokens.add(dec_str)
+                _flush()
+            current += _TENS[w]
+            active = True
         elif w in _TEENS:
-            tokens.add(str(_TEENS[w]))
+            if active and 0 < current < 10:
+                _flush()
+            current += _TEENS[w]
+            active = True
         elif w in _ONES:
-            if i + 1 < len(words) and words[i + 1] == 'hundred' and _ONES[w] > 0:
-                tokens.add(str(_ONES[w] * 100))
-                i += 2
-                continue
-            tokens.add(str(_ONES[w]))
+            if active and current % 100 != 0 and current < 20:
+                _flush()
+            current += _ONES[w]
+            active = True
         elif w == 'hundred':
-            tokens.add('100')
+            current = (current or 1) * 100
+            active = True
         elif w == 'thousand':
-            tokens.add('1000')
+            total += (current or 1) * 1000
+            current = 0
+            active = True
+        else:
+            _flush()
         i += 1
+    _flush()
     return tokens
 
 

@@ -269,6 +269,13 @@ def render_short(theme_cfg, script_data, work_dir):
             theme_cfg,
             audio=dict(theme_cfg['audio'], final_duration_sec=theme_cfg['audio']['story_final_duration_sec']),
         )
+    if script_data.get('story_arc') == 'everyday_45_55s':
+        audio_overrides = dict(theme_cfg.get('audio') or {})
+        if audio_overrides.get('story_hook_max_sec'):
+            audio_overrides['hook_max_sec'] = audio_overrides['story_hook_max_sec']
+        if audio_overrides.get('story_final_duration_sec'):
+            audio_overrides['final_duration_sec'] = audio_overrides['story_final_duration_sec']
+        theme_cfg = dict(theme_cfg, audio=audio_overrides)
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'

@@ -104,6 +104,16 @@ class TestScriptPackaging(unittest.TestCase):
         full = f'{title} {opening} Two separate trips at $10 each equal $20, while $7.50 times two is $15. {closing}'
         self.assertEqual(validate_packaging(title, opening, closing, full), '')
 
+    def test_compound_spoken_numbers_match_title_digits(self):
+        title = 'Why Paying Off a $4,000 Car Loan Can Cost $160 vs $480'
+        opening = 'Clearing four thousand dollars on your loan drains your cash.'
+        closing = 'Keep your emergency buffer before paying low-rate debt.'
+        full = (
+            f'{title} {opening} Prepaying four thousand dollars saves one hundred sixty dollars, '
+            f'while an emergency card balance costs four hundred eighty dollars. {closing}'
+        )
+        self.assertEqual(validate_packaging(title, opening, closing, full, video_format='short'), '')
+
     def test_rejects_textbook_opening(self):
         script = _valid_short_script()
         script['beats'][0]['spoken_text'] = 'Opportunity cost is defined as next.'

@@ -141,6 +141,30 @@ class TestBatch4SprintRollout(unittest.TestCase):
         self.assertEqual(validate_script(self.theme_cfg['script'], script, story_mode=True), '')
         self.assertTrue(evaluate_director_gate(self.theme_cfg, script, check_media=False).passed)
 
+        # Story-driven 45-55s Short without `choices` and without a mandatory 2-4 word `badge_text` passes cleanly
+        no_choices_story = _story_arc_short_script()
+        no_choices_story['beats'][0].pop('choices', None)
+        no_choices_story['beats'][0]['badge_text'] = ''
+        no_choices_story['beats'][0]['spoken_text'] = 'Paying off a four percent car loan can leave you cash broke.'
+        self.assertEqual(validate_script(self.theme_cfg['script'], no_choices_story, story_mode=True), '')
+        self.assertTrue(evaluate_director_gate(self.theme_cfg, no_choices_story, check_media=False).passed)
+
+        # Story Short with 5-word badge (<=34 chars) and up-to-30-char choices passes cleanly
+        flex_story = _story_arc_short_script()
+        flex_story['beats'][0]['badge_text'] = 'Cash buffer vs. four percent'
+        flex_story['beats'][0]['choices'] = ['Pay $4,000 car loan early', 'Keep $4,000 emergency cash']
+        self.assertEqual(validate_script(self.theme_cfg['script'], flex_story, story_mode=True), '')
+        self.assertTrue(evaluate_director_gate(self.theme_cfg, flex_story, check_media=False).passed)
+
+        # Anti-clutter / anti-overlap guardrails still reject oversized badges, >30-char choices, and missing opening stake
+        oversized_badge = _story_arc_short_script()
+        oversized_badge['beats'][0]['badge_text'] = 'This opening badge is far too long for safe header width'
+        self.assertIn('34 characters', validate_script(self.theme_cfg['script'], oversized_badge, story_mode=True))
+
+        oversized_choice = _story_arc_short_script()
+        oversized_choice['beats'][0]['choices'] = ['This option label exceeds thirty characters limit', 'Keep buffer']
+        self.assertIn('30 characters', validate_script(self.theme_cfg['script'], oversized_choice, story_mode=True))
+
         # Too-short story-arc script is rejected when story_mode=True
         short_copy = _story_arc_short_script()
         short_copy['beats'][1]['spoken_text'] = 'You owe four thousand dollars at four percent interest and want it gone.'
