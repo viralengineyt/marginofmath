@@ -342,5 +342,45 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "1C0rN41MMqI",
+    "title": "Chasing 2 Percent Cashback Cost Me More",
+    "companion_explainer": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "",
+      "duration_label": "full",
+      "match_score": 6.0,
+      "match_reason": "keyword_overlap"
+    },
+    "related_video_handoff": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "duration_label": "full",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "publish_at": "2026-12-08T20:37:36Z",
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "duration_sec": 52.6,
+    "created_at": "2026-12-08T19:44:39.152704+00:00",
+    "topic_id": "money-13",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "Spend thirty pounds for two percent?",
+    "closing_line": "Margin Rule: never spend extra cash just to earn pennies back in points.",
+    "scenes_used": [
+      "checkout_counter",
+      "checkout_counter",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "checkout_counter"
+    ]
   }
 ]

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-08T02:45:02+00:00",
+  "updated_at": "2026-12-08T19:44:39+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -221,6 +221,20 @@
       "duration_sec": 45.03,
       "title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
       "topic_id": "money-49",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "1C0rN41MMqI",
+      "publish_timestamp": "2026-12-08T20:37:36Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 52.6,
+      "title": "Chasing 2 Percent Cashback Cost Me More",
+      "topic_id": "money-13",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

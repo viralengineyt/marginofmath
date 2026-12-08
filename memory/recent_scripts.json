@@ -240,5 +240,26 @@
     ],
     "opening_scene": "explainer",
     "closing_line": "Margin Rule: lower interest rates save more than upfront cash bonuses."
+  },
+  {
+    "created_at": "2026-12-08T19:44:36+00:00",
+    "format": "short",
+    "topic_id": "money-13",
+    "topic_idea": "Cashback and Points: When Rewards Trigger Extra Spending",
+    "scenario": "At the London grocery checkout, Liam swipes his rewards credit card to earn 2 percent cashback on a \u00a3150 weekly shop, justifying an extra \u00a330 of luxury items because 'it's practically discounted'.",
+    "title": "Chasing 2 Percent Cashback Cost Me More",
+    "hook_line": "Spend thirty pounds for two percent?",
+    "key_numbers": [
+      "2 Percent",
+      "\u00a3150",
+      "\u00a330",
+      "\u00a3180",
+      "\u00a33.60",
+      "\u00a326.40",
+      "\u00a3150.00",
+      "\u00a3176.40"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: never spend extra cash just to earn pennies back in points."
   }
 ]
