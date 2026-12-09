@@ -283,5 +283,23 @@
     ],
     "opening_scene": "office_desk",
     "closing_line": "Margin Rule: higher interest rates cost more than psychological wins."
+  },
+  {
+    "created_at": "2026-12-09T12:07:54+00:00",
+    "format": "short",
+    "topic_id": "money-29",
+    "topic_idea": "Annualizing Monthly Bills to See Their True Weight",
+    "scenario": "Sitting on his living room sofa during a sudden spring storm, Oliver looks at his banking app and scrolls past a seemingly harmless \u00a3150 monthly broadband and streaming bundle, thinking it is just a minor utility cost easily absorbed by his paycheck.",
+    "title": "That \u00a3150 Monthly Bill Is Actually \u00a31,800 Per Year",
+    "hook_line": "One fifty monthly or eighteen hundred yearly?",
+    "key_numbers": [
+      "150",
+      "1,800",
+      "\u00a3150",
+      "12 months",
+      "\u00a31,800"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: annualize monthly bills to reveal their true capital weight."
   }
 ]

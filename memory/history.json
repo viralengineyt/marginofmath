@@ -422,5 +422,44 @@
       "explainer",
       "office_desk"
     ]
+  },
+  {
+    "video_id": "3QxZLB6-KvU",
+    "title": "That \u00a3150 Monthly Bill Is Actually \u00a31,800 Per Year",
+    "companion_explainer": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "",
+      "duration_label": "full",
+      "match_score": 40.0,
+      "match_reason": "same_pillar"
+    },
+    "related_video_handoff": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "duration_label": "full",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "publish_at": "2026-12-09T12:59:54Z",
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 48.8,
+    "created_at": "2026-12-09T12:07:57.006545+00:00",
+    "topic_id": "money-29",
+    "bucket": "Housing, Assets & Ownership Math",
+    "opening_scene": "living_room_storm",
+    "opening_hook": "One fifty monthly or eighteen hundred yearly?",
+    "closing_line": "Margin Rule: annualize monthly bills to reveal their true capital weight.",
+    "scenes_used": [
+      "living_room_storm",
+      "living_room_storm",
+      "thinking_pause",
+      "explainer",
+      "living_room_storm"
+    ]
   }
 ]
