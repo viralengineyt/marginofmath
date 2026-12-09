@@ -301,5 +301,25 @@
     ],
     "opening_scene": "living_room_storm",
     "closing_line": "Margin Rule: annualize monthly bills to reveal their true capital weight."
+  },
+  {
+    "created_at": "2026-12-09T19:50:51+00:00",
+    "format": "short",
+    "topic_id": "money-21",
+    "topic_idea": "Reinvesting Small Gains vs Spending Every Payout",
+    "scenario": "Sitting at his kitchen table in Manchester, Liam receives a routine \u00a35 weekly dividend payout from a small fractional share portfolio and instinctively reaches for his delivery app to buy a takeaway coffee and pastry.",
+    "title": "Why Reinvesting \u00a35 Weekly Payouts Beats Spending",
+    "hook_line": "Spend five pounds or invest it?",
+    "key_numbers": [
+      "\u00a35",
+      "8",
+      "10 years",
+      "\u00a33,521",
+      "\u00a30",
+      "\u00a32,600",
+      "10"
+    ],
+    "opening_scene": "cafe",
+    "closing_line": "Margin Rule: reinvesting small weekly payouts builds thousands over a decade."
   }
 ]

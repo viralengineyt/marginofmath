@@ -1,7 +1,7 @@
 # YouTube Analytics Insights
 
 - **Status:** `ok`
-- **Updated (UTC):** `2026-12-09T12:00:50+00:00`
+- **Updated (UTC):** `2026-12-09T19:40:30+00:00`
 - **Window:** `2026-11-11` to `2026-12-09`
 - **Videos analyzed:** 19 (Shorts: 16, Long-form: 1, Curves: 9)
 

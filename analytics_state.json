@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T12:07:57+00:00",
+  "updated_at": "2026-12-09T19:50:53+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -271,6 +271,20 @@
       "duration_sec": 48.8,
       "title": "That £150 Monthly Bill Is Actually £1,800 Per Year",
       "topic_id": "money-29",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "H81QsNblq9Q",
+      "publish_timestamp": "2026-12-09T20:05:51Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 48.43,
+      "title": "Why Reinvesting £5 Weekly Payouts Beats Spending",
+      "topic_id": "money-21",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"
