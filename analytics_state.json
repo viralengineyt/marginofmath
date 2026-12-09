@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-08T19:44:39+00:00",
+  "updated_at": "2026-12-09T02:53:32+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -195,8 +195,16 @@
       "duration_sec": 210.0,
       "title": "Would You Spend $14 to Save $6 on Shipping?",
       "topic_id": "",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "LONGFORM",
+        "views": 1,
+        "engagedViews": 1,
+        "averageViewDuration": 212.0,
+        "averageViewPercentage": 99.64,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 3.0
+      },
+      "last_analytics_fetch": "2026-12-09T02:53:27+00:00"
     },
     {
       "video_id": "wa2beLW99fY",

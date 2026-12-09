@@ -15,14 +15,14 @@
     "shorts": {
       "stayed_to_watch": 0.35,
       "engaged_views": 0.25,
-      "early_and_overall_retention": 0.20,
-      "subscriber_conversion_per_1k_engaged": 0.20
+      "early_and_overall_retention": 0.2,
+      "subscriber_conversion_per_1k_engaged": 0.2
     },
     "longform": {
-      "average_view_duration": 0.40,
-      "average_view_percentage": 0.30,
-      "subscriber_conversion_per_1k_views": 0.20,
-      "views": 0.10
+      "average_view_duration": 0.4,
+      "average_view_percentage": 0.3,
+      "subscriber_conversion_per_1k_views": 0.2,
+      "views": 0.1
     }
   },
   "baseline": {
@@ -35,11 +35,21 @@
   },
   "longform_baseline": {
     "window_days": 30,
-    "sample_count": 0,
-    "mean_views": null,
-    "mean_average_view_duration_sec": null,
-    "mean_average_view_percentage": null,
-    "mean_subs_per_1k_views": null,
+    "sample_count": 1,
+    "mean_views": 1.0,
+    "mean_average_view_duration_sec": 212.0,
+    "mean_average_view_duration_formatted": "3m 32s",
+    "mean_average_view_percentage": 99.64,
+    "mean_subs_per_1k_views": 0.0,
+    "qualified_longform_watch_hours": 0.05,
+    "watch_hour_sprint": {
+      "target_date": "2027-02-01",
+      "days_remaining": 54,
+      "target_watch_hours": 4000.0,
+      "remaining_watch_hours": 3999.95,
+      "required_daily_watch_hours": 74.07,
+      "shorts_feed_excluded": true
+    },
     "pilot_evaluation": null
   },
   "weights": {
@@ -48,11 +58,11 @@
       "inflation_drag": 0.15,
       "unit_price_math": 0.16,
       "hidden_fees": 0.28,
-      "savings_vs_investing": 0.30,
+      "savings_vs_investing": 0.3,
       "behavioral_trap": 0.16
     },
     "hook_pattern": {
-      "binary_choice_question": 0.30,
+      "binary_choice_question": 0.3,
       "contrarian_claim": 0.22,
       "numeric_paradox": 0.16,
       "hidden_cost_reveal": 0.32
@@ -74,20 +84,91 @@
     "topic_pillar": {},
     "hook_pattern": {},
     "visual_recipe": {},
-    "thumbnail_archetype": {},
-    "longform": {}
+    "thumbnail_archetype": {
+      "split_contrast": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "stake_callout": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "three_panel_arc": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "meter_verdict": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      }
+    },
+    "longform": {
+      "sample_count": 1,
+      "videos": [
+        {
+          "video_id": "8rx-tYq4nOo",
+          "title": "Would You Spend $14 to Save $6 on Shipping?",
+          "topic_pillar": "hidden_fees",
+          "duration_tier": "",
+          "pilot_id": "",
+          "views": 1,
+          "averageViewDuration": 212.0,
+          "averageViewDurationFormatted": "3m 32s",
+          "averageViewPercentage": 99.64,
+          "subscribersGained": 0,
+          "subs_per_1k_views": 0.0,
+          "maturity_weight": 0.7,
+          "score": 1.0
+        }
+      ],
+      "pilot_evaluation": null
+    }
   },
   "thumbnail_experiments": {
     "baseline_ctr_pct": 1.49,
     "exploration_floor": 0.15,
     "min_impressions_threshold": 100,
-    "archetypes": {}
+    "overall_mean_ctr_pct": null,
+    "archetypes": {
+      "split_contrast": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "stake_callout": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "three_panel_arc": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      },
+      "meter_verdict": {
+        "samples": 0,
+        "impressions": 0,
+        "mean_ctr_pct": null,
+        "weight": 0.25
+      }
+    }
   },
   "ypp_readiness": {
     "target_monetization_date": "2027-02-01",
     "target_public_watch_hours": 4000.0,
     "shorts_feed_counts_for_watch_hours": false,
-    "qualified_longform_watch_hours": 0.0,
+    "qualified_longform_watch_hours": 0.05,
     "two_step_verification_studio_earn_tab": "manual_check_required",
     "originality_non_repetitive_hygiene": true
   }
