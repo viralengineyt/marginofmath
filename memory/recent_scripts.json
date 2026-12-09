@@ -261,5 +261,27 @@
     ],
     "opening_scene": "checkout_counter",
     "closing_line": "Margin Rule: never spend extra cash just to earn pennies back in points."
+  },
+  {
+    "created_at": "2026-12-09T04:07:02+00:00",
+    "format": "short",
+    "topic_id": "money-05",
+    "topic_idea": "Debt Snowball vs Avalanche: Why Math and Motivation Clash",
+    "scenario": "Sitting at his office desk late at night, Mark stares at two credit balances: a $500 store card at 24% interest and a $5,000 personal loan at 8% interest. His natural instinct screams to knock out the $500 card first to feel accomplished.",
+    "title": "Why Clearing Small Debts Kills Momentum",
+    "hook_line": "$500 card win costs $280 extra.",
+    "key_numbers": [
+      "$500",
+      "24",
+      "$5,000",
+      "8",
+      "$120",
+      "$400",
+      "$280",
+      "$820",
+      "$540"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: higher interest rates cost more than psychological wins."
   }
 ]

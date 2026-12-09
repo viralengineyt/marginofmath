@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-09T02:53:32+00:00",
+  "updated_at": "2026-12-09T04:07:04+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -243,6 +243,20 @@
       "duration_sec": 52.6,
       "title": "Chasing 2 Percent Cashback Cost Me More",
       "topic_id": "money-13",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "VEZ5SRpzZkM",
+      "publish_timestamp": "2026-12-09T04:12:02Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 48.27,
+      "title": "Why Clearing Small Debts Kills Momentum",
+      "topic_id": "money-05",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

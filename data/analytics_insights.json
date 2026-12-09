@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "updated_at": "2026-12-08T19:36:57+00:00",
+  "updated_at": "2026-12-09T03:48:31+00:00",
   "window": {
-    "start_date": "2026-11-10",
-    "end_date": "2026-12-08"
+    "start_date": "2026-11-11",
+    "end_date": "2026-12-09"
   },
   "videos": [
     {
@@ -12,7 +12,7 @@
       "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
       "topic_id": "money-12",
       "opening_hook": "Big bags can cost more per gram.",
-      "views": 732,
+      "views": 733,
       "engaged_views": 198,
       "average_view_duration_sec": 18.0,
       "average_view_percentage": 59.21,
@@ -1057,6 +1057,2931 @@
       }
     },
     {
+      "video_id": "muhiQ3Pp020",
+      "format": "short",
+      "title": "Why 0% Installment Plans Can Cost More Than Cash",
+      "topic_id": "money-03",
+      "opening_hook": "Which payment option costs less?",
+      "views": 155,
+      "engaged_views": 48,
+      "average_view_duration_sec": 23.0,
+      "average_view_percentage": 76.27,
+      "estimated_minutes_watched": 21.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 141.67,
+            "relative": 0.641
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 141.67,
+            "relative": 0.62
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 141.67,
+            "relative": 0.599
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 141.67,
+            "relative": 0.581
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 135.42,
+            "relative": 0.566
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 135.42,
+            "relative": 0.554
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 135.42,
+            "relative": 0.546
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 133.33,
+            "relative": 0.54
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 133.33,
+            "relative": 0.535
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 133.33,
+            "relative": 0.532
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 131.25,
+            "relative": 0.529
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 127.08,
+            "relative": 0.527
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 125.0,
+            "relative": 0.525
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 122.92,
+            "relative": 0.523
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 116.67,
+            "relative": 0.522
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 112.5,
+            "relative": 0.521
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 112.5,
+            "relative": 0.52
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 108.33,
+            "relative": 0.52
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 106.25,
+            "relative": 0.52
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 104.17,
+            "relative": 0.52
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 102.08,
+            "relative": 0.521
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 102.08,
+            "relative": 0.522
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 102.08,
+            "relative": 0.523
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 102.08,
+            "relative": 0.524
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 100.0,
+            "relative": 0.525
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 100.0,
+            "relative": 0.527
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 97.92,
+            "relative": 0.528
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 97.92,
+            "relative": 0.529
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 97.92,
+            "relative": 0.53
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 95.83,
+            "relative": 0.532
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 95.83,
+            "relative": 0.533
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 95.83,
+            "relative": 0.534
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 95.83,
+            "relative": 0.535
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 95.83,
+            "relative": 0.536
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 95.83,
+            "relative": 0.536
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 95.83,
+            "relative": 0.537
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 93.75,
+            "relative": 0.538
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 93.75,
+            "relative": 0.539
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 93.75,
+            "relative": 0.54
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 93.75,
+            "relative": 0.54
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 89.58,
+            "relative": 0.541
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 89.58,
+            "relative": 0.542
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 89.58,
+            "relative": 0.543
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 89.58,
+            "relative": 0.543
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 89.58,
+            "relative": 0.544
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 89.58,
+            "relative": 0.545
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 89.58,
+            "relative": 0.545
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 89.58,
+            "relative": 0.546
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 89.58,
+            "relative": 0.547
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 89.58,
+            "relative": 0.547
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 89.58,
+            "relative": 0.548
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 89.58,
+            "relative": 0.549
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 85.42,
+            "relative": 0.549
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 83.33,
+            "relative": 0.55
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 81.25,
+            "relative": 0.551
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 81.25,
+            "relative": 0.551
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 81.25,
+            "relative": 0.552
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 79.17,
+            "relative": 0.552
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 79.17,
+            "relative": 0.552
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 79.17,
+            "relative": 0.553
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 79.17,
+            "relative": 0.553
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 79.17,
+            "relative": 0.554
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 79.17,
+            "relative": 0.554
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 79.17,
+            "relative": 0.555
+          },
+          {
+            "ratio": 0.65,
+            "watch_pct": 77.08,
+            "relative": 0.556
+          },
+          {
+            "ratio": 0.66,
+            "watch_pct": 77.08,
+            "relative": 0.557
+          },
+          {
+            "ratio": 0.67,
+            "watch_pct": 77.08,
+            "relative": 0.558
+          },
+          {
+            "ratio": 0.68,
+            "watch_pct": 77.08,
+            "relative": 0.56
+          },
+          {
+            "ratio": 0.69,
+            "watch_pct": 77.08,
+            "relative": 0.561
+          },
+          {
+            "ratio": 0.7,
+            "watch_pct": 77.08,
+            "relative": 0.564
+          },
+          {
+            "ratio": 0.71,
+            "watch_pct": 77.08,
+            "relative": 0.566
+          },
+          {
+            "ratio": 0.72,
+            "watch_pct": 77.08,
+            "relative": 0.569
+          },
+          {
+            "ratio": 0.73,
+            "watch_pct": 77.08,
+            "relative": 0.572
+          },
+          {
+            "ratio": 0.74,
+            "watch_pct": 77.08,
+            "relative": 0.576
+          },
+          {
+            "ratio": 0.75,
+            "watch_pct": 75.0,
+            "relative": 0.58
+          },
+          {
+            "ratio": 0.76,
+            "watch_pct": 75.0,
+            "relative": 0.584
+          },
+          {
+            "ratio": 0.77,
+            "watch_pct": 75.0,
+            "relative": 0.588
+          },
+          {
+            "ratio": 0.78,
+            "watch_pct": 75.0,
+            "relative": 0.593
+          },
+          {
+            "ratio": 0.79,
+            "watch_pct": 75.0,
+            "relative": 0.597
+          },
+          {
+            "ratio": 0.8,
+            "watch_pct": 75.0,
+            "relative": 0.601
+          },
+          {
+            "ratio": 0.81,
+            "watch_pct": 72.92,
+            "relative": 0.605
+          },
+          {
+            "ratio": 0.82,
+            "watch_pct": 72.92,
+            "relative": 0.609
+          },
+          {
+            "ratio": 0.83,
+            "watch_pct": 70.83,
+            "relative": 0.613
+          },
+          {
+            "ratio": 0.84,
+            "watch_pct": 70.83,
+            "relative": 0.616
+          },
+          {
+            "ratio": 0.85,
+            "watch_pct": 64.58,
+            "relative": 0.619
+          },
+          {
+            "ratio": 0.86,
+            "watch_pct": 62.5,
+            "relative": 0.621
+          },
+          {
+            "ratio": 0.87,
+            "watch_pct": 60.42,
+            "relative": 0.624
+          },
+          {
+            "ratio": 0.88,
+            "watch_pct": 60.42,
+            "relative": 0.625
+          },
+          {
+            "ratio": 0.89,
+            "watch_pct": 56.25,
+            "relative": 0.627
+          },
+          {
+            "ratio": 0.9,
+            "watch_pct": 54.17,
+            "relative": 0.628
+          },
+          {
+            "ratio": 0.91,
+            "watch_pct": 50.0,
+            "relative": 0.629
+          },
+          {
+            "ratio": 0.92,
+            "watch_pct": 50.0,
+            "relative": 0.63
+          },
+          {
+            "ratio": 0.93,
+            "watch_pct": 43.75,
+            "relative": 0.631
+          },
+          {
+            "ratio": 0.94,
+            "watch_pct": 43.75,
+            "relative": 0.631
+          },
+          {
+            "ratio": 0.95,
+            "watch_pct": 43.75,
+            "relative": 0.632
+          },
+          {
+            "ratio": 0.96,
+            "watch_pct": 43.75,
+            "relative": 0.632
+          },
+          {
+            "ratio": 0.97,
+            "watch_pct": 39.58,
+            "relative": 0.632
+          },
+          {
+            "ratio": 0.98,
+            "watch_pct": 12.5,
+            "relative": 0.631
+          },
+          {
+            "ratio": 0.99,
+            "watch_pct": 12.5,
+            "relative": 0.631
+          },
+          {
+            "ratio": 1.0,
+            "watch_pct": 12.5,
+            "relative": 0.631
+          }
+        ],
+        "hook_retention_pct": 133.33,
+        "mid_retention_pct": 89.58,
+        "end_retention_pct": 43.75,
+        "biggest_drop": {
+          "from_ratio": 0.97,
+          "to_ratio": 0.98,
+          "drop_pct": 27.08
+        }
+      }
+    },
+    {
+      "video_id": "wa2beLW99fY",
+      "format": "short",
+      "title": "Why wiping out cheap car debt drains your cash",
+      "topic_id": "money-01",
+      "opening_hook": "Clear four thousand debt or keep cash?",
+      "views": 131,
+      "engaged_views": 49,
+      "average_view_duration_sec": 14.0,
+      "average_view_percentage": 45.64,
+      "estimated_minutes_watched": 14.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 108.16,
+            "relative": 0.339
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 108.16,
+            "relative": 0.308
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 108.16,
+            "relative": 0.276
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 106.12,
+            "relative": 0.247
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 104.08,
+            "relative": 0.222
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 104.08,
+            "relative": 0.202
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 104.08,
+            "relative": 0.185
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 104.08,
+            "relative": 0.173
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 104.08,
+            "relative": 0.164
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 104.08,
+            "relative": 0.157
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 104.08,
+            "relative": 0.151
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 102.04,
+            "relative": 0.147
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 102.04,
+            "relative": 0.143
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 102.04,
+            "relative": 0.141
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 100.0,
+            "relative": 0.139
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 93.88,
+            "relative": 0.138
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 87.76,
+            "relative": 0.137
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 81.63,
+            "relative": 0.136
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 77.55,
+            "relative": 0.136
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 69.39,
+            "relative": 0.137
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 65.31,
+            "relative": 0.137
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 63.27,
+            "relative": 0.138
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 59.18,
+            "relative": 0.138
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 59.18,
+            "relative": 0.139
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 59.18,
+            "relative": 0.14
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 59.18,
+            "relative": 0.141
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 59.18,
+            "relative": 0.142
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 59.18,
+            "relative": 0.143
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 59.18,
+            "relative": 0.144
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 57.14,
+            "relative": 0.145
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 55.1,
+            "relative": 0.146
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 53.06,
+            "relative": 0.147
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 51.02,
+            "relative": 0.148
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 48.98,
+            "relative": 0.15
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 48.98,
+            "relative": 0.151
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 48.98,
+            "relative": 0.152
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 48.98,
+            "relative": 0.153
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 48.98,
+            "relative": 0.155
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 46.94,
+            "relative": 0.156
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 46.94,
+            "relative": 0.157
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 46.94,
+            "relative": 0.158
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 44.9,
+            "relative": 0.16
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 44.9,
+            "relative": 0.161
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 42.86,
+            "relative": 0.162
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 42.86,
+            "relative": 0.164
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 42.86,
+            "relative": 0.165
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 42.86,
+            "relative": 0.167
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 42.86,
+            "relative": 0.169
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 42.86,
+            "relative": 0.171
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 42.86,
+            "relative": 0.173
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 40.82,
+            "relative": 0.175
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 40.82,
+            "relative": 0.178
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 40.82,
+            "relative": 0.18
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 40.82,
+            "relative": 0.183
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 40.82,
+            "relative": 0.187
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 40.82,
+            "relative": 0.19
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 36.73,
+            "relative": 0.194
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 34.69,
+            "relative": 0.198
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 34.69,
+            "relative": 0.202
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 34.69,
+            "relative": 0.207
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 34.69,
+            "relative": 0.212
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 34.69,
+            "relative": 0.217
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 34.69,
+            "relative": 0.222
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 32.65,
+            "relative": 0.227
+          },
+          {
+            "ratio": 0.65,
+            "watch_pct": 32.65,
+            "relative": 0.232
+          },
+          {
+            "ratio": 0.66,
+            "watch_pct": 32.65,
+            "relative": 0.238
+          },
+          {
+            "ratio": 0.67,
+            "watch_pct": 32.65,
+            "relative": 0.243
+          },
+          {
+            "ratio": 0.68,
+            "watch_pct": 32.65,
+            "relative": 0.249
+          },
+          {
+            "ratio": 0.69,
+            "watch_pct": 28.57,
+            "relative": 0.254
+          },
+          {
+            "ratio": 0.7,
+            "watch_pct": 22.45,
+            "relative": 0.259
+          },
+          {
+            "ratio": 0.71,
+            "watch_pct": 22.45,
+            "relative": 0.265
+          },
+          {
+            "ratio": 0.72,
+            "watch_pct": 22.45,
+            "relative": 0.27
+          },
+          {
+            "ratio": 0.73,
+            "watch_pct": 20.41,
+            "relative": 0.276
+          },
+          {
+            "ratio": 0.74,
+            "watch_pct": 18.37,
+            "relative": 0.282
+          },
+          {
+            "ratio": 0.75,
+            "watch_pct": 18.37,
+            "relative": 0.289
+          },
+          {
+            "ratio": 0.76,
+            "watch_pct": 18.37,
+            "relative": 0.296
+          },
+          {
+            "ratio": 0.77,
+            "watch_pct": 16.33,
+            "relative": 0.304
+          },
+          {
+            "ratio": 0.78,
+            "watch_pct": 16.33,
+            "relative": 0.314
+          },
+          {
+            "ratio": 0.79,
+            "watch_pct": 16.33,
+            "relative": 0.324
+          },
+          {
+            "ratio": 0.8,
+            "watch_pct": 16.33,
+            "relative": 0.336
+          },
+          {
+            "ratio": 0.81,
+            "watch_pct": 16.33,
+            "relative": 0.349
+          },
+          {
+            "ratio": 0.82,
+            "watch_pct": 16.33,
+            "relative": 0.363
+          },
+          {
+            "ratio": 0.83,
+            "watch_pct": 16.33,
+            "relative": 0.378
+          },
+          {
+            "ratio": 0.84,
+            "watch_pct": 16.33,
+            "relative": 0.394
+          },
+          {
+            "ratio": 0.85,
+            "watch_pct": 14.29,
+            "relative": 0.409
+          },
+          {
+            "ratio": 0.86,
+            "watch_pct": 14.29,
+            "relative": 0.423
+          },
+          {
+            "ratio": 0.87,
+            "watch_pct": 14.29,
+            "relative": 0.437
+          },
+          {
+            "ratio": 0.88,
+            "watch_pct": 14.29,
+            "relative": 0.449
+          },
+          {
+            "ratio": 0.89,
+            "watch_pct": 14.29,
+            "relative": 0.459
+          },
+          {
+            "ratio": 0.9,
+            "watch_pct": 14.29,
+            "relative": 0.468
+          },
+          {
+            "ratio": 0.91,
+            "watch_pct": 14.29,
+            "relative": 0.474
+          },
+          {
+            "ratio": 0.92,
+            "watch_pct": 14.29,
+            "relative": 0.478
+          },
+          {
+            "ratio": 0.93,
+            "watch_pct": 14.29,
+            "relative": 0.48
+          },
+          {
+            "ratio": 0.94,
+            "watch_pct": 12.24,
+            "relative": 0.48
+          },
+          {
+            "ratio": 0.95,
+            "watch_pct": 12.24,
+            "relative": 0.479
+          },
+          {
+            "ratio": 0.96,
+            "watch_pct": 10.2,
+            "relative": 0.475
+          },
+          {
+            "ratio": 0.97,
+            "watch_pct": 10.2,
+            "relative": 0.471
+          },
+          {
+            "ratio": 0.98,
+            "watch_pct": 8.16,
+            "relative": 0.466
+          },
+          {
+            "ratio": 0.99,
+            "watch_pct": 8.16,
+            "relative": 0.461
+          },
+          {
+            "ratio": 1.0,
+            "watch_pct": 8.16,
+            "relative": 0.456
+          }
+        ],
+        "hook_retention_pct": 104.08,
+        "mid_retention_pct": 42.86,
+        "end_retention_pct": 12.24,
+        "biggest_drop": {
+          "from_ratio": 0.19,
+          "to_ratio": 0.2,
+          "drop_pct": 8.16
+        }
+      }
+    },
+    {
+      "video_id": "iXm-CMdR8YQ",
+      "format": "short",
+      "title": "The Recovery Illusion",
+      "topic_id": "recovery-base",
+      "opening_hook": "Does fifty percent restore it?",
+      "views": 103,
+      "engaged_views": 29,
+      "average_view_duration_sec": 15.0,
+      "average_view_percentage": 48.39,
+      "estimated_minutes_watched": 9.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 100.0,
+            "relative": 0.256
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 100.0,
+            "relative": 0.23
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 100.0,
+            "relative": 0.204
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 100.0,
+            "relative": 0.182
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 103.45,
+            "relative": 0.163
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 103.45,
+            "relative": 0.149
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 100.0,
+            "relative": 0.139
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 100.0,
+            "relative": 0.131
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 103.45,
+            "relative": 0.126
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 103.45,
+            "relative": 0.122
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 100.0,
+            "relative": 0.119
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 100.0,
+            "relative": 0.116
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 100.0,
+            "relative": 0.113
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 100.0,
+            "relative": 0.111
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 96.55,
+            "relative": 0.109
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 93.1,
+            "relative": 0.107
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 89.66,
+            "relative": 0.105
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 89.66,
+            "relative": 0.104
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 86.21,
+            "relative": 0.103
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 82.76,
+            "relative": 0.102
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 79.31,
+            "relative": 0.101
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 79.31,
+            "relative": 0.101
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 79.31,
+            "relative": 0.1
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 72.41,
+            "relative": 0.1
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 68.97,
+            "relative": 0.099
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 68.97,
+            "relative": 0.099
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 68.97,
+            "relative": 0.097
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 68.97,
+            "relative": 0.096
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 65.52,
+            "relative": 0.094
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 62.07,
+            "relative": 0.092
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 62.07,
+            "relative": 0.089
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 58.62,
+            "relative": 0.086
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 58.62,
+            "relative": 0.084
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 58.62,
+            "relative": 0.082
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 55.17,
+            "relative": 0.082
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 55.17,
+            "relative": 0.082
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 51.72,
+            "relative": 0.083
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 51.72,
+            "relative": 0.084
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 51.72,
+            "relative": 0.087
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 51.72,
+            "relative": 0.09
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 48.28,
+            "relative": 0.092
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 48.28,
+            "relative": 0.094
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 48.28,
+            "relative": 0.096
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 41.38,
+            "relative": 0.097
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 41.38,
+            "relative": 0.098
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 41.38,
+            "relative": 0.099
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 41.38,
+            "relative": 0.099
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 41.38,
+            "relative": 0.1
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 41.38,
+            "relative": 0.1
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 37.93,
+            "relative": 0.101
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 37.93,
+            "relative": 0.102
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 37.93,
+            "relative": 0.103
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 37.93,
+            "relative": 0.105
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 37.93,
+            "relative": 0.108
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 37.93,
+            "relative": 0.111
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 37.93,
+            "relative": 0.116
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 37.93,
+            "relative": 0.121
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 37.93,
+            "relative": 0.127
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 37.93,
+            "relative": 0.134
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 37.93,
+            "relative": 0.141
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 37.93,
+            "relative": 0.149
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 34.48,
+            "relative": 0.158
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 34.48,
+            "relative": 0.166
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 37.93,
+            "relative": 0.174
+          },
+          {
+            "ratio": 0.65,
+            "watch_pct": 34.48,
+            "relative": 0.181
+          },
+          {
+            "ratio": 0.66,
+            "watch_pct": 34.48,
+            "relative": 0.186
+          },
+          {
+            "ratio": 0.67,
+            "watch_pct": 34.48,
+            "relative": 0.19
+          },
+          {
+            "ratio": 0.68,
+            "watch_pct": 34.48,
+            "relative": 0.19
+          },
+          {
+            "ratio": 0.69,
+            "watch_pct": 34.48,
+            "relative": 0.189
+          },
+          {
+            "ratio": 0.7,
+            "watch_pct": 34.48,
+            "relative": 0.185
+          },
+          {
+            "ratio": 0.71,
+            "watch_pct": 31.03,
+            "relative": 0.18
+          },
+          {
+            "ratio": 0.72,
+            "watch_pct": 31.03,
+            "relative": 0.173
+          },
+          {
+            "ratio": 0.73,
+            "watch_pct": 31.03,
+            "relative": 0.166
+          },
+          {
+            "ratio": 0.74,
+            "watch_pct": 31.03,
+            "relative": 0.159
+          },
+          {
+            "ratio": 0.75,
+            "watch_pct": 31.03,
+            "relative": 0.152
+          },
+          {
+            "ratio": 0.76,
+            "watch_pct": 27.59,
+            "relative": 0.145
+          },
+          {
+            "ratio": 0.77,
+            "watch_pct": 27.59,
+            "relative": 0.14
+          },
+          {
+            "ratio": 0.78,
+            "watch_pct": 27.59,
+            "relative": 0.135
+          },
+          {
+            "ratio": 0.79,
+            "watch_pct": 27.59,
+            "relative": 0.13
+          },
+          {
+            "ratio": 0.8,
+            "watch_pct": 24.14,
+            "relative": 0.127
+          },
+          {
+            "ratio": 0.81,
+            "watch_pct": 27.59,
+            "relative": 0.123
+          },
+          {
+            "ratio": 0.82,
+            "watch_pct": 27.59,
+            "relative": 0.119
+          },
+          {
+            "ratio": 0.83,
+            "watch_pct": 27.59,
+            "relative": 0.116
+          },
+          {
+            "ratio": 0.84,
+            "watch_pct": 27.59,
+            "relative": 0.112
+          },
+          {
+            "ratio": 0.85,
+            "watch_pct": 27.59,
+            "relative": 0.109
+          },
+          {
+            "ratio": 0.86,
+            "watch_pct": 27.59,
+            "relative": 0.106
+          },
+          {
+            "ratio": 0.87,
+            "watch_pct": 24.14,
+            "relative": 0.104
+          },
+          {
+            "ratio": 0.88,
+            "watch_pct": 24.14,
+            "relative": 0.102
+          },
+          {
+            "ratio": 0.89,
+            "watch_pct": 20.69,
+            "relative": 0.1
+          },
+          {
+            "ratio": 0.9,
+            "watch_pct": 13.79,
+            "relative": 0.099
+          },
+          {
+            "ratio": 0.91,
+            "watch_pct": 3.45,
+            "relative": 0.099
+          }
+        ],
+        "hook_retention_pct": 103.45,
+        "mid_retention_pct": 37.93,
+        "end_retention_pct": 3.45,
+        "biggest_drop": {
+          "from_ratio": 0.9,
+          "to_ratio": 0.91,
+          "drop_pct": 10.34
+        }
+      }
+    },
+    {
+      "video_id": "suOcrNSPFOE",
+      "format": "short",
+      "title": "The Hidden Cost of Cheaper Condos",
+      "topic_id": "money-26",
+      "opening_hook": "Which condo actually costs less?",
+      "views": 73,
+      "engaged_views": 26,
+      "average_view_duration_sec": 14.0,
+      "average_view_percentage": 42.52,
+      "estimated_minutes_watched": 7.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 111.54,
+            "relative": 0.436
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 111.54,
+            "relative": 0.406
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 111.54,
+            "relative": 0.376
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 111.54,
+            "relative": 0.349
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 111.54,
+            "relative": 0.326
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 111.54,
+            "relative": 0.308
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 107.69,
+            "relative": 0.294
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 107.69,
+            "relative": 0.284
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 107.69,
+            "relative": 0.277
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 107.69,
+            "relative": 0.273
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 107.69,
+            "relative": 0.27
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 107.69,
+            "relative": 0.268
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 88.46,
+            "relative": 0.268
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 88.46,
+            "relative": 0.269
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 88.46,
+            "relative": 0.27
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 84.62,
+            "relative": 0.273
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 84.62,
+            "relative": 0.276
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 80.77,
+            "relative": 0.28
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 69.23,
+            "relative": 0.285
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 69.23,
+            "relative": 0.29
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 65.38,
+            "relative": 0.295
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 65.38,
+            "relative": 0.301
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 50.0,
+            "relative": 0.307
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 50.0,
+            "relative": 0.313
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 50.0,
+            "relative": 0.319
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 50.0,
+            "relative": 0.325
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 50.0,
+            "relative": 0.331
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 50.0,
+            "relative": 0.337
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 46.15,
+            "relative": 0.343
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 46.15,
+            "relative": 0.349
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 46.15,
+            "relative": 0.355
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 46.15,
+            "relative": 0.361
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 46.15,
+            "relative": 0.367
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 46.15,
+            "relative": 0.373
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 46.15,
+            "relative": 0.378
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 46.15,
+            "relative": 0.383
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 46.15,
+            "relative": 0.388
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 46.15,
+            "relative": 0.393
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 42.31,
+            "relative": 0.398
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 38.46,
+            "relative": 0.403
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 38.46,
+            "relative": 0.407
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 38.46,
+            "relative": 0.411
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 38.46,
+            "relative": 0.416
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 38.46,
+            "relative": 0.42
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 38.46,
+            "relative": 0.423
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 38.46,
+            "relative": 0.427
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 34.62,
+            "relative": 0.431
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 34.62,
+            "relative": 0.434
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 34.62,
+            "relative": 0.438
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 34.62,
+            "relative": 0.441
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 30.77,
+            "relative": 0.444
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 30.77,
+            "relative": 0.447
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 30.77,
+            "relative": 0.45
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 30.77,
+            "relative": 0.453
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 30.77,
+            "relative": 0.455
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 30.77,
+            "relative": 0.457
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 30.77,
+            "relative": 0.459
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 30.77,
+            "relative": 0.46
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 30.77,
+            "relative": 0.462
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 26.92,
+            "relative": 0.462
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 26.92,
+            "relative": 0.463
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 26.92,
+            "relative": 0.462
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 26.92,
+            "relative": 0.461
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 26.92,
+            "relative": 0.46
+          },
+          {
+            "ratio": 0.65,
+            "watch_pct": 26.92,
+            "relative": 0.457
+          },
+          {
+            "ratio": 0.66,
+            "watch_pct": 26.92,
+            "relative": 0.453
+          },
+          {
+            "ratio": 0.67,
+            "watch_pct": 26.92,
+            "relative": 0.448
+          },
+          {
+            "ratio": 0.68,
+            "watch_pct": 23.08,
+            "relative": 0.442
+          },
+          {
+            "ratio": 0.69,
+            "watch_pct": 19.23,
+            "relative": 0.436
+          },
+          {
+            "ratio": 0.7,
+            "watch_pct": 15.38,
+            "relative": 0.428
+          },
+          {
+            "ratio": 0.71,
+            "watch_pct": 15.38,
+            "relative": 0.422
+          },
+          {
+            "ratio": 0.72,
+            "watch_pct": 15.38,
+            "relative": 0.416
+          },
+          {
+            "ratio": 0.73,
+            "watch_pct": 15.38,
+            "relative": 0.412
+          },
+          {
+            "ratio": 0.74,
+            "watch_pct": 15.38,
+            "relative": 0.41
+          },
+          {
+            "ratio": 0.75,
+            "watch_pct": 15.38,
+            "relative": 0.41
+          },
+          {
+            "ratio": 0.76,
+            "watch_pct": 15.38,
+            "relative": 0.413
+          },
+          {
+            "ratio": 0.77,
+            "watch_pct": 15.38,
+            "relative": 0.418
+          },
+          {
+            "ratio": 0.78,
+            "watch_pct": 15.38,
+            "relative": 0.425
+          },
+          {
+            "ratio": 0.79,
+            "watch_pct": 15.38,
+            "relative": 0.433
+          },
+          {
+            "ratio": 0.8,
+            "watch_pct": 15.38,
+            "relative": 0.441
+          },
+          {
+            "ratio": 0.81,
+            "watch_pct": 15.38,
+            "relative": 0.449
+          },
+          {
+            "ratio": 0.82,
+            "watch_pct": 15.38,
+            "relative": 0.457
+          },
+          {
+            "ratio": 0.83,
+            "watch_pct": 15.38,
+            "relative": 0.465
+          },
+          {
+            "ratio": 0.84,
+            "watch_pct": 15.38,
+            "relative": 0.472
+          },
+          {
+            "ratio": 0.85,
+            "watch_pct": 15.38,
+            "relative": 0.479
+          },
+          {
+            "ratio": 0.86,
+            "watch_pct": 15.38,
+            "relative": 0.486
+          },
+          {
+            "ratio": 0.87,
+            "watch_pct": 15.38,
+            "relative": 0.492
+          },
+          {
+            "ratio": 0.88,
+            "watch_pct": 15.38,
+            "relative": 0.498
+          },
+          {
+            "ratio": 0.89,
+            "watch_pct": 15.38,
+            "relative": 0.504
+          },
+          {
+            "ratio": 0.9,
+            "watch_pct": 15.38,
+            "relative": 0.509
+          },
+          {
+            "ratio": 0.91,
+            "watch_pct": 15.38,
+            "relative": 0.515
+          },
+          {
+            "ratio": 0.92,
+            "watch_pct": 15.38,
+            "relative": 0.519
+          },
+          {
+            "ratio": 0.93,
+            "watch_pct": 15.38,
+            "relative": 0.524
+          },
+          {
+            "ratio": 0.94,
+            "watch_pct": 15.38,
+            "relative": 0.527
+          },
+          {
+            "ratio": 0.95,
+            "watch_pct": 15.38,
+            "relative": 0.53
+          },
+          {
+            "ratio": 0.96,
+            "watch_pct": 15.38,
+            "relative": 0.531
+          },
+          {
+            "ratio": 0.97,
+            "watch_pct": 15.38,
+            "relative": 0.532
+          },
+          {
+            "ratio": 0.98,
+            "watch_pct": 15.38,
+            "relative": 0.532
+          },
+          {
+            "ratio": 0.99,
+            "watch_pct": 15.38,
+            "relative": 0.531
+          },
+          {
+            "ratio": 1.0,
+            "watch_pct": 15.38,
+            "relative": 0.53
+          }
+        ],
+        "hook_retention_pct": 107.69,
+        "mid_retention_pct": 34.62,
+        "end_retention_pct": 15.38,
+        "biggest_drop": {
+          "from_ratio": 0.12,
+          "to_ratio": 0.13,
+          "drop_pct": 19.23
+        }
+      }
+    },
+    {
+      "video_id": "WKSrSy0-7qU",
+      "format": "short",
+      "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+      "topic_id": "recovery-base",
+      "opening_hook": "Which gain restores your money?",
+      "views": 69,
+      "engaged_views": 24,
+      "average_view_duration_sec": 18.0,
+      "average_view_percentage": 59.14,
+      "estimated_minutes_watched": 8.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 120.83,
+            "relative": 0.514
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 120.83,
+            "relative": 0.484
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 116.67,
+            "relative": 0.453
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 112.5,
+            "relative": 0.423
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 112.5,
+            "relative": 0.395
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 112.5,
+            "relative": 0.37
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 112.5,
+            "relative": 0.347
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 112.5,
+            "relative": 0.327
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 108.33,
+            "relative": 0.308
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 108.33,
+            "relative": 0.29
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 108.33,
+            "relative": 0.274
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 108.33,
+            "relative": 0.26
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 104.17,
+            "relative": 0.246
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 100.0,
+            "relative": 0.235
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 95.83,
+            "relative": 0.225
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 95.83,
+            "relative": 0.216
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 95.83,
+            "relative": 0.209
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 95.83,
+            "relative": 0.204
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 95.83,
+            "relative": 0.2
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 95.83,
+            "relative": 0.197
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 87.5,
+            "relative": 0.195
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 87.5,
+            "relative": 0.194
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 87.5,
+            "relative": 0.193
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 87.5,
+            "relative": 0.193
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 87.5,
+            "relative": 0.194
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 83.33,
+            "relative": 0.194
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 83.33,
+            "relative": 0.195
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 83.33,
+            "relative": 0.196
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 79.17,
+            "relative": 0.197
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 79.17,
+            "relative": 0.198
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 75.0,
+            "relative": 0.199
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 75.0,
+            "relative": 0.2
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 75.0,
+            "relative": 0.201
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 70.83,
+            "relative": 0.201
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 70.83,
+            "relative": 0.2
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 70.83,
+            "relative": 0.2
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 66.67,
+            "relative": 0.198
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 66.67,
+            "relative": 0.196
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 62.5,
+            "relative": 0.193
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 62.5,
+            "relative": 0.189
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 62.5,
+            "relative": 0.184
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 62.5,
+            "relative": 0.179
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 54.17,
+            "relative": 0.173
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 54.17,
+            "relative": 0.167
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 54.17,
+            "relative": 0.161
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 50.0,
+            "relative": 0.155
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 50.0,
+            "relative": 0.149
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 50.0,
+            "relative": 0.143
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 50.0,
+            "relative": 0.138
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 50.0,
+            "relative": 0.133
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 50.0,
+            "relative": 0.129
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 50.0,
+            "relative": 0.125
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 50.0,
+            "relative": 0.121
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 50.0,
+            "relative": 0.118
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 50.0,
+            "relative": 0.116
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 50.0,
+            "relative": 0.115
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 50.0,
+            "relative": 0.114
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 50.0,
+            "relative": 0.114
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 50.0,
+            "relative": 0.114
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 45.83,
+            "relative": 0.115
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 45.83,
+            "relative": 0.116
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 45.83,
+            "relative": 0.117
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 45.83,
+            "relative": 0.119
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 45.83,
+            "relative": 0.122
+          },
+          {
+            "ratio": 0.65,
+            "watch_pct": 45.83,
+            "relative": 0.125
+          },
+          {
+            "ratio": 0.66,
+            "watch_pct": 45.83,
+            "relative": 0.128
+          },
+          {
+            "ratio": 0.67,
+            "watch_pct": 45.83,
+            "relative": 0.132
+          },
+          {
+            "ratio": 0.68,
+            "watch_pct": 41.67,
+            "relative": 0.137
+          },
+          {
+            "ratio": 0.69,
+            "watch_pct": 41.67,
+            "relative": 0.142
+          },
+          {
+            "ratio": 0.7,
+            "watch_pct": 41.67,
+            "relative": 0.148
+          },
+          {
+            "ratio": 0.71,
+            "watch_pct": 37.5,
+            "relative": 0.154
+          },
+          {
+            "ratio": 0.72,
+            "watch_pct": 37.5,
+            "relative": 0.161
+          },
+          {
+            "ratio": 0.73,
+            "watch_pct": 37.5,
+            "relative": 0.167
+          },
+          {
+            "ratio": 0.74,
+            "watch_pct": 37.5,
+            "relative": 0.174
+          },
+          {
+            "ratio": 0.75,
+            "watch_pct": 37.5,
+            "relative": 0.181
+          },
+          {
+            "ratio": 0.76,
+            "watch_pct": 33.33,
+            "relative": 0.188
+          },
+          {
+            "ratio": 0.77,
+            "watch_pct": 33.33,
+            "relative": 0.195
+          },
+          {
+            "ratio": 0.78,
+            "watch_pct": 33.33,
+            "relative": 0.202
+          },
+          {
+            "ratio": 0.79,
+            "watch_pct": 33.33,
+            "relative": 0.208
+          },
+          {
+            "ratio": 0.8,
+            "watch_pct": 33.33,
+            "relative": 0.213
+          },
+          {
+            "ratio": 0.81,
+            "watch_pct": 33.33,
+            "relative": 0.218
+          },
+          {
+            "ratio": 0.82,
+            "watch_pct": 33.33,
+            "relative": 0.223
+          },
+          {
+            "ratio": 0.83,
+            "watch_pct": 33.33,
+            "relative": 0.228
+          },
+          {
+            "ratio": 0.84,
+            "watch_pct": 33.33,
+            "relative": 0.233
+          },
+          {
+            "ratio": 0.85,
+            "watch_pct": 33.33,
+            "relative": 0.237
+          },
+          {
+            "ratio": 0.86,
+            "watch_pct": 29.17,
+            "relative": 0.242
+          },
+          {
+            "ratio": 0.87,
+            "watch_pct": 25.0,
+            "relative": 0.246
+          },
+          {
+            "ratio": 0.88,
+            "watch_pct": 25.0,
+            "relative": 0.25
+          },
+          {
+            "ratio": 0.89,
+            "watch_pct": 25.0,
+            "relative": 0.254
+          },
+          {
+            "ratio": 0.9,
+            "watch_pct": 25.0,
+            "relative": 0.257
+          },
+          {
+            "ratio": 0.91,
+            "watch_pct": 25.0,
+            "relative": 0.26
+          },
+          {
+            "ratio": 0.92,
+            "watch_pct": 25.0,
+            "relative": 0.262
+          },
+          {
+            "ratio": 0.93,
+            "watch_pct": 25.0,
+            "relative": 0.264
+          },
+          {
+            "ratio": 0.94,
+            "watch_pct": 20.83,
+            "relative": 0.266
+          },
+          {
+            "ratio": 0.95,
+            "watch_pct": 20.83,
+            "relative": 0.268
+          },
+          {
+            "ratio": 0.96,
+            "watch_pct": 20.83,
+            "relative": 0.269
+          },
+          {
+            "ratio": 0.97,
+            "watch_pct": 20.83,
+            "relative": 0.271
+          },
+          {
+            "ratio": 0.98,
+            "watch_pct": 16.67,
+            "relative": 0.272
+          },
+          {
+            "ratio": 0.99,
+            "watch_pct": 16.67,
+            "relative": 0.272
+          },
+          {
+            "ratio": 1.0,
+            "watch_pct": 16.67,
+            "relative": 0.273
+          }
+        ],
+        "hook_retention_pct": 108.33,
+        "mid_retention_pct": 50.0,
+        "end_retention_pct": 20.83,
+        "biggest_drop": {
+          "from_ratio": 0.2,
+          "to_ratio": 0.21,
+          "drop_pct": 8.33
+        }
+      }
+    },
+    {
+      "video_id": "jzpWpu5EiKA",
+      "format": "short",
+      "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+      "topic_id": "money-01",
+      "opening_hook": "Which option would you pick?",
+      "views": 69,
+      "engaged_views": 11,
+      "average_view_duration_sec": 8.0,
+      "average_view_percentage": 25.98,
+      "estimated_minutes_watched": 3.0,
+      "subscribers_gained": 0,
+      "retention_summary": {
+        "points": [
+          {
+            "ratio": 0.01,
+            "watch_pct": 100.0,
+            "relative": 0.186
+          },
+          {
+            "ratio": 0.02,
+            "watch_pct": 100.0,
+            "relative": 0.158
+          },
+          {
+            "ratio": 0.03,
+            "watch_pct": 100.0,
+            "relative": 0.132
+          },
+          {
+            "ratio": 0.04,
+            "watch_pct": 100.0,
+            "relative": 0.109
+          },
+          {
+            "ratio": 0.05,
+            "watch_pct": 100.0,
+            "relative": 0.091
+          },
+          {
+            "ratio": 0.06,
+            "watch_pct": 100.0,
+            "relative": 0.077
+          },
+          {
+            "ratio": 0.07,
+            "watch_pct": 100.0,
+            "relative": 0.068
+          },
+          {
+            "ratio": 0.08,
+            "watch_pct": 100.0,
+            "relative": 0.063
+          },
+          {
+            "ratio": 0.09,
+            "watch_pct": 100.0,
+            "relative": 0.06
+          },
+          {
+            "ratio": 0.1,
+            "watch_pct": 100.0,
+            "relative": 0.058
+          },
+          {
+            "ratio": 0.11,
+            "watch_pct": 100.0,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.12,
+            "watch_pct": 100.0,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.13,
+            "watch_pct": 100.0,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.14,
+            "watch_pct": 100.0,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.15,
+            "watch_pct": 81.82,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.16,
+            "watch_pct": 81.82,
+            "relative": 0.057
+          },
+          {
+            "ratio": 0.17,
+            "watch_pct": 72.73,
+            "relative": 0.056
+          },
+          {
+            "ratio": 0.18,
+            "watch_pct": 63.64,
+            "relative": 0.056
+          },
+          {
+            "ratio": 0.19,
+            "watch_pct": 63.64,
+            "relative": 0.056
+          },
+          {
+            "ratio": 0.2,
+            "watch_pct": 54.55,
+            "relative": 0.055
+          },
+          {
+            "ratio": 0.21,
+            "watch_pct": 54.55,
+            "relative": 0.055
+          },
+          {
+            "ratio": 0.22,
+            "watch_pct": 54.55,
+            "relative": 0.054
+          },
+          {
+            "ratio": 0.23,
+            "watch_pct": 54.55,
+            "relative": 0.052
+          },
+          {
+            "ratio": 0.24,
+            "watch_pct": 54.55,
+            "relative": 0.051
+          },
+          {
+            "ratio": 0.25,
+            "watch_pct": 45.45,
+            "relative": 0.049
+          },
+          {
+            "ratio": 0.26,
+            "watch_pct": 36.36,
+            "relative": 0.048
+          },
+          {
+            "ratio": 0.27,
+            "watch_pct": 36.36,
+            "relative": 0.047
+          },
+          {
+            "ratio": 0.28,
+            "watch_pct": 27.27,
+            "relative": 0.046
+          },
+          {
+            "ratio": 0.29,
+            "watch_pct": 27.27,
+            "relative": 0.045
+          },
+          {
+            "ratio": 0.3,
+            "watch_pct": 27.27,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.31,
+            "watch_pct": 27.27,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.32,
+            "watch_pct": 27.27,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.33,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.34,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.35,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.36,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.37,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.38,
+            "watch_pct": 18.18,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.39,
+            "watch_pct": 9.09,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.4,
+            "watch_pct": 9.09,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.41,
+            "watch_pct": 9.09,
+            "relative": 0.044
+          },
+          {
+            "ratio": 0.42,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.43,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.44,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.45,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.46,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.47,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.48,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.49,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.5,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.51,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.52,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.53,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.54,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.55,
+            "watch_pct": 9.09,
+            "relative": 0.043
+          },
+          {
+            "ratio": 0.56,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.57,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.58,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.59,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.6,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.61,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.62,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.63,
+            "watch_pct": 9.09,
+            "relative": 0.042
+          },
+          {
+            "ratio": 0.64,
+            "watch_pct": 9.09,
+            "relative": 0.041
+          }
+        ],
+        "hook_retention_pct": 100.0,
+        "mid_retention_pct": 9.09,
+        "end_retention_pct": null,
+        "biggest_drop": {
+          "from_ratio": 0.14,
+          "to_ratio": 0.15,
+          "drop_pct": 18.18
+        }
+      }
+    },
+    {
       "video_id": "Gs1mFev8JUI",
       "format": "short",
       "title": "Why Cheaper Takeout Costs More",
@@ -1587,7 +4512,7 @@
       "title": "",
       "topic_id": "",
       "opening_hook": "",
-      "views": 57,
+      "views": 58,
       "engaged_views": 7,
       "average_view_duration_sec": 20.0,
       "average_view_percentage": 66.25,
@@ -1607,518 +4532,7 @@
       "average_view_percentage": 59.98,
       "estimated_minutes_watched": 8.0,
       "subscribers_gained": 0,
-      "retention_summary": {
-        "points": [
-          {
-            "ratio": 0.01,
-            "watch_pct": 108.33,
-            "relative": 0.448
-          },
-          {
-            "ratio": 0.02,
-            "watch_pct": 108.33,
-            "relative": 0.424
-          },
-          {
-            "ratio": 0.03,
-            "watch_pct": 108.33,
-            "relative": 0.399
-          },
-          {
-            "ratio": 0.04,
-            "watch_pct": 108.33,
-            "relative": 0.377
-          },
-          {
-            "ratio": 0.05,
-            "watch_pct": 108.33,
-            "relative": 0.357
-          },
-          {
-            "ratio": 0.06,
-            "watch_pct": 108.33,
-            "relative": 0.341
-          },
-          {
-            "ratio": 0.07,
-            "watch_pct": 108.33,
-            "relative": 0.328
-          },
-          {
-            "ratio": 0.08,
-            "watch_pct": 108.33,
-            "relative": 0.318
-          },
-          {
-            "ratio": 0.09,
-            "watch_pct": 108.33,
-            "relative": 0.31
-          },
-          {
-            "ratio": 0.1,
-            "watch_pct": 108.33,
-            "relative": 0.305
-          },
-          {
-            "ratio": 0.11,
-            "watch_pct": 108.33,
-            "relative": 0.3
-          },
-          {
-            "ratio": 0.12,
-            "watch_pct": 108.33,
-            "relative": 0.296
-          },
-          {
-            "ratio": 0.13,
-            "watch_pct": 108.33,
-            "relative": 0.293
-          },
-          {
-            "ratio": 0.14,
-            "watch_pct": 108.33,
-            "relative": 0.291
-          },
-          {
-            "ratio": 0.15,
-            "watch_pct": 108.33,
-            "relative": 0.288
-          },
-          {
-            "ratio": 0.16,
-            "watch_pct": 95.83,
-            "relative": 0.286
-          },
-          {
-            "ratio": 0.17,
-            "watch_pct": 91.67,
-            "relative": 0.283
-          },
-          {
-            "ratio": 0.18,
-            "watch_pct": 91.67,
-            "relative": 0.279
-          },
-          {
-            "ratio": 0.19,
-            "watch_pct": 91.67,
-            "relative": 0.275
-          },
-          {
-            "ratio": 0.2,
-            "watch_pct": 91.67,
-            "relative": 0.27
-          },
-          {
-            "ratio": 0.21,
-            "watch_pct": 91.67,
-            "relative": 0.265
-          },
-          {
-            "ratio": 0.22,
-            "watch_pct": 87.5,
-            "relative": 0.259
-          },
-          {
-            "ratio": 0.23,
-            "watch_pct": 87.5,
-            "relative": 0.253
-          },
-          {
-            "ratio": 0.24,
-            "watch_pct": 83.33,
-            "relative": 0.247
-          },
-          {
-            "ratio": 0.25,
-            "watch_pct": 83.33,
-            "relative": 0.241
-          },
-          {
-            "ratio": 0.26,
-            "watch_pct": 79.17,
-            "relative": 0.235
-          },
-          {
-            "ratio": 0.27,
-            "watch_pct": 79.17,
-            "relative": 0.229
-          },
-          {
-            "ratio": 0.28,
-            "watch_pct": 79.17,
-            "relative": 0.224
-          },
-          {
-            "ratio": 0.29,
-            "watch_pct": 75.0,
-            "relative": 0.22
-          },
-          {
-            "ratio": 0.3,
-            "watch_pct": 75.0,
-            "relative": 0.217
-          },
-          {
-            "ratio": 0.31,
-            "watch_pct": 75.0,
-            "relative": 0.214
-          },
-          {
-            "ratio": 0.32,
-            "watch_pct": 70.83,
-            "relative": 0.211
-          },
-          {
-            "ratio": 0.33,
-            "watch_pct": 70.83,
-            "relative": 0.21
-          },
-          {
-            "ratio": 0.34,
-            "watch_pct": 70.83,
-            "relative": 0.208
-          },
-          {
-            "ratio": 0.35,
-            "watch_pct": 70.83,
-            "relative": 0.207
-          },
-          {
-            "ratio": 0.36,
-            "watch_pct": 70.83,
-            "relative": 0.206
-          },
-          {
-            "ratio": 0.37,
-            "watch_pct": 70.83,
-            "relative": 0.206
-          },
-          {
-            "ratio": 0.38,
-            "watch_pct": 70.83,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.39,
-            "watch_pct": 70.83,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.4,
-            "watch_pct": 66.67,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.41,
-            "watch_pct": 70.83,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.42,
-            "watch_pct": 70.83,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.43,
-            "watch_pct": 70.83,
-            "relative": 0.205
-          },
-          {
-            "ratio": 0.44,
-            "watch_pct": 70.83,
-            "relative": 0.206
-          },
-          {
-            "ratio": 0.45,
-            "watch_pct": 70.83,
-            "relative": 0.207
-          },
-          {
-            "ratio": 0.46,
-            "watch_pct": 70.83,
-            "relative": 0.209
-          },
-          {
-            "ratio": 0.47,
-            "watch_pct": 66.67,
-            "relative": 0.211
-          },
-          {
-            "ratio": 0.48,
-            "watch_pct": 62.5,
-            "relative": 0.213
-          },
-          {
-            "ratio": 0.49,
-            "watch_pct": 62.5,
-            "relative": 0.215
-          },
-          {
-            "ratio": 0.5,
-            "watch_pct": 62.5,
-            "relative": 0.218
-          },
-          {
-            "ratio": 0.51,
-            "watch_pct": 62.5,
-            "relative": 0.221
-          },
-          {
-            "ratio": 0.52,
-            "watch_pct": 62.5,
-            "relative": 0.224
-          },
-          {
-            "ratio": 0.53,
-            "watch_pct": 58.33,
-            "relative": 0.227
-          },
-          {
-            "ratio": 0.54,
-            "watch_pct": 58.33,
-            "relative": 0.231
-          },
-          {
-            "ratio": 0.55,
-            "watch_pct": 58.33,
-            "relative": 0.235
-          },
-          {
-            "ratio": 0.56,
-            "watch_pct": 58.33,
-            "relative": 0.239
-          },
-          {
-            "ratio": 0.57,
-            "watch_pct": 58.33,
-            "relative": 0.243
-          },
-          {
-            "ratio": 0.58,
-            "watch_pct": 58.33,
-            "relative": 0.248
-          },
-          {
-            "ratio": 0.59,
-            "watch_pct": 54.17,
-            "relative": 0.253
-          },
-          {
-            "ratio": 0.6,
-            "watch_pct": 54.17,
-            "relative": 0.259
-          },
-          {
-            "ratio": 0.61,
-            "watch_pct": 45.83,
-            "relative": 0.265
-          },
-          {
-            "ratio": 0.62,
-            "watch_pct": 45.83,
-            "relative": 0.271
-          },
-          {
-            "ratio": 0.63,
-            "watch_pct": 45.83,
-            "relative": 0.278
-          },
-          {
-            "ratio": 0.64,
-            "watch_pct": 45.83,
-            "relative": 0.285
-          },
-          {
-            "ratio": 0.65,
-            "watch_pct": 45.83,
-            "relative": 0.293
-          },
-          {
-            "ratio": 0.66,
-            "watch_pct": 37.5,
-            "relative": 0.301
-          },
-          {
-            "ratio": 0.67,
-            "watch_pct": 37.5,
-            "relative": 0.31
-          },
-          {
-            "ratio": 0.68,
-            "watch_pct": 37.5,
-            "relative": 0.32
-          },
-          {
-            "ratio": 0.69,
-            "watch_pct": 37.5,
-            "relative": 0.331
-          },
-          {
-            "ratio": 0.7,
-            "watch_pct": 37.5,
-            "relative": 0.342
-          },
-          {
-            "ratio": 0.71,
-            "watch_pct": 37.5,
-            "relative": 0.354
-          },
-          {
-            "ratio": 0.72,
-            "watch_pct": 37.5,
-            "relative": 0.366
-          },
-          {
-            "ratio": 0.73,
-            "watch_pct": 37.5,
-            "relative": 0.378
-          },
-          {
-            "ratio": 0.74,
-            "watch_pct": 37.5,
-            "relative": 0.39
-          },
-          {
-            "ratio": 0.75,
-            "watch_pct": 37.5,
-            "relative": 0.401
-          },
-          {
-            "ratio": 0.76,
-            "watch_pct": 41.67,
-            "relative": 0.411
-          },
-          {
-            "ratio": 0.77,
-            "watch_pct": 41.67,
-            "relative": 0.421
-          },
-          {
-            "ratio": 0.78,
-            "watch_pct": 41.67,
-            "relative": 0.428
-          },
-          {
-            "ratio": 0.79,
-            "watch_pct": 41.67,
-            "relative": 0.434
-          },
-          {
-            "ratio": 0.8,
-            "watch_pct": 41.67,
-            "relative": 0.439
-          },
-          {
-            "ratio": 0.81,
-            "watch_pct": 37.5,
-            "relative": 0.441
-          },
-          {
-            "ratio": 0.82,
-            "watch_pct": 37.5,
-            "relative": 0.441
-          },
-          {
-            "ratio": 0.83,
-            "watch_pct": 37.5,
-            "relative": 0.439
-          },
-          {
-            "ratio": 0.84,
-            "watch_pct": 33.33,
-            "relative": 0.435
-          },
-          {
-            "ratio": 0.85,
-            "watch_pct": 33.33,
-            "relative": 0.427
-          },
-          {
-            "ratio": 0.86,
-            "watch_pct": 25.0,
-            "relative": 0.417
-          },
-          {
-            "ratio": 0.87,
-            "watch_pct": 25.0,
-            "relative": 0.403
-          },
-          {
-            "ratio": 0.88,
-            "watch_pct": 20.83,
-            "relative": 0.386
-          },
-          {
-            "ratio": 0.89,
-            "watch_pct": 12.5,
-            "relative": 0.366
-          },
-          {
-            "ratio": 0.9,
-            "watch_pct": 12.5,
-            "relative": 0.343
-          },
-          {
-            "ratio": 0.91,
-            "watch_pct": 12.5,
-            "relative": 0.318
-          },
-          {
-            "ratio": 0.92,
-            "watch_pct": 12.5,
-            "relative": 0.292
-          },
-          {
-            "ratio": 0.93,
-            "watch_pct": 12.5,
-            "relative": 0.266
-          },
-          {
-            "ratio": 0.94,
-            "watch_pct": 12.5,
-            "relative": 0.241
-          },
-          {
-            "ratio": 0.95,
-            "watch_pct": 12.5,
-            "relative": 0.219
-          },
-          {
-            "ratio": 0.96,
-            "watch_pct": 12.5,
-            "relative": 0.199
-          },
-          {
-            "ratio": 0.97,
-            "watch_pct": 12.5,
-            "relative": 0.182
-          },
-          {
-            "ratio": 0.98,
-            "watch_pct": 4.17,
-            "relative": 0.169
-          },
-          {
-            "ratio": 0.99,
-            "watch_pct": 4.17,
-            "relative": 0.159
-          },
-          {
-            "ratio": 1.0,
-            "watch_pct": 4.17,
-            "relative": 0.152
-          }
-        ],
-        "hook_retention_pct": 108.33,
-        "mid_retention_pct": 62.5,
-        "end_retention_pct": 12.5,
-        "biggest_drop": {
-          "from_ratio": 0.15,
-          "to_ratio": 0.16,
-          "drop_pct": 12.5
-        }
-      }
+      "retention_summary": {}
     },
     {
       "video_id": "Cfa_BnsPBk4",
@@ -2126,524 +4540,27 @@
       "title": "The BOGO Trap That Doubles Your Spend",
       "topic_id": "money-11",
       "opening_hook": "Do bogo deals save money?",
-      "views": 43,
-      "engaged_views": 12,
-      "average_view_duration_sec": 18.0,
-      "average_view_percentage": 55.41,
-      "estimated_minutes_watched": 4.0,
+      "views": 48,
+      "engaged_views": 14,
+      "average_view_duration_sec": 21.0,
+      "average_view_percentage": 62.09,
+      "estimated_minutes_watched": 5.0,
       "subscribers_gained": 0,
-      "retention_summary": {
-        "points": [
-          {
-            "ratio": 0.01,
-            "watch_pct": 125.0,
-            "relative": 0.538
-          },
-          {
-            "ratio": 0.02,
-            "watch_pct": 125.0,
-            "relative": 0.503
-          },
-          {
-            "ratio": 0.03,
-            "watch_pct": 125.0,
-            "relative": 0.465
-          },
-          {
-            "ratio": 0.04,
-            "watch_pct": 116.67,
-            "relative": 0.427
-          },
-          {
-            "ratio": 0.05,
-            "watch_pct": 100.0,
-            "relative": 0.389
-          },
-          {
-            "ratio": 0.06,
-            "watch_pct": 100.0,
-            "relative": 0.354
-          },
-          {
-            "ratio": 0.07,
-            "watch_pct": 100.0,
-            "relative": 0.32
-          },
-          {
-            "ratio": 0.08,
-            "watch_pct": 100.0,
-            "relative": 0.289
-          },
-          {
-            "ratio": 0.09,
-            "watch_pct": 100.0,
-            "relative": 0.26
-          },
-          {
-            "ratio": 0.1,
-            "watch_pct": 83.33,
-            "relative": 0.233
-          },
-          {
-            "ratio": 0.11,
-            "watch_pct": 91.67,
-            "relative": 0.21
-          },
-          {
-            "ratio": 0.12,
-            "watch_pct": 91.67,
-            "relative": 0.189
-          },
-          {
-            "ratio": 0.13,
-            "watch_pct": 91.67,
-            "relative": 0.173
-          },
-          {
-            "ratio": 0.14,
-            "watch_pct": 75.0,
-            "relative": 0.159
-          },
-          {
-            "ratio": 0.15,
-            "watch_pct": 75.0,
-            "relative": 0.148
-          },
-          {
-            "ratio": 0.16,
-            "watch_pct": 75.0,
-            "relative": 0.14
-          },
-          {
-            "ratio": 0.17,
-            "watch_pct": 75.0,
-            "relative": 0.135
-          },
-          {
-            "ratio": 0.18,
-            "watch_pct": 75.0,
-            "relative": 0.13
-          },
-          {
-            "ratio": 0.19,
-            "watch_pct": 75.0,
-            "relative": 0.128
-          },
-          {
-            "ratio": 0.2,
-            "watch_pct": 75.0,
-            "relative": 0.126
-          },
-          {
-            "ratio": 0.21,
-            "watch_pct": 66.67,
-            "relative": 0.125
-          },
-          {
-            "ratio": 0.22,
-            "watch_pct": 66.67,
-            "relative": 0.125
-          },
-          {
-            "ratio": 0.23,
-            "watch_pct": 66.67,
-            "relative": 0.125
-          },
-          {
-            "ratio": 0.24,
-            "watch_pct": 58.33,
-            "relative": 0.125
-          },
-          {
-            "ratio": 0.25,
-            "watch_pct": 58.33,
-            "relative": 0.126
-          },
-          {
-            "ratio": 0.26,
-            "watch_pct": 58.33,
-            "relative": 0.126
-          },
-          {
-            "ratio": 0.27,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.28,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.29,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.3,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.31,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.32,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.33,
-            "watch_pct": 50.0,
-            "relative": 0.127
-          },
-          {
-            "ratio": 0.34,
-            "watch_pct": 50.0,
-            "relative": 0.128
-          },
-          {
-            "ratio": 0.35,
-            "watch_pct": 50.0,
-            "relative": 0.129
-          },
-          {
-            "ratio": 0.36,
-            "watch_pct": 50.0,
-            "relative": 0.132
-          },
-          {
-            "ratio": 0.37,
-            "watch_pct": 50.0,
-            "relative": 0.134
-          },
-          {
-            "ratio": 0.38,
-            "watch_pct": 50.0,
-            "relative": 0.137
-          },
-          {
-            "ratio": 0.39,
-            "watch_pct": 50.0,
-            "relative": 0.141
-          },
-          {
-            "ratio": 0.4,
-            "watch_pct": 50.0,
-            "relative": 0.144
-          },
-          {
-            "ratio": 0.41,
-            "watch_pct": 50.0,
-            "relative": 0.148
-          },
-          {
-            "ratio": 0.42,
-            "watch_pct": 50.0,
-            "relative": 0.152
-          },
-          {
-            "ratio": 0.43,
-            "watch_pct": 50.0,
-            "relative": 0.156
-          },
-          {
-            "ratio": 0.44,
-            "watch_pct": 50.0,
-            "relative": 0.161
-          },
-          {
-            "ratio": 0.45,
-            "watch_pct": 50.0,
-            "relative": 0.168
-          },
-          {
-            "ratio": 0.46,
-            "watch_pct": 50.0,
-            "relative": 0.176
-          },
-          {
-            "ratio": 0.47,
-            "watch_pct": 50.0,
-            "relative": 0.185
-          },
-          {
-            "ratio": 0.48,
-            "watch_pct": 50.0,
-            "relative": 0.196
-          },
-          {
-            "ratio": 0.49,
-            "watch_pct": 50.0,
-            "relative": 0.209
-          },
-          {
-            "ratio": 0.5,
-            "watch_pct": 50.0,
-            "relative": 0.223
-          },
-          {
-            "ratio": 0.51,
-            "watch_pct": 50.0,
-            "relative": 0.238
-          },
-          {
-            "ratio": 0.52,
-            "watch_pct": 50.0,
-            "relative": 0.254
-          },
-          {
-            "ratio": 0.53,
-            "watch_pct": 50.0,
-            "relative": 0.27
-          },
-          {
-            "ratio": 0.54,
-            "watch_pct": 50.0,
-            "relative": 0.287
-          },
-          {
-            "ratio": 0.55,
-            "watch_pct": 50.0,
-            "relative": 0.304
-          },
-          {
-            "ratio": 0.56,
-            "watch_pct": 50.0,
-            "relative": 0.321
-          },
-          {
-            "ratio": 0.57,
-            "watch_pct": 50.0,
-            "relative": 0.337
-          },
-          {
-            "ratio": 0.58,
-            "watch_pct": 50.0,
-            "relative": 0.353
-          },
-          {
-            "ratio": 0.59,
-            "watch_pct": 50.0,
-            "relative": 0.368
-          },
-          {
-            "ratio": 0.6,
-            "watch_pct": 50.0,
-            "relative": 0.382
-          },
-          {
-            "ratio": 0.61,
-            "watch_pct": 50.0,
-            "relative": 0.395
-          },
-          {
-            "ratio": 0.62,
-            "watch_pct": 50.0,
-            "relative": 0.407
-          },
-          {
-            "ratio": 0.63,
-            "watch_pct": 50.0,
-            "relative": 0.418
-          },
-          {
-            "ratio": 0.64,
-            "watch_pct": 50.0,
-            "relative": 0.428
-          },
-          {
-            "ratio": 0.65,
-            "watch_pct": 50.0,
-            "relative": 0.438
-          },
-          {
-            "ratio": 0.66,
-            "watch_pct": 50.0,
-            "relative": 0.446
-          },
-          {
-            "ratio": 0.67,
-            "watch_pct": 50.0,
-            "relative": 0.455
-          },
-          {
-            "ratio": 0.68,
-            "watch_pct": 50.0,
-            "relative": 0.463
-          },
-          {
-            "ratio": 0.69,
-            "watch_pct": 58.33,
-            "relative": 0.471
-          },
-          {
-            "ratio": 0.7,
-            "watch_pct": 50.0,
-            "relative": 0.479
-          },
-          {
-            "ratio": 0.71,
-            "watch_pct": 50.0,
-            "relative": 0.487
-          },
-          {
-            "ratio": 0.72,
-            "watch_pct": 50.0,
-            "relative": 0.496
-          },
-          {
-            "ratio": 0.73,
-            "watch_pct": 50.0,
-            "relative": 0.505
-          },
-          {
-            "ratio": 0.74,
-            "watch_pct": 50.0,
-            "relative": 0.515
-          },
-          {
-            "ratio": 0.75,
-            "watch_pct": 50.0,
-            "relative": 0.526
-          },
-          {
-            "ratio": 0.76,
-            "watch_pct": 50.0,
-            "relative": 0.538
-          },
-          {
-            "ratio": 0.77,
-            "watch_pct": 50.0,
-            "relative": 0.552
-          },
-          {
-            "ratio": 0.78,
-            "watch_pct": 50.0,
-            "relative": 0.568
-          },
-          {
-            "ratio": 0.79,
-            "watch_pct": 50.0,
-            "relative": 0.585
-          },
-          {
-            "ratio": 0.8,
-            "watch_pct": 50.0,
-            "relative": 0.603
-          },
-          {
-            "ratio": 0.81,
-            "watch_pct": 50.0,
-            "relative": 0.622
-          },
-          {
-            "ratio": 0.82,
-            "watch_pct": 50.0,
-            "relative": 0.639
-          },
-          {
-            "ratio": 0.83,
-            "watch_pct": 50.0,
-            "relative": 0.654
-          },
-          {
-            "ratio": 0.84,
-            "watch_pct": 41.67,
-            "relative": 0.667
-          },
-          {
-            "ratio": 0.85,
-            "watch_pct": 41.67,
-            "relative": 0.676
-          },
-          {
-            "ratio": 0.86,
-            "watch_pct": 41.67,
-            "relative": 0.681
-          },
-          {
-            "ratio": 0.87,
-            "watch_pct": 41.67,
-            "relative": 0.682
-          },
-          {
-            "ratio": 0.88,
-            "watch_pct": 41.67,
-            "relative": 0.678
-          },
-          {
-            "ratio": 0.89,
-            "watch_pct": 41.67,
-            "relative": 0.671
-          },
-          {
-            "ratio": 0.9,
-            "watch_pct": 33.33,
-            "relative": 0.66
-          },
-          {
-            "ratio": 0.91,
-            "watch_pct": 33.33,
-            "relative": 0.647
-          },
-          {
-            "ratio": 0.92,
-            "watch_pct": 33.33,
-            "relative": 0.632
-          },
-          {
-            "ratio": 0.93,
-            "watch_pct": 33.33,
-            "relative": 0.616
-          },
-          {
-            "ratio": 0.94,
-            "watch_pct": 33.33,
-            "relative": 0.601
-          },
-          {
-            "ratio": 0.95,
-            "watch_pct": 33.33,
-            "relative": 0.587
-          },
-          {
-            "ratio": 0.96,
-            "watch_pct": 33.33,
-            "relative": 0.574
-          },
-          {
-            "ratio": 0.97,
-            "watch_pct": 33.33,
-            "relative": 0.563
-          },
-          {
-            "ratio": 0.98,
-            "watch_pct": 33.33,
-            "relative": 0.554
-          },
-          {
-            "ratio": 0.99,
-            "watch_pct": 33.33,
-            "relative": 0.546
-          },
-          {
-            "ratio": 1.0,
-            "watch_pct": 33.33,
-            "relative": 0.541
-          }
-        ],
-        "hook_retention_pct": 83.33,
-        "mid_retention_pct": 50.0,
-        "end_retention_pct": 33.33,
-        "biggest_drop": {
-          "from_ratio": 0.04,
-          "to_ratio": 0.05,
-          "drop_pct": 16.67
-        }
-      }
+      "retention_summary": {}
+    },
+    {
+      "video_id": "rAy7UVJeWCE",
+      "format": "short",
+      "title": "The Shipping Threshold Trap",
+      "topic_id": "shipping-threshold",
+      "opening_hook": "Which option would you pick?",
+      "views": 38,
+      "engaged_views": 11,
+      "average_view_duration_sec": 16.0,
+      "average_view_percentage": 52.5,
+      "estimated_minutes_watched": 3.0,
+      "subscribers_gained": 0,
+      "retention_summary": {}
     },
     {
       "video_id": "C_7xAju7xXA",
@@ -2651,7 +4568,7 @@
       "title": "The 15% Promotion Trap That Actually Cuts Your Pay | Margin of Math",
       "topic_id": "",
       "opening_hook": "",
-      "views": 33,
+      "views": 34,
       "engaged_views": 9,
       "average_view_duration_sec": 22.0,
       "average_view_percentage": 70.37,
@@ -2671,473 +4588,7 @@
       "average_view_percentage": 45.39,
       "estimated_minutes_watched": 3.0,
       "subscribers_gained": 0,
-      "retention_summary": {
-        "points": [
-          {
-            "ratio": 0.01,
-            "watch_pct": 100.0,
-            "relative": 0.19
-          },
-          {
-            "ratio": 0.02,
-            "watch_pct": 100.0,
-            "relative": 0.163
-          },
-          {
-            "ratio": 0.03,
-            "watch_pct": 100.0,
-            "relative": 0.138
-          },
-          {
-            "ratio": 0.04,
-            "watch_pct": 100.0,
-            "relative": 0.115
-          },
-          {
-            "ratio": 0.05,
-            "watch_pct": 100.0,
-            "relative": 0.097
-          },
-          {
-            "ratio": 0.06,
-            "watch_pct": 100.0,
-            "relative": 0.084
-          },
-          {
-            "ratio": 0.07,
-            "watch_pct": 100.0,
-            "relative": 0.075
-          },
-          {
-            "ratio": 0.08,
-            "watch_pct": 100.0,
-            "relative": 0.07
-          },
-          {
-            "ratio": 0.09,
-            "watch_pct": 100.0,
-            "relative": 0.066
-          },
-          {
-            "ratio": 0.1,
-            "watch_pct": 100.0,
-            "relative": 0.064
-          },
-          {
-            "ratio": 0.11,
-            "watch_pct": 100.0,
-            "relative": 0.064
-          },
-          {
-            "ratio": 0.12,
-            "watch_pct": 100.0,
-            "relative": 0.063
-          },
-          {
-            "ratio": 0.13,
-            "watch_pct": 100.0,
-            "relative": 0.063
-          },
-          {
-            "ratio": 0.14,
-            "watch_pct": 91.67,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.15,
-            "watch_pct": 91.67,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.16,
-            "watch_pct": 83.33,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.17,
-            "watch_pct": 83.33,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.18,
-            "watch_pct": 75.0,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.19,
-            "watch_pct": 75.0,
-            "relative": 0.062
-          },
-          {
-            "ratio": 0.2,
-            "watch_pct": 75.0,
-            "relative": 0.061
-          },
-          {
-            "ratio": 0.21,
-            "watch_pct": 75.0,
-            "relative": 0.06
-          },
-          {
-            "ratio": 0.22,
-            "watch_pct": 75.0,
-            "relative": 0.059
-          },
-          {
-            "ratio": 0.23,
-            "watch_pct": 75.0,
-            "relative": 0.058
-          },
-          {
-            "ratio": 0.24,
-            "watch_pct": 66.67,
-            "relative": 0.056
-          },
-          {
-            "ratio": 0.25,
-            "watch_pct": 66.67,
-            "relative": 0.055
-          },
-          {
-            "ratio": 0.26,
-            "watch_pct": 66.67,
-            "relative": 0.053
-          },
-          {
-            "ratio": 0.27,
-            "watch_pct": 66.67,
-            "relative": 0.052
-          },
-          {
-            "ratio": 0.28,
-            "watch_pct": 58.33,
-            "relative": 0.051
-          },
-          {
-            "ratio": 0.29,
-            "watch_pct": 58.33,
-            "relative": 0.05
-          },
-          {
-            "ratio": 0.3,
-            "watch_pct": 58.33,
-            "relative": 0.05
-          },
-          {
-            "ratio": 0.31,
-            "watch_pct": 58.33,
-            "relative": 0.05
-          },
-          {
-            "ratio": 0.32,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.33,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.34,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.35,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.36,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.37,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.38,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.39,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.4,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.41,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.42,
-            "watch_pct": 58.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.43,
-            "watch_pct": 50.0,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.44,
-            "watch_pct": 50.0,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.45,
-            "watch_pct": 50.0,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.46,
-            "watch_pct": 41.67,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.47,
-            "watch_pct": 41.67,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.48,
-            "watch_pct": 41.67,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.49,
-            "watch_pct": 41.67,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.5,
-            "watch_pct": 41.67,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.51,
-            "watch_pct": 33.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.52,
-            "watch_pct": 33.33,
-            "relative": 0.049
-          },
-          {
-            "ratio": 0.53,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.54,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.55,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.56,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.57,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.58,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.59,
-            "watch_pct": 33.33,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.6,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.61,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.62,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.63,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.64,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.65,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.66,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.67,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.68,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.69,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.7,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.71,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.72,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.73,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.74,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.75,
-            "watch_pct": 25.0,
-            "relative": 0.048
-          },
-          {
-            "ratio": 0.76,
-            "watch_pct": 25.0,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.77,
-            "watch_pct": 25.0,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.78,
-            "watch_pct": 25.0,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.79,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.8,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.81,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.82,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.83,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.84,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.85,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.86,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.87,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.88,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.89,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.9,
-            "watch_pct": 16.67,
-            "relative": 0.047
-          },
-          {
-            "ratio": 0.91,
-            "watch_pct": 8.33,
-            "relative": 0.047
-          }
-        ],
-        "hook_retention_pct": 100.0,
-        "mid_retention_pct": 41.67,
-        "end_retention_pct": 8.33,
-        "biggest_drop": {
-          "from_ratio": 0.15,
-          "to_ratio": 0.16,
-          "drop_pct": 8.34
-        }
-      }
+      "retention_summary": {}
     },
     {
       "video_id": "TIWe75MukEY",
@@ -3151,518 +4602,7 @@
       "average_view_percentage": 40.26,
       "estimated_minutes_watched": 2.0,
       "subscribers_gained": 0,
-      "retention_summary": {
-        "points": [
-          {
-            "ratio": 0.01,
-            "watch_pct": 100.0,
-            "relative": 0.446
-          },
-          {
-            "ratio": 0.02,
-            "watch_pct": 100.0,
-            "relative": 0.418
-          },
-          {
-            "ratio": 0.03,
-            "watch_pct": 100.0,
-            "relative": 0.392
-          },
-          {
-            "ratio": 0.04,
-            "watch_pct": 100.0,
-            "relative": 0.37
-          },
-          {
-            "ratio": 0.05,
-            "watch_pct": 100.0,
-            "relative": 0.352
-          },
-          {
-            "ratio": 0.06,
-            "watch_pct": 100.0,
-            "relative": 0.339
-          },
-          {
-            "ratio": 0.07,
-            "watch_pct": 100.0,
-            "relative": 0.331
-          },
-          {
-            "ratio": 0.08,
-            "watch_pct": 100.0,
-            "relative": 0.327
-          },
-          {
-            "ratio": 0.09,
-            "watch_pct": 100.0,
-            "relative": 0.326
-          },
-          {
-            "ratio": 0.1,
-            "watch_pct": 100.0,
-            "relative": 0.326
-          },
-          {
-            "ratio": 0.11,
-            "watch_pct": 100.0,
-            "relative": 0.328
-          },
-          {
-            "ratio": 0.12,
-            "watch_pct": 100.0,
-            "relative": 0.331
-          },
-          {
-            "ratio": 0.13,
-            "watch_pct": 90.0,
-            "relative": 0.334
-          },
-          {
-            "ratio": 0.14,
-            "watch_pct": 90.0,
-            "relative": 0.338
-          },
-          {
-            "ratio": 0.15,
-            "watch_pct": 90.0,
-            "relative": 0.342
-          },
-          {
-            "ratio": 0.16,
-            "watch_pct": 80.0,
-            "relative": 0.347
-          },
-          {
-            "ratio": 0.17,
-            "watch_pct": 80.0,
-            "relative": 0.351
-          },
-          {
-            "ratio": 0.18,
-            "watch_pct": 60.0,
-            "relative": 0.356
-          },
-          {
-            "ratio": 0.19,
-            "watch_pct": 50.0,
-            "relative": 0.361
-          },
-          {
-            "ratio": 0.2,
-            "watch_pct": 50.0,
-            "relative": 0.367
-          },
-          {
-            "ratio": 0.21,
-            "watch_pct": 50.0,
-            "relative": 0.372
-          },
-          {
-            "ratio": 0.22,
-            "watch_pct": 50.0,
-            "relative": 0.377
-          },
-          {
-            "ratio": 0.23,
-            "watch_pct": 50.0,
-            "relative": 0.382
-          },
-          {
-            "ratio": 0.24,
-            "watch_pct": 50.0,
-            "relative": 0.388
-          },
-          {
-            "ratio": 0.25,
-            "watch_pct": 50.0,
-            "relative": 0.393
-          },
-          {
-            "ratio": 0.26,
-            "watch_pct": 50.0,
-            "relative": 0.398
-          },
-          {
-            "ratio": 0.27,
-            "watch_pct": 50.0,
-            "relative": 0.402
-          },
-          {
-            "ratio": 0.28,
-            "watch_pct": 50.0,
-            "relative": 0.407
-          },
-          {
-            "ratio": 0.29,
-            "watch_pct": 40.0,
-            "relative": 0.412
-          },
-          {
-            "ratio": 0.3,
-            "watch_pct": 40.0,
-            "relative": 0.416
-          },
-          {
-            "ratio": 0.31,
-            "watch_pct": 40.0,
-            "relative": 0.42
-          },
-          {
-            "ratio": 0.32,
-            "watch_pct": 40.0,
-            "relative": 0.424
-          },
-          {
-            "ratio": 0.33,
-            "watch_pct": 40.0,
-            "relative": 0.428
-          },
-          {
-            "ratio": 0.34,
-            "watch_pct": 40.0,
-            "relative": 0.432
-          },
-          {
-            "ratio": 0.35,
-            "watch_pct": 50.0,
-            "relative": 0.435
-          },
-          {
-            "ratio": 0.36,
-            "watch_pct": 40.0,
-            "relative": 0.438
-          },
-          {
-            "ratio": 0.37,
-            "watch_pct": 40.0,
-            "relative": 0.441
-          },
-          {
-            "ratio": 0.38,
-            "watch_pct": 40.0,
-            "relative": 0.444
-          },
-          {
-            "ratio": 0.39,
-            "watch_pct": 40.0,
-            "relative": 0.447
-          },
-          {
-            "ratio": 0.4,
-            "watch_pct": 40.0,
-            "relative": 0.45
-          },
-          {
-            "ratio": 0.41,
-            "watch_pct": 40.0,
-            "relative": 0.452
-          },
-          {
-            "ratio": 0.42,
-            "watch_pct": 40.0,
-            "relative": 0.455
-          },
-          {
-            "ratio": 0.43,
-            "watch_pct": 40.0,
-            "relative": 0.457
-          },
-          {
-            "ratio": 0.44,
-            "watch_pct": 40.0,
-            "relative": 0.46
-          },
-          {
-            "ratio": 0.45,
-            "watch_pct": 40.0,
-            "relative": 0.462
-          },
-          {
-            "ratio": 0.46,
-            "watch_pct": 40.0,
-            "relative": 0.464
-          },
-          {
-            "ratio": 0.47,
-            "watch_pct": 40.0,
-            "relative": 0.466
-          },
-          {
-            "ratio": 0.48,
-            "watch_pct": 40.0,
-            "relative": 0.468
-          },
-          {
-            "ratio": 0.49,
-            "watch_pct": 40.0,
-            "relative": 0.47
-          },
-          {
-            "ratio": 0.5,
-            "watch_pct": 40.0,
-            "relative": 0.472
-          },
-          {
-            "ratio": 0.51,
-            "watch_pct": 40.0,
-            "relative": 0.474
-          },
-          {
-            "ratio": 0.52,
-            "watch_pct": 40.0,
-            "relative": 0.476
-          },
-          {
-            "ratio": 0.53,
-            "watch_pct": 40.0,
-            "relative": 0.478
-          },
-          {
-            "ratio": 0.54,
-            "watch_pct": 40.0,
-            "relative": 0.479
-          },
-          {
-            "ratio": 0.55,
-            "watch_pct": 40.0,
-            "relative": 0.48
-          },
-          {
-            "ratio": 0.56,
-            "watch_pct": 40.0,
-            "relative": 0.481
-          },
-          {
-            "ratio": 0.57,
-            "watch_pct": 40.0,
-            "relative": 0.482
-          },
-          {
-            "ratio": 0.58,
-            "watch_pct": 40.0,
-            "relative": 0.483
-          },
-          {
-            "ratio": 0.59,
-            "watch_pct": 30.0,
-            "relative": 0.483
-          },
-          {
-            "ratio": 0.6,
-            "watch_pct": 30.0,
-            "relative": 0.483
-          },
-          {
-            "ratio": 0.61,
-            "watch_pct": 30.0,
-            "relative": 0.482
-          },
-          {
-            "ratio": 0.62,
-            "watch_pct": 30.0,
-            "relative": 0.48
-          },
-          {
-            "ratio": 0.63,
-            "watch_pct": 30.0,
-            "relative": 0.476
-          },
-          {
-            "ratio": 0.64,
-            "watch_pct": 30.0,
-            "relative": 0.472
-          },
-          {
-            "ratio": 0.65,
-            "watch_pct": 30.0,
-            "relative": 0.465
-          },
-          {
-            "ratio": 0.66,
-            "watch_pct": 30.0,
-            "relative": 0.455
-          },
-          {
-            "ratio": 0.67,
-            "watch_pct": 30.0,
-            "relative": 0.443
-          },
-          {
-            "ratio": 0.68,
-            "watch_pct": 30.0,
-            "relative": 0.427
-          },
-          {
-            "ratio": 0.69,
-            "watch_pct": 20.0,
-            "relative": 0.409
-          },
-          {
-            "ratio": 0.7,
-            "watch_pct": 20.0,
-            "relative": 0.388
-          },
-          {
-            "ratio": 0.71,
-            "watch_pct": 20.0,
-            "relative": 0.366
-          },
-          {
-            "ratio": 0.72,
-            "watch_pct": 20.0,
-            "relative": 0.343
-          },
-          {
-            "ratio": 0.73,
-            "watch_pct": 20.0,
-            "relative": 0.321
-          },
-          {
-            "ratio": 0.74,
-            "watch_pct": 20.0,
-            "relative": 0.301
-          },
-          {
-            "ratio": 0.75,
-            "watch_pct": 20.0,
-            "relative": 0.286
-          },
-          {
-            "ratio": 0.76,
-            "watch_pct": 20.0,
-            "relative": 0.275
-          },
-          {
-            "ratio": 0.77,
-            "watch_pct": 10.0,
-            "relative": 0.269
-          },
-          {
-            "ratio": 0.78,
-            "watch_pct": 10.0,
-            "relative": 0.268
-          },
-          {
-            "ratio": 0.79,
-            "watch_pct": 10.0,
-            "relative": 0.271
-          },
-          {
-            "ratio": 0.8,
-            "watch_pct": 10.0,
-            "relative": 0.276
-          },
-          {
-            "ratio": 0.81,
-            "watch_pct": 10.0,
-            "relative": 0.283
-          },
-          {
-            "ratio": 0.82,
-            "watch_pct": 10.0,
-            "relative": 0.29
-          },
-          {
-            "ratio": 0.83,
-            "watch_pct": 10.0,
-            "relative": 0.297
-          },
-          {
-            "ratio": 0.84,
-            "watch_pct": 10.0,
-            "relative": 0.305
-          },
-          {
-            "ratio": 0.85,
-            "watch_pct": 10.0,
-            "relative": 0.311
-          },
-          {
-            "ratio": 0.86,
-            "watch_pct": 10.0,
-            "relative": 0.318
-          },
-          {
-            "ratio": 0.87,
-            "watch_pct": 10.0,
-            "relative": 0.324
-          },
-          {
-            "ratio": 0.88,
-            "watch_pct": 10.0,
-            "relative": 0.331
-          },
-          {
-            "ratio": 0.89,
-            "watch_pct": 10.0,
-            "relative": 0.337
-          },
-          {
-            "ratio": 0.9,
-            "watch_pct": 10.0,
-            "relative": 0.344
-          },
-          {
-            "ratio": 0.91,
-            "watch_pct": 10.0,
-            "relative": 0.35
-          },
-          {
-            "ratio": 0.92,
-            "watch_pct": 10.0,
-            "relative": 0.356
-          },
-          {
-            "ratio": 0.93,
-            "watch_pct": 10.0,
-            "relative": 0.362
-          },
-          {
-            "ratio": 0.94,
-            "watch_pct": 10.0,
-            "relative": 0.367
-          },
-          {
-            "ratio": 0.95,
-            "watch_pct": 10.0,
-            "relative": 0.372
-          },
-          {
-            "ratio": 0.96,
-            "watch_pct": 10.0,
-            "relative": 0.376
-          },
-          {
-            "ratio": 0.97,
-            "watch_pct": 10.0,
-            "relative": 0.378
-          },
-          {
-            "ratio": 0.98,
-            "watch_pct": 10.0,
-            "relative": 0.38
-          },
-          {
-            "ratio": 0.99,
-            "watch_pct": 10.0,
-            "relative": 0.381
-          },
-          {
-            "ratio": 1.0,
-            "watch_pct": 10.0,
-            "relative": 0.381
-          }
-        ],
-        "hook_retention_pct": 100.0,
-        "mid_retention_pct": 40.0,
-        "end_retention_pct": 10.0,
-        "biggest_drop": {
-          "from_ratio": 0.17,
-          "to_ratio": 0.18,
-          "drop_pct": 20.0
-        }
-      }
+      "retention_summary": {}
     },
     {
       "video_id": "1ThTTb7r8sc",
@@ -3675,20 +4615,6 @@
       "average_view_duration_sec": 28.0,
       "average_view_percentage": 73.63,
       "estimated_minutes_watched": 3.0,
-      "subscribers_gained": 0,
-      "retention_summary": {}
-    },
-    {
-      "video_id": "suOcrNSPFOE",
-      "format": "short",
-      "title": "The Hidden Cost of Cheaper Condos",
-      "topic_id": "money-26",
-      "opening_hook": "Which condo actually costs less?",
-      "views": 11,
-      "engaged_views": 5,
-      "average_view_duration_sec": 16.0,
-      "average_view_percentage": 46.78,
-      "estimated_minutes_watched": 1.0,
       "subscribers_gained": 0,
       "retention_summary": {}
     },
@@ -3707,57 +4633,29 @@
       "retention_summary": {}
     },
     {
-      "video_id": "rAy7UVJeWCE",
-      "format": "short",
-      "title": "The Shipping Threshold Trap",
-      "topic_id": "shipping-threshold",
-      "opening_hook": "Which option would you pick?",
-      "views": 6,
-      "engaged_views": 3,
-      "average_view_duration_sec": 13.0,
-      "average_view_percentage": 43.62,
-      "estimated_minutes_watched": 0.0,
-      "subscribers_gained": 0,
-      "retention_summary": {}
-    },
-    {
-      "video_id": "WKSrSy0-7qU",
-      "format": "short",
-      "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
-      "topic_id": "recovery-base",
-      "opening_hook": "Which gain restores your money?",
-      "views": 5,
-      "engaged_views": 2,
-      "average_view_duration_sec": 32.0,
-      "average_view_percentage": 101.95,
-      "estimated_minutes_watched": 1.0,
-      "subscribers_gained": 0,
-      "retention_summary": {}
-    },
-    {
-      "video_id": "jzpWpu5EiKA",
-      "format": "short",
-      "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
-      "topic_id": "money-01",
-      "opening_hook": "Which option would you pick?",
-      "views": 2,
-      "engaged_views": 0,
-      "average_view_duration_sec": 0.0,
-      "average_view_percentage": 0.0,
-      "estimated_minutes_watched": 0.0,
+      "video_id": "8rx-tYq4nOo",
+      "format": "longform",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "topic_id": "",
+      "opening_hook": "",
+      "views": 1,
+      "engaged_views": 1,
+      "average_view_duration_sec": 212.0,
+      "average_view_percentage": 99.64,
+      "estimated_minutes_watched": 3.0,
       "subscribers_gained": 0,
       "retention_summary": {}
     }
   ],
   "retention_insights": {
-    "shorts_count": 13,
-    "longform_count": 0,
-    "curves_analyzed": 7,
-    "avg_hook_retention_pct": 104.1,
-    "avg_mid_retention_pct": 50.1,
-    "avg_end_retention_pct": 19.0,
-    "hook_guidance": "Early hook retention is 104.1%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
-    "pacing_guidance": "Mid-video retention averages 50.1%. Keep the silent pause crisp and transition directly into the worked calculation.",
-    "ending_guidance": "Ending retention averages 19.0%. Land the payoff calculation faster and match the closing line directly to the story setting."
+    "shorts_count": 16,
+    "longform_count": 1,
+    "curves_analyzed": 9,
+    "avg_hook_retention_pct": 110.5,
+    "avg_mid_retention_pct": 46.7,
+    "avg_end_retention_pct": 20.5,
+    "hook_guidance": "Early hook retention is 110.5%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+    "pacing_guidance": "Mid-video retention averages 46.7%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+    "ending_guidance": "Ending retention averages 20.5%. Land the payoff calculation faster and match the closing line directly to the story setting."
   }
 }
