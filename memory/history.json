@@ -501,5 +501,44 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "HXl5MfjR0g0",
+    "title": "Does a Cheaper Commuter Town Actually Save Money?",
+    "companion_explainer": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "",
+      "duration_label": "full",
+      "match_score": 40.0,
+      "match_reason": "same_pillar"
+    },
+    "related_video_handoff": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "duration_label": "full",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "publish_at": "2026-12-10T04:13:34Z",
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 45.0,
+    "created_at": "2026-12-10T04:11:35.756488+00:00",
+    "topic_id": "money-28",
+    "bucket": "Housing, Assets & Ownership Math",
+    "opening_scene": "office_desk",
+    "opening_hook": "Save four hundred or commute daily?",
+    "closing_line": "Margin Rule: subtract transit expenses and travel time from your hourly earnings.",
+    "scenes_used": [
+      "office_desk",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "office_desk"
+    ]
   }
 ]

@@ -321,5 +321,34 @@
     ],
     "opening_scene": "cafe",
     "closing_line": "Margin Rule: reinvesting small weekly payouts builds thousands over a decade."
+  },
+  {
+    "created_at": "2026-12-10T04:11:34+00:00",
+    "format": "short",
+    "topic_id": "money-28",
+    "topic_idea": "Commute Costs: Fuel, Maintenance, and Hours Lost Weekly",
+    "scenario": "Sitting at his office desk in Chicago, Marcus calculates his $25-an-hour salary and thinks his $800 monthly rent savings on a distant suburban townhouse is a massive win.",
+    "title": "Does a Cheaper Commuter Town Actually Save Money?",
+    "hook_line": "Save four hundred or commute daily?",
+    "key_numbers": [
+      "45",
+      "$25",
+      "$800",
+      "40",
+      "10 hours",
+      "$300",
+      "$16.25",
+      "20",
+      "$400",
+      "2 hours",
+      "$6",
+      "$1,000",
+      "40 hrs",
+      "$950",
+      "50 hrs",
+      "$19"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: subtract transit expenses and travel time from your hourly earnings."
   }
 ]
