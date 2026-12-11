@@ -1,9 +1,9 @@
 """Open-weight model router for free hosted OpenAI-compatible APIs.
 
-Adapted from dataaimentor/guides (agents/llm.py): supports GitHub Models
-(github.token / GITHUB_MODELS_TOKEN), OVHcloud AI Endpoints (keyless), Groq,
-NVIDIA NIM, Cloudflare Workers AI, Mistral, SambaNova, OpenRouter (:free),
-Z.ai, and Google open-weight Gemma models.
+Aligned end-to-end with dataaimentor/guides (agents/llm.py & config/pipeline.json):
+supports Groq, NVIDIA NIM, Mistral, SambaNova, OpenRouter (:free / auto-free),
+Hugging Face Router, Google Gemma, Z.ai, Cerebras, Cloudflare Workers AI, Cohere,
+GitHub Models, and keyless OVHcloud AI Endpoints.
 """
 from __future__ import annotations
 
@@ -18,18 +18,18 @@ from urllib.request import Request, urlopen
 import yaml
 
 ENDPOINTS: dict[str, tuple[str, str]] = {
-    'github': ('https://models.github.ai/inference/chat/completions', 'GITHUB_MODELS_TOKEN'),
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'GROQ_API_KEY'),
-    'cerebras': ('https://api.cerebras.ai/v1/chat/completions', 'CEREBRAS_API_KEY'),
     'nvidia': ('https://integrate.api.nvidia.com/v1/chat/completions', 'NVIDIA_API_KEY'),
-    'cloudflare': ('https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions', 'CLOUDFLARE_API_TOKEN'),
-    'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
-    'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'HF_TOKEN'),
     'mistral': ('https://api.mistral.ai/v1/chat/completions', 'MISTRAL_API_KEY'),
     'sambanova': ('https://api.sambanova.ai/v1/chat/completions', 'SAMBANOVA_API_KEY'),
-    'cohere': ('https://api.cohere.ai/compatibility/v1/chat/completions', 'COHERE_API_KEY'),
-    'zai': ('https://api.z.ai/api/paas/v4/chat/completions', 'ZAI_API_KEY'),
+    'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
+    'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'HF_TOKEN'),
     'google': ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY'),
+    'zai': ('https://api.z.ai/api/paas/v4/chat/completions', 'ZAI_API_KEY'),
+    'cerebras': ('https://api.cerebras.ai/v1/chat/completions', 'CEREBRAS_API_KEY'),
+    'cloudflare': ('https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions', 'CLOUDFLARE_API_TOKEN'),
+    'cohere': ('https://api.cohere.ai/compatibility/v1/chat/completions', 'COHERE_API_KEY'),
+    'github': ('https://models.github.ai/inference/chat/completions', 'GITHUB_MODELS_TOKEN'),
     'ovh': ('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'OVH_AI_ENDPOINTS_ACCESS_TOKEN'),
 }
 
@@ -38,12 +38,12 @@ ANON_TOKEN = 'anonymous'
 
 MODEL_LISTS: dict[str, str] = {
     'groq': 'https://api.groq.com/openai/v1/models',
-    'cerebras': 'https://api.cerebras.ai/v1/models',
     'nvidia': 'https://integrate.api.nvidia.com/v1/models',
-    'huggingface': 'https://router.huggingface.co/v1/models',
     'mistral': 'https://api.mistral.ai/v1/models',
     'sambanova': 'https://api.sambanova.ai/v1/models',
     'google': 'https://generativelanguage.googleapis.com/v1beta/openai/models',
+    'huggingface': 'https://router.huggingface.co/v1/models',
+    'cerebras': 'https://api.cerebras.ai/v1/models',
     'cloudflare': 'https://api.cloudflare.com/client/v4/accounts/{account}/ai/models/search?task=Text%20Generation&per_page=100',
     'ovh': 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/models',
 }
@@ -56,12 +56,14 @@ NOT_CHAT_MARKERS = (
 )
 
 OPEN_FAMILIES = (
-    'llama', 'qwen', 'deepseek', 'mistral', 'mixtral', 'gemma', 'gpt-oss',
-    'glm', 'minimax', 'nemotron', 'phi', 'kimi', 'command', 'granite',
+    'gpt-oss', 'llama', 'qwen', 'deepseek', 'mistral', 'mixtral', 'gemma',
+    'phi', 'glm', 'kimi', 'minimax', 'nemotron', 'olmo', 'granite', 'hermes',
+    'dolphin', 'ministral', 'command',
 )
 
 NO_SYSTEM_PROVIDERS = frozenset({'google'})
-MAX_TOKENS_BY_PROVIDER = {'groq': 8000, 'openrouter': 8000}
+# Keep Groq max_tokens moderate so prompt + max_tokens fits inside 8,000 TPM limits.
+MAX_TOKENS_BY_PROVIDER = {'groq': 2500, 'openrouter': 4000}
 
 DAILY_CAP_MARKERS: dict[str, tuple[str, ...]] = {
     'cloudflare': ('4006', 'daily free allocation'),
@@ -70,12 +72,13 @@ DAILY_CAP_MARKERS: dict[str, tuple[str, ...]] = {
     'mistral': ('per month', 'monthly', 'per day'),
     'sambanova': ('per day', 'daily'),
     'cerebras': ('per day', 'daily', 'quota'),
-    'huggingface': ('monthly', 'credits', 'rate limit'),
-    'cohere': ('trial', 'rate limit', 'monthly'),
+    'huggingface': ('monthly', 'credits'),
+    'cohere': ('trial', 'monthly'),
     'zai': ('per day', 'daily', 'insufficient balance'),
 }
 
 _exhausted_providers: set[str] = set()
+_retired_models: set[tuple[str, str]] = set()
 _openrouter_cache: dict[str, list[str]] = {}
 _model_list_cache: dict[str, list[str]] = {}
 
@@ -85,8 +88,9 @@ class OpenLLMError(RuntimeError):
 
 
 def reset_runtime_caches() -> None:
-    """Reset per-process provider exhaustion and auto-discovery caches (for tests)."""
+    """Reset per-process provider exhaustion, retired model, and discovery caches."""
     _exhausted_providers.clear()
+    _retired_models.clear()
     _openrouter_cache.clear()
     _model_list_cache.clear()
 
@@ -101,14 +105,26 @@ def is_open_model(model: str) -> bool:
     return any(fam in m for fam in OPEN_FAMILIES)
 
 
+def _family_rank(model_id: str) -> int:
+    low = model_id.lower()
+    for idx, fam in enumerate(OPEN_FAMILIES):
+        if fam in low:
+            return idx
+    return len(OPEN_FAMILIES)
+
+
 def _provider_token(provider: str) -> str:
     if provider == 'github':
         return (os.environ.get('GITHUB_MODELS_TOKEN') or os.environ.get('GITHUB_TOKEN') or '').strip()
+    if provider == 'cloudflare' and not os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip():
+        return ''
     _, env_var = ENDPOINTS[provider]
     tok = os.environ.get(env_var, '').strip()
     if tok:
         return tok
-    return ANON_TOKEN if provider in KEYLESS_PROVIDERS else ''
+    if provider in KEYLESS_PROVIDERS and os.environ.get('AGENT_KEYLESS', '1') != '0':
+        return ANON_TOKEN
+    return ''
 
 
 def _provider_url(provider: str, template: str) -> str:
@@ -131,17 +147,18 @@ def _openrouter_free_models() -> list[str]:
                 m['id']
                 for m in data
                 if isinstance(m, dict)
-                and ':free' in str(m.get('id', ''))
+                and str(m.get('id', '')).endswith(':free')
                 and is_open_model(str(m.get('id', '')))
                 and not any(bad in str(m.get('id', '')).lower() for bad in NOT_CHAT_MARKERS)
             ]
+            models.sort(key=_family_rank)
             _openrouter_cache['text'] = models[:12]
         except Exception:
             _openrouter_cache['text'] = []
     return list(_openrouter_cache['text'])
 
 
-def _discover_provider_models(provider: str, limit: int = 8) -> list[str]:
+def _discover_provider_models(provider: str, limit: int = 12) -> list[str]:
     if provider not in MODEL_LISTS:
         return []
     if provider not in _model_list_cache:
@@ -163,32 +180,39 @@ def _discover_provider_models(provider: str, limit: int = 8) -> list[str]:
                 if not isinstance(row, dict):
                     continue
                 mid = str(row.get('id') or row.get('name') or '').strip()
+                if mid.startswith('models/'):
+                    mid = mid[len('models/'):]
                 if not mid or not is_open_model(mid):
                     continue
                 if any(bad in mid.lower() for bad in NOT_CHAT_MARKERS):
                     continue
                 if mid not in found:
                     found.append(mid)
+            found.sort(key=_family_rank)
             _model_list_cache[provider] = found[:limit]
         except Exception:
             _model_list_cache[provider] = []
     return list(_model_list_cache[provider])
 
 
-def load_open_chains(models_cfg_path: Path = Path('config/models.yaml')) -> dict[str, list[dict[str, str]]]:
+def load_open_chains(models_cfg_path: Path = Path('config/models.yaml')) -> dict[str, list[dict[str, Any]]]:
     """Load open-source model chains from config/models.yaml, with sensible defaults."""
-    default_chain = [
+    default_chain: list[dict[str, Any]] = [
         {'provider': 'groq', 'model': 'openai/gpt-oss-120b'},
-        {'provider': 'groq', 'model': 'llama-3.3-70b-versatile'},
-        {'provider': 'github', 'model': 'meta/llama-3.3-70b-instruct'},
-        {'provider': 'github', 'model': 'openai/gpt-oss-120b'},
-        {'provider': 'nvidia', 'model': 'deepseek-ai/deepseek-v3.2'},
-        {'provider': 'openrouter', 'model': 'auto-free'},
+        {'provider': 'groq', 'model': 'qwen/qwen3.8-27b'},
+        {'provider': 'groq', 'model': 'openai/gpt-oss-20b'},
+        {'provider': 'nvidia', 'model': 'z-ai/glm-5.3-flash'},
+        {'provider': 'nvidia', 'model': 'nvidia/nemotron-3-ultra-550b-a55b'},
+        {'provider': 'nvidia', 'model': 'auto', 'max': 10},
         {'provider': 'mistral', 'model': 'mistral-small-latest'},
+        {'provider': 'mistral', 'model': 'mistral-large-latest'},
         {'provider': 'sambanova', 'model': 'Meta-Llama-3.3-70B-Instruct'},
-        {'provider': 'cloudflare', 'model': '@cf/meta/llama-3.3-70b-instruct-fp8-fast'},
-        {'provider': 'google', 'model': 'gemma-3-27b-it'},
-        {'provider': 'ovh', 'model': 'auto'},
+        {'provider': 'openrouter', 'model': 'auto-free', 'max': 8},
+        {'provider': 'huggingface', 'model': 'meta-llama/Llama-3.3-70B-Instruct'},
+        {'provider': 'zai', 'model': 'glm-4.7-flash'},
+        {'provider': 'google', 'model': 'gemma-4-31b-it'},
+        {'provider': 'github', 'model': 'meta/llama-3.3-70b-instruct'},
+        {'provider': 'ovh', 'model': 'auto', 'max': 8},
     ]
     if models_cfg_path.exists():
         try:
@@ -209,7 +233,7 @@ def resolve_model_entries(
 ) -> list[dict[str, str]]:
     """Expand 'open:<chain>' or '<provider>:<model>' specs into ordered concrete entries."""
     chains = load_open_chains(models_cfg_path)
-    raw_entries: list[dict[str, str]] = []
+    raw_entries: list[dict[str, Any]] = []
 
     def _add_spec(spec: str | None) -> None:
         s = (spec or '').strip()
@@ -219,7 +243,7 @@ def resolve_model_entries(
             chain_name = s.split(':', 1)[1].strip()
             for item in chains.get(chain_name, chains.get('reasoning', [])):
                 if isinstance(item, dict) and item.get('provider') and item.get('model'):
-                    raw_entries.append({'provider': str(item['provider']), 'model': str(item['model'])})
+                    raw_entries.append(dict(item))
             return
         if ':' in s:
             prov, mid = s.split(':', 1)
@@ -232,14 +256,15 @@ def resolve_model_entries(
     resolved: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
     for entry in raw_entries:
-        prov = entry['provider']
-        mid = entry['model']
+        prov = str(entry['provider'])
+        mid = str(entry['model'])
+        max_n = int(entry.get('max', 8))
         if prov not in ENDPOINTS:
             continue
-        if mid == 'auto-free' and prov == 'openrouter':
-            expanded = _openrouter_free_models()
+        if mid.startswith('auto-free') and prov == 'openrouter':
+            expanded = _openrouter_free_models()[:max_n]
         elif mid == 'auto':
-            expanded = _discover_provider_models(prov)
+            expanded = _discover_provider_models(prov, limit=max_n)[:max_n]
         else:
             expanded = [mid]
         for concrete in expanded:
@@ -253,11 +278,9 @@ def resolve_model_entries(
 
 
 def parse_json_object(raw: str) -> dict[str, Any]:
-    """Extract and parse one JSON object from raw model output."""
-    cleaned = (raw or '').strip()
-    if cleaned.startswith('```'):
-        lines = cleaned.splitlines()
-        cleaned = '\n'.join(lines[1:-1] if lines and lines[-1].strip() == '```' else lines[1:]).strip()
+    """Extract and parse one JSON object from raw model output (stripping <think> & fences)."""
+    cleaned = re.sub(r'<think>.*?</think>', '', raw or '', flags=re.S).strip()
+    cleaned = re.sub(r'^```(?:json)?\s*|\s*```$', '', cleaned, flags=re.S).strip()
     try:
         data = json.loads(cleaned)
         if isinstance(data, dict):
@@ -298,12 +321,12 @@ def _call_openai_chat(
 
     headers: dict[str, str] = {
         'Content-Type': 'application/json',
+        'Accept': 'application/json',
         'User-Agent': 'marginofmath-open-llm',
     }
     if token != ANON_TOKEN:
         headers['Authorization'] = f'Bearer {token}'
     if provider == 'github':
-        headers['Accept'] = 'application/vnd.github+json'
         headers['X-GitHub-Api-Version'] = '2022-11-28'
     if provider == 'openrouter':
         headers['HTTP-Referer'] = 'https://github.com/viralengineyt/marginofmath'
@@ -313,11 +336,14 @@ def _call_openai_chat(
         'model': model,
         'messages': messages,
         'temperature': temperature,
+        'max_tokens': MAX_TOKENS_BY_PROVIDER.get(provider, 3500),
     }
-    if provider in MAX_TOKENS_BY_PROVIDER:
-        body['max_tokens'] = MAX_TOKENS_BY_PROVIDER[provider]
-    if json_mode:
+    if json_mode and provider != 'cloudflare':
         body['response_format'] = {'type': 'json_object'}
+    if provider == 'groq' and model.startswith('openai/gpt-oss'):
+        body['reasoning_effort'] = 'medium'
+    elif provider == 'groq' and model.startswith('qwen/'):
+        body['reasoning_format'] = 'hidden'
 
     last_err: Exception | None = None
     for attempt in range(2):
@@ -350,17 +376,22 @@ def _call_openai_chat(
             if exc.code == 400 and json_mode and 'response_format' in body:
                 body.pop('response_format', None)
                 continue
-            if exc.code in (401, 402, 403, 404, 413):
+            if exc.code in (401, 402, 403, 404, 410, 413):
+                if exc.code in (404, 410):
+                    _retired_models.add((provider, model))
+                break
+            if exc.code == 429 and ('tokens per minute' in lower_err or 'rate limit' in lower_err):
+                # Hand over immediately to the next model/provider rather than stalling.
                 break
             retry_after = 0.0
             try:
                 retry_after = float((exc.headers or {}).get('retry-after', '0') or 0)
             except (TypeError, ValueError):
                 retry_after = 0.0
-            if retry_after > 30:
+            if retry_after > 15:
                 break
             if attempt == 0:
-                sleep_fn(retry_after or 3.0)
+                sleep_fn(retry_after or 2.0)
         except json.JSONDecodeError as exc:
             raise OpenLLMError(f'{provider}/{model} returned non-JSON response: {exc}') from exc
         except (URLError, TimeoutError, OpenLLMError) as exc:
@@ -380,7 +411,7 @@ def generate_open_text(
     system_instruction: str | None = None,
     response_json: bool = False,
     timeout_sec: int = 60,
-    max_requests: int = 24,
+    max_requests: int = 10,
     repairs_per_model: int = 1,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> str:
@@ -395,13 +426,12 @@ def generate_open_text(
         sys_msg = f'{sys_msg}\n{json_rule}'.strip() if sys_msg else json_rule
 
     errors: list[str] = []
-    requests_made = 0
+    # Count only answered completions (not 404/410/429 transport failures), matching dataaimentor/guides.
+    answered = 0
     for entry in entries:
         prov = entry['provider']
         mid = entry['model']
-        if prov in _exhausted_providers or not _provider_token(prov):
-            continue
-        if prov == 'cloudflare' and not os.environ.get('CLOUDFLARE_ACCOUNT_ID', '').strip():
+        if prov in _exhausted_providers or (prov, mid) in _retired_models or not _provider_token(prov):
             continue
 
         messages: list[dict[str, str]] = []
@@ -410,9 +440,8 @@ def generate_open_text(
         messages.append({'role': 'user', 'content': prompt})
 
         for _attempt in range(1 + (repairs_per_model if response_json else 0)):
-            if requests_made >= max_requests:
+            if answered >= max_requests:
                 raise OpenLLMError('Open-weight model budget reached: ' + ' | '.join(errors[-4:]))
-            requests_made += 1
             try:
                 raw = _call_openai_chat(
                     prov,
@@ -422,6 +451,7 @@ def generate_open_text(
                     timeout_sec=timeout_sec,
                     sleep_fn=sleep_fn,
                 )
+                answered += 1
                 if response_json:
                     parse_json_object(raw)
                 return raw
@@ -430,7 +460,6 @@ def generate_open_text(
                 print(f'[open-llm] {prov}/{mid} failed: {str(exc)[:220]}', flush=True)
                 if isinstance(exc, OpenLLMError):
                     break
-                # JSON parse failure: give the same model one repair turn.
                 messages = messages + [
                     {'role': 'assistant', 'content': raw[:6000]},
                     {'role': 'user', 'content': f'Invalid JSON ({exc}). Return one valid JSON object only.'},

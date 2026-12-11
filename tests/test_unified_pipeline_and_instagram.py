@@ -466,21 +466,44 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             payload = json.loads(req.data.decode('utf-8'))
             calls.append((url, payload['model']))
 
-            # 1. Groq hits daily cap -> skipped
+            # 1. Groq hits TPM rate limit -> moves straight to next model/provider without wasting budget
             if 'api.groq.com' in url:
+                if payload['model'] == 'openai/gpt-oss-120b':
+                    self.assertEqual(payload.get('reasoning_effort'), 'medium')
+                    self.assertEqual(payload.get('max_tokens'), 2500)
                 raise urllib.error.HTTPError(
                     url, 429, 'Too Many Requests', {},
-                    io.BytesIO(b'{"error": {"message": "Rate limit reached"}}'),
+                    io.BytesIO(b'{"error": {"message": "Rate limit reached on tokens per minute (TPM): Limit 8000"}}'),
                 )
-            # 2. GitHub Models first returns malformed JSON, then repairs on retry
+            # 2. NVIDIA returns 410 Gone (retired model) -> cached in _retired_models without consuming answered budget
+            if 'integrate.api.nvidia.com' in url:
+                raise urllib.error.HTTPError(
+                    url, 410, 'Gone', {},
+                    io.BytesIO(b'{"status": 410, "detail": "model reached end of life"}'),
+                )
+            # 3. GitHub Models first returns malformed JSON, then repairs with <think> wrapper on retry
             if 'models.github.ai' in url:
                 if len([c for c in calls if 'models.github.ai' in c[0]]) == 1:
                     return _FakeHTTPResp({'choices': [{'message': {'content': 'not json yet'}}]})
-                return _FakeHTTPResp({'choices': [{'message': {'content': '{"ok": true, "provider": "github"}'}}]})
+                return _FakeHTTPResp({'choices': [{'message': {'content': '<think>checking</think>\n{"ok": true, "provider": "github"}'}}]})
             raise AssertionError(f'Unexpected URL: {url}')
 
         with (
-            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'HF_TOKEN': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
+            patch.dict(os.environ, {
+                'GROQ_API_KEY': 'gsk-test',
+                'NVIDIA_API_KEY': 'nv-test',
+                'GITHUB_MODELS_TOKEN': 'gh-tok',
+                'OPENROUTER_API_KEY': '',
+                'HF_TOKEN': '',
+                'MISTRAL_API_KEY': '',
+                'SAMBANOVA_API_KEY': '',
+                'CLOUDFLARE_API_TOKEN': '',
+                'CEREBRAS_API_KEY': '',
+                'COHERE_API_KEY': '',
+                'ZAI_API_KEY': '',
+                'GEMINI_API_KEY': '',
+                'AGENT_KEYLESS': '0',
+            }),
             patch('engine.open_llm.urlopen', side_effect=fake_open_urlopen),
             patch('engine.open_llm.time.sleep'),
         ):
