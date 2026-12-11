@@ -1,4 +1,5 @@
 name: Weekly Finley episode
+
 on:
   schedule:
     - cron: '17 15 * * 3,6'
@@ -6,10 +7,15 @@ on:
     # - cron: '17 15 * * 1'
   workflow_dispatch:
     inputs:
-      publish:
-        description: Publish episode to YouTube (otherwise preview artifact only)
-        type: boolean
-        default: false
+      platforms:
+        description: Target publishing platforms (none = preview artifact only)
+        type: choice
+        options:
+          - youtube
+          - none
+          - both
+          - instagram
+        default: none
       slot:
         description: Weekly release slot
         type: choice
@@ -28,63 +34,41 @@ on:
           - extended_7_9m
           - standard_4_5m
         default: auto
+      palette:
+        description: Visual palette variant
+        type: choice
+        options:
+          - default
+          - warm_ivory
+          - cobalt_ivory
+        default: default
+      sample:
+        description: Render zero-API-cost local sample preview (never uploads)
+        type: boolean
+        default: false
+      source_run_id:
+        description: Optional workflow run ID to reuse generated-video-bundle without regenerating
+        type: string
+        default: ""
+
 permissions:
   contents: write
+  actions: read
+
 concurrency:
   group: weekly-finley
   cancel-in-progress: false
+
 jobs:
-  episode:
-    runs-on: ubuntu-latest
-    timeout-minutes: 100
-    env:
-      SHOULD_PUBLISH: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.publish) }}
-      WEEKLY_SLOT: ${{ github.event_name == 'workflow_dispatch' && inputs.slot || 'auto' }}
-      LONGFORM_TIER: ${{ github.event_name == 'workflow_dispatch' && inputs.tier || 'auto' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-          cache: pip
-      - run: |
-          pip install -r requirements.txt
-          if ! command -v ffmpeg >/dev/null; then
-            pip install imageio-ffmpeg
-            mkdir -p "$RUNNER_TEMP/finley-bin"
-            ln -s "$(python -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" "$RUNNER_TEMP/finley-bin/ffmpeg"
-            echo "$RUNNER_TEMP/finley-bin" >> "$GITHUB_PATH"
-          fi
-      - name: Generate preview
-        if: env.SHOULD_PUBLISH != 'true'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python -m engine.weekly_episode --tier "${LONGFORM_TIER:-auto}"
-      - uses: actions/upload-artifact@v4
-        if: env.SHOULD_PUBLISH != 'true'
-        with:
-          name: weekly-1080p-preview
-          path: tmp/weekly-episode.mp4
-          if-no-files-found: error
-      - name: Produce and publish weekly episode
-        if: env.SHOULD_PUBLISH == 'true' && github.ref == 'refs/heads/main'
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
-          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
-          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-        run: python -m engine.weekly_episode --publish --slot "${WEEKLY_SLOT:-auto}" --tier "${LONGFORM_TIER:-auto}"
-      - name: Record weekly release
-        if: env.SHOULD_PUBLISH == 'true' && github.ref == 'refs/heads/main'
-        run: |
-          git config user.name marginofmath-bot
-          git config user.email bot@users.noreply.github.com
-          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
-          if ! git diff --cached --quiet; then
-            git commit -m "Record weekly release [skip ci]"
-            for attempt in 1 2 3; do
-              if git pull --rebase origin main && git push; then exit 0; fi
-              sleep 3
-            done
-            exit 1
-          fi
+  pipeline:
+    uses: ./.github/workflows/video_pipeline.yml
+    with:
+      content_mode: longform
+      platforms: ${{ github.event_name == 'schedule' && 'youtube' || inputs.platforms }}
+      tier: ${{ github.event_name == 'schedule' && 'auto' || inputs.tier }}
+      slot: ${{ github.event_name == 'schedule' && 'auto' || inputs.slot }}
+      palette: ${{ github.event_name == 'schedule' && 'default' || inputs.palette }}
+      sample: ${{ github.event_name == 'schedule' && false || inputs.sample }}
+      source_run_id: ${{ github.event_name == 'schedule' && '' || inputs.source_run_id }}
+      respect_slot_dedup: ${{ github.event_name == 'schedule' }}
+    secrets: inherit

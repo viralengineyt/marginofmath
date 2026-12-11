@@ -1447,6 +1447,132 @@ def render_sample_longform_preview(
     }
 
 
+def generate_longform_bundle(
+    cfg: dict,
+    models: dict,
+    bundle_dir: Path,
+    *,
+    tier: str = 'auto',
+    slot: str = 'auto',
+    thumb_archetype: str | None = None,
+    sample: bool = False,
+    respect_slot_dedup: bool = False,
+    history_path: Path = HISTORY,
+    analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
+) -> dict | None:
+    """Generate a verified 16:9 weekly episode + 1280x720 thumbnail bundle without uploading."""
+    bundle_dir = Path(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    video_out = bundle_dir / 'video.mp4'
+    thumb_out = bundle_dir / 'thumbnail.png'
+    meta_out = bundle_dir / 'metadata.json'
+    arch_override = None if thumb_archetype in (None, '', 'auto') else thumb_archetype
+
+    if sample:
+        info = render_sample_longform_preview(
+            cfg,
+            video_out,
+            tier=tier,
+            thumbnail_path=thumb_out,
+            thumb_archetype=arch_override,
+        )
+        history = json.loads(history_path.read_text(encoding='utf8')) if history_path.exists() else [{'video_id': 'seed', 'title': 'Seed'}]
+        analytics_state = load_analytics_state(analytics_state_path)
+        plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, tier=tier)
+        episode = build_sample_longform_episode(plan, cfg)
+        episode['chapters'] = info.get('chapters') or []
+        episode['thumbnail_archetype'] = info.get('thumbnail_archetype', '')
+        episode['thumbnail_variant'] = info.get('thumbnail_variant', '')
+        metadata = {
+            'version': 1,
+            'content_mode': 'longform',
+            'video_format': 'long',
+            'sample': True,
+            'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            'script': episode,
+            'topic': plan.get('topic') or {},
+            'longform_plan': {
+                'week': datetime.now(timezone.utc).strftime('%G-W%V'),
+                'slot': slot,
+                'duration_tier': info.get('duration_tier', plan['duration_tier']),
+                'pilot_id': plan.get('pilot_id', ''),
+                'is_pilot': bool(plan.get('is_pilot')),
+                'stages': plan.get('stages', []),
+                'target_mid_sec': plan.get('target_mid_sec', 0),
+            },
+            'video_file': 'video.mp4',
+            'thumbnail_file': 'thumbnail.png' if thumb_out.exists() else '',
+        }
+        meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
+        return metadata
+
+    history = json.loads(history_path.read_text(encoding='utf8')) if history_path.exists() else []
+    analytics_state = load_analytics_state(analytics_state_path)
+    plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, tier=tier)
+    now_utc = datetime.now(timezone.utc)
+    week = now_utc.strftime('%G-W%V')
+    enable_third = bool((cfg.get('longform') or {}).get('cadence', {}).get('enable_third_slot', False))
+    resolved_slot = resolve_weekly_slot(now_utc, explicit_slot=slot, enable_third_slot=enable_third)
+    if respect_slot_dedup and any(r.get('week') == week and r.get('slot', 'weekend') == resolved_slot for r in history):
+        metadata = {
+            'version': 1,
+            'content_mode': 'longform',
+            'video_format': 'long',
+            'sample': False,
+            'skipped_reason': f'already_published_slot:{week}:{resolved_slot}',
+            'created_at': now_utc.isoformat(timespec='seconds'),
+        }
+        meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
+        return None
+
+    ingest_youtube_analytics(longform_path=history_path)
+
+    feedback = ''
+    is_shipping_pilot = not history
+    duration_range = (180, 240) if is_shipping_pilot else tuple(plan['duration_sec'])
+    target_mid = 207 if is_shipping_pilot else plan['target_mid_sec']
+    with TemporaryDirectory(prefix='marginofmath-longform-bundle-') as td:
+        work = Path(td)
+        for attempt in range(3):
+            episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
+            closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']), script_data=episode)
+            episode['scenes'][-1]['spoken_text'] += ' ' + closing
+            try:
+                render(
+                    episode, cfg, models, work, video_out, is_shipping_pilot,
+                    duration_range=duration_range, target_mid_sec=target_mid,
+                )
+                break
+            except PacingError as exc:
+                if is_shipping_pilot or attempt == 2:
+                    raise
+                feedback = '\nMeasured pacing correction: ' + str(exc)
+
+    render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override)
+    metadata = {
+        'version': 1,
+        'content_mode': 'longform',
+        'video_format': 'long',
+        'sample': False,
+        'created_at': now_utc.isoformat(timespec='seconds'),
+        'script': episode,
+        'topic': plan.get('topic') or {},
+        'longform_plan': {
+            'week': week,
+            'slot': resolved_slot,
+            'duration_tier': plan['duration_tier'],
+            'pilot_id': plan.get('pilot_id', ''),
+            'is_pilot': bool(plan.get('is_pilot')),
+            'stages': plan['stages'],
+            'target_mid_sec': plan['target_mid_sec'],
+        },
+        'video_file': 'video.mp4',
+        'thumbnail_file': 'thumbnail.png' if thumb_out.exists() else '',
+    }
+    meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
+    return metadata
+
+
 def main():
     parser = argparse.ArgumentParser(description='Render or publish a Margin of Math long-form episode.')
     parser.add_argument('--publish', action='store_true', help='Publish scheduled episode to YouTube.')

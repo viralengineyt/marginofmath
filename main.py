@@ -106,7 +106,17 @@ def main() -> None:
     parser.add_argument('--preview', type=Path, metavar='MP4', help='Save the verified render locally for review.')
     parser.add_argument('--sample', action='store_true', help='Render a zero-API-cost local sample preview.')
     parser.add_argument('--longform', action='store_true',
-                        help='Run local 16:9 landscape long-form preview/sample instead of a 9:16 Short (never uploads).')
+                        help='Run 16:9 landscape long-form generation instead of a 9:16 Short.')
+    parser.add_argument('--platforms', choices=['both', 'youtube', 'instagram', 'none'], default=None,
+                        help='Target publishing platforms (both, youtube, instagram, none).')
+    parser.add_argument('--bundle-dir', type=Path, default=None,
+                        help='Directory to write/read generated video bundle (video.mp4 + metadata.json).')
+    parser.add_argument('--generate-only', action='store_true',
+                        help='Generate verified bundle into --bundle-dir without uploading.')
+    parser.add_argument('--publish-only', action='store_true',
+                        help='Publish an existing --bundle-dir without regenerating the video.')
+    parser.add_argument('--slot', choices=['auto', 'midweek', 'bonus', 'weekend'], default='auto',
+                        help='Weekly release slot when --longform is set.')
     parser.add_argument('--tier', choices=['auto', 'standard_4_5m', 'extended_7_9m', 'pilot_8_9m'], default='auto',
                         help='Long-form duration tier when --longform is set.')
     parser.add_argument('--thumbnail', type=Path, default=None,
@@ -125,7 +135,48 @@ def main() -> None:
     )
     if args.palette:
         theme_cfg.setdefault('visuals', {})['palette_variant'] = args.palette
+
+    if args.publish_only:
+        from engine.pipeline import finalize_bundle_state, publish_bundle_parallel
+
+        target_bundle = args.bundle_dir or Path('tmp/bundle')
+        target_platforms = args.platforms or 'both'
+        results = publish_bundle_parallel(
+            target_bundle,
+            platforms=target_platforms,
+            results_dir=target_bundle / 'results',
+            theme_cfg=theme_cfg,
+        )
+        finalize_bundle_state(target_bundle, results)
+        return
+
     if args.longform:
+        if args.platforms is not None or args.generate_only or args.bundle_dir is not None:
+            from engine.pipeline import finalize_bundle_state, generate_bundle, publish_bundle_parallel
+
+            target_bundle = args.bundle_dir or Path('tmp/longform-bundle')
+            effective_platforms = 'none' if (args.sample or args.generate_only or args.preview is not None) else (args.platforms or 'youtube')
+            generate_bundle(
+                content_mode='longform',
+                bundle_dir=target_bundle,
+                tier=args.tier,
+                slot=args.slot,
+                palette=args.palette,
+                thumb_archetype=args.thumb_archetype,
+                sample=args.sample,
+                persist_learning=(effective_platforms != 'none'),
+                preview_copy_path=args.preview,
+            )
+            if effective_platforms != 'none':
+                results = publish_bundle_parallel(
+                    target_bundle,
+                    platforms=effective_platforms,
+                    results_dir=target_bundle / 'results',
+                    theme_cfg=theme_cfg,
+                )
+                finalize_bundle_state(target_bundle, results)
+            return
+
         from engine.weekly_episode import main as weekly_main, render_sample_longform_preview
 
         out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
@@ -157,7 +208,14 @@ def main() -> None:
         return
     from engine.orchestrator import run_pipeline
     models_cfg = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
-    run_pipeline(theme_cfg=theme_cfg, models_cfg=models_cfg, preview_path=args.preview)
+    run_pipeline(
+        theme_cfg=theme_cfg,
+        models_cfg=models_cfg,
+        preview_path=args.preview,
+        platforms=args.platforms or 'both',
+        bundle_dir=args.bundle_dir,
+        generate_only=args.generate_only,
+    )
 
 
 if __name__ == '__main__':

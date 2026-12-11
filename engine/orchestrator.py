@@ -12,45 +12,73 @@ from engine.agents.director_gate import evaluate_director_gate, record_learned_r
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_agent import write_script
-from engine.agents.script_memory import record_recent_script
 from engine.agents.topic_agent import pick_topic
-from engine.agents.uploader_agent import upload_video
 from engine.renderer.audio_mixer import PacingError
 
 
-def run_pipeline(
-    theme_cfg: dict, models_cfg: dict, max_qa_retries: int = 4, *,
-    preview_path: Path | None = None,
-) -> None:
-    history_path = Path('memory/history.json')
-    learnings_path = Path('memory/learnings.json')
+def generate_short_bundle(
+    theme_cfg: dict,
+    models_cfg: dict,
+    bundle_dir: Path,
+    *,
+    max_qa_retries: int = 4,
+    persist_learning: bool = True,
+    history_path: Path = Path('memory/history.json'),
+    learnings_path: Path = Path('memory/learnings.json'),
+) -> dict:
+    """Generate and QA-verify a 9:16 Short once into bundle_dir without uploading."""
+    bundle_dir = Path(bundle_dir)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    video_out = bundle_dir / 'video.mp4'
+    meta_out = bundle_dir / 'metadata.json'
+
     ingest_youtube_analytics(history_path=history_path)
-    learnings = run_analyst(history_path, learnings_path, persist=preview_path is None)
+    learnings = run_analyst(history_path, learnings_path, persist=persist_learning)
     assignment = next_experiment(learnings, history_path)
     experiment = None
+    trial_id = ''
+    slot = None
     if assignment:
         trial_id, slot = assignment
         topic = pick_topic(theme_cfg, models_cfg, history_path, planned_topic_id=slot['topic_id'])
         experiment = {**slot, 'opening_scene': topic['opening_scene']}
         print(f"Retention trial {trial_id}: {slot['id']}", flush=True)
+
     feedback = None
     script = None
     attempted_topics: set[str] = set()
     stage_failures: dict[str, int] = {}
+
     for attempt in range(max_qa_retries):
         if experiment is None and attempt % 2 == 0:
-            topic = pick_topic(theme_cfg=theme_cfg, models_cfg=models_cfg, history_path=history_path,
-                               exclude_ids=attempted_topics)
+            topic = pick_topic(
+                theme_cfg=theme_cfg,
+                models_cfg=models_cfg,
+                history_path=history_path,
+                exclude_ids=attempted_topics,
+            )
             attempted_topics.add(topic['id'])
             feedback = None
             script = None
         print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
         is_story_mode = experiment is None
         try:
-            script = write_script(theme_cfg, models_cfg, topic, feedback, previous_script=script,
-                                  experiment=experiment, story_mode=is_story_mode)
-            approved, reason = critique_script(theme_cfg, models_cfg, script, experiment=experiment,
-                                               story_mode=is_story_mode)
+            script = write_script(
+                theme_cfg,
+                models_cfg,
+                topic,
+                feedback,
+                previous_script=script,
+                experiment=experiment,
+                story_mode=is_story_mode,
+            )
+            approved, reason = critique_script(
+                theme_cfg,
+                models_cfg,
+                script,
+                experiment=experiment,
+                story_mode=is_story_mode,
+            )
         except RuntimeError as exc:
             feedback = str(exc)
             print(f'Transient agent error on attempt {attempt + 1}/{max_qa_retries}: {exc}', flush=True)
@@ -61,6 +89,7 @@ def run_pipeline(
             feedback = reason
             print(f'Script review: {reason}', flush=True)
             continue
+
         # Prop payloads are trusted theme data; the writer supplies only the chart schema.
         for beat in script['beats']:
             beat.pop('bag_offers', None)
@@ -76,8 +105,11 @@ def run_pipeline(
         # Selective stage loop-back (max 2 retries per failing stage: director or renderer).
         video_ready = False
         for director_try in range(2):
-            script["beats"] = direct(
-                theme_cfg, models_cfg, script["beats"], "short",
+            script['beats'] = direct(
+                theme_cfg,
+                models_cfg,
+                script['beats'],
+                'short',
                 visual_recipe=script.get('visual_recipe') or topic.get('target_visual_recipe'),
             )
             pre_gate = evaluate_director_gate(theme_cfg, script, check_media=False)
@@ -123,13 +155,7 @@ def run_pipeline(
                         break
                 if not render_passed:
                     break
-                if preview_path is not None:
-                    preview_path.parent.mkdir(parents=True, exist_ok=True)
-                    copyfile(video_path, preview_path)
-                    print(f'Preview rendered: {preview_path}')
-                    return
-                record_recent_script(script, topic=topic, video_format='short', history_path=history_path)
-                record = upload_video(video_path, script, theme_cfg, video_format='short', topic=topic)
+                copyfile(video_path, video_out)
                 video_ready = True
             break
         if video_ready:
@@ -137,19 +163,91 @@ def run_pipeline(
     else:
         raise RuntimeError(f'No script passed review and render QA: {feedback or "no attempts configured"}')
 
-    record.update(
-        created_at=datetime.now(timezone.utc).isoformat(),
-        topic_id=topic['id'],
-        bucket=topic['bucket'],
-        opening_scene=script['beats'][0]['scene'],
-        opening_hook=script['beats'][0]['spoken_text'],
-        closing_line=script.get('closing_line', ''),
-        scenes_used=[beat['scene'] for beat in script['beats']],
+    metadata = {
+        'version': 1,
+        'content_mode': 'short',
+        'video_format': 'short',
+        'sample': False,
+        'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'script': script,
+        'topic': topic,
+        'assignment': {'trial_id': trial_id, 'slot': slot} if assignment else None,
+        'video_file': 'video.mp4',
+        'thumbnail_file': '',
+    }
+    meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+    return metadata
+
+
+def run_pipeline(
+    theme_cfg: dict,
+    models_cfg: dict,
+    max_qa_retries: int = 4,
+    *,
+    preview_path: Path | None = None,
+    platforms: str = 'youtube',
+    bundle_dir: Path | None = None,
+    generate_only: bool = False,
+    publish_only: bool = False,
+) -> dict:
+    """Generate a Short once (unless publish_only) and hand off to decoupled platform publishers."""
+    from engine.pipeline import (
+        VALID_PLATFORMS,
+        finalize_bundle_state,
+        publish_bundle_parallel,
     )
-    if assignment:
-        record.update(retention_trial_id=trial_id, retention_slot=slot['id'])
-    history = json.loads(history_path.read_text(encoding='utf-8')) if history_path.exists() else []
-    history.append(record)
-    tmp = history_path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(history, indent=2) + '\n', encoding='utf-8')
-    tmp.replace(history_path)
+
+    if platforms not in VALID_PLATFORMS:
+        raise ValueError(f'Unsupported platforms={platforms!r}; expected one of {VALID_PLATFORMS}.')
+
+    effective_platforms = 'none' if (preview_path is not None or generate_only) else platforms
+    if publish_only:
+        if bundle_dir is None:
+            raise ValueError('publish_only=True requires bundle_dir.')
+        meta_path = Path(bundle_dir) / 'metadata.json'
+        if not meta_path.exists():
+            raise FileNotFoundError(f'Missing bundle metadata at {meta_path}')
+        bundle_meta = json.loads(meta_path.read_text(encoding='utf-8'))
+        results = publish_bundle_parallel(Path(bundle_dir), platforms=effective_platforms, theme_cfg=theme_cfg)
+        finalize_bundle_state(Path(bundle_dir), results)
+        return {'bundle': bundle_meta, 'results': results}
+
+    if bundle_dir is not None:
+        target_dir = Path(bundle_dir)
+        bundle_meta = generate_short_bundle(
+            theme_cfg,
+            models_cfg,
+            target_dir,
+            max_qa_retries=max_qa_retries,
+            persist_learning=(effective_platforms != 'none'),
+        )
+        if preview_path is not None:
+            preview_path.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(target_dir / 'video.mp4', preview_path)
+            print(f'Preview rendered: {preview_path}')
+            return {'bundle': bundle_meta, 'results': {}}
+        if effective_platforms == 'none' or generate_only:
+            return {'bundle': bundle_meta, 'results': {}}
+        results = publish_bundle_parallel(target_dir, platforms=effective_platforms, theme_cfg=theme_cfg)
+        finalize_bundle_state(target_dir, results)
+        return {'bundle': bundle_meta, 'results': results}
+
+    with TemporaryDirectory(prefix='marginofmath-bundle-') as temp:
+        target_dir = Path(temp)
+        bundle_meta = generate_short_bundle(
+            theme_cfg,
+            models_cfg,
+            target_dir,
+            max_qa_retries=max_qa_retries,
+            persist_learning=(effective_platforms != 'none'),
+        )
+        if preview_path is not None:
+            preview_path.parent.mkdir(parents=True, exist_ok=True)
+            copyfile(target_dir / 'video.mp4', preview_path)
+            print(f'Preview rendered: {preview_path}')
+            return {'bundle': bundle_meta, 'results': {}}
+        if effective_platforms == 'none' or generate_only:
+            return {'bundle': bundle_meta, 'results': {}}
+        results = publish_bundle_parallel(target_dir, platforms=effective_platforms, theme_cfg=theme_cfg)
+        finalize_bundle_state(target_dir, results)
+        return {'bundle': bundle_meta, 'results': results}

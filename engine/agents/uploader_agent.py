@@ -10,7 +10,15 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-from engine.agents.script_packaging_rules import strip_banned_meta_labels, strip_channel_suffix
+from engine.agents.script_packaging_rules import (
+    GENERAL_US_UK_HASHTAGS as _GENERAL_US_UK_HASHTAGS,
+    PILLAR_HASHTAGS as _PILLAR_HASHTAGS,
+    TAKEAWAY_TEMPLATES as _TAKEAWAY_TEMPLATES,
+    clean_packaging_text as _clean_text,
+    rotate_list as _rotate_list,
+    strip_banned_meta_labels,
+    strip_channel_suffix,
+)
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     infer_hook_pattern,
@@ -57,19 +65,6 @@ _PILLAR_DISCOVERY_TAGS: dict[str, list[str]] = {
     ],
 }
 
-_PILLAR_HASHTAGS: dict[str, list[str]] = {
-    'compounding': ['#CompoundInterest', '#WealthMath', '#InvestingMath', '#TimeValue'],
-    'inflation_drag': ['#InflationMath', '#PurchasingPower', '#CostOfLiving', '#RealReturns'],
-    'unit_price_math': ['#UnitPrice', '#GroceryMath', '#SmartShopping', '#Shrinkflation'],
-    'hidden_fees': ['#HiddenFees', '#CheckoutMath', '#MoneyLeaks', '#SubscriptionAudit'],
-    'savings_vs_investing': ['#DebtVsSavings', '#EmergencyFund', '#HouseholdBudget', '#APRMath'],
-    'behavioral_trap': ['#BehavioralFinance', '#MoneyPsychology', '#SpendingHabits', '#SmartSpending'],
-}
-
-_GENERAL_US_UK_HASHTAGS: tuple[str, ...] = (
-    '#PersonalFinance', '#MoneyMath', '#CostOfLiving', '#FinancialLiteracy', '#SmartMoney',
-)
-
 _COMPANION_TEMPLATES: tuple[str, ...] = (
     'Full {duration_label} breakdown — {title}: {url}',
     'Watch the full {duration_label} explainer ({title}): {url}',
@@ -97,17 +92,6 @@ def _format_companion_duration_label(entry: dict) -> str:
         return '3–4 min'
     return 'full'
 
-_TAKEAWAY_TEMPLATES: tuple[str, ...] = (
-    '{rule}',
-    'Takeaway: {rule}',
-    'Rule to remember — {rule}',
-)
-
-
-def _clean_text(value: str) -> str:
-    return re.sub(r'[<>\x00-\x1f\x7f]', ' ', value or '').strip()
-
-
 def _content_tokens(*texts: str) -> set[str]:
     tokens: set[str] = set()
     for text in texts:
@@ -115,13 +99,6 @@ def _content_tokens(*texts: str) -> set[str]:
             if len(word) >= 3 and word not in _STOPWORDS:
                 tokens.add(word)
     return tokens
-
-
-def _rotate_list(items: list[str], offset: int) -> list[str]:
-    if not items:
-        return []
-    shift = offset % len(items)
-    return items[shift:] + items[:shift]
 
 
 def _load_longform_entries(longform_path: Path) -> list[dict]:
@@ -357,7 +334,7 @@ def _measure_duration_sec(video_path: Path, script_data: dict) -> float:
     return 0.0
 
 
-def _tag_upload_state(
+def extract_upload_tags(
     *,
     video_id: str,
     title: str,
@@ -367,9 +344,8 @@ def _tag_upload_state(
     video_format: str | None = None,
     topic: dict | None = None,
     companion_video_id: str = '',
-    analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
 ) -> dict:
-    """Extract feature tags and persist an uploaded video to analytics_state.json."""
+    """Compute feature tags for analytics_state.json without writing to disk."""
     fmt = normalize_video_format(video_format, script_data)
     beats = script_data.get('beats') or []
     hook_beat = beats[0] if beats and isinstance(beats[0], dict) else {}
@@ -391,21 +367,49 @@ def _tag_upload_state(
     visual_recipe = infer_visual_recipe(script_data, topic)
     duration_sec = _measure_duration_sec(video_path, script_data)
 
-    return record_video_upload(
+    return {
+        'video_id': video_id,
+        'publish_timestamp': publish_timestamp,
+        'video_format': fmt,
+        'topic_pillar': topic_pillar,
+        'hook_pattern': hook_pattern,
+        'visual_recipe': visual_recipe,
+        'duration_sec': duration_sec,
+        'title': title,
+        'topic_id': topic_id,
+        'companion_video_id': companion_video_id,
+        'duration_tier': str(script_data.get('duration_tier') or ''),
+        'pilot_id': str(script_data.get('pilot_id') or ''),
+        'thumbnail_archetype': str(script_data.get('thumbnail_archetype') or ''),
+        'thumbnail_variant': str(script_data.get('thumbnail_variant') or ''),
+    }
+
+
+def _tag_upload_state(
+    *,
+    video_id: str,
+    title: str,
+    publish_timestamp: str,
+    video_path: Path,
+    script_data: dict,
+    video_format: str | None = None,
+    topic: dict | None = None,
+    companion_video_id: str = '',
+    analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
+) -> dict:
+    """Extract feature tags and persist an uploaded video to analytics_state.json."""
+    tags = extract_upload_tags(
         video_id=video_id,
-        publish_timestamp=publish_timestamp,
-        video_format=fmt,
-        topic_pillar=topic_pillar,
-        hook_pattern=hook_pattern,
-        visual_recipe=visual_recipe,
-        duration_sec=duration_sec,
         title=title,
-        topic_id=topic_id,
+        publish_timestamp=publish_timestamp,
+        video_path=video_path,
+        script_data=script_data,
+        video_format=video_format,
+        topic=topic,
         companion_video_id=companion_video_id,
-        duration_tier=str(script_data.get('duration_tier') or ''),
-        pilot_id=str(script_data.get('pilot_id') or ''),
-        thumbnail_archetype=str(script_data.get('thumbnail_archetype') or ''),
-        thumbnail_variant=str(script_data.get('thumbnail_variant') or ''),
+    )
+    return record_video_upload(
+        **tags,
         state_path=analytics_state_path,
     )
 
@@ -511,6 +515,8 @@ def upload_video(
         else:
             print(f"Video {response['id']} uploaded without a confirmed publishAt.")
     publish_ts = result.get('publish_at') or datetime.now(timezone.utc).isoformat(timespec='seconds')
+    result['publish_at'] = publish_ts
+    comp_id = (companion or {}).get('video_id', '')
     if analytics_state_path is not None:
         tagged = _tag_upload_state(
             video_id=result['video_id'],
@@ -520,14 +526,26 @@ def upload_video(
             script_data=script_data,
             video_format=fmt,
             topic=topic,
-            companion_video_id=(companion or {}).get('video_id', ''),
+            companion_video_id=comp_id,
             analytics_state_path=analytics_state_path,
         )
-        result['topic_pillar'] = tagged['topic_pillar']
-        result['hook_pattern'] = tagged['hook_pattern']
-        result['visual_recipe'] = tagged['visual_recipe']
-        result['duration_sec'] = tagged['duration_sec']
-        if tagged.get('thumbnail_archetype'):
-            result['thumbnail_archetype'] = tagged['thumbnail_archetype']
-            result['thumbnail_variant'] = tagged.get('thumbnail_variant', '')
+    else:
+        tagged = extract_upload_tags(
+            video_id=result['video_id'],
+            title=title,
+            publish_timestamp=publish_ts,
+            video_path=video_path,
+            script_data=script_data,
+            video_format=fmt,
+            topic=topic,
+            companion_video_id=comp_id,
+        )
+    result['topic_pillar'] = tagged['topic_pillar']
+    result['hook_pattern'] = tagged['hook_pattern']
+    result['visual_recipe'] = tagged['visual_recipe']
+    result['duration_sec'] = tagged['duration_sec']
+    result['analytics_tags'] = tagged
+    if tagged.get('thumbnail_archetype'):
+        result['thumbnail_archetype'] = tagged['thumbnail_archetype']
+        result['thumbnail_variant'] = tagged.get('thumbnail_variant', '')
     return result
