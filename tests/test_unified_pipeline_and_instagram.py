@@ -183,6 +183,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                 self.assertEqual(headers.get('authorization'), 'OAuth EAAG-test-token')
                 self.assertEqual(headers.get('offset'), '0')
                 self.assertEqual(headers.get('file_size'), str(len(b'mp4-video-payload')))
+                self.assertEqual(headers.get('content-type'), 'video/mp4')
                 return _FakeHTTPResp({'success': True, 'offset': len(b'mp4-video-payload')})
             if '/cont-999?' in url and method == 'GET':
                 self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
