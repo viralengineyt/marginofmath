@@ -17,7 +17,7 @@ open_chains:
     - provider: openrouter
       model: auto-free
     - provider: huggingface
-      model: auto
+      model: meta-llama/Llama-3.3-70B-Instruct
     - provider: mistral
       model: mistral-large-latest
     - provider: sambanova
@@ -52,7 +52,7 @@ open_chains:
     - provider: openrouter
       model: auto-free
     - provider: huggingface
-      model: auto
+      model: Qwen/Qwen2.5-72B-Instruct
     - provider: sambanova
       model: Meta-Llama-3.3-70B-Instruct
     - provider: zai
