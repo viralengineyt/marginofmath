@@ -20,11 +20,14 @@ import yaml
 ENDPOINTS: dict[str, tuple[str, str]] = {
     'github': ('https://models.github.ai/inference/chat/completions', 'GITHUB_MODELS_TOKEN'),
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'GROQ_API_KEY'),
+    'cerebras': ('https://api.cerebras.ai/v1/chat/completions', 'CEREBRAS_API_KEY'),
     'nvidia': ('https://integrate.api.nvidia.com/v1/chat/completions', 'NVIDIA_API_KEY'),
     'cloudflare': ('https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions', 'CLOUDFLARE_API_TOKEN'),
     'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
+    'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'HF_TOKEN'),
     'mistral': ('https://api.mistral.ai/v1/chat/completions', 'MISTRAL_API_KEY'),
     'sambanova': ('https://api.sambanova.ai/v1/chat/completions', 'SAMBANOVA_API_KEY'),
+    'cohere': ('https://api.cohere.ai/compatibility/v1/chat/completions', 'COHERE_API_KEY'),
     'zai': ('https://api.z.ai/api/paas/v4/chat/completions', 'ZAI_API_KEY'),
     'google': ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY'),
     'ovh': ('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'OVH_AI_ENDPOINTS_ACCESS_TOKEN'),
@@ -35,7 +38,9 @@ ANON_TOKEN = 'anonymous'
 
 MODEL_LISTS: dict[str, str] = {
     'groq': 'https://api.groq.com/openai/v1/models',
+    'cerebras': 'https://api.cerebras.ai/v1/models',
     'nvidia': 'https://integrate.api.nvidia.com/v1/models',
+    'huggingface': 'https://router.huggingface.co/v1/models',
     'mistral': 'https://api.mistral.ai/v1/models',
     'sambanova': 'https://api.sambanova.ai/v1/models',
     'google': 'https://generativelanguage.googleapis.com/v1beta/openai/models',
@@ -63,6 +68,9 @@ DAILY_CAP_MARKERS: dict[str, tuple[str, ...]] = {
     'nvidia': ('per day', 'daily limit', 'credits'),
     'mistral': ('per month', 'monthly', 'per day'),
     'sambanova': ('per day', 'daily'),
+    'cerebras': ('per day', 'daily', 'quota'),
+    'huggingface': ('monthly', 'credits', 'rate limit'),
+    'cohere': ('trial', 'rate limit', 'monthly'),
     'zai': ('per day', 'daily', 'insufficient balance'),
 }
 

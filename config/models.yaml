@@ -10,6 +10,8 @@ open_chains:
       model: openai/gpt-oss-120b
     - provider: groq
       model: llama-3.3-70b-versatile
+    - provider: cerebras
+      model: llama-3.3-70b
     - provider: github
       model: openai/gpt-oss-120b
     - provider: github
@@ -18,14 +20,20 @@ open_chains:
       model: deepseek/deepseek-v3-0324
     - provider: nvidia
       model: deepseek-ai/deepseek-v3.2
+    - provider: nvidia
+      model: qwen/qwen3-235b-a22b
     - provider: openrouter
       model: auto-free
+    - provider: huggingface
+      model: meta-llama/Llama-3.3-70B-Instruct
     - provider: mistral
       model: mistral-large-latest
     - provider: sambanova
       model: Meta-Llama-3.3-70B-Instruct
     - provider: cloudflare
       model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    - provider: cohere
+      model: command-a-03-2025
     - provider: zai
       model: glm-4.5-flash
     - provider: google
@@ -37,6 +45,8 @@ open_chains:
       model: llama-3.1-8b-instant
     - provider: groq
       model: openai/gpt-oss-20b
+    - provider: cerebras
+      model: llama3.1-8b
     - provider: github
       model: mistral-ai/mistral-small-2503
     - provider: github
@@ -45,6 +55,8 @@ open_chains:
       model: mistral-small-latest
     - provider: openrouter
       model: auto-free
+    - provider: huggingface
+      model: Qwen/Qwen2.5-72B-Instruct
     - provider: nvidia
       model: nvidia/nemotron-3-nano-30b-a3b
     - provider: cloudflare
