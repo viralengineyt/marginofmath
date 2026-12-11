@@ -18,9 +18,12 @@ setattr(sys.modules['googleapiclient.discovery'], 'build', lambda *a, **kw: None
 setattr(sys.modules['googleapiclient.http'], 'MediaFileUpload', object)
 
 from engine.agents.instagram_uploader import (
+    InstagramAuthError,
     InstagramPublishError,
     build_instagram_caption,
+    normalize_meta_token,
     upload_instagram_reel,
+    validate_meta_credentials,
     validate_instagram_caption,
 )
 from engine.agents.strategy_store import LOCKED_GUARDRAILS, load_analytics_state
@@ -163,21 +166,26 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             calls.append((method, url, headers, data))
 
             if url.endswith('/1784140000/media') and method == 'POST':
+                self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
                 return _FakeHTTPResp({
                     'id': 'cont-999',
-                    'uri': 'https://rupload.facebook.com/ig-api-upload/v21.0/cont-999',
+                    'uri': 'https://rupload.facebook.com/ig-api-upload/v27.0/cont-999',
                 })
-            if 'rupload.facebook.com/ig-api-upload/v21.0/cont-999' in url and method == 'POST':
+            if 'rupload.facebook.com/ig-api-upload/v27.0/cont-999' in url and method == 'POST':
                 self.assertEqual(headers.get('authorization'), 'OAuth EAAG-test-token')
                 self.assertEqual(headers.get('offset'), '0')
                 self.assertEqual(headers.get('file_size'), str(len(b'mp4-video-payload')))
                 return _FakeHTTPResp({'success': True, 'offset': len(b'mp4-video-payload')})
             if '/cont-999?' in url and method == 'GET':
+                self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
                 poll_state['count'] += 1
                 status = 'IN_PROGRESS' if poll_state['count'] < 2 else 'FINISHED'
                 return _FakeHTTPResp({'status_code': status, 'id': 'cont-999'})
             if url.endswith('/1784140000/media_publish') and method == 'POST':
+                self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
                 return _FakeHTTPResp({'id': 'ig-media-777'})
+            if '/ig-media-777?' in url and method == 'GET':
+                return _FakeHTTPResp({'id': 'ig-media-777', 'permalink': 'https://www.instagram.com/reel/Cx123/', 'timestamp': '2026-12-11T14:30:00+0000'})
             raise AssertionError(f'Unexpected request: {method} {url}')
 
         with TemporaryDirectory() as tmp:
@@ -187,7 +195,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             ig_hist = tmp_dir / 'instagram.json'
 
             with (
-                patch.dict(os.environ, {'META_ACCESS_TOKEN': 'EAAG-test-token', 'META_IG_ACCOUNT_ID': '1784140000'}),
+                patch.dict(os.environ, {'META_ACCESS_TOKEN': 'Bearer EAAG-test-token', 'META_IG_ACCOUNT_ID': '1784140000'}),
                 patch('engine.agents.instagram_uploader.urlopen', side_effect=fake_urlopen),
                 patch('engine.agents.instagram_uploader.probe_media', side_effect=RuntimeError('mocked')),
             ):
@@ -204,8 +212,9 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             self.assertEqual(res['status'], 'published')
             self.assertEqual(res['media_id'], 'ig-media-777')
             self.assertEqual(res['container_id'], 'cont-999')
+            self.assertEqual(res['permalink'], 'https://www.instagram.com/reel/Cx123/')
             self.assertEqual(poll_state['count'], 2)
-            self.assertEqual(len(calls), 5)
+            self.assertEqual(len(calls), 6)
             saved = json.loads(ig_hist.read_text(encoding='utf-8'))
             self.assertEqual(saved[0]['media_id'], 'ig-media-777')
 
@@ -233,6 +242,30 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                         poll_interval_sec=0.0,
                         max_poll_attempts=2,
                     )
+
+    def test_unified_login_token_normalization_and_assigned_account_validation(self):
+        self.assertEqual(normalize_meta_token('Bearer EAAG123'), 'EAAG123')
+        self.assertEqual(normalize_meta_token('oauth EAAG123'), 'EAAG123')
+
+        def fake_unified_ok(req, timeout=60.0):
+            del timeout
+            url = req.full_url
+            if '/me?' in url:
+                return _FakeHTTPResp({'id': 'sys-user-1'})
+            if '/me/assigned_instagram_accounts' in url:
+                return _FakeHTTPResp({'data': [{'id': '1784140000', 'username': 'marginofmath'}]})
+            raise AssertionError(f'Unexpected URL: {url}')
+
+        with patch('engine.agents.instagram_uploader.urlopen', side_effect=fake_unified_ok):
+            info = validate_meta_credentials(ig_account_id='1784140000', access_token='Bearer EAAG123')
+        self.assertEqual(info['login_flow'], 'unified_login')
+        self.assertEqual(info['system_user_id'], 'sys-user-1')
+        self.assertEqual(info['username'], 'marginofmath')
+
+        # Unassigned IG account ID raises InstagramAuthError with clear diagnostic
+        with patch('engine.agents.instagram_uploader.urlopen', side_effect=fake_unified_ok):
+            with self.assertRaises(InstagramAuthError):
+                validate_meta_credentials(ig_account_id='9999999999', access_token='EAAG123')
 
     def test_parallel_decoupled_publishing_isolation_and_finalize_idempotency(self):
         self.assertEqual(resolve_platform_targets('both'), (True, True))

@@ -31,11 +31,20 @@ from engine.agents.strategy_store import (
 from engine.renderer.design_tokens import probe_media
 
 DEFAULT_INSTAGRAM_HISTORY_PATH = Path('memory/instagram.json')
-DEFAULT_META_API_VERSION = 'v21.0'
+DEFAULT_META_API_VERSION = 'v27.0'
 DEFAULT_META_GRAPH_BASE = 'https://graph.facebook.com'
+LOGIN_FLOW_HOSTS: dict[str, str] = {
+    'unified_login': 'https://graph.facebook.com',
+    'facebook_login': 'https://graph.facebook.com',
+    'instagram_login': 'https://graph.instagram.com',
+}
 MAX_INSTAGRAM_CAPTION_CHARS = 2200
 MAX_REELS_DURATION_SEC = 900.0
 MIN_REELS_DURATION_SEC = 3.0
+
+_RATE_LIMIT_ERROR_CODES = frozenset({4, 17, 32, 613})
+_AUTH_ERROR_CODES = frozenset({10, 102, 190, 200})
+_TRANSIENT_META_CODES = frozenset({1, 2, 9007})
 
 _YOUTUBE_WORDING_RE = re.compile(
     r'(?:'
@@ -66,6 +75,26 @@ _TRANSIENT_HTTP_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 
 class InstagramPublishError(RuntimeError):
     """Raised when Meta Graph API container creation, polling, or publishing fails."""
+
+    def __init__(self, message: str, *, transient: bool = False, error_code: int | None = None) -> None:
+        super().__init__(_redact_secrets(message))
+        self.transient = transient
+        self.error_code = error_code
+
+
+class InstagramAuthError(InstagramPublishError):
+    """Raised on missing, invalid, expired, or unassigned Meta Unified Login credentials."""
+
+
+def normalize_meta_token(raw_token: str) -> str:
+    """Strip accidental 'Bearer ' or 'OAuth ' scheme prefixes from pasted secrets."""
+    token = (raw_token or '').strip()
+    lowered = token.lower()
+    if lowered.startswith('bearer '):
+        return token[7:].strip()
+    if lowered.startswith('oauth '):
+        return token[6:].strip()
+    return token
 
 
 def sanitize_instagram_caption(text: str) -> str:
@@ -184,23 +213,47 @@ def _resolve_graph_base(token: str) -> str:
         if override.endswith(f'/{version}') or re.search(r'/v\d+\.\d+$', override):
             return override
         return f'{override}/{version}'
-    host = 'https://graph.instagram.com' if token.startswith(('IG', 'IGA')) else DEFAULT_META_GRAPH_BASE
+    flow = os.environ.get('META_LOGIN_FLOW', '').strip().lower()
+    if flow:
+        if flow not in LOGIN_FLOW_HOSTS:
+            raise InstagramAuthError(f"Unsupported META_LOGIN_FLOW '{flow}'. Must be one of {list(LOGIN_FLOW_HOSTS)}.")
+        host = LOGIN_FLOW_HOSTS[flow]
+    elif token.startswith(('IG', 'IGA')):
+        host = LOGIN_FLOW_HOSTS['instagram_login']
+    else:
+        host = LOGIN_FLOW_HOSTS['unified_login']
     return f'{host}/{version}'
 
 
-def _parse_meta_error(raw_body: bytes, status: int) -> str:
-    text = raw_body.decode('utf-8', errors='replace')
-    try:
-        payload = json.loads(text)
-        err = payload.get('error')
-        if isinstance(err, dict):
-            msg = err.get('message') or text
-            code = err.get('code')
-            subcode = err.get('error_subcode')
-            return f'HTTP {status} (code={code}, subcode={subcode}): {msg}'
-    except json.JSONDecodeError:
-        pass
-    return f'HTTP {status}: {text[:400]}'
+def _parse_meta_error(raw_body: bytes | dict[str, Any], status: int) -> tuple[str, int | None, bool, bool]:
+    """Return (message, error_code, is_auth_error, is_transient)."""
+    payload: dict[str, Any] = {}
+    text = ''
+    if isinstance(raw_body, dict):
+        payload = raw_body
+    else:
+        text = raw_body.decode('utf-8', errors='replace')
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, dict):
+                payload = parsed
+        except json.JSONDecodeError:
+            payload = {}
+
+    err = payload.get('error')
+    if isinstance(err, dict):
+        msg = str(err.get('message') or text or f'Meta API HTTP {status}')
+        code_raw = err.get('code')
+        code = int(code_raw) if isinstance(code_raw, int) or (isinstance(code_raw, str) and code_raw.isdigit()) else None
+        subcode = err.get('error_subcode')
+        is_auth = status in (401, 403) or (code in _AUTH_ERROR_CODES if code is not None else False)
+        is_rate = status == 429 or (code in _RATE_LIMIT_ERROR_CODES if code is not None else False)
+        is_transient = is_rate or status in _TRANSIENT_HTTP_STATUS or (code in _TRANSIENT_META_CODES if code is not None else False)
+        return f'HTTP {status} (code={code}, subcode={subcode}): {msg}', code, is_auth, is_transient
+
+    is_auth = status in (401, 403)
+    is_transient = status in _TRANSIENT_HTTP_STATUS
+    return f'HTTP {status}: {text[:400]}', None, is_auth, is_transient
 
 
 def _redact_secrets(text: str) -> str:
@@ -230,17 +283,29 @@ def _http_json(
         try:
             with urlopen(req, timeout=timeout_sec) as resp:
                 raw = resp.read()
-            return json.loads(raw.decode('utf-8')) if raw else {}
+                parsed = json.loads(raw.decode('utf-8')) if raw else {}
+                if isinstance(parsed, dict) and 'error' in parsed:
+                    detail, code, is_auth, is_transient = _parse_meta_error(parsed, getattr(resp, 'status', 200))
+                    if is_auth:
+                        raise InstagramAuthError(detail, error_code=code)
+                    last_exc = InstagramPublishError(detail, transient=is_transient, error_code=code)
+                    if is_transient and attempt + 1 < max_retries:
+                        sleep_fn(1.5 * (attempt + 1))
+                        continue
+                    raise last_exc
+                return parsed
         except HTTPError as exc:
             err_body = exc.read() if hasattr(exc, 'read') else b''
-            detail = _redact_secrets(_parse_meta_error(err_body, exc.code))
-            last_exc = InstagramPublishError(detail)
-            if exc.code in _TRANSIENT_HTTP_STATUS and attempt + 1 < max_retries:
+            detail, code, is_auth, is_transient = _parse_meta_error(err_body, exc.code)
+            if is_auth:
+                raise InstagramAuthError(detail, error_code=code) from exc
+            last_exc = InstagramPublishError(detail, transient=is_transient, error_code=code)
+            if is_transient and attempt + 1 < max_retries:
                 sleep_fn(1.5 * (attempt + 1))
                 continue
             raise last_exc from exc
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-            last_exc = InstagramPublishError(_redact_secrets(f'Meta Graph API request failed: {exc}'))
+            last_exc = InstagramPublishError(f'Meta Graph API request failed: {exc}', transient=True)
             if attempt + 1 < max_retries:
                 sleep_fn(1.5 * (attempt + 1))
                 continue
@@ -299,6 +364,67 @@ def _record_instagram_history(
     atomic_write_text(history_path, json.dumps(entries, indent=2) + '\n')
 
 
+def validate_meta_credentials(
+    *,
+    ig_account_id: str | None = None,
+    access_token: str | None = None,
+    login_flow: str | None = None,
+) -> dict[str, Any]:
+    """Validate Meta Unified Login (or Instagram/Facebook Login) credentials against Graph API."""
+    token = normalize_meta_token(access_token if access_token is not None else os.environ.get('META_ACCESS_TOKEN', ''))
+    account_id = (ig_account_id if ig_account_id is not None else os.environ.get('META_IG_ACCOUNT_ID', '')).strip()
+    if not token:
+        raise InstagramAuthError('META_ACCESS_TOKEN is not configured.')
+    if not account_id:
+        raise InstagramAuthError('META_IG_ACCOUNT_ID is not configured.')
+
+    flow = (login_flow or os.environ.get('META_LOGIN_FLOW', '')).strip().lower()
+    if not flow:
+        flow = 'instagram_login' if token.startswith(('IG', 'IGA')) else 'unified_login'
+    graph_base = _resolve_graph_base(token)
+    auth_headers = {'Authorization': f'Bearer {token}'}
+
+    if flow != 'unified_login':
+        resp = _http_json(
+            f'{graph_base}/{account_id}?{urlencode({"fields": "id,username"})}',
+            method='GET',
+            headers=auth_headers,
+        )
+        if not resp.get('id'):
+            raise InstagramAuthError('Credential check did not return an Instagram account ID.')
+        return {'id': str(resp['id']), 'username': resp.get('username'), 'login_flow': flow}
+
+    # Unified Login tokens represent a Business Integration System User.
+    system_user = _http_json(
+        f'{graph_base}/me?{urlencode({"fields": "id"})}',
+        method='GET',
+        headers=auth_headers,
+    )
+    system_user_id = str(system_user.get('id') or '').strip()
+    if not system_user_id:
+        raise InstagramAuthError('Unified Login token did not resolve to a Business Integration System User.')
+
+    assigned = _http_json(
+        f'{graph_base}/me/assigned_instagram_accounts',
+        method='GET',
+        headers=auth_headers,
+    )
+    accounts = assigned.get('data') or []
+    target = next((acc for acc in accounts if isinstance(acc, dict) and str(acc.get('id') or '') == account_id), None)
+    if target is None:
+        available = [str(acc.get('id')) for acc in accounts if isinstance(acc, dict) and acc.get('id')]
+        raise InstagramAuthError(
+            'Unified Login token is valid, but META_IG_ACCOUNT_ID is not among assigned Instagram accounts '
+            f'(assigned={available or "none"}). Check Business Portfolio assets and instagram_basic permission.'
+        )
+    return {
+        'id': str(target.get('id')),
+        'username': target.get('username'),
+        'system_user_id': system_user_id,
+        'login_flow': 'unified_login',
+    }
+
+
 def upload_instagram_reel(
     video_path: Path | None,
     script_data: dict,
@@ -311,10 +437,11 @@ def upload_instagram_reel(
     poll_interval_sec: float = 5.0,
     max_poll_attempts: int = 60,
     record_history: bool = True,
+    verify_credentials: bool = False,
     sleep_fn: Any = time.sleep,
 ) -> dict[str, Any]:
     """Publish a 9:16 Reel to Instagram via Meta Graph API (Unified Login)."""
-    token = os.environ.get('META_ACCESS_TOKEN', '').strip()
+    token = normalize_meta_token(os.environ.get('META_ACCESS_TOKEN', ''))
     ig_account_id = os.environ.get('META_IG_ACCOUNT_ID', '').strip()
     if not token or not ig_account_id:
         print('Instagram publish skipped: missing META_ACCESS_TOKEN or META_IG_ACCOUNT_ID.', flush=True)
@@ -326,16 +453,19 @@ def upload_instagram_reel(
         print(f'Instagram publish skipped: {skip_reason}.', flush=True)
         return {'platform': 'instagram', 'status': 'skipped', 'reason': skip_reason}
 
+    if verify_credentials:
+        validate_meta_credentials(ig_account_id=ig_account_id, access_token=token)
+
     caption = build_instagram_caption(script_data, theme_cfg, topic=topic, history_path=history_path)
     graph_base = _resolve_graph_base(token)
     version = graph_base.rsplit('/', 1)[-1]
+    auth_headers = {'Authorization': f'Bearer {token}'}
 
     # Step 1: Create REELS container.
     create_payload: dict[str, str] = {
         'media_type': 'REELS',
         'caption': caption,
         'share_to_feed': 'true',
-        'access_token': token,
     }
     if video_url:
         create_payload['video_url'] = video_url
@@ -345,6 +475,7 @@ def upload_instagram_reel(
     container_resp = _http_json(
         f'{graph_base}/{ig_account_id}/media',
         method='POST',
+        headers=auth_headers,
         form_data=create_payload,
         sleep_fn=sleep_fn,
     )
@@ -377,10 +508,10 @@ def upload_instagram_reel(
             raise InstagramPublishError(f'Resumable binary upload failed for container {container_id}: {upload_resp}')
 
     # Step 3: Poll container status_code until FINISHED.
-    status_url = f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status", "access_token": token})}'
+    status_url = f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}'
     status_code = ''
     for attempt in range(max_poll_attempts):
-        status_resp = _http_json(status_url, method='GET', sleep_fn=sleep_fn)
+        status_resp = _http_json(status_url, method='GET', headers=auth_headers, sleep_fn=sleep_fn)
         status_code = str(status_resp.get('status_code') or '').strip().upper()
         if status_code == 'FINISHED':
             break
@@ -403,15 +534,28 @@ def upload_instagram_reel(
         publish_resp = _http_json(
             f'{graph_base}/{ig_account_id}/media_publish',
             method='POST',
-            form_data={
-                'creation_id': container_id,
-                'access_token': token,
-            },
+            headers=auth_headers,
+            form_data={'creation_id': container_id},
             sleep_fn=sleep_fn,
         )
         media_id = str(publish_resp.get('id') or '').strip()
         if not media_id:
             raise InstagramPublishError(f'Meta media_publish returned no media id for container {container_id}.')
+
+    permalink = ''
+    published_ts = ''
+    try:
+        details = _http_json(
+            f'{graph_base}/{media_id}?{urlencode({"fields": "id,permalink,timestamp"})}',
+            method='GET',
+            headers=auth_headers,
+            max_retries=1,
+            sleep_fn=sleep_fn,
+        )
+        permalink = str(details.get('permalink') or '').strip()
+        published_ts = str(details.get('timestamp') or '').strip()
+    except Exception:
+        pass
 
     result: dict[str, Any] = {
         'platform': 'instagram',
@@ -421,8 +565,10 @@ def upload_instagram_reel(
         'title': strip_channel_suffix(_clean_text(str(script_data.get('title', '')))),
         'caption': caption,
         'topic_id': str((topic or {}).get('id') or script_data.get('topic_id') or '').strip(),
-        'publish_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'publish_at': published_ts or datetime.now(timezone.utc).isoformat(timespec='seconds'),
     }
+    if permalink:
+        result['permalink'] = permalink
     if record_history:
         _record_instagram_history(result, history_path=history_path)
     return result
