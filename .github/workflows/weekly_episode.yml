@@ -1,11 +1,11 @@
-name: Daily Long-Form YouTube Episodes
+name: Weekly Long-Form YouTube Episodes
 
 on:
   schedule:
-    # 3 long-form YouTube episodes per day (03:17, 11:17, 19:17 UTC = 08:47, 16:47, 00:47 IST)
-    - cron: '17 3 * * *'
-    - cron: '17 11 * * *'
-    - cron: '17 19 * * *'
+    # 3 long-form YouTube episodes per week (15:17 UTC = 20:47 IST; 2=Tue, 4=Thu, 6=Sat)
+    - cron: '17 15 * * 2'
+    - cron: '17 15 * * 4'
+    - cron: '17 15 * * 6'
   workflow_dispatch:
     inputs:
       platforms:
