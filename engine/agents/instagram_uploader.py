@@ -437,9 +437,10 @@ def _prepare_reels_mp4(video_path: Path, work_dir: Path) -> Path:
     cmd = [
         ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y',
         '-i', str(video_path),
-        '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+        '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
         '-r', '30', '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
-        '-b:v', '4M', '-maxrate', '6M', '-bufsize', '8M',
+        '-maxrate', '2500k', '-bufsize', '5M',
         '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k',
         '-movflags', '+faststart', '-shortest',
         str(out_path),
@@ -578,6 +579,7 @@ def upload_instagram_reel(
             video_bytes = upload_file.read_bytes()
 
         container_id, upload_uri = _create_container(use_resumable=True)
+        print(f'[ig-rupload] container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
         try:
             upload_resp = _http_json(
                 upload_uri,
@@ -586,7 +588,7 @@ def upload_instagram_reel(
                     'Authorization': f'OAuth {token}',
                     'offset': '0',
                     'file_size': str(len(video_bytes)),
-                    'Content-Type': 'video/mp4',
+                    'Content-Type': 'application/octet-stream',
                 },
                 raw_body=video_bytes,
                 timeout_sec=180.0,
@@ -595,8 +597,9 @@ def upload_instagram_reel(
         except InstagramPublishError as first_exc:
             if 'ProcessingFailedError' not in str(first_exc):
                 raise
-            # Retry once on a fresh container using Bearer auth without Content-Type (Unified Login fallback).
+            # Retry once on a fresh container using Bearer auth with application/octet-stream (Unified Login fallback).
             container_id, upload_uri = _create_container(use_resumable=True)
+            print(f'[ig-rupload] retry container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
             upload_resp = _http_json(
                 upload_uri,
                 method='POST',
@@ -604,6 +607,7 @@ def upload_instagram_reel(
                     'Authorization': f'Bearer {token}',
                     'offset': '0',
                     'file_size': str(len(video_bytes)),
+                    'Content-Type': 'application/octet-stream',
                 },
                 raw_body=video_bytes,
                 timeout_sec=180.0,

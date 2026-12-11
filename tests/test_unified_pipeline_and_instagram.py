@@ -183,7 +183,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                 self.assertEqual(headers.get('authorization'), 'OAuth EAAG-test-token')
                 self.assertEqual(headers.get('offset'), '0')
                 self.assertEqual(headers.get('file_size'), str(len(b'mp4-video-payload')))
-                self.assertEqual(headers.get('content-type'), 'video/mp4')
+                self.assertEqual(headers.get('content-type'), 'application/octet-stream')
                 return _FakeHTTPResp({'success': True, 'offset': len(b'mp4-video-payload')})
             if '/cont-999?' in url and method == 'GET':
                 self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
@@ -650,6 +650,46 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             self.assertTrue(report['healthy'])
             self.assertEqual(report['failed_count'], 0)
             self.assertGreaterEqual(len(report['agents_executed']), 9)
+
+    def test_open_llm_exhausts_402_and_retires_empty_content_without_retry(self):
+        from urllib.error import HTTPError
+        from engine.open_llm import _exhausted_providers, _retired_models, generate_open_text, reset_runtime_caches
+
+        reset_runtime_caches()
+        seen_urls: list[str] = []
+
+        def fake_urlopen(req, timeout=60):
+            del timeout
+            seen_urls.append(req.full_url)
+            if 'api.mistral.ai' in req.full_url:
+                raise HTTPError(req.full_url, 402, 'Payment Required', {}, io.BytesIO(b'{"error":"no budget"}'))
+            if 'integrate.api.nvidia.com' in req.full_url:
+                return _FakeHTTPResp({'choices': [{'message': {'content': ''}}]})
+            if 'generativelanguage.googleapis.com' in req.full_url:
+                return _FakeHTTPResp({'choices': [{'message': {'content': '{"ok": true}'}}]})
+            raise AssertionError(f'Unexpected URL: {req.full_url}')
+
+        with (
+            patch.dict(os.environ, {'MISTRAL_API_KEY': 'm', 'NVIDIA_API_KEY': 'n', 'GEMINI_API_KEY': 'g'}, clear=True),
+            patch('engine.open_llm.urlopen', side_effect=fake_urlopen),
+            patch('engine.open_llm.time.sleep'),
+            patch(
+                'engine.open_llm.resolve_model_entries',
+                return_value=[
+                    {'provider': 'mistral', 'model': 'mistral-small-latest'},
+                    {'provider': 'nvidia', 'model': 'minimaxai/minimax-m3.1-flash'},
+                    {'provider': 'google', 'model': 'gemma-4-26b-a4b-it'},
+                ],
+            ),
+        ):
+            out = generate_open_text(prompt='Return JSON', model_spec='open:fast', response_json=True)
+
+        self.assertEqual(json.loads(out), {'ok': True})
+        self.assertIn('mistral', _exhausted_providers)
+        self.assertIn(('nvidia', 'minimaxai/minimax-m3.1-flash'), _retired_models)
+        # Empty content model must NOT be retried twice inside _call_openai_chat
+        self.assertEqual(len([u for u in seen_urls if 'integrate.api.nvidia.com' in u]), 1)
+        reset_runtime_caches()
 
 
 if __name__ == '__main__':

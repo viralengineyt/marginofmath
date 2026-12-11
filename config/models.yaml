@@ -21,49 +21,10 @@ open_chains:
     - provider: nvidia
       model: nvidia/nemotron-3.5-super-vl-120b-a12b
     - provider: nvidia
-      model: openai/gpt-oss-20b
-    - provider: nvidia
       model: nvidia/nemotron-3.5-lightning-30b-a3b
     - provider: nvidia
       model: auto
       max: 12
-    - provider: mistral
-      model: mistral-small-latest
-    - provider: mistral
-      model: mistral-large-latest
-    - provider: mistral
-      model: open-mistral-nemo
-    - provider: mistral
-      model: auto
-      max: 5
-    - provider: sambanova
-      model: gpt-oss-120b
-    - provider: sambanova
-      model: DeepSeek-V3.1
-    - provider: sambanova
-      model: Meta-Llama-3.3-70B-Instruct
-    - provider: sambanova
-      model: gemma-4-31B-it
-    - provider: sambanova
-      model: auto
-      max: 5
-    - provider: openrouter
-      model: nvidia/nemotron-3-ultra-550b-a55b:free
-    - provider: openrouter
-      model: google/gemma-4-26b-a4b-it:free
-    - provider: openrouter
-      model: nvidia/nemotron-3.5-super-vl:free
-    - provider: openrouter
-      model: auto-free
-      max: 8
-    - provider: huggingface
-      model: meta-llama/Llama-3.3-70B-Instruct
-    - provider: huggingface
-      model: Qwen/Qwen2.5-72B-Instruct
-    - provider: zai
-      model: glm-4.7-flash
-    - provider: zai
-      model: glm-4.5-flash
     - provider: google
       model: gemma-4-31b-it
     - provider: google
@@ -71,19 +32,6 @@ open_chains:
     - provider: google
       model: auto
       max: 3
-    - provider: cerebras
-      model: llama-3.3-70b
-    - provider: cloudflare
-      model: "@cf/openai/gpt-oss-120b"
-    - provider: cloudflare
-      model: "@cf/qwen/qwen3.8-27b"
-    - provider: cloudflare
-      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
-    - provider: cloudflare
-      model: auto
-      max: 8
-    - provider: cohere
-      model: command-a-03-2025
     - provider: ovh
       model: Qwen3.5-397B-A17B
     - provider: ovh
@@ -99,52 +47,107 @@ open_chains:
     - provider: ovh
       model: auto
       max: 8
+    - provider: openrouter
+      model: google/gemma-4-31b-it:free
+    - provider: openrouter
+      model: google/gemma-4-26b-a4b-it:free
+    - provider: openrouter
+      model: auto-free
+      max: 6
+    - provider: mistral
+      model: mistral-small-latest
+    - provider: mistral
+      model: mistral-large-latest
+    - provider: mistral
+      model: open-mistral-nemo
+    - provider: mistral
+      model: auto
+      max: 5
+    - provider: sambanova
+      model: gpt-oss-120b
+    - provider: sambanova
+      model: DeepSeek-V3.1
+    - provider: sambanova
+      model: gemma-4-31B-it
+    - provider: sambanova
+      model: auto
+      max: 5
+    - provider: huggingface
+      model: meta-llama/Llama-3.3-70B-Instruct
+    - provider: huggingface
+      model: Qwen/Qwen2.5-72B-Instruct
+    - provider: zai
+      model: glm-4.7-flash
+    - provider: zai
+      model: glm-4.5-flash
+    - provider: cerebras
+      model: llama-3.3-70b
+    - provider: cloudflare
+      model: "@cf/openai/gpt-oss-120b"
+    - provider: cloudflare
+      model: "@cf/qwen/qwen3.8-27b"
+    - provider: cloudflare
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    - provider: cloudflare
+      model: auto
+      max: 8
+    - provider: cohere
+      model: command-a-03-2025
     - provider: github
       model: meta/llama-3.3-70b-instruct
     - provider: github
       model: deepseek/deepseek-v3-0324
   fast:
-    - provider: mistral
-      model: mistral-small-latest
-    - provider: mistral
-      model: ministral-8b-latest
-    - provider: zai
-      model: glm-4.5-flash
-    - provider: sambanova
-      model: Meta-Llama-3.3-70B-Instruct
-    - provider: nvidia
-      model: nvidia/nemotron-3.5-lightning-30b-a3b
-    - provider: nvidia
+    - provider: google
+      model: gemma-4-26b-a4b-it
+    - provider: groq
       model: openai/gpt-oss-20b
-    - provider: openrouter
-      model: auto-free
-      max: 6
-    - provider: huggingface
-      model: Qwen/Qwen2.5-72B-Instruct
+    - provider: nvidia
+      model: minimaxai/minimax-m3.1-flash
+    - provider: nvidia
+      model: z-ai/glm-5.3-flash
+    - provider: ovh
+      model: Mistral-Small-3.2-24B-Instruct-2506
+    - provider: ovh
+      model: gpt-oss-20b
     - provider: google
       model: gemma-4-31b-it
     - provider: google
-      model: gemma-4-26b-a4b-it
-    - provider: cerebras
-      model: llama3.1-8b
-    - provider: cloudflare
-      model: "@cf/openai/gpt-oss-20b"
-    - provider: groq
-      model: openai/gpt-oss-20b
+      model: auto
+      max: 3
     - provider: groq
       model: qwen/qwen3.8-27b
     - provider: groq
       model: auto
       max: 4
-    - provider: ovh
-      model: gpt-oss-20b
+    - provider: nvidia
+      model: auto
+      max: 8
     - provider: ovh
       model: Meta-Llama-3_3-70B-Instruct
     - provider: ovh
       model: auto
       max: 6
+    - provider: openrouter
+      model: google/gemma-4-26b-a4b-it:free
+    - provider: openrouter
+      model: auto-free
+      max: 4
+    - provider: cerebras
+      model: llama3.1-8b
+    - provider: cloudflare
+      model: "@cf/openai/gpt-oss-20b"
     - provider: github
       model: meta/llama-3.3-70b-instruct
+    - provider: zai
+      model: glm-4.5-flash
+    - provider: mistral
+      model: mistral-small-latest
+    - provider: sambanova
+      model: auto
+      max: 4
+    - provider: huggingface
+      model: Qwen/Qwen2.5-72B-Instruct
 
 agents:
   analyst:
