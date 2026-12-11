@@ -21,6 +21,7 @@ from engine.agents.instagram_uploader import (
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_memory import DEFAULT_RECENT_SCRIPTS_PATH, load_recent_scripts, record_recent_script
 from engine.agents.strategy_store import DEFAULT_ANALYTICS_STATE_PATH, atomic_write_text, record_video_upload
+from engine.archive import DEFAULT_ARCHIVE_DIR, DEFAULT_RETENTION_DAYS, archive_bundle
 
 DEFAULT_HISTORY_PATH = Path('memory/history.json')
 DEFAULT_LONGFORM_PATH = Path('memory/longform.json')
@@ -170,6 +171,8 @@ def generate_bundle(
     preview_copy_path: Path | None = None,
     respect_slot_dedup: bool = False,
     max_qa_retries: int = 4,
+    archive_dir: Path | None = None,
+    archive_retention_days: int = DEFAULT_RETENTION_DAYS,
 ) -> dict:
     """Generate a single verified video bundle (MP4 + metadata.json + optional thumbnail) without uploading."""
     if content_mode not in VALID_MODES:
@@ -222,6 +225,16 @@ def generate_bundle(
                 bundle_dir / thumb_name,
                 preview_copy_path.with_name(f'{preview_copy_path.stem}-thumb.png'),
             )
+    if archive_dir is not None and not metadata.get('skipped_reason'):
+        archive_info = archive_bundle(
+            bundle_dir,
+            archive_dir=archive_dir,
+            retention_days=archive_retention_days,
+        )
+        if archive_info.get('archived'):
+            metadata['archive_rel_dir'] = archive_info['archive_rel_dir']
+            metadata['archive_expires_at'] = archive_info['expires_at']
+            atomic_write_text(bundle_dir / 'metadata.json', json.dumps(metadata, indent=2) + '\n')
     return metadata
 
 
@@ -399,6 +412,8 @@ def finalize_bundle_state(
     recent_scripts_path: Path = DEFAULT_RECENT_SCRIPTS_PATH,
     analytics_state_path: Path = DEFAULT_ANALYTICS_STATE_PATH,
     instagram_history_path: Path = DEFAULT_INSTAGRAM_HISTORY_PATH,
+    archive_dir: Path | None = None,
+    archive_retention_days: int = DEFAULT_RETENTION_DAYS,
 ) -> dict[str, Any]:
     """Idempotently persist memory, analytics_state, and platform logs for published targets."""
     metadata, _, _ = _load_bundle(bundle_dir)
@@ -503,10 +518,20 @@ def finalize_bundle_state(
             ig_record['youtube_video_id'] = yt_res.get('video_id', '')
         _record_instagram_history(ig_record, history_path=instagram_history_path)
 
+    archive_info: dict[str, Any] | None = None
+    if archive_dir is not None:
+        archive_info = archive_bundle(
+            bundle_dir,
+            archive_dir=archive_dir,
+            retention_days=archive_retention_days,
+            publish_results=results,
+        )
+
     return {
         'recorded': True,
         'youtube_published': yt_published,
         'instagram_published': ig_published,
+        'archived': bool(archive_info and archive_info.get('archived')),
     }
 
 
@@ -543,6 +568,8 @@ def main() -> None:
     p_gen.add_argument('--preview-copy', type=Path, default=None)
     p_gen.add_argument('--no-persist-learning', action='store_true')
     p_gen.add_argument('--respect-slot-dedup', action='store_true')
+    p_gen.add_argument('--archive-dir', type=Path, default=DEFAULT_ARCHIVE_DIR)
+    p_gen.add_argument('--archive-retention-days', type=int, default=DEFAULT_RETENTION_DAYS)
 
     p_pub = sub.add_parser('publish', help='Publish an existing bundle to a single platform.')
     p_pub.add_argument('--platform', choices=['youtube', 'instagram'], required=True)
@@ -552,6 +579,8 @@ def main() -> None:
     p_fin = sub.add_parser('finalize', help='Merge publish results and persist memory/analytics state.')
     p_fin.add_argument('--bundle-dir', type=Path, required=True)
     p_fin.add_argument('--results-dir', type=Path, required=True)
+    p_fin.add_argument('--archive-dir', type=Path, default=DEFAULT_ARCHIVE_DIR)
+    p_fin.add_argument('--archive-retention-days', type=int, default=DEFAULT_RETENTION_DAYS)
 
     p_run = sub.add_parser('run', help='Generate once (unless --reuse-bundle) and publish to selected platforms.')
     p_run.add_argument('--mode', choices=VALID_MODES, default='short')
@@ -562,6 +591,8 @@ def main() -> None:
     p_run.add_argument('--slot', choices=['auto', 'midweek', 'bonus', 'weekend'], default='auto')
     p_run.add_argument('--palette', choices=['default', 'warm_ivory', 'cobalt_ivory'], default='default')
     p_run.add_argument('--sample', action='store_true')
+    p_run.add_argument('--archive-dir', type=Path, default=DEFAULT_ARCHIVE_DIR)
+    p_run.add_argument('--archive-retention-days', type=int, default=DEFAULT_RETENTION_DAYS)
 
     args = parser.parse_args()
     if args.command == 'generate':
@@ -576,6 +607,8 @@ def main() -> None:
             persist_learning=not args.no_persist_learning,
             preview_copy_path=args.preview_copy,
             respect_slot_dedup=args.respect_slot_dedup,
+            archive_dir=args.archive_dir,
+            archive_retention_days=args.archive_retention_days,
         )
         print(json.dumps({'generated': not bool(meta.get('skipped_reason')), 'mode': args.mode, 'bundle_dir': str(args.bundle_dir)}))
         return
@@ -599,7 +632,12 @@ def main() -> None:
 
     if args.command == 'finalize':
         results = load_results_dir(args.results_dir)
-        summary = finalize_bundle_state(args.bundle_dir, results)
+        summary = finalize_bundle_state(
+            args.bundle_dir,
+            results,
+            archive_dir=args.archive_dir,
+            archive_retention_days=args.archive_retention_days,
+        )
         print(json.dumps(summary, indent=2))
         return
 
@@ -613,13 +651,20 @@ def main() -> None:
                 palette=args.palette,
                 sample=args.sample,
                 persist_learning=(args.platforms != 'none' and not args.sample),
+                archive_dir=args.archive_dir,
+                archive_retention_days=args.archive_retention_days,
             )
         results = publish_bundle_parallel(
             args.bundle_dir,
             platforms='none' if args.sample else args.platforms,
             results_dir=args.bundle_dir / 'results',
         )
-        finalize_bundle_state(args.bundle_dir, results)
+        finalize_bundle_state(
+            args.bundle_dir,
+            results,
+            archive_dir=args.archive_dir,
+            archive_retention_days=args.archive_retention_days,
+        )
         print(json.dumps({'bundle_dir': str(args.bundle_dir), 'results': results}, indent=2))
 
 

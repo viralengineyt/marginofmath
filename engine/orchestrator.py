@@ -189,8 +189,10 @@ def run_pipeline(
     bundle_dir: Path | None = None,
     generate_only: bool = False,
     publish_only: bool = False,
+    archive_dir: Path | None = None,
 ) -> dict:
     """Generate a Short once (unless publish_only) and hand off to decoupled platform publishers."""
+    from engine.archive import archive_bundle
     from engine.pipeline import (
         VALID_PLATFORMS,
         finalize_bundle_state,
@@ -209,7 +211,7 @@ def run_pipeline(
             raise FileNotFoundError(f'Missing bundle metadata at {meta_path}')
         bundle_meta = json.loads(meta_path.read_text(encoding='utf-8'))
         results = publish_bundle_parallel(Path(bundle_dir), platforms=effective_platforms, theme_cfg=theme_cfg)
-        finalize_bundle_state(Path(bundle_dir), results)
+        finalize_bundle_state(Path(bundle_dir), results, archive_dir=archive_dir)
         return {'bundle': bundle_meta, 'results': results}
 
     if bundle_dir is not None:
@@ -221,6 +223,8 @@ def run_pipeline(
             max_qa_retries=max_qa_retries,
             persist_learning=(effective_platforms != 'none'),
         )
+        if archive_dir is not None:
+            archive_bundle(target_dir, archive_dir=archive_dir)
         if preview_path is not None:
             preview_path.parent.mkdir(parents=True, exist_ok=True)
             copyfile(target_dir / 'video.mp4', preview_path)
@@ -229,7 +233,7 @@ def run_pipeline(
         if effective_platforms == 'none' or generate_only:
             return {'bundle': bundle_meta, 'results': {}}
         results = publish_bundle_parallel(target_dir, platforms=effective_platforms, theme_cfg=theme_cfg)
-        finalize_bundle_state(target_dir, results)
+        finalize_bundle_state(target_dir, results, archive_dir=archive_dir)
         return {'bundle': bundle_meta, 'results': results}
 
     with TemporaryDirectory(prefix='marginofmath-bundle-') as temp:
@@ -241,6 +245,8 @@ def run_pipeline(
             max_qa_retries=max_qa_retries,
             persist_learning=(effective_platforms != 'none'),
         )
+        if archive_dir is not None:
+            archive_bundle(target_dir, archive_dir=archive_dir)
         if preview_path is not None:
             preview_path.parent.mkdir(parents=True, exist_ok=True)
             copyfile(target_dir / 'video.mp4', preview_path)
@@ -249,5 +255,5 @@ def run_pipeline(
         if effective_platforms == 'none' or generate_only:
             return {'bundle': bundle_meta, 'results': {}}
         results = publish_bundle_parallel(target_dir, platforms=effective_platforms, theme_cfg=theme_cfg)
-        finalize_bundle_state(target_dir, results)
+        finalize_bundle_state(target_dir, results, archive_dir=archive_dir)
         return {'bundle': bundle_meta, 'results': results}

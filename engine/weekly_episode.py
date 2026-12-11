@@ -217,9 +217,6 @@ def _pick_longform_topic(
             match = next((row for row in catalog if row.get('id') == tid and tid not in used_ids), None)
             if match is not None:
                 return {**match, 'topic_pillar': infer_topic_pillar(match['id'], match.get('bucket', ''), match.get('idea', ''))}
-        first_pref = next((row for row in catalog if row.get('id') == preferred_ids[0]), None)
-        if first_pref is not None:
-            return {**first_pref, 'topic_pillar': infer_topic_pillar(first_pref['id'], first_pref.get('bucket', ''), first_pref.get('idea', ''))}
 
     if not catalog:
         return {

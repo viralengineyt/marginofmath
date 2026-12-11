@@ -1,6 +1,6 @@
 name: Unified Video Generation & Publishing
 
-# Invoked on schedule via daily_short.yml (3 Shorts/day) and weekly_episode.yml (Wed/Sat long-form)
+# Invoked on schedule via daily_short.yml (3 Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/day -> YouTube)
 # via workflow_call, or manually via workflow_dispatch with selective platform routing and source_run_id reuse.
 on:
   workflow_call:
@@ -287,6 +287,7 @@ jobs:
           name: generated-state-updates
           path: tmp/state_updates
           if-no-files-found: ignore
+          retention-days: 3
 
       - name: Upload reusable generated video bundle
         if: steps.render.outputs.generated == 'true'
@@ -295,7 +296,7 @@ jobs:
           name: generated-video-bundle
           path: tmp/bundle
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 3
 
       - name: Upload Short preview artifact
         if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
@@ -304,6 +305,7 @@ jobs:
           name: margin-of-math-preview
           path: tmp/preview/preview.mp4
           if-no-files-found: error
+          retention-days: 3
 
       - name: Upload Long-form preview artifact
         if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'longform' && steps.render.outputs.generated == 'true'
@@ -312,6 +314,7 @@ jobs:
           name: weekly-1080p-preview
           path: tmp/preview/
           if-no-files-found: error
+          retention-days: 3
 
   publish_youtube:
     needs: [prepare, generate]
@@ -371,6 +374,7 @@ jobs:
           name: youtube-publish-result
           path: tmp/results/youtube_result.json
           if-no-files-found: ignore
+          retention-days: 3
 
   publish_instagram:
     needs: [prepare, generate]
@@ -435,6 +439,7 @@ jobs:
           name: instagram-publish-result
           path: tmp/results/instagram_result.json
           if-no-files-found: ignore
+          retention-days: 3
 
   finalize:
     needs: [prepare, generate, publish_youtube, publish_instagram]
@@ -515,7 +520,7 @@ jobs:
         run: |
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          git add archive/ memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
           if ! git diff --cached --quiet; then
             git commit -m "chore: update memory logs [skip ci]"
             for i in 1 2 3; do
