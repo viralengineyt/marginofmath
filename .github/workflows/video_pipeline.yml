@@ -1,0 +1,508 @@
+name: Unified Video Generation & Publishing
+
+# Invoked on schedule via daily_short.yml (3 Shorts/day) and weekly_episode.yml (Wed/Sat long-form)
+# via workflow_call, or manually via workflow_dispatch with selective platform routing and source_run_id reuse.
+on:
+  workflow_call:
+    inputs:
+      content_mode:
+        description: Content format to generate (short or longform)
+        type: string
+        default: short
+      platforms:
+        description: Target platforms (both, youtube, instagram, none)
+        type: string
+        default: both
+      tier:
+        description: Long-form duration tier (auto, pilot_8_9m, extended_7_9m, standard_4_5m)
+        type: string
+        default: auto
+      slot:
+        description: Weekly release slot (auto, midweek, bonus, weekend)
+        type: string
+        default: auto
+      palette:
+        description: Visual palette variant (default, warm_ivory, cobalt_ivory)
+        type: string
+        default: default
+      sample:
+        description: Render zero-API-cost local sample preview (never uploads)
+        type: boolean
+        default: false
+      source_run_id:
+        description: Existing workflow run ID to reuse generated-video-bundle without regenerating
+        type: string
+        default: ""
+      respect_slot_dedup:
+        description: Skip scheduled long-form generation if week+slot was already published
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      content_mode:
+        description: Content format to generate
+        type: choice
+        options:
+          - short
+          - longform
+        default: short
+      platforms:
+        description: Target publishing platforms (none = preview artifact only)
+        type: choice
+        options:
+          - both
+          - youtube
+          - instagram
+          - none
+        default: none
+      tier:
+        description: Long-form duration tier (when content_mode is longform)
+        type: choice
+        options:
+          - auto
+          - pilot_8_9m
+          - extended_7_9m
+          - standard_4_5m
+        default: auto
+      slot:
+        description: Weekly release slot (when content_mode is longform)
+        type: choice
+        options:
+          - auto
+          - midweek
+          - bonus
+          - weekend
+        default: auto
+      palette:
+        description: Visual palette variant
+        type: choice
+        options:
+          - default
+          - warm_ivory
+          - cobalt_ivory
+        default: default
+      sample:
+        description: Render zero-API-cost local sample preview (never uploads)
+        type: boolean
+        default: false
+      source_run_id:
+        description: Optional workflow run ID to reuse generated-video-bundle without regenerating
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('marginofmath-unified-{0}', inputs.content_mode) || format('marginofmath-call-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      content_mode: ${{ steps.resolve.outputs.content_mode }}
+      platforms: ${{ steps.resolve.outputs.platforms }}
+      tier: ${{ steps.resolve.outputs.tier }}
+      slot: ${{ steps.resolve.outputs.slot }}
+      palette: ${{ steps.resolve.outputs.palette }}
+      sample: ${{ steps.resolve.outputs.sample }}
+      source_run_id: ${{ steps.resolve.outputs.source_run_id }}
+      respect_slot_dedup: ${{ steps.resolve.outputs.respect_slot_dedup }}
+      should_generate: ${{ steps.resolve.outputs.should_generate }}
+      can_publish: ${{ steps.resolve.outputs.can_publish }}
+      run_youtube: ${{ steps.resolve.outputs.run_youtube }}
+      run_instagram: ${{ steps.resolve.outputs.run_instagram }}
+      upload_preview: ${{ steps.resolve.outputs.upload_preview }}
+      persist_learning: ${{ steps.resolve.outputs.persist_learning }}
+    steps:
+      - name: Resolve routing and platform targets
+        id: resolve
+        env:
+          IN_MODE: ${{ inputs.content_mode }}
+          IN_PLATFORMS: ${{ inputs.platforms }}
+          IN_TIER: ${{ inputs.tier }}
+          IN_SLOT: ${{ inputs.slot }}
+          IN_PALETTE: ${{ inputs.palette }}
+          IN_SAMPLE: ${{ inputs.sample }}
+          IN_SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          IN_RESPECT_SLOT_DEDUP: ${{ inputs.respect_slot_dedup }}
+          REF_NAME: ${{ github.ref }}
+        run: |
+          mode="${IN_MODE:-short}"
+          if [ "$mode" != "longform" ]; then mode="short"; fi
+
+          sample="false"
+          if [ "$IN_SAMPLE" = "true" ]; then sample="true"; fi
+
+          platforms="${IN_PLATFORMS:-none}"
+          if [ "$sample" = "true" ]; then platforms="none"; fi
+
+          source_run_id="$(printf '%s' "$IN_SOURCE_RUN_ID" | tr -d '[:space:]')"
+          if [ -n "$source_run_id" ] && ! printf '%s' "$source_run_id" | grep -Eq '^[0-9]+$'; then
+            echo "Invalid source_run_id: $source_run_id (expected numeric GitHub Actions run ID)" >&2
+            exit 1
+          fi
+
+          should_generate="true"
+          if [ -n "$source_run_id" ]; then should_generate="false"; fi
+
+          can_publish="false"
+          if [ "$REF_NAME" = "refs/heads/main" ] && [ "$sample" != "true" ]; then
+            can_publish="true"
+          fi
+
+          run_youtube="false"
+          run_instagram="false"
+          if [ "$can_publish" = "true" ]; then
+            case "$platforms" in
+              both)
+                run_youtube="true"
+                run_instagram="true"
+                ;;
+              youtube)
+                run_youtube="true"
+                ;;
+              instagram)
+                run_instagram="true"
+                ;;
+            esac
+          fi
+
+          upload_preview="false"
+          if [ "$should_generate" = "true" ] && { [ "$platforms" = "none" ] || [ "$sample" = "true" ] || [ "$REF_NAME" != "refs/heads/main" ]; }; then
+            upload_preview="true"
+          fi
+
+          persist_learning="false"
+          if [ "$can_publish" = "true" ] && [ "$platforms" != "none" ]; then
+            persist_learning="true"
+          fi
+
+          {
+            echo "content_mode=$mode"
+            echo "platforms=$platforms"
+            echo "tier=${IN_TIER:-auto}"
+            echo "slot=${IN_SLOT:-auto}"
+            echo "palette=${IN_PALETTE:-default}"
+            echo "sample=$sample"
+            echo "source_run_id=$source_run_id"
+            echo "respect_slot_dedup=${IN_RESPECT_SLOT_DEDUP:-false}"
+            echo "should_generate=$should_generate"
+            echo "can_publish=$can_publish"
+            echo "run_youtube=$run_youtube"
+            echo "run_instagram=$run_instagram"
+            echo "upload_preview=$upload_preview"
+            echo "persist_learning=$persist_learning"
+          } >> "$GITHUB_OUTPUT"
+
+  generate:
+    needs: prepare
+    if: needs.prepare.outputs.should_generate == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    outputs:
+      generated: ${{ steps.render.outputs.generated }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'schedule' && 'main' || github.sha }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install system FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Generate unified video bundle
+        id: render
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          CONTENT_MODE: ${{ needs.prepare.outputs.content_mode }}
+          TIER: ${{ needs.prepare.outputs.tier }}
+          SLOT: ${{ needs.prepare.outputs.slot }}
+          PALETTE: ${{ needs.prepare.outputs.palette }}
+          SAMPLE: ${{ needs.prepare.outputs.sample }}
+          PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
+          RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
+        run: |
+          args=(
+            --mode "$CONTENT_MODE"
+            --bundle-dir tmp/bundle
+            --tier "$TIER"
+            --slot "$SLOT"
+            --palette "$PALETTE"
+            --preview-copy tmp/preview/preview.mp4
+          )
+          if [ "$SAMPLE" = "true" ]; then
+            args+=(--sample)
+          fi
+          if [ "$PERSIST_LEARNING" != "true" ]; then
+            args+=(--no-persist-learning)
+          fi
+          if [ "$RESPECT_SLOT_DEDUP" = "true" ]; then
+            args+=(--respect-slot-dedup)
+          fi
+          python -m engine.pipeline generate "${args[@]}"
+          if [ -f tmp/bundle/video.mp4 ]; then
+            echo "generated=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "generated=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "$PERSIST_LEARNING" = "true" ]; then
+            mkdir -p tmp/state_updates/data tmp/state_updates/memory tmp/state_updates/config
+            cp -f data/analytics_insights.json data/analytics_insights.md tmp/state_updates/data/ 2>/dev/null || true
+            cp -f memory/learnings.json tmp/state_updates/memory/ 2>/dev/null || true
+            cp -f config/learned_edit_rules.md tmp/state_updates/config/ 2>/dev/null || true
+          fi
+
+      - name: Upload generation state updates
+        if: needs.prepare.outputs.persist_learning == 'true' && steps.render.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-state-updates
+          path: tmp/state_updates
+          if-no-files-found: ignore
+
+      - name: Upload reusable generated video bundle
+        if: steps.render.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Short preview artifact
+        if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: margin-of-math-preview
+          path: tmp/preview/preview.mp4
+          if-no-files-found: error
+
+      - name: Upload Long-form preview artifact
+        if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'longform' && steps.render.outputs.generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-1080p-preview
+          path: tmp/preview/
+          if-no-files-found: error
+
+  publish_youtube:
+    needs: [prepare, generate]
+    if: >-
+      always() &&
+      needs.prepare.outputs.run_youtube == 'true' &&
+      (
+        (needs.prepare.outputs.should_generate == 'true' && needs.generate.result == 'success' && needs.generate.outputs.generated == 'true') ||
+        needs.prepare.outputs.should_generate == 'false'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install system FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Download bundle from current run
+        if: needs.prepare.outputs.source_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+
+      - name: Download bundle from existing run (skip regeneration)
+        if: needs.prepare.outputs.source_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+          run-id: ${{ needs.prepare.outputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish to YouTube
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python -m engine.pipeline publish --platform youtube --bundle-dir tmp/bundle --result-path tmp/results/youtube_result.json
+
+      - name: Upload YouTube publish result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-publish-result
+          path: tmp/results/youtube_result.json
+          if-no-files-found: ignore
+
+  publish_instagram:
+    needs: [prepare, generate]
+    if: >-
+      always() &&
+      needs.prepare.outputs.run_instagram == 'true' &&
+      (
+        (needs.prepare.outputs.should_generate == 'true' && needs.generate.result == 'success' && needs.generate.outputs.generated == 'true') ||
+        needs.prepare.outputs.should_generate == 'false'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install system FFmpeg and Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+
+      - name: Download bundle from current run
+        if: needs.prepare.outputs.source_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+
+      - name: Download bundle from existing run (skip regeneration)
+        if: needs.prepare.outputs.source_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+          run-id: ${{ needs.prepare.outputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Reel to Instagram (Meta Graph API Unified Login)
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_ACCOUNT_ID: ${{ secrets.META_IG_ACCOUNT_ID }}
+        run: python -m engine.pipeline publish --platform instagram --bundle-dir tmp/bundle --result-path tmp/results/instagram_result.json
+
+      - name: Upload Instagram publish result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-publish-result
+          path: tmp/results/instagram_result.json
+          if-no-files-found: ignore
+
+  finalize:
+    needs: [prepare, generate, publish_youtube, publish_instagram]
+    if: >-
+      always() &&
+      needs.prepare.outputs.can_publish == 'true' &&
+      (needs.publish_youtube.result == 'success' || needs.publish_instagram.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download bundle from current run
+        if: needs.prepare.outputs.source_run_id == ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+
+      - name: Download bundle from existing run
+        if: needs.prepare.outputs.source_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-video-bundle
+          path: tmp/bundle
+          run-id: ${{ needs.prepare.outputs.source_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download generation state updates
+        if: needs.prepare.outputs.should_generate == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-state-updates
+          path: tmp/state_updates
+
+      - name: Apply generation state updates
+        if: needs.prepare.outputs.should_generate == 'true'
+        run: |
+          if [ -d tmp/state_updates ]; then
+            cp -rf tmp/state_updates/data/* data/ 2>/dev/null || true
+            cp -rf tmp/state_updates/memory/* memory/ 2>/dev/null || true
+            cp -rf tmp/state_updates/config/* config/ 2>/dev/null || true
+          fi
+
+      - name: Download YouTube publish result
+        if: needs.publish_youtube.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: youtube-publish-result
+          path: tmp/results
+
+      - name: Download Instagram publish result
+        if: needs.publish_instagram.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: instagram-publish-result
+          path: tmp/results
+
+      - name: Merge publish results into memory and analytics state
+        run: python -m engine.pipeline finalize --bundle-dir tmp/bundle --results-dir tmp/results
+
+      - name: Commit updated memory safely
+        run: |
+          git config user.name "marginofmath-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update memory logs [skip ci]"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push origin HEAD:main; then
+                exit 0
+              fi
+              sleep 3
+            done
+            exit 1
+          fi

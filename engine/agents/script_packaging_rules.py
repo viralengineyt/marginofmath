@@ -3,6 +3,38 @@ from __future__ import annotations
 
 import re
 
+PILLAR_HASHTAGS: dict[str, list[str]] = {
+    'compounding': ['#CompoundInterest', '#WealthMath', '#InvestingMath', '#TimeValue'],
+    'inflation_drag': ['#InflationMath', '#PurchasingPower', '#CostOfLiving', '#RealReturns'],
+    'unit_price_math': ['#UnitPrice', '#GroceryMath', '#SmartShopping', '#Shrinkflation'],
+    'hidden_fees': ['#HiddenFees', '#CheckoutMath', '#MoneyLeaks', '#SubscriptionAudit'],
+    'savings_vs_investing': ['#DebtVsSavings', '#EmergencyFund', '#HouseholdBudget', '#APRMath'],
+    'behavioral_trap': ['#BehavioralFinance', '#MoneyPsychology', '#SpendingHabits', '#SmartSpending'],
+}
+
+GENERAL_US_UK_HASHTAGS: tuple[str, ...] = (
+    '#PersonalFinance', '#MoneyMath', '#CostOfLiving', '#FinancialLiteracy', '#SmartMoney',
+)
+
+TAKEAWAY_TEMPLATES: tuple[str, ...] = (
+    '{rule}',
+    'Takeaway: {rule}',
+    'Rule to remember — {rule}',
+)
+
+
+def clean_packaging_text(value: str) -> str:
+    """Strip angle brackets and control characters from metadata text."""
+    return re.sub(r'[<>\x00-\x1f\x7f]', ' ', value or '').strip()
+
+
+def rotate_list(items: list[str], offset: int) -> list[str]:
+    """Deterministically rotate a tag/template list by offset."""
+    if not items:
+        return []
+    shift = offset % len(items)
+    return items[shift:] + items[:shift]
+
 CHANNEL_SUFFIX_RE = re.compile(r'\s*(?:\||-|—|–)\s*(?:Margin\s+of\s+Math|@marginofmath)\b.*$', re.IGNORECASE)
 _BANNED_META_LABEL_RE = re.compile(
     r'(?:^|\s)[•●▪▸▹◆◇⚡★\-–—]*\s*\b(?:the\s+math|the\s+catch|ledger|verified)\b[:\-–—\s]*',
