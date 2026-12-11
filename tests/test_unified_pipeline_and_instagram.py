@@ -480,7 +480,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             raise AssertionError(f'Unexpected URL: {url}')
 
         with (
-            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
+            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'HF_TOKEN': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
             patch('engine.open_llm.urlopen', side_effect=fake_open_urlopen),
             patch('engine.open_llm.time.sleep'),
         ):
