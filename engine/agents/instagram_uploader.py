@@ -281,9 +281,15 @@ def _http_json(
         body_bytes = urlencode(form_data).encode('utf-8')
         req_headers.setdefault('Content-Type', 'application/x-www-form-urlencoded')
 
+    std_headers = {k: v for k, v in req_headers.items() if k and k[0].isupper() and '_' not in k}
+    exact_headers = {k: v for k, v in req_headers.items() if k not in std_headers}
+
     last_exc: Exception | None = None
     for attempt in range(max_retries):
-        req = Request(url, data=body_bytes, headers=req_headers, method=method)
+        req = Request(url, data=body_bytes, headers=std_headers, method=method)
+        for k, v in exact_headers.items():
+            # Preserve exact lowercase header names such as 'offset' and 'file_size' for rupload.facebook.com.
+            req.headers[k] = v
         try:
             with urlopen(req, timeout=timeout_sec) as resp:
                 raw = resp.read()
@@ -597,22 +603,48 @@ def upload_instagram_reel(
         except InstagramPublishError as first_exc:
             if 'ProcessingFailedError' not in str(first_exc):
                 raise
+            try:
+                c_stat = _http_json(
+                    f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}',
+                    method='GET',
+                    headers=auth_headers,
+                    max_retries=1,
+                    sleep_fn=sleep_fn,
+                )
+                print(f'[ig-rupload] attempt1_status={c_stat}', flush=True)
+            except Exception as diag_exc:
+                print(f'[ig-rupload] attempt1_status_err={diag_exc}', flush=True)
             # Retry once on a fresh container using Bearer auth with application/octet-stream (Unified Login fallback).
             container_id, upload_uri = _create_container(use_resumable=True)
             print(f'[ig-rupload] retry container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
-            upload_resp = _http_json(
-                upload_uri,
-                method='POST',
-                headers={
-                    'Authorization': f'Bearer {token}',
-                    'offset': '0',
-                    'file_size': str(len(video_bytes)),
-                    'Content-Type': 'application/octet-stream',
-                },
-                raw_body=video_bytes,
-                timeout_sec=180.0,
-                sleep_fn=sleep_fn,
-            )
+            try:
+                upload_resp = _http_json(
+                    upload_uri,
+                    method='POST',
+                    headers={
+                        'Authorization': f'Bearer {token}',
+                        'offset': '0',
+                        'file_size': str(len(video_bytes)),
+                        'Content-Type': 'application/octet-stream',
+                    },
+                    raw_body=video_bytes,
+                    timeout_sec=180.0,
+                    sleep_fn=sleep_fn,
+                )
+            except InstagramPublishError as second_exc:
+                try:
+                    c_stat2 = _http_json(
+                        f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}',
+                        method='GET',
+                        headers=auth_headers,
+                        max_retries=1,
+                        sleep_fn=sleep_fn,
+                    )
+                    cred_info = validate_meta_credentials(ig_account_id=ig_account_id, access_token=token)
+                    print(f'[ig-rupload] attempt2_status={c_stat2} auth={cred_info}', flush=True)
+                except Exception as diag_exc2:
+                    print(f'[ig-rupload] attempt2_diag_err={diag_exc2}', flush=True)
+                raise second_exc
         if upload_resp.get('success') is False:
             raise InstagramPublishError(f'Resumable binary upload failed for container {container_id}: {upload_resp}')
 

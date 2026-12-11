@@ -180,6 +180,8 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                     'uri': 'https://rupload.facebook.com/ig-api-upload/v27.0/cont-999',
                 })
             if 'rupload.facebook.com/ig-api-upload/v27.0/cont-999' in url and method == 'POST':
+                self.assertEqual(req.headers.get('offset'), '0')
+                self.assertEqual(req.headers.get('file_size'), str(len(b'mp4-video-payload')))
                 self.assertEqual(headers.get('authorization'), 'OAuth EAAG-test-token')
                 self.assertEqual(headers.get('offset'), '0')
                 self.assertEqual(headers.get('file_size'), str(len(b'mp4-video-payload')))
