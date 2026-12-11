@@ -290,7 +290,8 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
             self.assertIn(cron, daily)
 
         weekly = Path('.github/workflows/weekly_episode.yml').read_text(encoding='utf-8')
-        self.assertIn("'17 15 * * 3,6'", weekly)
+        for cron in ("'17 3 * * *'", "'17 11 * * *'", "'17 19 * * *'"):
+            self.assertIn(cron, weekly)
 
         pub = self.theme_cfg['publishing']
         self.assertEqual(pub['jitter_min_minutes'], 2)

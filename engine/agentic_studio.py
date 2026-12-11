@@ -198,6 +198,8 @@ def run_produce_stage(
     bundle_dir: Path,
     *,
     max_qa_retries: int = 5,
+    archive_dir: Path | None = None,
+    archive_retention_days: int = 3,
 ) -> dict[str, Any]:
     """Agents 4-9: hook_specialist -> scriptwriter -> editorial_critic -> art_director -> video_producer -> video_qa."""
     work_dir = Path(work_dir)
@@ -250,6 +252,10 @@ def run_produce_stage(
             'thumbnail_file': '',
         }
         atomic_write_text(bundle_dir / 'metadata.json', json.dumps(metadata, indent=2) + '\n')
+        if archive_dir is not None:
+            from engine.archive import archive_bundle
+
+            archive_bundle(bundle_dir, archive_dir=archive_dir, retention_days=archive_retention_days)
         return metadata
 
     feedback: str | None = None
@@ -345,6 +351,10 @@ def run_produce_stage(
         'thumbnail_file': '',
     }
     atomic_write_text(bundle_dir / 'metadata.json', json.dumps(metadata, indent=2) + '\n')
+    if archive_dir is not None:
+        from engine.archive import archive_bundle
+
+        archive_bundle(bundle_dir, archive_dir=archive_dir, retention_days=archive_retention_days)
     return metadata
 
 
@@ -393,6 +403,8 @@ def main() -> None:
     p_prod = sub.add_parser('produce', help='Run hook, script, critic, art, producer, and qa agents.')
     p_prod.add_argument('--work-dir', type=Path, required=True)
     p_prod.add_argument('--bundle-dir', type=Path, required=True)
+    p_prod.add_argument('--archive-dir', type=Path, default=Path('archive'))
+    p_prod.add_argument('--archive-retention-days', type=int, default=3)
 
     p_audit = sub.add_parser('audit', help='Run flow_monitor audit on events.jsonl.')
     p_audit.add_argument('--work-dir', type=Path, required=True)
@@ -408,7 +420,12 @@ def main() -> None:
         print(json.dumps({'topic_id': plan['topic']['id'], 'sample': plan['sample']}))
         return
     if args.command == 'produce':
-        meta = run_produce_stage(args.work_dir, args.bundle_dir)
+        meta = run_produce_stage(
+            args.work_dir,
+            args.bundle_dir,
+            archive_dir=args.archive_dir,
+            archive_retention_days=args.archive_retention_days,
+        )
         print(json.dumps({'produced': True, 'title': meta['script'].get('title', '')}))
         return
     if args.command == 'audit':

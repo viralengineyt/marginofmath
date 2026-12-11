@@ -84,6 +84,7 @@ jobs:
           name: agentic-studio-plan
           path: tmp/studio
           if-no-files-found: error
+          retention-days: 3
 
   produce_and_qa_agents:
     needs: plan_agents
@@ -127,11 +128,13 @@ jobs:
           name: agentic-studio-telemetry
           path: tmp/studio
           if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-artifact@v4
         with:
           name: agentic-studio-bundle
           path: tmp/bundle
           if-no-files-found: error
+          retention-days: 3
 
   publish_youtube:
     needs: produce_and_qa_agents
@@ -168,6 +171,7 @@ jobs:
           name: agentic-youtube-result
           path: tmp/results/youtube_result.json
           if-no-files-found: ignore
+          retention-days: 3
 
   publish_instagram:
     needs: produce_and_qa_agents
@@ -209,6 +213,7 @@ jobs:
           name: agentic-instagram-result
           path: tmp/results/instagram_result.json
           if-no-files-found: ignore
+          retention-days: 3
 
   flow_monitor_and_finalize:
     needs: [produce_and_qa_agents, publish_youtube, publish_instagram]
@@ -263,7 +268,7 @@ jobs:
           python -m engine.pipeline finalize --bundle-dir tmp/bundle --results-dir tmp/results
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          git add archive/ memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
           if ! git diff --cached --quiet; then
             git commit -m "chore: update memory logs from agentic studio [skip ci]"
             for i in 1 2 3; do

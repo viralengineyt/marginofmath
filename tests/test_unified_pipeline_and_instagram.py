@@ -523,14 +523,21 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertIn('META_IG_ACCOUNT_ID', ig_text)
         self.assertIn('run-id: ${{ needs.prepare.outputs.source_run_id }}', ig_text)
 
-        # Verify daily_short.yml and weekly_episode.yml preserve schedules and delegate to video_pipeline.yml
+        # Verify daily_short.yml (3x daily YouTube Shorts + IG Reels) and weekly_episode.yml (3x daily YouTube long-form)
         d_on = daily.get(True) or daily.get('on')
         self.assertEqual([c['cron'] for c in d_on['schedule']], ['30 2 * * *', '30 10 * * *', '30 18 * * *'])
         self.assertEqual(daily['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
 
         w_on = weekly.get(True) or weekly.get('on')
-        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 15 * * 3,6'])
+        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 3 * * *', '17 11 * * *', '17 19 * * *'])
         self.assertEqual(weekly['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
+        self.assertIs(weekly['jobs']['pipeline']['with']['respect_slot_dedup'], False)
+
+        # Verify 3-day artifact retention across generated bundles and archive commit wiring
+        for step in unified['jobs']['generate']['steps']:
+            if str(step.get('uses', '')).startswith('actions/upload-artifact'):
+                self.assertEqual(step['with'].get('retention-days'), 3)
+        self.assertIn('archive/', ig_text)
 
         # Verify GEMINI.md concise/static and locked guardrails intact
         gemini = Path('GEMINI.md').read_text(encoding='utf-8')
@@ -731,6 +738,87 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                 res = upload_instagram_reel(vid, script, self.theme_cfg, history_path=tmp_dir / 'ig.json', poll_interval_sec=0.0)
         self.assertEqual(res['status'], 'published')
         self.assertEqual(res['media_id'], 'ig-async-999')
+
+    def test_archive_saves_content_and_enforces_3_day_retention(self):
+        from datetime import datetime, timedelta, timezone
+        from engine.archive import DEFAULT_RETENTION_DAYS, archive_bundle, prune_archive
+
+        self.assertEqual(DEFAULT_RETENTION_DAYS, 3)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            archive_dir = root / 'archive'
+            old_bundle = root / 'old_bundle'
+            new_bundle = root / 'new_bundle'
+            old_bundle.mkdir()
+            new_bundle.mkdir()
+
+            now = datetime(2026, 12, 11, 18, 0, 0, tzinfo=timezone.utc)
+            old_ts = (now - timedelta(days=4)).isoformat(timespec='seconds')
+            new_ts = (now - timedelta(hours=6)).isoformat(timespec='seconds')
+
+            (old_bundle / 'video.mp4').write_bytes(b'old-mp4')
+            (old_bundle / 'metadata.json').write_text(json.dumps({
+                'version': 1,
+                'content_mode': 'longform',
+                'video_format': 'long',
+                'created_at': old_ts,
+                'topic': {'id': 'money-01'},
+                'script': {'title': 'Old Episode'},
+                'video_file': 'video.mp4',
+            }), encoding='utf-8')
+
+            (new_bundle / 'video.mp4').write_bytes(b'new-mp4')
+            (new_bundle / 'thumbnail.png').write_bytes(b'png-bytes')
+            (new_bundle / 'metadata.json').write_text(json.dumps({
+                'version': 1,
+                'content_mode': 'short',
+                'video_format': 'short',
+                'created_at': new_ts,
+                'topic': {'id': 'money-30'},
+                'script': {'title': 'Fresh Short'},
+                'video_file': 'video.mp4',
+                'thumbnail_file': 'thumbnail.png',
+            }), encoding='utf-8')
+
+            # Archive old item at old timestamp, then archive new item at `now` -> old item >3d is pruned.
+            old_info = archive_bundle(old_bundle, archive_dir=archive_dir, now=now - timedelta(days=4))
+            self.assertTrue(old_info['archived'])
+            old_entry_path = Path(old_info['entry_dir'])
+            self.assertTrue(old_entry_path.exists())
+
+            new_info = archive_bundle(
+                new_bundle,
+                archive_dir=archive_dir,
+                publish_results={'youtube': {'status': 'published', 'video_id': 'yt123'}},
+                now=now,
+            )
+            self.assertTrue(new_info['archived'])
+            self.assertFalse(old_entry_path.exists())
+            new_entry_path = Path(new_info['entry_dir'])
+            self.assertTrue((new_entry_path / 'video.mp4').exists())
+            self.assertTrue((new_entry_path / 'thumbnail.png').exists())
+            self.assertTrue((new_entry_path / 'metadata.json').exists())
+
+            idx = json.loads((archive_dir / 'index.json').read_text(encoding='utf-8'))
+            self.assertEqual(idx['retention_days'], 3)
+            self.assertEqual(len(idx['entries']), 1)
+            self.assertEqual(idx['entries'][0]['topic_id'], 'money-30')
+            self.assertEqual(idx['entries'][0]['platforms']['youtube']['video_id'], 'yt123')
+
+            # Re-archiving the same bundle updates it in place rather than duplicating.
+            dedup_info = archive_bundle(
+                new_bundle,
+                archive_dir=archive_dir,
+                publish_results={
+                    'youtube': {'status': 'published', 'video_id': 'yt123'},
+                    'instagram': {'status': 'published', 'media_id': 'ig456'},
+                },
+                now=now,
+            )
+            self.assertEqual(dedup_info['active_count'], 1)
+            kept = prune_archive(archive_dir, now=now + timedelta(days=4))
+            self.assertEqual(kept, [])
+            self.assertFalse(new_entry_path.exists())
 
 
 if __name__ == '__main__':

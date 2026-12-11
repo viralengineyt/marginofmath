@@ -16,5 +16,6 @@ _analytics_input/
 *.mp4
 !config/themes/*/assets/subscribe-outro.mp4
 *_preview-thumb.png
+archive/**/*.png
 *.wav
 *.mp3

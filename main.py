@@ -147,7 +147,7 @@ def main() -> None:
             results_dir=target_bundle / 'results',
             theme_cfg=theme_cfg,
         )
-        finalize_bundle_state(target_bundle, results)
+        finalize_bundle_state(target_bundle, results, archive_dir=Path('archive'))
         return
 
     if args.longform:
@@ -166,6 +166,7 @@ def main() -> None:
                 sample=args.sample,
                 persist_learning=(effective_platforms != 'none'),
                 preview_copy_path=args.preview,
+                archive_dir=Path('archive'),
             )
             if effective_platforms != 'none':
                 results = publish_bundle_parallel(
@@ -174,7 +175,7 @@ def main() -> None:
                     results_dir=target_bundle / 'results',
                     theme_cfg=theme_cfg,
                 )
-                finalize_bundle_state(target_bundle, results)
+                finalize_bundle_state(target_bundle, results, archive_dir=Path('archive'))
             return
 
         from engine.weekly_episode import main as weekly_main, render_sample_longform_preview
@@ -215,6 +216,7 @@ def main() -> None:
         platforms=args.platforms or 'both',
         bundle_dir=args.bundle_dir,
         generate_only=args.generate_only,
+        archive_dir=Path('archive'),
     )
 
 
