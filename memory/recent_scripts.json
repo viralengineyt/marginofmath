@@ -386,5 +386,38 @@
     ],
     "opening_scene": "living_room_storm",
     "closing_line": "Margin Rule: cancel subscription trials immediately to stop expensive inertia traps."
+  },
+  {
+    "created_at": "2026-12-11T16:08:42+00:00",
+    "format": "short",
+    "topic_id": "money-46",
+    "topic_idea": "Decision Fatigue and Late-Day Impulse Choices",
+    "scenario": "Alex, a college student, sees a 2\u2011for\u2011$12.00 offer on a 6\u2011pack of fresh salad greens (each pack normally $6.00). Instinctively he grabs both to save money, but he only eats one salad per day and the greens expire in 3 days.",
+    "title": "The Salad Pack That Cost Me Four Times More",
+    "hook_line": "Two packs $12, only three days",
+    "key_numbers": [
+      "4",
+      "2",
+      "$12.00",
+      "6",
+      "$6.00",
+      "3 days",
+      "12",
+      "1",
+      "3",
+      "9",
+      "$4.00",
+      "$1.00",
+      "$12",
+      "$9",
+      "$6",
+      "$50",
+      "$4",
+      "$1",
+      "$3"
+    ],
+    "opening_scene": "grocery_aisle",
+    "closing_line": "Margin Rule: compare cost per unit you\u2019ll actually use.",
+    "bundle_created_at": "2026-12-11T16:06:42+00:00"
   }
 ]

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T12:00:58+00:00",
+  "updated_at": "2026-12-11T16:08:42+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -327,6 +327,20 @@
       "duration_sec": 49.43,
       "title": "That Free Trial Just Billed £49",
       "topic_id": "money-15",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "h3vBStEsJd8",
+      "publish_timestamp": "2026-12-11T16:17:24Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 47.03,
+      "title": "The Salad Pack That Cost Me Four Times More",
+      "topic_id": "money-46",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"
