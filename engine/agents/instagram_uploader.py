@@ -576,6 +576,7 @@ def upload_instagram_reel(
         uri = str(resp.get('uri') or f'https://rupload.facebook.com/ig-api-upload/{version}/{cid}').strip()
         return cid, uri
 
+    pre_polled_status = ''
     if resolved_video_url:
         container_id, _ = _create_container(use_resumable=False)
     else:
@@ -583,6 +584,24 @@ def upload_instagram_reel(
         with TemporaryDirectory(prefix='marginofmath-ig-reels-') as tmp_dir:
             upload_file = _prepare_reels_mp4(video_path, Path(tmp_dir))
             video_bytes = upload_file.read_bytes()
+
+        def _check_container_recovered(cid: str, label: str) -> str:
+            """Poll container after rupload ProcessingFailedError in case async processing finished."""
+            url = f'{graph_base}/{cid}?{urlencode({"fields": "status_code,status"})}'
+            for p_idx in range(min(max_poll_attempts, 12)):
+                try:
+                    c_stat = _http_json(url, method='GET', headers=auth_headers, max_retries=1, sleep_fn=sleep_fn)
+                except Exception as diag_exc:
+                    print(f'[ig-rupload] {label}_poll_err={diag_exc}', flush=True)
+                    return ''
+                sc = str(c_stat.get('status_code') or '').strip().upper()
+                if p_idx == 0 or sc != 'IN_PROGRESS':
+                    print(f'[ig-rupload] {label}_status={c_stat}', flush=True)
+                if sc in ('FINISHED', 'PUBLISHED', 'ERROR', 'EXPIRED'):
+                    return sc
+                if p_idx + 1 < min(max_poll_attempts, 12) and poll_interval_sec > 0:
+                    sleep_fn(poll_interval_sec)
+            return ''
 
         container_id, upload_uri = _create_container(use_resumable=True)
         print(f'[ig-rupload] container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
@@ -603,55 +622,47 @@ def upload_instagram_reel(
         except InstagramPublishError as first_exc:
             if 'ProcessingFailedError' not in str(first_exc):
                 raise
-            try:
-                c_stat = _http_json(
-                    f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}',
-                    method='GET',
-                    headers=auth_headers,
-                    max_retries=1,
-                    sleep_fn=sleep_fn,
-                )
-                print(f'[ig-rupload] attempt1_status={c_stat}', flush=True)
-            except Exception as diag_exc:
-                print(f'[ig-rupload] attempt1_status_err={diag_exc}', flush=True)
-            # Retry once on a fresh container using Bearer auth with application/octet-stream (Unified Login fallback).
-            container_id, upload_uri = _create_container(use_resumable=True)
-            print(f'[ig-rupload] retry container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
-            try:
-                upload_resp = _http_json(
-                    upload_uri,
-                    method='POST',
-                    headers={
-                        'Authorization': f'Bearer {token}',
-                        'offset': '0',
-                        'file_size': str(len(video_bytes)),
-                        'Content-Type': 'application/octet-stream',
-                    },
-                    raw_body=video_bytes,
-                    timeout_sec=180.0,
-                    sleep_fn=sleep_fn,
-                )
-            except InstagramPublishError as second_exc:
+            recovered = _check_container_recovered(container_id, 'attempt1')
+            if recovered in ('FINISHED', 'PUBLISHED'):
+                pre_polled_status = recovered
+                upload_resp = {'success': True}
+            else:
+                # Retry once on a fresh container using Bearer auth with application/octet-stream (Unified Login fallback).
+                container_id, upload_uri = _create_container(use_resumable=True)
+                print(f'[ig-rupload] retry container={container_id} uri={upload_uri} bytes={len(video_bytes)}', flush=True)
                 try:
-                    c_stat2 = _http_json(
-                        f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}',
-                        method='GET',
-                        headers=auth_headers,
-                        max_retries=1,
+                    upload_resp = _http_json(
+                        upload_uri,
+                        method='POST',
+                        headers={
+                            'Authorization': f'Bearer {token}',
+                            'offset': '0',
+                            'file_size': str(len(video_bytes)),
+                            'Content-Type': 'application/octet-stream',
+                        },
+                        raw_body=video_bytes,
+                        timeout_sec=180.0,
                         sleep_fn=sleep_fn,
                     )
-                    cred_info = validate_meta_credentials(ig_account_id=ig_account_id, access_token=token)
-                    print(f'[ig-rupload] attempt2_status={c_stat2} auth={cred_info}', flush=True)
-                except Exception as diag_exc2:
-                    print(f'[ig-rupload] attempt2_diag_err={diag_exc2}', flush=True)
-                raise second_exc
+                except InstagramPublishError as second_exc:
+                    if 'ProcessingFailedError' in str(second_exc):
+                        recovered2 = _check_container_recovered(container_id, 'attempt2')
+                        if recovered2 in ('FINISHED', 'PUBLISHED'):
+                            pre_polled_status = recovered2
+                            upload_resp = {'success': True}
+                        else:
+                            raise second_exc
+                    else:
+                        raise
         if upload_resp.get('success') is False:
             raise InstagramPublishError(f'Resumable binary upload failed for container {container_id}: {upload_resp}')
 
     # Step 3: Poll container status_code until FINISHED.
     status_url = f'{graph_base}/{container_id}?{urlencode({"fields": "status_code,status"})}'
-    status_code = ''
+    status_code = pre_polled_status if not resolved_video_url and video_path is not None else ''
     for attempt in range(max_poll_attempts):
+        if status_code in ('FINISHED', 'PUBLISHED'):
+            break
         status_resp = _http_json(status_url, method='GET', headers=auth_headers, sleep_fn=sleep_fn)
         status_code = str(status_resp.get('status_code') or '').strip().upper()
         if status_code == 'FINISHED':
