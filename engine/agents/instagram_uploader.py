@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
+from tempfile import TemporaryDirectory
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -28,7 +30,7 @@ from engine.agents.strategy_store import (
     infer_topic_pillar,
     normalize_video_format,
 )
-from engine.renderer.design_tokens import probe_media
+from engine.renderer.design_tokens import ffmpeg_bin, probe_media
 
 DEFAULT_INSTAGRAM_HISTORY_PATH = Path('memory/instagram.json')
 DEFAULT_META_API_VERSION = 'v27.0'
@@ -425,6 +427,30 @@ def validate_meta_credentials(
     }
 
 
+def _prepare_reels_mp4(video_path: Path, work_dir: Path) -> Path:
+    """Normalize local MP4 for Meta rupload ingest (48kHz AAC, closed 2s GOP, +faststart)."""
+    if video_path.stat().st_size <= 1024:
+        return video_path
+    out_path = work_dir / 'reels_normalized.mp4'
+    cmd = [
+        ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y',
+        '-i', str(video_path),
+        '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.1', '-pix_fmt', 'yuv420p',
+        '-r', '30', '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
+        '-b:v', '4M', '-maxrate', '6M', '-bufsize', '8M',
+        '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k',
+        '-movflags', '+faststart', '-shortest',
+        str(out_path),
+    ]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, check=False, timeout=180)
+        if proc.returncode == 0 and out_path.exists() and out_path.stat().st_size > 0:
+            return out_path
+    except Exception:
+        pass
+    return video_path
+
+
 def upload_instagram_reel(
     video_path: Path | None,
     script_data: dict,
@@ -486,7 +512,9 @@ def upload_instagram_reel(
     # Step 2: Upload local MP4 binary when using resumable upload.
     if not video_url:
         assert video_path is not None
-        video_bytes = video_path.read_bytes()
+        with TemporaryDirectory(prefix='marginofmath-ig-reels-') as tmp_dir:
+            upload_file = _prepare_reels_mp4(video_path, Path(tmp_dir))
+            video_bytes = upload_file.read_bytes()
         upload_uri = str(
             container_resp.get('uri')
             or f'https://rupload.facebook.com/ig-api-upload/{version}/{container_id}'
@@ -498,7 +526,7 @@ def upload_instagram_reel(
                 'Authorization': f'OAuth {token}',
                 'offset': '0',
                 'file_size': str(len(video_bytes)),
-                'Content-Type': 'application/octet-stream',
+                'Content-Type': 'video/mp4',
             },
             raw_body=video_bytes,
             timeout_sec=180.0,

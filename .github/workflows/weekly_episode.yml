@@ -54,9 +54,10 @@ on:
 permissions:
   contents: write
   actions: read
+  models: read
 
 concurrency:
-  group: weekly-finley
+  group: ${{ github.event_name == 'workflow_dispatch' && format('weekly-finley-{0}', github.run_id) || 'weekly-finley' }}
   cancel-in-progress: false
 
 jobs:

@@ -5,6 +5,8 @@ import random
 import time
 from typing import Any
 
+from engine.open_llm import ENDPOINTS as OPEN_ENDPOINTS, generate_open_text, parse_json_object
+
 _TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
 _DEFAULT_MODEL_FALLBACKS: dict[str, tuple[str, str | None]] = {
     "gemini-3.8-flash": ("gemini-3.5-flash-lite", "low"),
@@ -84,6 +86,15 @@ def _retry_sleep_seconds(attempt: int, base_backoff_sec: float = 2.0, max_backof
     return min(max_backoff_sec, exp_delay + jitter)
 
 
+def _is_open_spec(model: str) -> bool:
+    s = (model or '').strip()
+    if s.startswith('open:'):
+        return True
+    if ':' in s:
+        return s.split(':', 1)[0] in OPEN_ENDPOINTS
+    return False
+
+
 def generate_text(
     prompt: str,
     model: str,
@@ -95,6 +106,17 @@ def generate_text(
     response_json: bool = False,
     max_retries_per_model: int = 3,
 ) -> str:
+    if _is_open_spec(model):
+        fb = fallback_model[0] if isinstance(fallback_model, (list, tuple)) and fallback_model else fallback_model
+        return generate_open_text(
+            prompt=prompt,
+            model_spec=model,
+            fallback_spec=fb if isinstance(fb, str) else None,
+            system_instruction=system_instruction,
+            response_json=response_json,
+            timeout_sec=timeout_sec,
+        )
+
     attempts_plan = _build_attempts_plan(model, thinking_level, fallback_model, fallback_thinking_level)
 
     last_err: Exception | None = None
@@ -176,15 +198,4 @@ def generate_json(
         response_json=True,
         max_retries_per_model=max_retries_per_model,
     )
-    cleaned = raw.strip()
-    if cleaned.startswith("```"):
-        lines = cleaned.splitlines()
-        cleaned = "\n".join(lines[1:-1] if lines and lines[-1].strip() == "```" else lines[1:])
-    try:
-        return json.loads(cleaned)
-    except json.JSONDecodeError:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end > start:
-            return json.loads(cleaned[start:end + 1])
-        raise
+    return parse_json_object(raw)

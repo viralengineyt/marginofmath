@@ -1,6 +1,6 @@
 # Margin of Math (`@marginofmath`)
 
-Automated educational video pipeline (Finley, 9:16 Shorts and 16:9 weekly episodes) built on Python, Gemini, Pillow, and FFmpeg.
+Automated educational video pipeline (Finley, 9:16 Shorts and 16:9 weekly episodes) built on Python, open-weight LLMs, Pillow, and FFmpeg.
 
 ## Entrypoints
 - `main.py`: Short & long-form CLI (`--sample`, `--preview <mp4>`, `--longform`, `--platforms`, `--bundle-dir`, `--generate-only`, `--publish-only`).
@@ -10,6 +10,7 @@ Automated educational video pipeline (Finley, 9:16 Shorts and 16:9 weekly episod
 - `engine/agents/analytics_ingestion.py`: YouTube Analytics (`yt-analytics.readonly`) ingestion into `data/analytics_insights.json` and `data/analytics_insights.md`.
 
 ## Pipeline Architecture
+- **LLM Router**: `engine/llm_client.py` + `engine/open_llm.py` (GitHub Models, OVHcloud, Groq, NVIDIA, OpenRouter, Mistral, SambaNova, Cloudflare, Z.ai, Gemma)
 - **Agent 0 / Analyst**: `engine/agents/analytics_ingestion.py` + `engine/agents/analyst_agent.py`
 - **Agent 1 / Topic**: `engine/agents/topic_agent.py` (`pick_topic`)
 - **Agent 2 / Script**: `engine/agents/script_agent.py` (`write_script`)

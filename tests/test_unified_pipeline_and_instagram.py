@@ -6,6 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 import types
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 import yaml
@@ -25,6 +26,13 @@ from engine.agents.instagram_uploader import (
     upload_instagram_reel,
     validate_meta_credentials,
     validate_instagram_caption,
+)
+from engine.llm_client import generate_json
+from engine.open_llm import (
+    OpenLLMError,
+    is_open_model,
+    reset_runtime_caches,
+    resolve_model_entries,
 )
 from engine.agents.strategy_store import LOCKED_GUARDRAILS, load_analytics_state
 from engine.pipeline import (
@@ -175,6 +183,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
                 self.assertEqual(headers.get('authorization'), 'OAuth EAAG-test-token')
                 self.assertEqual(headers.get('offset'), '0')
                 self.assertEqual(headers.get('file_size'), str(len(b'mp4-video-payload')))
+                self.assertEqual(headers.get('content-type'), 'video/mp4')
                 return _FakeHTTPResp({'success': True, 'offset': len(b'mp4-video-payload')})
             if '/cont-999?' in url and method == 'GET':
                 self.assertEqual(headers.get('authorization'), 'Bearer EAAG-test-token')
@@ -429,6 +438,58 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertNotIn('2026-12-', gemini)
         self.assertEqual(LOCKED_GUARDRAILS['resolution'], [1080, 1920])
         self.assertEqual(LOCKED_GUARDRAILS['palette']['canvas'], '#FAF9F5')
+
+        # Verify parallel workflow_dispatch concurrency and models: read permission
+        self.assertEqual(unified['permissions']['models'], 'read')
+        self.assertIn('github.run_id', str(unified['concurrency']['group']))
+        self.assertIn('github.run_id', str(daily['concurrency']['group']))
+        self.assertIn('github.run_id', str(weekly['concurrency']['group']))
+        self.assertIn('GITHUB_MODELS_TOKEN', ig_text)
+
+    def test_open_source_llm_router_failover_json_repair_and_daily_cap_skip(self):
+        reset_runtime_caches()
+        self.assertTrue(is_open_model('openai/gpt-oss-120b'))
+        self.assertTrue(is_open_model('meta/llama-3.3-70b-instruct'))
+        self.assertFalse(is_open_model('gpt-4o'))
+
+        entries = resolve_model_entries('open:reasoning', 'open:fast')
+        self.assertTrue(any(e['provider'] == 'github' for e in entries))
+        self.assertTrue(any(e['provider'] == 'groq' for e in entries))
+
+        calls: list[tuple[str, str]] = []
+
+        def fake_open_urlopen(req, timeout=60):
+            del timeout
+            url = req.full_url
+            payload = json.loads(req.data.decode('utf-8'))
+            calls.append((url, payload['model']))
+
+            # 1. Groq hits daily cap -> skipped
+            if 'api.groq.com' in url:
+                raise urllib.error.HTTPError(
+                    url, 429, 'Too Many Requests', {},
+                    io.BytesIO(b'{"error": {"message": "Rate limit reached"}}'),
+                )
+            # 2. GitHub Models first returns malformed JSON, then repairs on retry
+            if 'models.github.ai' in url:
+                if len([c for c in calls if 'models.github.ai' in c[0]]) == 1:
+                    return _FakeHTTPResp({'choices': [{'message': {'content': 'not json yet'}}]})
+                return _FakeHTTPResp({'choices': [{'message': {'content': '{"ok": true, "provider": "github"}'}}]})
+            raise AssertionError(f'Unexpected URL: {url}')
+
+        with (
+            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
+            patch('engine.open_llm.urlopen', side_effect=fake_open_urlopen),
+            patch('engine.open_llm.time.sleep'),
+        ):
+            out = generate_json(prompt='Return JSON', model='open:reasoning', fallback_model='open:fast')
+
+        self.assertEqual(out, {'ok': True, 'provider': 'github'})
+        self.assertEqual(len([c for c in calls if 'models.github.ai' in c[0]]), 2)
+
+        # Non-open model is rejected before any HTTP call
+        with self.assertRaises(OpenLLMError):
+            resolve_model_entries('github:gpt-4o')
 
 
 if __name__ == '__main__':
