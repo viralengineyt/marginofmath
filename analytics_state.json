@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T03:22:27+00:00",
+  "updated_at": "2026-12-11T04:06:52+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -299,6 +299,20 @@
       "duration_sec": 45.0,
       "title": "Does a Cheaper Commuter Town Actually Save Money?",
       "topic_id": "money-28",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "uzfJzhtR_qk",
+      "publish_timestamp": "2026-12-11T04:51:49Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 45.27,
+      "title": "Why store extended warranties waste your money",
+      "topic_id": "money-53",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

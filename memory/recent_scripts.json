@@ -350,5 +350,22 @@
     ],
     "opening_scene": "office_desk",
     "closing_line": "Margin Rule: subtract transit expenses and travel time from your hourly earnings."
+  },
+  {
+    "created_at": "2026-12-11T04:06:49+00:00",
+    "format": "short",
+    "topic_id": "money-53",
+    "topic_idea": "Extended Warranties: When Self-Insuring Wins the Math",
+    "scenario": "Standing at the electronics checkout counter in London, Chloe hesitates over a \u00a370 extended warranty on a new \u00a3350 blender that already includes a 2-year manufacturer guarantee.",
+    "title": "Why store extended warranties waste your money",
+    "hook_line": "Seventy pound warranty on a three hundred fifty pound blender?",
+    "key_numbers": [
+      "\u00a370",
+      "\u00a3350",
+      "2",
+      "10"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: self insure appliances with your own savings instead of buying warranties."
   }
 ]
