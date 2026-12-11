@@ -10,47 +10,61 @@ open_chains:
       model: openai/gpt-oss-120b
     - provider: groq
       model: llama-3.3-70b-versatile
-    - provider: github
-      model: openai/gpt-oss-120b
-    - provider: github
-      model: meta/llama-3.3-70b-instruct
-    - provider: github
-      model: deepseek/deepseek-v3-0324
     - provider: nvidia
-      model: deepseek-ai/deepseek-v3.2
+      model: deepseek-ai/deepseek-v4.1-flash
+    - provider: nvidia
+      model: google/gemma-4-31b-it
     - provider: openrouter
       model: auto-free
+    - provider: huggingface
+      model: auto
     - provider: mistral
       model: mistral-large-latest
     - provider: sambanova
       model: Meta-Llama-3.3-70B-Instruct
-    - provider: cloudflare
-      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    - provider: zai
+      model: glm-4.7-flash
     - provider: zai
       model: glm-4.5-flash
     - provider: google
-      model: gemma-3-27b-it
+      model: gemma-4-31b-it
+    - provider: cerebras
+      model: llama-3.3-70b
+    - provider: cloudflare
+      model: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    - provider: cohere
+      model: command-a-03-2025
+    - provider: github
+      model: openai/gpt-oss-120b
+    - provider: github
+      model: meta/llama-3.3-70b-instruct
     - provider: ovh
       model: auto
   fast:
     - provider: groq
-      model: llama-3.1-8b-instant
-    - provider: groq
       model: openai/gpt-oss-20b
-    - provider: github
-      model: mistral-ai/mistral-small-2503
-    - provider: github
-      model: meta/llama-3.3-70b-instruct
+    - provider: groq
+      model: llama-3.1-8b-instant
     - provider: mistral
       model: mistral-small-latest
+    - provider: nvidia
+      model: openai/gpt-oss-20b
     - provider: openrouter
       model: auto-free
-    - provider: nvidia
-      model: nvidia/nemotron-3-nano-30b-a3b
+    - provider: huggingface
+      model: auto
+    - provider: sambanova
+      model: Meta-Llama-3.3-70B-Instruct
+    - provider: zai
+      model: glm-4.5-flash
+    - provider: google
+      model: gemma-4-31b-it
+    - provider: cerebras
+      model: llama3.1-8b
     - provider: cloudflare
       model: "@cf/mistralai/mistral-small-3.1-24b-instruct"
-    - provider: google
-      model: gemma-3-12b-it
+    - provider: github
+      model: meta/llama-3.3-70b-instruct
     - provider: ovh
       model: auto
 

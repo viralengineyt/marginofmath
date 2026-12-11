@@ -451,6 +451,8 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertTrue(is_open_model('openai/gpt-oss-120b'))
         self.assertTrue(is_open_model('meta/llama-3.3-70b-instruct'))
         self.assertFalse(is_open_model('gpt-4o'))
+        from engine.open_llm import NOT_CHAT_MARKERS
+        self.assertTrue(any(m in 'bge-multilingual-gemma2' for m in NOT_CHAT_MARKERS))
 
         entries = resolve_model_entries('open:reasoning', 'open:fast')
         self.assertTrue(any(e['provider'] == 'github' for e in entries))
