@@ -53,7 +53,9 @@ def write_script(
         story_words = cfg.get('story_word_count') or [112, 138]
         insights_note += (
             f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
-            'with a clear US/UK household human stake, turning-point variable before the pause, worked calculation, '
+            '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
+            'with a clear US/UK household human stake, turning-point variable before the pause, exact worked arithmetic '
+            '(verify every subtraction/division/percentage matches across hook, escalation, revelation, and chart), '
             'and a single-takeaway Margin Rule payoff.'
         )
         companion = select_companion_explainer(
@@ -95,50 +97,80 @@ def write_script(
         'Match pose explaining_chart_left or explaining_chart_right to side. '
         'Omit chart on non-revelation beats.'
     )
-    try:
-        raw = generate_json(
-            prompt=prompt,
-            model=agent_cfg['primary'],
-            thinking_level=agent_cfg.get('thinking_level'),
-            timeout_sec=agent_cfg.get('timeout_sec', 75),
-            fallback_model=agent_cfg.get('fallback'),
-            fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
+    def _normalize_raw(raw_obj: dict) -> dict:
+        if not isinstance(raw_obj, dict):
+            return {}
+        for beat in raw_obj.get('beats', []) if isinstance(raw_obj.get('beats'), list) else []:
+            if not isinstance(beat, dict):
+                continue
+            role = beat.get('story_role')
+            key = {'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')
+            low, high = cfg[key]
+            suggested = beat.get('pause_after_sec')
+            if type(suggested) not in (int, float) or not math.isfinite(suggested):
+                suggested = (low + high) / 2
+            beat['pause_after_sec'] = min(high, max(low, suggested))
+            if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
+                beat['pause_after_sec'] = experiment['thinking_pause_sec']
+            if isinstance(beat.get('badge_text'), str):
+                beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
+            elif beat.get('badge_text') is None:
+                beat['badge_text'] = ''
+            chart = beat.get('chart')
+            if role != 'revelation' and chart is not None:
+                beat.pop('chart', None)
+                chart = None
+            if isinstance(chart, dict):
+                if isinstance(chart.get('title'), str):
+                    chart['title'] = strip_banned_meta_labels(chart['title'])
+                side = chart.get('side')
+                if side in ('left', 'right'):
+                    beat['pose'] = f'explaining_chart_{side}'
+            elif str(beat.get('pose') or '').startswith('explaining_chart_'):
+                beat['pose'] = 'explaining'
+        if isinstance(raw_obj.get('margin_rule'), str):
+            raw_obj['margin_rule'] = strip_banned_meta_labels(raw_obj['margin_rule'])
+        raw_obj['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
+            topic.get('id', ''), topic.get('bucket', ''), str(raw_obj.get('title', ''))
         )
-    except json.JSONDecodeError:
-        return {}
-    if not isinstance(raw, dict):
-        return {}
-    for beat in raw.get('beats', []) if isinstance(raw.get('beats'), list) else []:
-        if not isinstance(beat, dict):
-            continue
-        role = beat.get('story_role')
-        key = {'hook': 'hook_pause_sec', 'pause': 'thinking_pause_sec'}.get(role, 'spoken_pause_sec')
-        low, high = cfg[key]
-        suggested = beat.get('pause_after_sec')
-        if type(suggested) not in (int, float) or not math.isfinite(suggested):
-            suggested = (low + high) / 2
-        beat['pause_after_sec'] = min(high, max(low, suggested))
-        if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
-            beat['pause_after_sec'] = experiment['thinking_pause_sec']
-        if isinstance(beat.get('badge_text'), str):
-            beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
-        elif beat.get('badge_text') is None:
-            beat['badge_text'] = ''
-        if isinstance(beat.get('chart'), dict) and isinstance(beat['chart'].get('title'), str):
-            beat['chart']['title'] = strip_banned_meta_labels(beat['chart']['title'])
-    if isinstance(raw.get('margin_rule'), str):
-        raw['margin_rule'] = strip_banned_meta_labels(raw['margin_rule'])
-    raw['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
-        topic.get('id', ''), topic.get('bucket', ''), str(raw.get('title', ''))
-    )
-    beats = raw.get('beats') or []
-    hook_beat = beats[0] if beats and isinstance(beats[0], dict) else {}
-    raw['hook_pattern'] = infer_hook_pattern(
-        str(hook_beat.get('spoken_text', '')),
-        choices=hook_beat.get('choices') if isinstance(hook_beat.get('choices'), list) else None,
-        title=str(raw.get('title', '')),
-    )
-    raw['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw, topic)
-    if is_story_mode:
-        raw['story_arc'] = 'everyday_45_55s'
+        beats_list = raw_obj.get('beats') or []
+        hook_b = beats_list[0] if beats_list and isinstance(beats_list[0], dict) else {}
+        raw_obj['hook_pattern'] = infer_hook_pattern(
+            str(hook_b.get('spoken_text', '')),
+            choices=hook_b.get('choices') if isinstance(hook_b.get('choices'), list) else None,
+            title=str(raw_obj.get('title', '')),
+        )
+        raw_obj['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw_obj, topic)
+        if is_story_mode:
+            raw_obj['story_arc'] = 'everyday_45_55s'
+        return raw_obj
+
+    from engine.agents.critic_agent import validate_script
+
+    raw: dict = {}
+    cur_prompt = prompt
+    for repair_try in range(3):
+        try:
+            candidate = generate_json(
+                prompt=cur_prompt,
+                model=agent_cfg['primary'],
+                thinking_level=agent_cfg.get('thinking_level'),
+                timeout_sec=agent_cfg.get('timeout_sec', 75),
+                fallback_model=agent_cfg.get('fallback'),
+                fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
+            )
+        except json.JSONDecodeError:
+            return {}
+        raw = _normalize_raw(candidate)
+        if not raw:
+            return {}
+        local_err = validate_script(cfg, raw, experiment=experiment, story_mode=is_story_mode)
+        if not local_err or repair_try == 2:
+            return raw
+        word_count = sum(len(str(b.get('spoken_text') or '').split()) for b in raw.get('beats', []) if isinstance(b, dict))
+        cur_prompt = (
+            f'{prompt}\n\nPrevious draft failed structural/pacing validation: {local_err} '
+            f'(current total spoken words: {word_count}). Fix ONLY what failed while keeping exact arithmetic and '
+            f'returning the complete corrected JSON object:\n{json.dumps(raw, ensure_ascii=False)}'
+        )
     return raw

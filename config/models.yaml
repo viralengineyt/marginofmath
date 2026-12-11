@@ -10,8 +10,6 @@ open_chains:
     - provider: groq
       model: openai/gpt-oss-20b
     - provider: groq
-      model: minimaxai/minimax-m2.7
-    - provider: groq
       model: auto
       max: 5
     - provider: nvidia
@@ -106,28 +104,21 @@ open_chains:
     - provider: github
       model: deepseek/deepseek-v3-0324
   fast:
-    - provider: groq
-      model: openai/gpt-oss-20b
-    - provider: groq
-      model: qwen/qwen3.8-27b
-    - provider: groq
-      model: auto
-      max: 4
     - provider: mistral
       model: mistral-small-latest
     - provider: mistral
       model: ministral-8b-latest
+    - provider: zai
+      model: glm-4.5-flash
+    - provider: sambanova
+      model: Meta-Llama-3.3-70B-Instruct
     - provider: nvidia
       model: nvidia/nemotron-3.5-lightning-30b-a3b
     - provider: nvidia
       model: openai/gpt-oss-20b
-    - provider: zai
-      model: glm-4.5-flash
     - provider: openrouter
       model: auto-free
       max: 6
-    - provider: sambanova
-      model: Meta-Llama-3.3-70B-Instruct
     - provider: huggingface
       model: Qwen/Qwen2.5-72B-Instruct
     - provider: google
@@ -138,6 +129,13 @@ open_chains:
       model: llama3.1-8b
     - provider: cloudflare
       model: "@cf/openai/gpt-oss-20b"
+    - provider: groq
+      model: openai/gpt-oss-20b
+    - provider: groq
+      model: qwen/qwen3.8-27b
+    - provider: groq
+      model: auto
+      max: 4
     - provider: ovh
       model: gpt-oss-20b
     - provider: ovh
@@ -168,10 +166,10 @@ agents:
     fallback: open:fast
     fallback_thinking_level: medium
   critic:
-    primary: open:reasoning
+    primary: open:fast
     thinking_level: medium
     timeout_sec: 75
-    fallback: open:fast
+    fallback: open:reasoning
     fallback_thinking_level: low
   metadata:
     primary: open:fast

@@ -197,7 +197,7 @@ def run_produce_stage(
     work_dir: Path,
     bundle_dir: Path,
     *,
-    max_qa_retries: int = 3,
+    max_qa_retries: int = 5,
 ) -> dict[str, Any]:
     """Agents 4-9: hook_specialist -> scriptwriter -> editorial_critic -> art_director -> video_producer -> video_qa."""
     work_dir = Path(work_dir)

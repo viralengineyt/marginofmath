@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -451,6 +453,58 @@ def _prepare_reels_mp4(video_path: Path, work_dir: Path) -> Path:
     return video_path
 
 
+def _upload_to_r2_public_url(video_path: Path) -> str | None:
+    """Optionally upload video to Cloudflare R2 via pure-stdlib AWS SigV4 when R2_* env vars are set."""
+    account_id = os.environ.get('R2_ACCOUNT_ID', '').strip()
+    access_key = os.environ.get('R2_ACCESS_KEY_ID', '').strip()
+    secret_key = os.environ.get('R2_SECRET_ACCESS_KEY', '').strip()
+    bucket = os.environ.get('R2_BUCKET', '').strip()
+    public_base = os.environ.get('R2_PUBLIC_BASE_URL', '').strip().rstrip('/')
+    if not (account_id and access_key and secret_key and bucket and public_base):
+        return None
+
+    payload = video_path.read_bytes()
+    payload_hash = hashlib.sha256(payload).hexdigest()
+    now = datetime.now(timezone.utc)
+    amz_date = now.strftime('%Y%m%dT%H%M%SZ')
+    date_stamp = now.strftime('%Y%m%d')
+    object_key = f'reels/{date_stamp}/{amz_date}-{payload_hash[:10]}.mp4'
+    host = f'{account_id}.r2.cloudflarestorage.com'
+    canonical_uri = f'/{bucket}/{object_key}'
+    canonical_headers = (
+        f'host:{host}\n'
+        f'x-amz-content-sha256:{payload_hash}\n'
+        f'x-amz-date:{amz_date}\n'
+    )
+    signed_headers = 'host;x-amz-content-sha256;x-amz-date'
+    canonical_req = f'PUT\n{canonical_uri}\n\n{canonical_headers}\n{signed_headers}\n{payload_hash}'
+    scope = f'{date_stamp}/auto/s3/aws4_request'
+    string_to_sign = f'AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{hashlib.sha256(canonical_req.encode()).hexdigest()}'
+
+    def _sign(key: bytes, msg: str) -> bytes:
+        return hmac.new(key, msg.encode('utf-8'), hashlib.sha256).digest()
+
+    signing_key = _sign(_sign(_sign(_sign(f'AWS4{secret_key}'.encode('utf-8'), date_stamp), 'auto'), 's3'), 'aws4_request')
+    signature = hmac.new(signing_key, string_to_sign.encode('utf-8'), hashlib.sha256).hexdigest()
+    auth_header = f'AWS4-HMAC-SHA256 Credential={access_key}/{scope}, SignedHeaders={signed_headers}, Signature={signature}'
+
+    req = Request(
+        f'https://{host}{canonical_uri}',
+        data=payload,
+        method='PUT',
+        headers={
+            'Content-Type': 'video/mp4',
+            'x-amz-content-sha256': payload_hash,
+            'x-amz-date': amz_date,
+            'Authorization': auth_header,
+        },
+    )
+    with urlopen(req, timeout=180) as resp:
+        if resp.status not in (200, 201, 204):
+            raise InstagramPublishError(f'R2 upload failed with HTTP {resp.status}.')
+    return f'{public_base}/{object_key}'
+
+
 def upload_instagram_reel(
     video_path: Path | None,
     script_data: dict,
@@ -487,51 +541,74 @@ def upload_instagram_reel(
     version = graph_base.rsplit('/', 1)[-1]
     auth_headers = {'Authorization': f'Bearer {token}'}
 
-    # Step 1: Create REELS container.
-    create_payload: dict[str, str] = {
-        'media_type': 'REELS',
-        'caption': caption,
-        'share_to_feed': 'true',
-    }
-    if video_url:
-        create_payload['video_url'] = video_url
+    resolved_video_url = (video_url or '').strip()
+    if not resolved_video_url and video_path is not None:
+        resolved_video_url = _upload_to_r2_public_url(video_path) or ''
+
+    # Step 1 & 2: Create REELS container (via video_url or resumable rupload).
+    def _create_container(*, use_resumable: bool) -> tuple[str, str]:
+        payload: dict[str, str] = {
+            'media_type': 'REELS',
+            'caption': caption,
+            'share_to_feed': 'true',
+        }
+        if use_resumable:
+            payload['upload_type'] = 'resumable'
+        else:
+            payload['video_url'] = resolved_video_url
+        resp = _http_json(
+            f'{graph_base}/{ig_account_id}/media',
+            method='POST',
+            headers=auth_headers,
+            form_data=payload,
+            sleep_fn=sleep_fn,
+        )
+        cid = str(resp.get('id') or '').strip()
+        if not cid:
+            raise InstagramPublishError('Meta Graph API returned no container id for REELS upload.')
+        uri = str(resp.get('uri') or f'https://rupload.facebook.com/ig-api-upload/{version}/{cid}').strip()
+        return cid, uri
+
+    if resolved_video_url:
+        container_id, _ = _create_container(use_resumable=False)
     else:
-        create_payload['upload_type'] = 'resumable'
-
-    container_resp = _http_json(
-        f'{graph_base}/{ig_account_id}/media',
-        method='POST',
-        headers=auth_headers,
-        form_data=create_payload,
-        sleep_fn=sleep_fn,
-    )
-    container_id = str(container_resp.get('id') or '').strip()
-    if not container_id:
-        raise InstagramPublishError('Meta Graph API returned no container id for REELS upload.')
-
-    # Step 2: Upload local MP4 binary when using resumable upload.
-    if not video_url:
         assert video_path is not None
         with TemporaryDirectory(prefix='marginofmath-ig-reels-') as tmp_dir:
             upload_file = _prepare_reels_mp4(video_path, Path(tmp_dir))
             video_bytes = upload_file.read_bytes()
-        upload_uri = str(
-            container_resp.get('uri')
-            or f'https://rupload.facebook.com/ig-api-upload/{version}/{container_id}'
-        ).strip()
-        upload_resp = _http_json(
-            upload_uri,
-            method='POST',
-            headers={
-                'Authorization': f'OAuth {token}',
-                'offset': '0',
-                'file_size': str(len(video_bytes)),
-                'Content-Type': 'video/mp4',
-            },
-            raw_body=video_bytes,
-            timeout_sec=180.0,
-            sleep_fn=sleep_fn,
-        )
+
+        container_id, upload_uri = _create_container(use_resumable=True)
+        try:
+            upload_resp = _http_json(
+                upload_uri,
+                method='POST',
+                headers={
+                    'Authorization': f'OAuth {token}',
+                    'offset': '0',
+                    'file_size': str(len(video_bytes)),
+                    'Content-Type': 'video/mp4',
+                },
+                raw_body=video_bytes,
+                timeout_sec=180.0,
+                sleep_fn=sleep_fn,
+            )
+        except InstagramPublishError as first_exc:
+            if 'ProcessingFailedError' not in str(first_exc):
+                raise
+            # Retry once on a fresh container using Bearer auth without Content-Type (Unified Login fallback).
+            container_id, upload_uri = _create_container(use_resumable=True)
+            upload_resp = _http_json(
+                upload_uri,
+                method='POST',
+                headers={
+                    'Authorization': f'Bearer {token}',
+                    'offset': '0',
+                    'file_size': str(len(video_bytes)),
+                },
+                raw_body=video_bytes,
+                timeout_sec=180.0,
+                sleep_fn=sleep_fn,
+            )
         if upload_resp.get('success') is False:
             raise InstagramPublishError(f'Resumable binary upload failed for container {container_id}: {upload_resp}')
 
