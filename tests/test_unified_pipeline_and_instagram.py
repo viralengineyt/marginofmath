@@ -451,6 +451,8 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertTrue(is_open_model('openai/gpt-oss-120b'))
         self.assertTrue(is_open_model('meta/llama-3.3-70b-instruct'))
         self.assertFalse(is_open_model('gpt-4o'))
+        from engine.open_llm import NOT_CHAT_MARKERS
+        self.assertTrue(any(m in 'bge-multilingual-gemma2' for m in NOT_CHAT_MARKERS))
 
         entries = resolve_model_entries('open:reasoning', 'open:fast')
         self.assertTrue(any(e['provider'] == 'github' for e in entries))
@@ -478,7 +480,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             raise AssertionError(f'Unexpected URL: {url}')
 
         with (
-            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
+            patch.dict(os.environ, {'GROQ_API_KEY': 'gsk-test', 'GITHUB_MODELS_TOKEN': 'gh-tok', 'NVIDIA_API_KEY': '', 'OPENROUTER_API_KEY': '', 'HF_TOKEN': '', 'MISTRAL_API_KEY': '', 'SAMBANOVA_API_KEY': '', 'CLOUDFLARE_API_TOKEN': '', 'ZAI_API_KEY': '', 'GEMINI_API_KEY': ''}),
             patch('engine.open_llm.urlopen', side_effect=fake_open_urlopen),
             patch('engine.open_llm.time.sleep'),
         ):
@@ -490,6 +492,43 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         # Non-open model is rejected before any HTTP call
         with self.assertRaises(OpenLLMError):
             resolve_model_entries('github:gpt-4o')
+
+        # Verify Cerebras, Hugging Face, Cohere, and OVHcloud are registered in open_chains
+        for prov in ('cerebras', 'huggingface', 'cohere', 'ovh'):
+            self.assertTrue(any(e['provider'] == prov for e in entries), f'Missing provider {prov}')
+
+    def test_agentic_studio_10_agents_and_standalone_workflow(self):
+        from engine.agentic_studio import AGENT_REGISTRY, run_flow_monitor, run_plan_stage, run_produce_stage
+
+        self.assertEqual(len(AGENT_REGISTRY), 10)
+        studio_wf = yaml.safe_load(Path('.github/workflows/agentic_studio.yml').read_text(encoding='utf-8'))
+        self.assertEqual(studio_wf['permissions']['models'], 'read')
+        self.assertIn('plan_agents', studio_wf['jobs'])
+        self.assertIn('produce_and_qa_agents', studio_wf['jobs'])
+        self.assertIn('publish_youtube', studio_wf['jobs'])
+        self.assertIn('publish_instagram', studio_wf['jobs'])
+        self.assertIn('flow_monitor_and_finalize', studio_wf['jobs'])
+        self.assertEqual(studio_wf['jobs']['publish_youtube']['needs'], 'produce_and_qa_agents')
+        self.assertEqual(studio_wf['jobs']['publish_instagram']['needs'], 'produce_and_qa_agents')
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            work_dir = tmp_dir / 'studio'
+            bundle_dir = tmp_dir / 'bundle'
+            plan = run_plan_stage(work_dir, sample=True)
+            self.assertTrue(plan['sample'])
+            with (
+                patch('engine.agentic_studio.render_short', side_effect=lambda cfg, sc, td: (td / 's.mp4').write_bytes(b'MP4') and (td / 's.mp4') or (td / 's.mp4')),
+                patch('engine.agentic_studio.evaluate_director_gate', return_value=types.SimpleNamespace(passed=True, reasons=[])),
+                patch('engine.agentic_studio.inspect_video', return_value=(True, 'OK')),
+            ):
+                meta = run_produce_stage(work_dir, bundle_dir)
+            self.assertTrue((bundle_dir / 'video.mp4').exists())
+            self.assertEqual(meta['content_mode'], 'short')
+            report = run_flow_monitor(work_dir)
+            self.assertTrue(report['healthy'])
+            self.assertEqual(report['failed_count'], 0)
+            self.assertGreaterEqual(len(report['agents_executed']), 9)
 
 
 if __name__ == '__main__':

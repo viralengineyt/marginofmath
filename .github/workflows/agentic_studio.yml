@@ -1,0 +1,267 @@
+name: Agentic Open-Source Video Studio
+
+# Standalone 10-agent workflow (inspired by dataaimentor/guides) using free open-weight models.
+# Runs independently without disturbing daily_short.yml, weekly_episode.yml, or video_pipeline.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: Target publishing platforms (none = preview + telemetry artifact only)
+        type: choice
+        options:
+          - none
+          - both
+          - youtube
+          - instagram
+        default: none
+      palette:
+        description: Visual palette variant
+        type: choice
+        options:
+          - default
+          - warm_ivory
+          - cobalt_ivory
+        default: default
+      sample:
+        description: Render zero-API-cost local sample preview (never uploads)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: read
+  models: read
+
+concurrency:
+  group: marginofmath-agentic-studio-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  plan_agents:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: "Agents 1-3: Supervisor, Topic Scout, Research Analyst"
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_MODELS_TOKEN || github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          IN_PALETTE: ${{ inputs.palette }}
+          IN_SAMPLE: ${{ inputs.sample }}
+          IN_PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          args=(--work-dir tmp/studio --palette "${IN_PALETTE:-default}")
+          if [ "$IN_SAMPLE" = "true" ]; then
+            args+=(--sample)
+          elif [ "$IN_PLATFORMS" != "none" ]; then
+            args+=(--persist-learning)
+          fi
+          python -m engine.agentic_studio plan "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-studio-plan
+          path: tmp/studio
+          if-no-files-found: error
+
+  produce_and_qa_agents:
+    needs: plan_agents
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: agentic-studio-plan
+          path: tmp/studio
+      - name: "Agents 4-9: Hook Specialist, Scriptwriter, Editorial Critic, Art Director, Video Producer, Video QA"
+        env:
+          GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_MODELS_TOKEN || github.token }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          SAMBANOVA_API_KEY: ${{ secrets.SAMBANOVA_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+          OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python -m engine.agentic_studio produce --work-dir tmp/studio --bundle-dir tmp/bundle
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agentic-studio-telemetry
+          path: tmp/studio
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentic-studio-bundle
+          path: tmp/bundle
+          if-no-files-found: error
+
+  publish_youtube:
+    needs: produce_and_qa_agents
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      inputs.sample != true &&
+      (inputs.platforms == 'both' || inputs.platforms == 'youtube')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: agentic-studio-bundle
+          path: tmp/bundle
+      - name: Publish to YouTube
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: python -m engine.pipeline publish --platform youtube --bundle-dir tmp/bundle --result-path tmp/results/youtube_result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agentic-youtube-result
+          path: tmp/results/youtube_result.json
+          if-no-files-found: ignore
+
+  publish_instagram:
+    needs: produce_and_qa_agents
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      inputs.sample != true &&
+      (inputs.platforms == 'both' || inputs.platforms == 'instagram')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: agentic-studio-bundle
+          path: tmp/bundle
+      - name: Publish Reel to Instagram
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_IG_ACCOUNT_ID: ${{ secrets.META_IG_ACCOUNT_ID }}
+        run: python -m engine.pipeline publish --platform instagram --bundle-dir tmp/bundle --result-path tmp/results/instagram_result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agentic-instagram-result
+          path: tmp/results/instagram_result.json
+          if-no-files-found: ignore
+
+  flow_monitor_and_finalize:
+    needs: [produce_and_qa_agents, publish_youtube, publish_instagram]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: agentic-studio-telemetry
+          path: tmp/studio
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: agentic-studio-bundle
+          path: tmp/bundle
+      - uses: actions/download-artifact@v4
+        if: needs.publish_youtube.result == 'success'
+        continue-on-error: true
+        with:
+          name: agentic-youtube-result
+          path: tmp/results
+      - uses: actions/download-artifact@v4
+        if: needs.publish_instagram.result == 'success'
+        continue-on-error: true
+        with:
+          name: agentic-instagram-result
+          path: tmp/results
+      - name: "Agent 10: Flow Monitor Audit"
+        if: hashFiles('tmp/studio/events.jsonl') != ''
+        run: |
+          python -m engine.agentic_studio audit --work-dir tmp/studio
+          if [ -f tmp/studio/flow_summary.md ]; then
+            cat tmp/studio/flow_summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Finalize and commit memory if published
+        if: >-
+          github.ref == 'refs/heads/main' &&
+          inputs.sample != true &&
+          (needs.publish_youtube.result == 'success' || needs.publish_instagram.result == 'success')
+        run: |
+          python -m engine.pipeline finalize --bundle-dir tmp/bundle --results-dir tmp/results
+          git config user.name "marginofmath-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update memory logs from agentic studio [skip ci]"
+            for i in 1 2 3; do
+              if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+              sleep 3
+            done
+            exit 1
+          fi

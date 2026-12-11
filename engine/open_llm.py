@@ -20,11 +20,14 @@ import yaml
 ENDPOINTS: dict[str, tuple[str, str]] = {
     'github': ('https://models.github.ai/inference/chat/completions', 'GITHUB_MODELS_TOKEN'),
     'groq': ('https://api.groq.com/openai/v1/chat/completions', 'GROQ_API_KEY'),
+    'cerebras': ('https://api.cerebras.ai/v1/chat/completions', 'CEREBRAS_API_KEY'),
     'nvidia': ('https://integrate.api.nvidia.com/v1/chat/completions', 'NVIDIA_API_KEY'),
     'cloudflare': ('https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions', 'CLOUDFLARE_API_TOKEN'),
     'openrouter': ('https://openrouter.ai/api/v1/chat/completions', 'OPENROUTER_API_KEY'),
+    'huggingface': ('https://router.huggingface.co/v1/chat/completions', 'HF_TOKEN'),
     'mistral': ('https://api.mistral.ai/v1/chat/completions', 'MISTRAL_API_KEY'),
     'sambanova': ('https://api.sambanova.ai/v1/chat/completions', 'SAMBANOVA_API_KEY'),
+    'cohere': ('https://api.cohere.ai/compatibility/v1/chat/completions', 'COHERE_API_KEY'),
     'zai': ('https://api.z.ai/api/paas/v4/chat/completions', 'ZAI_API_KEY'),
     'google': ('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', 'GEMINI_API_KEY'),
     'ovh': ('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', 'OVH_AI_ENDPOINTS_ACCESS_TOKEN'),
@@ -35,7 +38,9 @@ ANON_TOKEN = 'anonymous'
 
 MODEL_LISTS: dict[str, str] = {
     'groq': 'https://api.groq.com/openai/v1/models',
+    'cerebras': 'https://api.cerebras.ai/v1/models',
     'nvidia': 'https://integrate.api.nvidia.com/v1/models',
+    'huggingface': 'https://router.huggingface.co/v1/models',
     'mistral': 'https://api.mistral.ai/v1/models',
     'sambanova': 'https://api.sambanova.ai/v1/models',
     'google': 'https://generativelanguage.googleapis.com/v1beta/openai/models',
@@ -46,7 +51,8 @@ MODEL_LISTS: dict[str, str] = {
 NOT_CHAT_MARKERS = (
     'embed', 'rerank', 'guard', 'safeguard', 'whisper', 'tts', 'orpheus',
     'reward', 'retriev', 'parse', 'ocr', 'clip', 'speech', 'audio', 'lora',
-    'diffusion', 'flux', '-base', 'medium',
+    'diffusion', 'flux', '-base', 'medium', 'bge-', 'bge_', 'e5-', 'minilm',
+    'nomic', 'mxbai', 'colbert',
 )
 
 OPEN_FAMILIES = (
@@ -63,6 +69,9 @@ DAILY_CAP_MARKERS: dict[str, tuple[str, ...]] = {
     'nvidia': ('per day', 'daily limit', 'credits'),
     'mistral': ('per month', 'monthly', 'per day'),
     'sambanova': ('per day', 'daily'),
+    'cerebras': ('per day', 'daily', 'quota'),
+    'huggingface': ('monthly', 'credits', 'rate limit'),
+    'cohere': ('trial', 'rate limit', 'monthly'),
     'zai': ('per day', 'daily', 'insufficient balance'),
 }
 
@@ -293,6 +302,9 @@ def _call_openai_chat(
     }
     if token != ANON_TOKEN:
         headers['Authorization'] = f'Bearer {token}'
+    if provider == 'github':
+        headers['Accept'] = 'application/vnd.github+json'
+        headers['X-GitHub-Api-Version'] = '2022-11-28'
     if provider == 'openrouter':
         headers['HTTP-Referer'] = 'https://github.com/viralengineyt/marginofmath'
         headers['X-Title'] = 'Margin of Math'
@@ -312,7 +324,10 @@ def _call_openai_chat(
         req = Request(url, data=json.dumps(body).encode('utf-8'), headers=headers, method='POST')
         try:
             with urlopen(req, timeout=timeout_sec) as resp:
-                payload = json.loads(resp.read().decode('utf-8'))
+                raw_bytes = resp.read()
+            if not raw_bytes or not raw_bytes.strip():
+                raise OpenLLMError(f'{provider}/{model} returned an empty HTTP body.')
+            payload = json.loads(raw_bytes.decode('utf-8'))
             choices = payload.get('choices') or []
             if not choices:
                 raise OpenLLMError(f'{provider}/{model} returned empty choices.')
@@ -346,8 +361,12 @@ def _call_openai_chat(
                 break
             if attempt == 0:
                 sleep_fn(retry_after or 3.0)
-        except (URLError, TimeoutError, json.JSONDecodeError, OpenLLMError) as exc:
+        except json.JSONDecodeError as exc:
+            raise OpenLLMError(f'{provider}/{model} returned non-JSON response: {exc}') from exc
+        except (URLError, TimeoutError, OpenLLMError) as exc:
             last_err = OpenLLMError(f'{provider}/{model}: {type(exc).__name__}: {exc}')
+            if 'empty HTTP body' in str(exc):
+                break
             if attempt == 0:
                 sleep_fn(2.0)
     raise last_err or OpenLLMError(f'{provider}/{model} failed.')
@@ -361,7 +380,7 @@ def generate_open_text(
     system_instruction: str | None = None,
     response_json: bool = False,
     timeout_sec: int = 60,
-    max_requests: int = 8,
+    max_requests: int = 24,
     repairs_per_model: int = 1,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> str:
