@@ -693,6 +693,45 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertEqual(len([u for u in seen_urls if 'integrate.api.nvidia.com' in u]), 1)
         reset_runtime_caches()
 
+    def test_instagram_recovers_when_container_finishes_after_rupload_timeout(self):
+        from urllib.error import HTTPError
+        script = _sample_short_script()
+        poll_count = {'n': 0}
+
+        def fake_urlopen(req, timeout=60.0):
+            del timeout
+            url = req.full_url
+            method = req.get_method()
+            if url.endswith('/1784140000/media') and method == 'POST':
+                return _FakeHTTPResp({'id': 'cont-async', 'uri': 'https://rupload.facebook.com/ig-api-upload/v27.0/cont-async'})
+            if 'rupload.facebook.com' in url and method == 'POST':
+                raise HTTPError(
+                    url, 400, 'Bad Request', {},
+                    io.BytesIO(b'{"debug_info":{"retriable":false,"type":"ProcessingFailedError","message":"Request processing failed"}}'),
+                )
+            if '/cont-async?' in url and method == 'GET':
+                poll_count['n'] += 1
+                st = 'IN_PROGRESS' if poll_count['n'] == 1 else 'FINISHED'
+                return _FakeHTTPResp({'id': 'cont-async', 'status_code': st})
+            if url.endswith('/1784140000/media_publish') and method == 'POST':
+                return _FakeHTTPResp({'id': 'ig-async-999'})
+            if '/ig-async-999?' in url and method == 'GET':
+                return _FakeHTTPResp({'id': 'ig-async-999', 'permalink': 'https://www.instagram.com/reel/AsyncOk/'})
+            raise AssertionError(f'Unexpected request: {method} {url}')
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            vid = tmp_dir / 'reel.mp4'
+            vid.write_bytes(b'mp4')
+            with (
+                patch.dict(os.environ, {'META_ACCESS_TOKEN': 'EAAG-test', 'META_IG_ACCOUNT_ID': '1784140000'}),
+                patch('engine.agents.instagram_uploader.urlopen', side_effect=fake_urlopen),
+                patch('engine.agents.instagram_uploader.probe_media', side_effect=RuntimeError('mocked')),
+            ):
+                res = upload_instagram_reel(vid, script, self.theme_cfg, history_path=tmp_dir / 'ig.json', poll_interval_sec=0.0)
+        self.assertEqual(res['status'], 'published')
+        self.assertEqual(res['media_id'], 'ig-async-999')
+
 
 if __name__ == '__main__':
     unittest.main()
