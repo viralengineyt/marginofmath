@@ -276,6 +276,104 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
             with self.assertRaises(InstagramAuthError):
                 validate_meta_credentials(ig_account_id='9999999999', access_token='EAAG123')
 
+    def test_script_writer_normalizes_chart_pose_and_repairs_word_count(self):
+        from engine.agents.script_agent import write_script
+
+        models_cfg = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
+        topic = {
+            'id': 'shipping-threshold',
+            'bucket': 'Pricing & Discount Illusions',
+            'idea': 'Spend $14 to save $6 shipping',
+            'opening_scene': 'checkout_counter',
+            'topic_pillar': 'hidden_fees',
+        }
+        short_draft = _sample_short_script()
+        short_draft['description'] = 'Finley compares a $6 shipping fee against spending $14 for free delivery.'
+        short_draft['tags'] = ['shipping fees', 'unit math', 'personal finance']
+        # Deliberately put a chart pose without chart and < 108 spoken words
+        short_draft['beats'] = [
+            {
+                'story_role': 'hook',
+                'spoken_text': 'Pay six dollars or spend fourteen?',
+                'badge_text': '$8 higher total',
+                'choices': ['Pay $6 fee', 'Spend $14'],
+                'scene': 'checkout_counter',
+                'pose': 'neutral',
+                'camera_motion': 'steady',
+                'pause_after_sec': 0.5,
+            },
+            {
+                'story_role': 'escalation',
+                'spoken_text': 'You see free shipping at forty four dollars.',
+                'badge_text': 'Free shipping lure',
+                'scene': 'checkout_counter',
+                'pose': 'explaining_chart_right',  # mismatched pose without chart
+                'camera_motion': 'steady',
+                'pause_after_sec': 0.25,
+            },
+            {
+                'story_role': 'pause',
+                'spoken_text': '',
+                'badge_text': '',
+                'scene': 'thinking_pause',
+                'pose': 'thinking',
+                'camera_motion': 'steady',
+                'pause_after_sec': 0.6,
+            },
+            {
+                'story_role': 'revelation',
+                'spoken_text': 'Thirty plus six is thirty six dollars total.',
+                'badge_text': 'Compare totals',
+                'scene': 'explainer',
+                'pose': 'explaining',
+                'camera_motion': 'steady',
+                'pause_after_sec': 0.25,
+            },
+            {
+                'story_role': 'payoff',
+                'spoken_text': 'Paying six dollars saves eight dollars today.',
+                'badge_text': '$8 saved',
+                'scene': 'explainer',
+                'pose': 'confident',
+                'camera_motion': 'steady',
+                'pause_after_sec': 0.2,
+            },
+        ]
+        good_draft = json.loads(json.dumps(short_draft))
+        good_draft['title'] = 'Pay $6 Shipping or Spend $14 Extra?'
+        good_draft['beats'][1]['spoken_text'] = (
+            'Your online basket sits at thirty dollars and standard shipping costs six dollars, so adding a '
+            'fourteen dollar soap bottle waives the shipping fee and feels like an easy win right at checkout '
+            'until you compare what actually leaves your bank account tonight.'
+        )
+        good_draft['beats'][3]['spoken_text'] = (
+            'Paying standard shipping totals thirty six dollars out of pocket, while chasing free shipping '
+            'with the fourteen dollar bottle pushes your real checkout bill up to forty four dollars, '
+            'meaning you spent eight extra dollars just to avoid a six dollar fee.'
+        )
+        good_draft['beats'][4]['spoken_text'] = (
+            'Unless you already needed that fourteen dollar bottle this week, paying the six dollar delivery '
+            'fee leaves eight dollars in your checking account.'
+        )
+
+        calls = {'n': 0}
+
+        def fake_gen(**kwargs):
+            del kwargs
+            calls['n'] += 1
+            return short_draft if calls['n'] == 1 else good_draft
+
+        with (
+            patch('engine.agents.script_agent.generate_json', side_effect=fake_gen),
+            patch('engine.agents.script_agent.select_companion_explainer', return_value=None),
+        ):
+            out = write_script(self.theme_cfg, models_cfg, topic, story_mode=True)
+
+        self.assertEqual(calls['n'], 2)
+        self.assertEqual(out['beats'][1]['pose'], 'explaining')
+        total_words = sum(len(b['spoken_text'].split()) for b in out['beats'])
+        self.assertGreaterEqual(total_words, 108)
+
     def test_parallel_decoupled_publishing_isolation_and_finalize_idempotency(self):
         self.assertEqual(resolve_platform_targets('both'), (True, True))
         self.assertEqual(resolve_platform_targets('youtube'), (True, False))
