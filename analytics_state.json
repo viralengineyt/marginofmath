@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-11T04:06:52+00:00",
+  "updated_at": "2026-12-11T12:00:58+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -313,6 +313,20 @@
       "duration_sec": 45.27,
       "title": "Why store extended warranties waste your money",
       "topic_id": "money-53",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "1UZkkp5gdOo",
+      "publish_timestamp": "2026-12-11T12:04:56Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "shelf_props",
+      "duration_sec": 49.43,
+      "title": "That Free Trial Just Billed £49",
+      "topic_id": "money-15",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

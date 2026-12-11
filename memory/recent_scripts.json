@@ -367,5 +367,24 @@
     ],
     "opening_scene": "checkout_counter",
     "closing_line": "Margin Rule: self insure appliances with your own savings instead of buying warranties."
+  },
+  {
+    "created_at": "2026-12-11T12:00:56+00:00",
+    "format": "short",
+    "topic_id": "money-15",
+    "topic_idea": "Free Trials That Rely on Human Inertia to Bill You",
+    "scenario": "Sitting in his living room during a rainy evening, Leo spots a \u00a349 yearly subscription charge on his banking app for a niche productivity app he downloaded for a 7-day free trial six months ago and used exactly once.",
+    "title": "That Free Trial Just Billed \u00a349",
+    "hook_line": "That free trial cost forty-nine pounds?",
+    "key_numbers": [
+      "\u00a349",
+      "7",
+      "\u00a34.99",
+      "\u00a359.88",
+      "\u00a30",
+      "1"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: cancel subscription trials immediately to stop expensive inertia traps."
   }
 ]

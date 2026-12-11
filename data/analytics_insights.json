@@ -1,6 +1,6 @@
 {
   "status": "ok",
-  "updated_at": "2026-12-11T04:00:51+00:00",
+  "updated_at": "2026-12-11T11:55:33+00:00",
   "window": {
     "start_date": "2026-11-13",
     "end_date": "2026-12-11"
@@ -537,7 +537,7 @@
       "title": "Why wiping out cheap car debt drains your cash",
       "topic_id": "money-01",
       "opening_hook": "Clear four thousand debt or keep cash?",
-      "views": 343,
+      "views": 336,
       "engaged_views": 120,
       "average_view_duration_sec": 14.0,
       "average_view_percentage": 46.29,
@@ -1587,7 +1587,7 @@
       "title": "Why 0% Installment Plans Can Cost More Than Cash",
       "topic_id": "money-03",
       "opening_hook": "Which payment option costs less?",
-      "views": 191,
+      "views": 190,
       "engaged_views": 60,
       "average_view_duration_sec": 23.0,
       "average_view_percentage": 75.23,
