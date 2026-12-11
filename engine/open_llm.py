@@ -261,6 +261,8 @@ def resolve_model_entries(
         max_n = int(entry.get('max', 8))
         if prov not in ENDPOINTS:
             continue
+        if (mid.startswith('auto-free') or mid == 'auto') and (prov in _exhausted_providers or not _provider_token(prov)):
+            continue
         if mid.startswith('auto-free') and prov == 'openrouter':
             expanded = _openrouter_free_models()[:max_n]
         elif mid == 'auto':
@@ -369,9 +371,10 @@ def _call_openai_chat(
             last_err = OpenLLMError(f'{provider}/{model} HTTP {exc.code}: {raw_err[:280]}')
 
             cap_markers = DAILY_CAP_MARKERS.get(provider, ())
-            if any(m in lower_err for m in cap_markers):
+            if exc.code == 402 or any(m in lower_err for m in cap_markers):
                 _exhausted_providers.add(provider)
-                print(f'[open-llm] {provider} daily allowance exhausted; skipping for this run.', flush=True)
+                reason = 'billing/credits unavailable (HTTP 402)' if exc.code == 402 else 'daily allowance exhausted'
+                print(f'[open-llm] {provider} {reason}; skipping for this run.', flush=True)
                 break
             if exc.code == 400 and json_mode and 'response_format' in body:
                 body.pop('response_format', None)
@@ -396,7 +399,15 @@ def _call_openai_chat(
             raise OpenLLMError(f'{provider}/{model} returned non-JSON response: {exc}') from exc
         except (URLError, TimeoutError, OpenLLMError) as exc:
             last_err = OpenLLMError(f'{provider}/{model}: {type(exc).__name__}: {exc}')
-            if 'empty HTTP body' in str(exc):
+            lower_msg = str(exc).lower()
+            if 'empty message content' in lower_msg:
+                _retired_models.add((provider, model))
+            if (
+                isinstance(exc, TimeoutError)
+                or 'timed out' in lower_msg
+                or 'empty http body' in lower_msg
+                or 'empty message content' in lower_msg
+            ):
                 break
             if attempt == 0:
                 sleep_fn(2.0)
