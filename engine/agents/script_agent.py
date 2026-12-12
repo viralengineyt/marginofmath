@@ -54,8 +54,10 @@ def write_script(
         insights_note += (
             f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
             '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
-            'with Frame-1 Mute Contrast (immediate numeric/cost tension in beat 0 before audio registers) '
-            'and structure the arc around EITHER exponential escalation rungs (1 yr -> 5 yr -> 10 yr -> 20 yr / '
+            'putting Finley inside a real US/UK life-stage dilemma (first salary after rent/commute, 0% APR car '
+            'deal trap, daily habit vs. house deposit, or debt vs. cash buffer) with Frame-1 Mute Contrast & Cover '
+            'Frame legibility (2–3 bold numbers/words + Finley reaction visible at 0.0s before audio registers). '
+            'Structure the arc around EITHER exponential escalation rungs (1 yr -> 5 yr -> 10 yr -> 20 yr / '
             'progressive cost stakes, optionally listed in revelation chart.milestones) OR a chain-of-fixes '
             'consumer trade-off (habit -> hidden trap -> fix -> secondary catch -> sharp payoff). '
             'Verify every calculation matches across hook, escalation, revelation, and chart, keep Finley framed '
@@ -81,7 +83,7 @@ def write_script(
         )
     prompt = (
         f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
-        'Return a JSON object with title (max 85 characters), description (two varied US/UK personal finance '
+        'Return a JSON object with title (Search + Curiosity hybrid strictly under 58 characters), description (two varied US/UK personal finance '
         'search-friendly sentences stating the decision and stake), tags (3–5 specific US/UK personal finance '
         'search strings), margin_rule (7–13 words starting with "Margin Rule:", landing one memorable '
         'single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive '

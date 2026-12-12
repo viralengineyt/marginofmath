@@ -37,7 +37,12 @@ def direct(theme, models, beats, format_name, *, visual_recipe: str | None = Non
             poses = theme['script']['hook_poses']
         elif role == 'pause' or beat.get('chart'):
             poses = [beat['pose']]
-        cameras = ['steady'] if role in ('pause', 'hook') or beat.get('chart') else ['steady', 'zoom_in', 'zoom_out']
+        if role in ('pause', 'hook'):
+            cameras = ['steady']
+        elif beat.get('chart'):
+            cameras = ['punch_in', 'steady']
+        else:
+            cameras = ['steady', 'zoom_in', 'zoom_out', 'punch_in']
         requests.append(dict(index=index, text=beat['spoken_text'], role=role, scene=beat.get('scene'),
                              pose_options=poses, camera_options=cameras))
     model = models['agents']['director']

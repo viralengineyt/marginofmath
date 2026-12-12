@@ -119,8 +119,8 @@ _YPP_ADVISOR_OR_CLAIM_RE = re.compile(
     r'i\s+am\s+(?:a|your)\s+(?:certified\s+)?financial\s+(?:advisor|adviser|planner)|'
     r'as\s+your\s+(?:financial\s+)?(?:advisor|adviser|planner|fiduciary)|'
     r'my\s+(?:wealth|advisory)\s+clients|'
-    r'guaranteed\s+(?:return|returns|profit|profits|income)|'
-    r'risk[\s-]free\s+(?:return|returns|profit)|'
+    r'guaranteed\s+(?:return|returns|profit|profits|income|passive\s+income|yield)|'
+    r'risk[\s-]free\s+(?:return|returns|profit|income)|'
     r'double\s+your\s+money\s+(?:fast|overnight|guaranteed)|'
     r'get\s+rich\s+quick|'
     r'become\s+a\s+millionaire\s+(?:overnight|fast|in\s+\d+\s+days)'
@@ -280,6 +280,8 @@ def validate_title_and_math_consistency(title: str, full_text: str) -> str:
         return 'Title must be non-empty.'
     if CHANNEL_SUFFIX_RE.search(title) or 'margin of math' in title.casefold():
         return 'Remove "| Margin of Math" from the title.'
+    if len(title.strip()) > 58:
+        return f'Title exceeds 58 characters ({len(title.strip())} chars); keep Search + Curiosity hybrid titles under 58 characters.'
     if has_banned_meta_label(title) or has_banned_meta_label(full_text):
         return 'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or script-beat bars) and use concrete story numbers.'
     if _TEXTBOOK_OPENING_RE.search(title):
@@ -325,6 +327,67 @@ def validate_ending_and_ctas(
     if video_format == 'short' and (tail.endswith('?') or _PASSIVE_SHORT_ENDING_RE.search(tail)):
         return 'End Shorts on a crisp single-takeaway financial insight or "Margin Rule" payoff rather than a passive question.'
 
+    return ''
+
+
+def validate_pre_publish_gate(
+    metadata: dict,
+    *,
+    recent_scripts: list[dict] | None = None,
+    history: list[dict] | None = None,
+) -> str:
+    """Enforce pre-publish YPP compliance and persistent title/premise/hook deduplication."""
+    if not isinstance(metadata, dict):
+        return 'Bundle metadata must be a JSON object.'
+    script_data = metadata.get('script') if isinstance(metadata.get('script'), dict) else metadata
+    topic = metadata.get('topic') if isinstance(metadata.get('topic'), dict) else {}
+    title = strip_channel_suffix(str(script_data.get('title') or '').strip())
+    desc = str(script_data.get('description') or '').strip()
+    closing = str(script_data.get('closing_line') or script_data.get('margin_rule') or '').strip()
+    beats_txt = ' '.join(
+        f"{b.get('spoken_text', '')} {b.get('badge_text', '')}"
+        for b in (script_data.get('beats') or [])
+        if isinstance(b, dict)
+    )
+    scenes_txt = ' '.join(
+        f"{s.get('heading', '')} {s.get('evidence', '')} {s.get('spoken_text', '')}"
+        for s in (script_data.get('scenes') or [])
+        if isinstance(s, dict)
+    )
+    full_text = ' '.join(part for part in (title, desc, closing, beats_txt, scenes_txt) if part)
+    if ypp_err := validate_ypp_compliance(full_text):
+        return ypp_err
+    if has_banned_meta_label(title):
+        return 'Pre-publish gate blocked banned meta-label in title.'
+
+    bundle_ts = str(metadata.get('created_at') or '').strip()
+    norm_title = re.sub(r'[^a-z0-9]+', ' ', title.casefold()).strip()
+    norm_premise = re.sub(r'[^a-z0-9]+', ' ', str(topic.get('scenario') or '').casefold()).strip()
+    hook_line = ''
+    beats = script_data.get('beats') or []
+    if beats and isinstance(beats[0], dict):
+        hook_line = re.sub(r'[^a-z0-9]+', ' ', str(beats[0].get('spoken_text') or '').casefold()).strip()
+
+    for pool in (recent_scripts or [], history or []):
+        for entry in pool:
+            if not isinstance(entry, dict):
+                continue
+            entry_bundle_ts = str(entry.get('bundle_created_at') or entry.get('created_at') or '').strip()
+            if bundle_ts and entry_bundle_ts == bundle_ts:
+                continue
+            prev_title = re.sub(
+                r'[^a-z0-9]+',
+                ' ',
+                strip_channel_suffix(str(entry.get('title') or '')).casefold(),
+            ).strip()
+            if norm_title and prev_title == norm_title:
+                return f'Pre-publish deduplication gate blocked duplicate title: {title!r}.'
+            prev_premise = re.sub(r'[^a-z0-9]+', ' ', str(entry.get('premise') or entry.get('scenario') or '').casefold()).strip()
+            if norm_premise and prev_premise and prev_premise == norm_premise:
+                return 'Pre-publish deduplication gate blocked duplicate scenario premise.'
+            prev_hook = re.sub(r'[^a-z0-9]+', ' ', str(entry.get('hook_line') or entry.get('opening_hook') or '').casefold()).strip()
+            if hook_line and prev_hook and prev_hook == hook_line:
+                return 'Pre-publish deduplication gate blocked duplicate opening hook.'
     return ''
 
 

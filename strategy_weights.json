@@ -164,6 +164,12 @@
       }
     }
   },
+  "streak_winners": {
+    "median_multiplier": 3.0,
+    "shorts_median_views": null,
+    "longform_median_views": null,
+    "winners": []
+  },
   "ypp_readiness": {
     "target_monetization_date": "2027-02-01",
     "target_public_watch_hours": 4000.0,

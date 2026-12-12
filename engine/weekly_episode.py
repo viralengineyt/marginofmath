@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import re
+from shutil import copyfile
 import subprocess
 from tempfile import TemporaryDirectory
 import wave
@@ -28,9 +29,9 @@ from engine.agents.strategy_store import (
 )
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
-from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError
+from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError, trim_and_pace_segment
 from engine.renderer.closing import closing_line
-from engine.renderer.compositor import _chunk_caption_pairs, _numeric_value, _tick_money_text
+from engine.renderer.compositor import build_ffmpeg_camera_vf, _chunk_caption_pairs, _numeric_value, _tick_money_text
 from engine.renderer.design_tokens import (
     PALETTE,
     cubic_bezier_ease,
@@ -70,8 +71,8 @@ _DEFAULT_LONGFORM_TIERS = {
     'extended_7_9m': {
         'duration_sec': [420, 540],
         'target_mid_sec': 480,
-        'word_count': [1050, 1450],
-        'target_words': 1260,
+        'word_count': [1050, 1720],
+        'target_words': 1520,
         'scene_count': [15, 22],
         'min_stages': 3,
     },
@@ -81,8 +82,8 @@ _DEFAULT_PILOT_CFG = {
     'pilot_id': 'pilot-8-9m-2026-12',
     'duration_sec': [480, 540],
     'target_mid_sec': 510,
-    'word_count': [1050, 1480],
-    'target_words': 1330,
+    'word_count': [1050, 1750],
+    'target_words': 1580,
     'scene_count': [16, 22],
     'min_stages': 3,
     'preferred_themes': ['money-01', 'money-35', 'money-05'],
@@ -410,6 +411,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
 
     if not all(isinstance(episode.get(k), str) and episode[k].strip() for k in ('title', 'description')):
         return 'Missing non-empty title or description.'
+    if len(episode['title'].strip()) > 58:
+        return f'Episode title exceeds 58 characters ({len(episode["title"].strip())} chars); keep Search + Curiosity titles under 58 characters.'
     if not isinstance(episode.get('tags'), list) or not episode['tags'] or not all(isinstance(t, str) and t.strip() for t in episode['tags']):
         return 'Provide non-empty tags list.'
     if episode['title'].casefold() in {str(r.get('title', '')).casefold() for r in history}:
@@ -495,11 +498,20 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
     model = models['agents']['script']
     recent_scripts = load_recent_scripts()
     retention_ctx = load_retention_context()
+    series_ep_num = len(history) + 1
+    prev_episodes = [
+        {'episode': i + 1, 'title': r.get('title', ''), 'topic_id': r.get('topic_id', '')}
+        for i, r in enumerate(history[-4:])
+        if isinstance(r, dict) and r.get('title')
+    ]
     tier_brief = (
         f"\nAssigned duration tier: {resolved_plan['duration_tier']} "
         f"(target_words={resolved_plan['target_words']}, word_count={resolved_plan['word_count']}, "
         f"scene_count={resolved_plan['scene_count']}, duration_sec={resolved_plan['duration_sec']}, "
         f"required_stages={resolved_plan['stages']}).\n"
+        f"Series continuity (Episode #{series_ep_num} of the @marginofmath Household Money Math Series): "
+        f"open scene 0 directly inside the story tension (zero slow intros) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
+        f"Title requirement: Search + Curiosity hybrid strictly under 58 characters.\n"
         f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
     )
     prompt = (
@@ -843,15 +855,34 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     clips = []
     timings = []
     ff = ffmpeg_bin()
+    tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.05))
+    breath = float(cfg['audio'].get('inter_sentence_breath_sec', 0.11))
+    breath_frames = max(2, round(0.12 * FPS)) if not pilot else FPS
     for i, s in enumerate(shots):
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
         if not pilot or i in (2, 4, 5, 8, 10, 11):
-            source = work / f'{i}.mp3'
-            marks = asyncio.run(_synth_tts(s['spoken_text'], cfg['audio']['tts_voice'], '-5%', '+0Hz', source))
+            raw_mp3 = work / f'{i}.mp3'
+            raw_marks = asyncio.run(_synth_tts(s['spoken_text'], cfg['audio']['tts_voice'], cfg['audio'].get('tts_rate', '+0%'), '+0Hz', raw_mp3))
+            paced_wav = work / f'{i}_paced.wav'
+            adj_marks, adj_trim = trim_and_pace_segment(
+                raw_mp3,
+                paced_wav,
+                raw_marks,
+                lead_pad=0.02,
+                tail_pad=0.08,
+                max_breath_sec=breath,
+                tempo=tempo,
+                sample_rate='24000',
+            )
+            source = paced_wav
+            marks = [
+                {**m, 'start': round(max(0.0, m['start'] - adj_trim), 4), 'end': round(max(0.0, m['end'] - adj_trim), 4)}
+                for m in adj_marks
+            ]
         raw = subprocess.check_output([ff, '-v', 'error', '-i', str(source), '-ar', '24000', '-ac', '1', '-f', 's16le', '-'])
         pcm = array('h', raw)
-        frames = math.ceil(len(pcm) / SAMPLES) + FPS
+        frames = math.ceil(len(pcm) / SAMPLES) + breath_frames
         pcm.extend([0] * (frames * SAMPLES - len(pcm)))
         clips.append(pcm)
         timings.append(marks)
@@ -883,10 +914,21 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             ))
         cursor += clip_dur
     mixed = work / 'weekly.m4a'
-    mix_soundtrack(concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'))
+    mix_soundtrack(concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'),
+                   rhythmic_bed_db=float(cfg['audio'].get('rhythmic_bed_db', -28.0)))
+    print(f'Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Encoding 1080p frames...', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
+    # Use a gentle 1.00x -> 1.03x landscape push-in + reveal punch-ins inside safe border padding.
+    reveal_times: list[float] = []
+    t_run = 0.0
+    for idx_c, pcm_c in enumerate(clips):
+        if idx_c in (2, 7, 11, 15):
+            reveal_times.append(round(t_run, 2))
+        t_run += len(pcm_c) / 24000
+    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.03, punch_times=reveal_times)
     args = [ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080',
-            '-r', str(FPS), '-i', '-', '-i', str(mixed), '-c:v', 'libx264', '-preset', 'veryfast',
+            '-r', str(FPS), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
+            '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', str(output)]
     clock = 0
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
@@ -1010,10 +1052,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'evidence': '$4,000 at 4% vs Cash',
                 'spoken_text': (
                     'Paying off a four thousand dollar loan at four percent interest or keeping four thousand dollars '
-                    'in cash sounds like a simple debt-free win, until one surprise bill arrives on Tuesday. '
-                    'After months of strict budgeting, you finally see four thousand dollars sitting in checking right '
-                    'across from a car balance with four thousand dollars left. Clearing that note today feels clean, '
-                    'responsible, and emotionally rewarding on payday.'
+                    'in cash sounds like a simple debt-free win, until one surprise bill arrives on Tuesday morning. '
+                    'After months of strict budgeting on an entry-level paycheck, you finally see four thousand dollars '
+                    'sitting in checking right across from a car balance with four thousand dollars left. Clearing that '
+                    'note today feels clean, responsible, and emotionally rewarding right after payday, yet flexible cash leaves forever.'
                 ),
             },
             {
@@ -1022,9 +1064,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'evidence': 'Zero monthly bill feels safe',
                 'spoken_text': (
                     'Every personal finance slogan tells households to hate debt and wipe balances out the second '
-                    'spare cash shows up. Seeing a three hundred fifty dollar monthly car payment vanish promises '
-                    'immediate breathing room in next month’s budget. That visible monthly relief tricks smart savers '
-                    'into ignoring what happens the morning their liquid checking cushion drops straight down to zero.'
+                    'spare cash shows up inside checking. Seeing a three hundred fifty dollar monthly car payment vanish '
+                    'promises immediate breathing room in next month’s rent and grocery budget before winter starts. That '
+                    'visible monthly relief tricks smart salaried savers into ignoring what happens the morning their '
+                    'liquid checking cushion hits zero and every recurring bill drafts at once.'
                 ),
             },
             {
@@ -1032,10 +1075,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'The Overlooked Liquidity Gap',
                 'evidence': 'Buffer drops from $4,000 to $0',
                 'spoken_text': (
-                    'Debt payoff is a one-way door in a tight month. Once four thousand dollars leaves your bank account '
-                    'to retire a four percent car note, you cannot ask the lender to mail two thousand dollars back '
-                    'when a dental crown, boiler valve, or transmission repair hits. Giving up cash trades four percent '
-                    'interest for complete vulnerability to high-cost emergency borrowing.'
+                    'Debt payoff is a strict one-way door in a tight month when every single paycheck already has a job. '
+                    'Once four thousand dollars leaves your bank account to retire a four percent car note, you cannot '
+                    'phone the auto lender to mail two thousand dollars back when a dental crown, boiler valve, or '
+                    'transmission repair hits. Giving up cash trades low four percent interest for fragile household liquidity. Replacing spent reserve dollars takes months longer.'
                 ),
             },
             {
@@ -1043,10 +1086,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Two Household Paths Diverge',
                 'evidence': 'Path A: $0 cash vs Path B: $4,000',
                 'spoken_text': (
-                    'Let us put two identical households side by side over twelve months using clean, comparable dollars. '
-                    'Household Alpha drains every dollar of its four thousand dollar emergency reserve on day one to own '
-                    'the car outright. Household Bravo keeps all four thousand dollars in a plain four percent savings '
-                    'account and keeps making regular scheduled payments on the car.'
+                    'Let us put two identical salaried commuter households side by side over twelve full months using clean, '
+                    'comparable dollars on paper. Household Alpha drains every dollar of its four thousand dollar emergency '
+                    'reserve on day one just to own the hatchback outright before Friday. Household Bravo keeps all four '
+                    'thousand dollars in an accessible four percent savings account and makes regular scheduled monthly car payments.'
                 ),
             },
             {
@@ -1054,10 +1097,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Sticker Rate vs Real Cost',
                 'evidence': '4% APR = $160 per year',
                 'spoken_text': (
-                    'Before any surprise happens, look closely at the actual annual dollar stake of that four percent '
-                    'interest rate. Four percent on four thousand dollars equals roughly one hundred sixty dollars over '
-                    'an entire year, or slightly above thirteen dollars a month. Many people picture thousands in wasted '
-                    'interest when the real cost is about the price of one weekday lunch. Keeping that scale clear prevents costly panic moves.'
+                    'Before any surprise repair happens, measure the actual annual dollar stake of that four percent '
+                    'interest rate instead of guessing nervously. Four percent on four thousand dollars equals roughly one '
+                    'hundred sixty dollars over an entire twelve-month year, or slightly above thirteen dollars a month on '
+                    'a declining balance. Many savers picture thousands in wasted interest when the real annual cost equals one lunch weekly. Seeing that exact figure calms impulsive debt-payoff urges.'
                 ),
             },
             {
@@ -1065,10 +1108,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Car Equity Cannot Pay Bills',
                 'evidence': 'Paid-off car != cash',
                 'spoken_text': (
-                    'Think about how household emergencies behave in practice when checking hits zero. You cannot slice '
-                    'off a car fender or hand a lender your paid-off title at the pharmacy counter when an urgent expense '
-                    'shows up on Thursday afternoon. Equity locked inside a depreciating vehicle earns zero flexibility, '
-                    'whereas liquid cash in checking solves groceries, utilities, and emergency repairs the same hour.'
+                    'Think honestly about how everyday household emergencies behave in practice when checking hits zero '
+                    'on a rainy workweek. You cannot slice off a car fender or hand a pharmacy clerk your paid-off title '
+                    'at the checkout counter when an urgent prescription or transit repair shows up on Thursday afternoon. '
+                    'Equity locked inside a depreciating car cannot settle urgent rent, utility, or medical bills when due. Cash in checking settles pressing obligations that very afternoon, protecting essential credit scores and monthly peace.'
                 ),
             },
             {
@@ -1076,10 +1119,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'When Surprise Bills Strike',
                 'evidence': '$2,000 repair on 24% card',
                 'spoken_text': (
-                    'Real households rarely run twelve straight months without a single unexpected expense. Suppose in '
-                    'month four a transmission sensor or urgent home plumbing leak demands two thousand dollars up front. '
-                    'Household Alpha now holds zero cash and must put two thousand dollars onto a twenty-four percent '
-                    'credit card, turning a mild four percent note into an expensive crisis that lingers for months.'
+                    'Real households rarely cruise through twelve consecutive months without a single unexpected cash shock. '
+                    'Suppose in month four a dead alternator, timing sensor, or urgent home plumbing leak demands two '
+                    'thousand dollars up front before Monday morning commuting begins. Household Alpha now holds zero cash '
+                    'and must put two thousand dollars onto a twenty-four percent credit card at painful compounding monthly interest. That single card balance reverses months of hard-earned progress.'
                 ),
             },
             {
@@ -1087,10 +1130,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step One: Alpha Savings',
                 'evidence': '4% avoided = +$160/yr',
                 'spoken_text': (
-                    'Let us walk through the twelve-month receipt step by step for Household Alpha first. By paying off '
-                    'four thousand dollars on day one, Alpha avoids roughly one hundred sixty dollars of car interest '
-                    'for the year. On paper, before any repair enters the picture, Alpha starts one hundred sixty dollars '
-                    'ahead compared with an account earning zero percent.'
+                    'Let us walk through the twelve-month household receipt step by step for Household Alpha first so every '
+                    'dollar stays crystal clear. By paying off four thousand dollars on day one, Alpha avoids roughly one '
+                    'hundred sixty dollars of scheduled car interest for the calendar year. On paper, before any mechanical '
+                    'breakdown enters the picture, Alpha starts one hundred sixty dollars ahead of zero-yield idle checking. Every line item holds up on paper until reality intervenes.'
                 ),
             },
             {
@@ -1098,10 +1141,11 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step Two: 24% Card Spike',
                 'evidence': '24% on $2,000 = $480/yr',
                 'spoken_text': (
-                    'Now plug the two thousand dollar surprise repair into Household Alpha’s receipt at twenty-four percent '
-                    'card interest. Twenty-four percent on two thousand dollars generates four hundred eighty dollars in '
-                    'annualized interest charges if carried across a year, or forty dollars every single month until cleared. '
-                    'Even paying it down over six months adds roughly one hundred forty dollars in fees.'
+                    'Now plug the two thousand dollar surprise repair directly into Household Alpha’s receipt at twenty-four '
+                    'percent revolving credit card interest. Twenty-four percent on two thousand dollars generates four '
+                    'hundred eighty dollars in annualized interest charges across twelve months, or forty dollars every single '
+                    'month until cleared. Even paying that balance down aggressively over six months still adds costly '
+                    'high-interest financing charges on top.'
                 ),
             },
             {
@@ -1109,10 +1153,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step Three: Bravo Cash Yield',
                 'evidence': '4% savings offsets $160',
                 'spoken_text': (
-                    'Next examine Household Bravo across the exact same twelve months and repair bill. Bravo kept four '
-                    'thousand dollars in a four percent liquid savings account while paying four percent on the loan, '
-                    'earning roughly one hundred sixty dollars in bank interest that offsets the loan interest nearly '
-                    'dollar for dollar before taxes, leaving zero net interest penalty.'
+                    'Next examine Household Bravo across the exact same twelve-month calendar and two thousand dollar breakdown. '
+                    'Bravo kept four thousand dollars parked inside a four percent liquid high-yield savings account while '
+                    'paying four percent on the auto loan, earning roughly one hundred sixty dollars in bank interest that '
+                    'offsets the auto interest nearly dollar for dollar before ordinary income taxes arrive next spring. Both sides effectively net out before taxes while cash stays completely liquid.'
                 ),
             },
             {
@@ -1120,10 +1164,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step Four: Paying With Cash',
                 'evidence': '$4,000 - $2,000 = $2,000 left',
                 'spoken_text': (
-                    'When the two thousand dollar bill arrives in month four, Bravo transfers cash straight out of savings '
-                    'without touching a credit card or paying a single dollar of twenty-four percent interest. Two thousand '
-                    'dollars still remains in the checking buffer for rent, groceries, and utility bills, while Bravo’s '
-                    'car note continues shrinking peacefully on its scheduled four percent track.'
+                    'When the two thousand dollar repair invoice arrives in month four, Bravo transfers cash straight out of '
+                    'savings the exact same afternoon without touching a credit card or paying a single dollar of '
+                    'twenty-four percent interest. Two thousand dollars still remains inside checking as a working safety '
+                    'buffer for rent, groceries, and electric bills while the regular car loan keeps shrinking steadily. Zero high-interest credit card debt enters Bravo’s budget at all.'
                 ),
             },
             {
@@ -1131,10 +1175,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'The Turning Point Receipt',
                 'evidence': '$320 net swing in Year 1',
                 'spoken_text': (
-                    'Put both year-end receipts side by side and the turning point jumps off the page immediately. '
-                    'Alpha saved one hundred sixty dollars on the car loan, then lost four hundred eighty dollars to '
-                    'high-rate emergency card interest, ending three hundred twenty dollars behind. Bravo paid zero card '
-                    'interest and preserved an intact two thousand dollar safety cushion.'
+                    'Put both year-end household receipts side by side and the exact mathematical turning point jumps off '
+                    'the page right away. Alpha avoided one hundred sixty dollars on the car loan, then surrendered up to '
+                    'four hundred eighty dollars to emergency credit card interest, finishing three hundred twenty dollars '
+                    'behind. Bravo paid zero card interest and preserved a working two-thousand-dollar emergency reserve balance. Maintaining access to liquid cash flips the entire twelve-month household outcome cleanly.'
                 ),
             },
             {
@@ -1142,10 +1186,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Hidden Overdraft Multiplier',
                 'evidence': '3 x $35 overdraft = $105',
                 'spoken_text': (
-                    'Even if Alpha dodges a credit card and stretches checking to cover rent, running at zero buffer adds '
-                    'silent penalty costs. Three thirty-five dollar overdrafts or one late utility fee during a tight '
-                    'paycheck cycle instantly erase one hundred five dollars of that one hundred sixty dollar loan savings. '
-                    'Thin cash margins magnify every small timing mismatch between bills.'
+                    'Even if Household Alpha dodges a credit card completely and stretches checking down to the wire around '
+                    'rent week, operating at a zero cash floor triggers silent bank penalty fees. Just three thirty-five '
+                    'dollar overdrafts or one returned utility draft during a tight paycheck cycle instantly erase one '
+                    'hundred five dollars of that car-loan interest win because thin margins magnify every small timing miss. Protecting a buffer stops small calendar mismatches from compounding into fees.'
                 ),
             },
             {
@@ -1153,10 +1197,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Paycheck Timing Squeeze',
                 'evidence': '14-day bill gap = $75 cost',
                 'spoken_text': (
-                    'Consider a routine fourteen-day gap when auto insurance drafts on the first of the month while rent '
-                    'clears on the second and Friday’s paycheck posts on the fifth. Without a reserve cushion, households '
-                    'either trigger bounced-payment fees or float groceries on revolving credit at twenty-four percent APR, '
-                    'adding seventy-five dollars in friction across a single lean quarter. One thin margin quickly compounds into multiple fees.'
+                    'Consider a completely routine fourteen-day paycheck timing gap when auto insurance drafts on the first '
+                    'of the month while apartment rent clears on the second and Friday wages land on the fifth. Without a '
+                    'working reserve cushion, tight households either trigger bounced-payment fees or float groceries on '
+                    'revolving credit at twenty-four percent APR, adding seventy-five dollars in friction every quiet winter quarter. Even calm payweeks demand breathing room inside everyday checking accounts.'
                 ),
             },
             {
@@ -1164,10 +1208,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Rebuilding Buffer Slowness',
                 'evidence': '$250/mo = 16 months to refill',
                 'spoken_text': (
-                    'Look at the hidden recovery timeline after emptying your savings account to clear that four percent balance. '
-                    'If your household saves two hundred fifty dollars a month after rent and food, rebuilding a four thousand '
-                    'dollar cushion takes sixteen uninterrupted months. During that entire year and a third, every single '
-                    'unplanned bill lands straight on high-interest debt.'
+                    'Look closely at the quiet recovery timeline after emptying your savings account all at once to clear '
+                    'that four percent car loan balance. If a working household saves two hundred fifty dollars each month '
+                    'after paying rent, commuting passes, and groceries, rebuilding a four thousand dollar reserve takes '
+                    'sixteen uninterrupted months. During every week of that rebuild, unexpected shocks hit expensive credit. Keeping liquidity prevents a multi-month vulnerability window right after clearing cheap debt.'
                 ),
             },
             {
@@ -1175,10 +1219,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Edge Case: High APR Debt',
                 'evidence': '22% card > 4% savings',
                 'spoken_text': (
-                    'Now stress-test the opposite edge case so the rule stays honest. What if the debt is not a four '
-                    'percent car note, but a twenty-two percent retail credit card balance? At twenty-two percent, four '
-                    'thousand dollars costs eight hundred eighty dollars a year, far above any savings yield. Keeping a '
-                    'starter one thousand dollar buffer and attacking twenty-two percent debt flips the winner.'
+                    'Now stress-test the opposite edge case honestly so our household decision rule works under real-world '
+                    'pressure. What if the balance is not a four percent car note, but a twenty-two percent retail credit '
+                    'card debt? At twenty-two percent, four thousand dollars burns eight hundred eighty dollars every year, '
+                    'crushing any savings yield. Holding a starter one-thousand-dollar floor and attacking high APR wins fast. High-rate consumer debt demands aggressive payoff priority once core essentials stay covered.'
                 ),
             },
             {
@@ -1186,10 +1230,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Edge Case: Six-Month Fund',
                 'evidence': '$12,000 buffer changes math',
                 'spoken_text': (
-                    'Here is the second reversal point where prepaying a four percent loan makes total sense. Suppose a '
-                    'household already holds twelve thousand dollars covering six full months of essential rent and food, '
-                    'plus four thousand extra dollars sitting idle in a zero-interest account. Prepaying the four percent '
-                    'loan with surplus cash never puts core liquidity at risk.'
+                    'Here is the second clean reversal point where prepaying a four percent auto loan becomes smart household '
+                    'math. Suppose a salaried saver already holds twelve thousand dollars covering six full months of '
+                    'essential rent, heat, utilities, and groceries, plus four thousand spare dollars sitting idle in a '
+                    'zero-yield checking account. Retiring the four percent note with surplus never compromises family liquidity.'
                 ),
             },
             {
@@ -1197,10 +1241,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'UK Overdraft & ISA Context',
                 'evidence': '£2,000 repair at 39.9% EAR',
                 'spoken_text': (
-                    'The same mathematics holds in British pounds when comparing a four percent personal loan against an '
-                    'arranged bank overdraft. Many UK current accounts charge nearly thirty-nine point nine percent EAR on '
-                    'unarranged or extended borrowing, while a cash ISA protects four thousand pounds tax-free. Losing '
-                    'instant access forces households into borrowing nearly ten times costlier than the car note.'
+                    'The exact same ratio holds true in British pounds when comparing a low four percent personal car loan '
+                    'against a high-street UK bank overdraft. Many British current accounts charge roughly thirty-nine '
+                    'point nine percent EAR on overdraft borrowing, whereas a flexible Cash ISA shields four thousand pounds '
+                    'tax-free. Giving up liquid pounds pushes tight household budgets into borrowing nearly ten times costlier.'
                 ),
             },
             {
@@ -1208,10 +1252,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Break-Even Buffer Threshold',
                 'evidence': '1-month essentials floor',
                 'spoken_text': (
-                    'Look at the mathematical break-even point between debt speed and cash safety. Whenever prepaying '
-                    'low-rate debt pushes liquid cash below one full month of essential household bills, a single modest '
-                    'emergency forces borrowing at five to six times the loan rate. Above three months of core expenses, '
-                    'extra principal payments carry almost zero liquidity penalty.'
+                    'Measure the exact mathematical break-even point between faster debt payoff and liquid safety before '
+                    'signing any lump-sum check. Whenever prepaying low-rate debt drags liquid checking below one full '
+                    'month of essential rent and grocery bills, a single repair forces borrowing five times costlier. Above '
+                    'three months of core household expenses, extra principal payments carry almost zero emergency borrowing risk. Match every lump-sum prepayment strictly to real liquid emergency reserve strength.'
                 ),
             },
             {
@@ -1219,10 +1263,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Tax Drag on Savings Yield',
                 'evidence': '4% gross vs ~3% after tax',
                 'spoken_text': (
-                    'Let us also check after-tax bank interest so our math stays realistic in both the US and UK. If '
-                    'income taxes take twenty-five percent of bank interest, a four percent savings account nets three '
-                    'percent, creating a tiny one percent spread, or forty dollars per year on four thousand dollars. '
-                    'Paying forty dollars a year for four thousand dollars of instant liquidity is cheap insurance.'
+                    'Let us also factor marginal income tax drag on bank interest so the arithmetic holds up reliably across '
+                    'US and UK brackets. If taxes trim twenty-five percent from bank interest, a four percent savings account '
+                    'nets three percent after tax, leaving just a one percent net spread, or forty dollars annually on four '
+                    'thousand dollars for instant emergency cash flexibility all year long. Keep net yield differential clear rather than assuming gross advertised headline rates.'
                 ),
             },
             {
@@ -1230,10 +1274,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Three-Question Stress Test',
                 'evidence': 'Rate gap vs Buffer months',
                 'spoken_text': (
-                    'Before sending extra cash toward any loan, run this quick three-part stress test on one sheet of '
-                    'paper. First, compare the loan interest rate directly against your safest liquid savings rate. '
-                    'Second, measure how many months of groceries and housing remain after the payment. Third, price '
-                    'your fallback borrowing cost if a two thousand dollar bill hits tomorrow.'
+                    'Before sending spare savings toward any low-rate loan principal, run this quick three-question stress '
+                    'test on a blank scrap of paper at home. First, compare your after-tax loan interest rate directly '
+                    'against your safest liquid bank yield. Second, count full months of housing and groceries left after '
+                    'paying. Third, price your emergency borrowing rate if unexpected trouble strikes next morning.'
                 ),
             },
             {
@@ -1241,10 +1285,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Buffer-First Decision Rule',
                 'evidence': 'Protect buffer below 6% APR',
                 'spoken_text': (
-                    'Cheap debt feels heavy emotionally, yet illiquidity is what actually breaks a household budget in '
-                    'a crisis. Protect your essential cash buffer first whenever your loan rate sits below six percent, '
-                    'and accelerate principal payments only with genuine surplus cash above that floor. Keep a resilient '
-                    'emergency buffer before rushing to clear low-rate debt.'
+                    'Low-rate debt often feels heavy psychologically at the kitchen table, yet illiquidity is what actually '
+                    'breaks a household budget during an unexpected repair month. Protect one to three months of core '
+                    'liquid expenses first whenever loan rates sit below six percent, and accelerate extra principal payments '
+                    'only with genuine surplus dollars resting safely above that working household emergency cash floor.'
                 ),
             },
         ]
@@ -1450,12 +1494,14 @@ def render_sample_longform_preview(
     preview_path.parent.mkdir(parents=True, exist_ok=True)
     thumb_out = thumbnail_path or preview_path.with_name(f'{preview_path.stem}-thumb.png')
     with TemporaryDirectory(prefix='marginofmath-longform-sample-') as td:
+        tmp_mp4 = Path(td) / 'sample_longform.mp4'
         render(
-            episode, cfg, models, Path(td), preview_path, False,
+            episode, cfg, models, Path(td), tmp_mp4, False,
             duration_range=tuple(plan['duration_sec']),
             target_mid_sec=plan['target_mid_sec'],
             offline_director=True,
         )
+        copyfile(tmp_mp4, preview_path)
     chosen_arch = thumb_archetype if thumb_archetype in THUMBNAIL_ARCHETYPES else None
     render_longform_thumbnail(episode, cfg, thumb_out, archetype=chosen_arch)
     chapters = episode.get('chapters') or []

@@ -33,9 +33,15 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     if [beat.get('story_role') for beat in beats] != roles:
         return f'Use this exact beat order: {roles}.'
 
-    for field, limit in (('title', 85), ('description', 500)):
+    for field, limit in (('title', 58), ('description', 500)):
         value = script_data.get(field)
+        if field == 'title' and isinstance(value, str):
+            low_t = value.casefold()
+            if 'margin of math' in low_t:
+                return 'Remove "| Margin of Math" from the title.'
         if not isinstance(value, str) or not 1 <= len(value.strip()) <= limit:
+            if field == 'title':
+                return 'Provide a Search + Curiosity hybrid title of 1–58 characters.'
             return f'Provide a nonempty {field} of at most {limit} characters.'
     tags = script_data.get('tags')
     if not isinstance(tags, list) or not 3 <= len(tags) <= 5 or not all(isinstance(tag, str) and tag.strip() for tag in tags):

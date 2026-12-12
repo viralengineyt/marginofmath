@@ -20,6 +20,7 @@ from engine.agents.instagram_uploader import (
 )
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_memory import DEFAULT_RECENT_SCRIPTS_PATH, load_recent_scripts, record_recent_script
+from engine.agents.script_packaging_rules import validate_pre_publish_gate
 from engine.agents.strategy_store import DEFAULT_ANALYTICS_STATE_PATH, atomic_write_text, record_video_upload
 from engine.archive import DEFAULT_ARCHIVE_DIR, DEFAULT_RETENTION_DAYS, archive_bundle
 
@@ -211,6 +212,14 @@ def generate_bundle(
         else:
             metadata = res
 
+    if not metadata.get('sample') and not metadata.get('skipped_reason'):
+        gate_err = validate_pre_publish_gate(
+            metadata,
+            recent_scripts=load_recent_scripts(DEFAULT_RECENT_SCRIPTS_PATH, DEFAULT_HISTORY_PATH),
+        )
+        if gate_err:
+            raise ValueError(gate_err)
+
     metadata['theme_name'] = theme_name
     metadata['palette'] = (None if palette in (None, '', 'default') else palette)
     atomic_write_text(bundle_dir / 'metadata.json', json.dumps(metadata, indent=2) + '\n')
@@ -276,6 +285,20 @@ def publish_bundle_platform(
         if result_path is not None:
             atomic_write_text(result_path, json.dumps(res, indent=2) + '\n')
         return res
+
+    # Pre-publish YPP compliance and persistent deduplication gate.
+    recent_pool: list[dict] = []
+    hist_pool: list[dict] = []
+    if history_path != DEFAULT_HISTORY_PATH and history_path.exists():
+        try:
+            loaded_h = json.loads(history_path.read_text(encoding='utf-8'))
+            if isinstance(loaded_h, list):
+                hist_pool = [r for r in loaded_h if isinstance(r, dict)]
+        except (OSError, json.JSONDecodeError):
+            hist_pool = []
+    pre_err = validate_pre_publish_gate(metadata, recent_scripts=recent_pool, history=hist_pool)
+    if pre_err:
+        raise ValueError(pre_err)
 
     if theme_cfg is None:
         _, theme_cfg, _ = load_theme_and_models(palette=metadata.get('palette'))

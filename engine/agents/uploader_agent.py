@@ -270,6 +270,16 @@ def _build_reach_metadata(
             ]
             if chap_lines:
                 body_parts.append('Chapters:\n' + '\n'.join(chap_lines))
+        prior_episodes = _load_longform_entries(longform_path) if longform_path else []
+        prev_ep = next(
+            (e for e in reversed(prior_episodes) if strip_channel_suffix(_clean_text(str(e.get('title', '')))).casefold() != title.casefold()),
+            None,
+        )
+        if isinstance(prev_ep, dict) and prev_ep.get('title'):
+            prev_title = strip_channel_suffix(_clean_text(str(prev_ep['title'])))
+            body_parts.append(
+                f'Margin of Math Money Series (Episode {len(prior_episodes) + 1}): continues from "{prev_title}".'
+            )
 
     # Build varied, non-repetitive US/UK hashtags (4-5 per upload instead of identical wall of 9).
     pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)

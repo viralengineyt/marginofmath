@@ -59,6 +59,8 @@ visuals:
 audio:
   tts_voice: "en-US-AndrewNeural"
   tts_rate: "+0%"
+  pacing_tempo: 1.06
+  inter_sentence_breath_sec: 0.11
   hook_gain_db: 1.0
   hook_max_sec: 2.0
   story_hook_max_sec: 3.5
@@ -68,6 +70,7 @@ audio:
   story_final_duration_sec: [45, 55]
   max_proof_hold_sec: 3
   sound_design: true
+  rhythmic_bed_db: -28
   sample_rate: 44100
 
 outro:
@@ -175,7 +178,7 @@ script:
   scenes: [cafe, living_room_storm, checkout_counter, office_desk, grocery_aisle, apartment_tour, thinking_pause, explainer]
   poses: [neutral, thinking, explaining, stressed, confident, pointing_a, pointing_b, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
   hook_poses: [neutral, explaining, stressed, confident]
-  camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right]
+  camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right, punch_in]
 
 director:
   prompt_path: config/themes/money_psychology/director_prompt.md
@@ -199,8 +202,8 @@ longform:
     extended_7_9m:
       duration_sec: [420, 540]
       target_mid_sec: 480
-      word_count: [1050, 1450]
-      target_words: 1260
+      word_count: [1050, 1720]
+      target_words: 1520
       scene_count: [15, 22]
       min_stages: 3
   pilot_8_9m:
@@ -208,8 +211,8 @@ longform:
     pilot_id: "pilot-8-9m-2026-12"
     duration_sec: [480, 540]
     target_mid_sec: 510
-    word_count: [1050, 1480]
-    target_words: 1330
+    word_count: [1050, 1750]
+    target_words: 1580
     scene_count: [16, 22]
     min_stages: 3
     preferred_themes:

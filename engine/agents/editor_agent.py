@@ -8,7 +8,7 @@ from PIL import Image
 from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
 from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
-from engine.renderer.compositor import compute_finley_placement, ease_in_out_cosine, render_frame
+from engine.renderer.compositor import build_ffmpeg_camera_vf, compute_finley_placement, ease_in_out_cosine, render_frame
 from engine.renderer.manim_layer import try_prepare_manim_cache
 from engine.renderer.shot_recipes import resolve_shot_recipe
 
@@ -221,11 +221,12 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         energy = _speech_energy(beat, t, fps)
         if hook_speaking and t < beat['voice_start']:
             energy = max(energy, 0.58)
+        cam_motion = 'punch_in' if (chart and beat.get('story_role') == 'revelation') else beat['camera_motion']
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
             badge_text=beat['badge_text'], caption_text=chunk.get('text', ''),
             is_speaking=(beat['voice_start'] <= t < beat['voice_end']) or hook_speaking, frame_idx=idx,
-            camera_motion='steady' if chart else beat['camera_motion'],
+            camera_motion=cam_motion,
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
             choices=frame1_choices if active_idx < 2 else None,
@@ -360,11 +361,14 @@ def render_short(theme_cfg, script_data, work_dir):
     body_duration = beats[-1]['end']
     w, h = theme_cfg['visuals']['resolution']
     fps = int(theme_cfg['visuals']['fps'])
+    reveal_punches = [float(b['start']) for b in beats if b.get('story_role') in ('revelation', 'payoff')]
+    camera_vf = build_ffmpeg_camera_vf(w, h, duration_sec=duration, max_zoom=1.05, punch_times=reveal_punches)
 
     with subprocess.Popen(
         [
             ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
             '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-', '-i', str(mixed_audio),
+            '-vf', camera_vf,
             '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
             '-c:a', 'copy', '-movflags', '+faststart', '-shortest', str(out_mp4),
         ],

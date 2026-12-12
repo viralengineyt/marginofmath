@@ -675,17 +675,49 @@ def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h)
     if motion_name == 'steady':
         return canvas
     if motion_name == 'zoom_in':
-        zoom, bias = 1.0 + 0.045 * ease, 0.5
+        zoom, bias = 1.0 + 0.05 * ease, 0.5
     elif motion_name == 'zoom_out':
-        zoom, bias = 1.045 - 0.045 * ease, 0.5
+        zoom, bias = 1.05 - 0.05 * ease, 0.5
+    elif motion_name == 'punch_in':
+        snap = cubic_bezier_ease(min(1.0, max(0.0, beat_progress) * 4.2))
+        zoom, bias = 1.0 + 0.035 * snap + 0.015 * ease, 0.5
     else:
-        zoom = 1.045
+        zoom = 1.05
         bias = ease if motion_name == 'pan_right' else 1.0 - ease
     crop_w, crop_h = round(target_w / zoom), round(target_h / zoom)
     left = round((target_w - crop_w) * bias)
     top = (target_h - crop_h) // 2
     return canvas.resize((target_w, target_h), Image.Resampling.BICUBIC,
                          box=(left, top, left + crop_w, top + crop_h))
+
+
+def build_ffmpeg_camera_vf(
+    w: int,
+    h: int,
+    *,
+    duration_sec: float = 10.0,
+    max_zoom: float = 1.05,
+    punch_times: list[float] | None = None,
+) -> str:
+    """Return a deterministic FFmpeg crop+scale push-in (1.00x -> max_zoom) with snap punch-ins on math reveals."""
+    dur = max(0.5, float(duration_sec))
+    z_max = max(1.0, min(1.06, float(max_zoom)))
+    base_span = max(0.0, min(0.035, z_max - 1.0))
+    punch_amp = max(0.0, z_max - 1.0 - base_span)
+    terms = [f'1+{base_span:.4f}*min(1\\,t/{dur:.2f})']
+    if punch_times and punch_amp > 0.001:
+        # Capped snap punch-ins at key reveal timestamps (e.g. +0.025 ease over 0.35s, decaying smoothly).
+        for pt in list(punch_times)[:6]:
+            t0 = max(0.0, float(pt))
+            terms.append(
+                f"{punch_amp:.4f}*between(t\\,{t0:.2f}\\,{t0 + 2.40:.2f})*min(1\\,(t-{t0:.2f})/0.25)*max(0\\,1-(t-{t0:.2f})/2.40)"
+            )
+    z_expr = '+'.join(terms)
+    iw, ih = int(w), int(h)
+    return (
+        f"scale=w='trunc(iw*({z_expr})/2)*2':h='trunc(ih*({z_expr})/2)*2':eval=frame:flags=bilinear,"
+        f"crop=w={iw}:h={ih}:x='(iw-{iw})/2':y='(ih-{ih})/2'"
+    )
 
 
 def ease_in_out_cosine(t: float) -> float:

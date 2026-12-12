@@ -186,13 +186,111 @@ def snap_to_beat(t: float, beat_times: list[float], max_snap: float = 0.14) -> f
     return nearest if abs(nearest - t) <= max_snap else t
 
 
-def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhythm_beats=None):
+def trim_and_pace_segment(
+    src_path: Path,
+    out_wav: Path,
+    boundaries: list[dict],
+    *,
+    lead_pad: float = 0.04,
+    tail_pad: float = 0.10,
+    max_breath_sec: float = 0.11,
+    tempo: float = 1.06,
+    sample_rate: str = '44100',
+    extra_filters: list[str] | None = None,
+) -> tuple[list[dict], float]:
+    """Trim internal silences >0.14s down to tight 0.08-0.14s breaths and apply pitch-preserved tempo."""
+    if not boundaries:
+        filters = [f'atempo={max(0.5, min(2.0, float(tempo))):.4f}'] if abs(tempo - 1.0) > 1e-3 else []
+        if extra_filters:
+            filters.extend(extra_filters)
+        cmd = ['-i', str(src_path)]
+        if filters:
+            cmd.extend(['-af', ','.join(filters)])
+        cmd.extend(['-ar', str(sample_rate), '-ac', '1', str(out_wav)])
+        _run_ffmpeg(*cmd)
+        return [], 0.0
+
+    breath = max(0.08, min(0.14, float(max_breath_sec)))
+    eff_tempo = max(1.0, min(1.08, float(tempo))) if float(tempo) > 1.0 else 1.0
+    trim_start = max(0.0, float(boundaries[0]['start']) - lead_pad)
+    last_end = float(boundaries[-1]['end']) + tail_pad
+
+    # Build kept audio spans by clamping any inter-word/inter-sentence gap > 0.14s down to `breath`.
+    spans: list[tuple[float, float]] = []
+    shifts: list[float] = [0.0]
+    seg_start = trim_start
+    cum_removed = 0.0
+    for idx in range(len(boundaries) - 1):
+        cur_end = float(boundaries[idx]['end'])
+        nxt_start = float(boundaries[idx + 1]['start'])
+        gap = nxt_start - cur_end
+        # Note: gaps measured pre-tempo; aim for post-tempo gap within 0.08-0.14s.
+        max_pre_gap = 0.14 * eff_tempo
+        if gap > max_pre_gap:
+            target_pre = breath * eff_tempo
+            keep_pre = cur_end + target_pre * 0.5
+            resume_at = nxt_start - target_pre * 0.5
+            if resume_at > keep_pre + 0.01:
+                spans.append((seg_start, keep_pre))
+                cum_removed += resume_at - keep_pre
+                seg_start = resume_at
+        shifts.append(cum_removed)
+    spans.append((seg_start, last_end))
+
+    chain: list[str] = []
+    concat_refs: list[str] = []
+    for s_idx, (sp_a, sp_b) in enumerate(spans):
+        chain.append(f'[0:a]atrim=start={sp_a:.6f}:end={sp_b:.6f},asetpts=PTS-STARTPTS[s{s_idx}]')
+        concat_refs.append(f'[s{s_idx}]')
+    if len(concat_refs) == 1:
+        merged_ref = '[s0]'
+    else:
+        chain.append(f"{''.join(concat_refs)}concat=n={len(concat_refs)}:v=0:a=1[cat]")
+        merged_ref = '[cat]'
+
+    tail_filters: list[str] = []
+    if abs(eff_tempo - 1.0) > 1e-3:
+        tail_filters.append(f'atempo={eff_tempo:.4f}')
+    if extra_filters:
+        tail_filters.extend(extra_filters)
+
+    if tail_filters:
+        chain.append(f"{merged_ref}{','.join(tail_filters)}[outa]")
+        map_ref = '[outa]'
+    else:
+        map_ref = merged_ref
+
+    _run_ffmpeg(
+        '-i', str(src_path),
+        '-filter_complex', ';'.join(chain),
+        '-map', map_ref,
+        '-ar', str(sample_rate), '-ac', '1', str(out_wav),
+    )
+
+    adjusted_marks: list[dict] = []
+    for mark, cut_before in zip(boundaries, shifts):
+        adj_s = max(0.0, (float(mark['start']) - cut_before) / eff_tempo)
+        adj_e = max(adj_s + 0.01, (float(mark['end']) - cut_before) / eff_tempo)
+        adjusted_marks.append({**mark, 'start': round(adj_s, 4), 'end': round(adj_e, 4)})
+    adj_trim_start = trim_start / eff_tempo
+    return adjusted_marks, adj_trim_start
+
+
+def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhythm_beats=None, rhythmic_bed_db: float = -28.0):
     inputs = ['-f', 'concat', '-safe', '0', '-i', str(concat_txt)]
     if sound_design:
-        # Band-limited room tone + subtle editorial micro-SFX (paper, whoosh, tick, stamp).
-        inputs += ['-f', 'lavfi', '-i', f'anoisesrc=color=pink:a=0.0045:d={duration}:seed=17']
-        chain = ['[1:a]lowpass=f=680[room]']
-        tracks = ['[0:a]', '[room]']
+        # Band-limited room tone + optional -28 dB royalty-free minimalist rhythmic pulse bed + editorial micro-SFX.
+        bed_db = max(-36.0, min(-20.0, float(rhythmic_bed_db)))
+        inputs += [
+            '-f', 'lavfi', '-i', f'anoisesrc=color=pink:a=0.0040:d={duration}:seed=17',
+            '-f', 'lavfi', '-i', f'sine=f=130.81:sample_rate={sr}:d={duration}',
+            '-f', 'lavfi', '-i', f'sine=f=196.00:sample_rate={sr}:d={duration}',
+        ]
+        chain = [
+            '[1:a]lowpass=f=680[room]',
+            f'[2:a][3:a]amix=inputs=2:duration=first:normalize=0,tremolo=f=2.0:d=0.45,lowpass=f=360,highpass=f=65,volume={bed_db:.1f}dB[bed]',
+        ]
+        tracks = ['[0:a]', '[room]', '[bed]']
         cues = {
             'hook': 'anoisesrc=color=white:a=0.016:d=0.09:seed=11,bandpass=f=1800:w=900',       # paper flick
             'escalation': 'anoisesrc=color=white:a=0.022:d=0.14:seed=21,highpass=f=2400',     # paper/whoosh
@@ -242,7 +340,19 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     ))
     if not marks:
         raise PacingError('The speech provider returned no timings for the outro.')
-    first_word, last_word = marks[0]['start'], marks[-1]['end']
+    tempo = float(audio_cfg.get('pacing_tempo', 1.06))
+    breath = float(audio_cfg.get('inter_sentence_breath_sec', 0.11))
+    adj_marks, first_word = trim_and_pace_segment(
+        raw,
+        work_dir / 'outro_paced.wav',
+        marks,
+        lead_pad=0.0,
+        tail_pad=0.10,
+        max_breath_sec=breath,
+        tempo=tempo,
+        sample_rate=str(audio_cfg['sample_rate']),
+    )
+    last_word = adj_marks[-1]['end']
     hold_sec = max(card_sec, last_word - first_word + 0.24)
     outro_frames = math.ceil(hold_sec * fps - 1e-8)
     outro_sec = outro_frames / fps
@@ -256,14 +366,13 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     pad_samples = max(0, round((outro_start - body_duration) * sr))
     outro = work_dir / 'outro.wav'
     filters = (
-        f'atrim=start={first_word:.6f}:end={last_word + 0.10:.6f},asetpts=PTS-STARTPTS,'
-        f'aresample={sr},adelay={pad_samples}S:all=1,'
+        f'adelay={pad_samples}S:all=1,'
         f'apad=whole_len={pad_samples + round(outro_sec * sr)}'
     )
-    _run_ffmpeg('-i', str(raw), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+    _run_ffmpeg('-i', str(work_dir / 'outro_paced.wav'), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
     rel_marks = [
         {'word': m['word'], 'start': round(m['start'] - first_word, 4), 'end': round(m['end'] - first_word, 4)}
-        for m in marks
+        for m in adj_marks
     ]
     (work_dir / 'outro_marks.json').write_text(json.dumps(rel_marks), encoding='utf-8')
     outro_levels = [round(v, 3) for v in speech_levels(outro, fps)]
@@ -295,19 +404,30 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             raw_mp3 = work_dir / f'beat_{idx:02d}_raw.mp3'
             wav_path = work_dir / f'beat_{idx:02d}_speech.wav'
             segment_rate = audio_cfg.get('hook_rate', rate) if idx == 0 else rate
-            boundaries = asyncio.run(_synth_tts(spoken, voice, segment_rate, pitch, raw_mp3))
-            if not boundaries:
+            raw_boundaries = asyncio.run(_synth_tts(spoken, voice, segment_rate, pitch, raw_mp3))
+            if not raw_boundaries:
                 raise PacingError('The speech provider returned no word timings; retry narration.')
             lead_pad = 0.015 if idx == 0 else 0.04
-            trim_start = max(0.0, boundaries[0]['start'] - lead_pad)
-            trim_end = boundaries[-1]['end'] + 0.12
-            filters = [f'atrim=start={trim_start:.6f}:end={trim_end:.6f}', 'asetpts=PTS-STARTPTS']
+            extra_filters: list[str] = []
+            if idx == 0:
+                extra_filters = [f"volume={audio_cfg.get('hook_gain_db', 1.0)}dB", 'alimiter=limit=0.89:level=0:latency=1']
+            tempo = float(audio_cfg.get('pacing_tempo', 1.06))
+            breath = float(audio_cfg.get('inter_sentence_breath_sec', 0.11))
+            boundaries, trim_start = trim_and_pace_segment(
+                raw_mp3,
+                wav_path,
+                raw_boundaries,
+                lead_pad=lead_pad,
+                tail_pad=0.10,
+                max_breath_sec=breath,
+                tempo=tempo,
+                sample_rate=sr,
+                extra_filters=extra_filters,
+            )
             if idx == 0:
                 max_hook = audio_cfg.get('hook_max_sec', 2.0)
                 if boundaries[-1]['end'] - trim_start > max_hook:
                     raise PacingError(f'Hook exceeds {max_hook:.1f}s in speech. Use fewer syllables and spell out numbers.')
-                filters.extend([f"volume={audio_cfg.get('hook_gain_db', 1.0)}dB", 'alimiter=limit=0.89:level=0:latency=1'])
-            _run_ffmpeg('-i', str(raw_mp3), '-af', ','.join(filters), '-ar', sr, '-ac', '1', str(wav_path))
             duration = _ffprobe_duration(wav_path)
             seg_files.append(wav_path)
             cursor += duration
@@ -392,5 +512,5 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
     all_rhythm_beats = sorted(rb for b in timed_beats for rb in b.get('rhythm_beats', []))
     mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'),
-                   rhythm_beats=all_rhythm_beats)
+                   rhythm_beats=all_rhythm_beats, rhythmic_bed_db=float(audio_cfg.get('rhythmic_bed_db', -28.0)))
     return cursor, timed_beats

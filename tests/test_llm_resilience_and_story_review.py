@@ -422,6 +422,191 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
                 picked = pick_topic(self.theme_cfg, models_cfg, hist, recent_scripts_path=recent)
             self.assertEqual(picked['title'], 'Why $19 Monthly Streaming Hits $228 a Year')
 
+    def test_snap_paced_audio_trim_and_rhythmic_bed(self):
+        from array import array
+        import math
+        import subprocess
+        import wave
+        from engine.renderer.audio_mixer import _ffprobe_duration, mix_soundtrack, trim_and_pace_segment
+        from engine.renderer.design_tokens import ffmpeg_bin
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            src_wav = tmp_dir / 'raw.wav'
+            sr = 24000
+            dur = 2.0
+            samples = array('h', [0] * int(sr * dur))
+            # Two spoken words at [0.10, 0.45] and [0.95, 1.35] separated by a 0.50s dead gap.
+            for t0, t1 in ((0.10, 0.45), (0.95, 1.35)):
+                for i in range(int(t0 * sr), int(t1 * sr)):
+                    samples[i] = int(9000 * math.sin(2 * math.pi * 320 * i / sr))
+            with wave.open(str(src_wav), 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(samples.tobytes())
+
+            raw_marks = [
+                {'word': 'Sentence', 'start': 0.10, 'end': 0.25},
+                {'word': 'one.', 'start': 0.26, 'end': 0.45},
+                {'word': 'Sentence', 'start': 0.95, 'end': 1.15},
+                {'word': 'two.', 'start': 1.16, 'end': 1.35},
+            ]
+            out_wav = tmp_dir / 'paced.wav'
+            adj_marks, adj_trim = trim_and_pace_segment(
+                src_wav, out_wav, raw_marks,
+                lead_pad=0.02, tail_pad=0.08, max_breath_sec=0.11, tempo=1.06, sample_rate=str(sr),
+            )
+            self.assertEqual(len(adj_marks), 4)
+            gap_after = adj_marks[2]['start'] - adj_marks[1]['end']
+            self.assertTrue(0.08 <= gap_after <= 0.14, f'Expected tight 0.08-0.14s breath, got {gap_after:.3f}s')
+            wav_dur = _ffprobe_duration(out_wav)
+            self.assertLess(wav_dur, 1.10)
+            self.assertLessEqual(adj_marks[-1]['end'] - adj_trim, wav_dur + 0.02)
+
+            concat_txt = tmp_dir / 'concat.txt'
+            concat_txt.write_text(f"file '{out_wav.name}'\n", encoding='utf-8')
+            out_m4a = tmp_dir / 'mix.m4a'
+            mix_soundtrack(
+                concat_txt, out_m4a, str(sr),
+                [{'story_role': 'hook', 'start': 0.0, 'end': 0.5},
+                 {'story_role': 'revelation', 'start': 0.5, 'end': wav_dur}],
+                wav_dur, True, rhythmic_bed_db=-28.0,
+            )
+            self.assertTrue(out_m4a.exists() and out_m4a.stat().st_size > 1000)
+
+    def test_ffmpeg_camera_push_in_and_reveal_punch_in(self):
+        import subprocess
+        from engine.renderer.compositor import build_ffmpeg_camera_vf, render_frame
+        from engine.renderer.design_tokens import ffmpeg_bin
+
+        vf = build_ffmpeg_camera_vf(1080, 1920, duration_sec=48.0, max_zoom=1.05, punch_times=[18.2, 34.5])
+        self.assertIn('eval=frame', vf)
+        self.assertIn('crop=w=1080:h=1920', vf)
+        subprocess.run(
+            [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=#FAF9F5:s=1080x1920:d=0.4', '-vf', vf, '-f', 'null', '-'],
+            check=True,
+        )
+        frame = render_frame(
+            self.theme_cfg, 'explainer', 'explaining', '10-yr cost', 'Small fees compound.', True, 12,
+            camera_motion='punch_in', beat_progress=0.25, shot_role='revelation', shot_time=0.25, shot_span=2.0,
+        )
+        self.assertEqual(frame.size, (1080, 1920))
+        for pt in ((5, 5), (1074, 5), (5, 1914), (1074, 1914)):
+            r, g, b = frame.getpixel(pt)
+            self.assertGreaterEqual(r, 210)
+            self.assertGreaterEqual(g, 205)
+            self.assertGreaterEqual(b, 195)
+
+    def test_hybrid_title_58_limit_series_continuity_and_pre_publish_gate(self):
+        from engine.agents.script_packaging_rules import validate_pre_publish_gate
+        from engine.agents.uploader_agent import _build_reach_metadata
+
+        over_58 = {
+            'title': 'Why Paying Off a $4,000 Car Loan Early Can Cost Much More Than Cash',
+            'description': 'Finley compares paying a $4,000 car loan at 4% against holding cash.',
+            'tags': ['car loan', 'cash buffer', 'personal finance'],
+            'beats': [
+                {'story_role': 'hook', 'scene': 'office_desk', 'pose': 'neutral', 'camera_motion': 'steady',
+                 'spoken_text': 'Pay four thousand debt or keep cash?', 'badge_text': '$4K vs 4%', 'pause_after_sec': 0.5},
+                {'story_role': 'escalation', 'scene': 'office_desk', 'pose': 'stressed', 'camera_motion': 'steady',
+                 'spoken_text': 'Paying off a four thousand dollar loan feels clean until an unexpected car repair forces high-rate borrowing on your credit card right next month when checking is dry.',
+                 'badge_text': '', 'pause_after_sec': 0.2},
+                {'story_role': 'pause', 'scene': 'thinking_pause', 'pose': 'thinking', 'camera_motion': 'steady',
+                 'spoken_text': '', 'badge_text': '', 'pause_after_sec': 0.5},
+                {'story_role': 'revelation', 'scene': 'explainer', 'pose': 'explaining_chart_right', 'camera_motion': 'steady',
+                 'spoken_text': 'Four percent on four thousand dollars costs one hundred sixty dollars a year, while a twenty four percent card repair costs four hundred eighty dollars a year.',
+                 'badge_text': '', 'pause_after_sec': 0.2,
+                 'chart': {'side': 'right', 'title': 'Annual cost', 'rows': [{'label': '4% loan', 'value': '$160/yr'}, {'label': '24% card', 'value': '$480/yr'}]}},
+                {'story_role': 'payoff', 'scene': 'explainer', 'pose': 'confident', 'camera_motion': 'steady',
+                 'spoken_text': 'Keep your emergency reserve intact before prepaying a low four percent car balance so one sudden bill never triples your annual interest cost.',
+                 'badge_text': '', 'pause_after_sec': 0.2},
+            ],
+        }
+        err = validate_script(self.theme_cfg['script'], over_58, story_mode=True)
+        self.assertIn('58 characters', err)
+
+        bundle_meta = {
+            'created_at': '2026-12-12T10:00:00+00:00',
+            'script': {**over_58, 'title': 'Pay Off a 4% Loan or Keep $4,000 Cash?'},
+            'topic': {'id': 'money-01', 'scenario': 'Fresh 4% loan vs $4,000 reserve dilemma'},
+        }
+        self.assertEqual(
+            validate_pre_publish_gate(
+                bundle_meta,
+                recent_scripts=[{'bundle_created_at': '2026-12-12T10:00:00+00:00', 'title': 'Pay Off a 4% Loan or Keep $4,000 Cash?'}],
+            ),
+            '',
+        )
+        dup_err = validate_pre_publish_gate(
+            bundle_meta,
+            recent_scripts=[{'bundle_created_at': '2026-12-10T10:00:00+00:00', 'title': 'Pay Off a 4% Loan or Keep $4,000 Cash?'}],
+        )
+        self.assertIn('duplicate title', dup_err.lower())
+
+        with TemporaryDirectory() as tmp:
+            lf_path = Path(tmp) / 'longform.json'
+            lf_path.write_text(json.dumps([{'video_id': 'prev123', 'title': 'Why Idle Cash Quietly Loses Value'}]), encoding='utf-8')
+            _, long_desc, _ = _build_reach_metadata(
+                {'title': 'Pay Off a $4,000 4% Loan or Keep Cash?', 'description': '3-act household study.', 'tags': ['debt vs cash'], 'scenes': [{'spoken_text': 'hi'}]},
+                self.theme_cfg,
+                video_format='long',
+                longform_path=lf_path,
+            )
+            self.assertIn('Margin of Math Money Series (Episode 2)', long_desc)
+            self.assertNotIn('youtu.be', long_desc)
+
+    def test_analytics_streak_winner_3x_median_detection_and_followup_variations(self):
+        from datetime import datetime, timedelta, timezone
+        import analytics_loop
+        from engine.agents.strategy_store import load_strategy_weights, record_video_upload
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            state_path = tmp_dir / 'analytics_state.json'
+            weights_path = tmp_dir / 'strategy_weights.json'
+            rules_path = tmp_dir / 'learned_edit_rules.md'
+            rules_path.write_text('# Rules\n\n## Active Rules\n- Locked rule.\n', encoding='utf-8')
+            weights_path.write_text(Path('strategy_weights.json').read_text(encoding='utf-8'), encoding='utf-8')
+            now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+            for idx, (vid, pillar) in enumerate([
+                ('v_base1', 'hidden_fees'),
+                ('v_base2', 'unit_price_math'),
+                ('v_win', 'savings_vs_investing'),
+            ]):
+                record_video_upload(
+                    video_id=vid,
+                    publish_timestamp=(now - timedelta(days=3 + idx)).isoformat(),
+                    video_format='short',
+                    topic_pillar=pillar,
+                    hook_pattern='binary_choice_question',
+                    visual_recipe='comparison_cards',
+                    duration_sec=49.0,
+                    title=f'Video {vid}',
+                    state_path=state_path,
+                )
+            csv_path = tmp_dir / 'report.csv'
+            csv_path.write_text(
+                'Content,Video title,Views,Engaged views,Stayed to watch (%),Average view duration,Average percentage viewed,Subscribers\n'
+                'v_base1,Video v_base1,180,120,66.7,0:31,64.0,1\n'
+                'v_base2,Video v_base2,200,140,70.0,0:32,66.0,2\n'
+                'v_win,Video v_win,720,580,80.5,0:44,89.0,14\n',
+                encoding='utf-8',
+            )
+            res = analytics_loop.run_analytics_loop(
+                dry_run=False, state_path=state_path, weights_path=weights_path, rules_path=rules_path, csv_path=csv_path, now=now,
+            )
+            winners = res['streak_winners']['winners']
+            self.assertEqual(len(winners), 1)
+            self.assertEqual(winners[0]['video_id'], 'v_win')
+            self.assertGreaterEqual(winners[0]['median_multiple'], 3.0)
+            var_types = {v['variation_type'] for v in winners[0]['followup_variations']}
+            self.assertIn('us_uk_currency_flip', var_types)
+            self.assertIn('stakes_rung_escalation', var_types)
+            self.assertIn('longform_series_deep_dive', var_types)
+            persisted = load_strategy_weights(weights_path)
+            self.assertEqual(persisted['streak_winners']['winners'][0]['video_id'], 'v_win')
+
 
 if __name__ == '__main__':
     unittest.main()

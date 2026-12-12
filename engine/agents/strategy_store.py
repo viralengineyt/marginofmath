@@ -255,6 +255,12 @@ def default_strategy_weights() -> dict[str, Any]:
             'min_impressions_threshold': MIN_THUMBNAIL_IMPRESSIONS,
             'archetypes': {},
         },
+        'streak_winners': {
+            'median_multiplier': 3.0,
+            'shorts_median_views': None,
+            'longform_median_views': None,
+            'winners': [],
+        },
         'ypp_readiness': {
             'target_monetization_date': YPP_TARGET_DATE,
             'target_public_watch_hours': YPP_TARGET_WATCH_HOURS,
@@ -305,6 +311,8 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         base['diagnostics'].update(raw['diagnostics'])
     if isinstance(raw.get('thumbnail_experiments'), dict):
         base['thumbnail_experiments'].update(raw['thumbnail_experiments'])
+    if isinstance(raw.get('streak_winners'), dict):
+        base['streak_winners'].update(raw['streak_winners'])
     if isinstance(raw.get('ypp_readiness'), dict):
         base['ypp_readiness'].update(raw['ypp_readiness'])
     if raw.get('updated_at'):

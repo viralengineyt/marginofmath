@@ -112,7 +112,9 @@ def pick_topic(
 ) -> dict:
     retention_context = load_retention_context(insights_json, insights_md)
     recent_scripts = load_recent_scripts(recent_scripts_path, history_path)
-    strategy_weights = load_strategy_weights(strategy_weights_path).get('weights', {})
+    full_strategy = load_strategy_weights(strategy_weights_path)
+    strategy_weights = full_strategy.get('weights', {})
+    streak_winners = (full_strategy.get('streak_winners') or {}).get('winners') or []
     pillar_weights = strategy_weights.get('topic_pillar', {})
     hook_weights = strategy_weights.get('hook_pattern', {})
     recipe_weights = strategy_weights.get('visual_recipe', {})
@@ -241,12 +243,18 @@ def pick_topic(
     )
     if retention_context:
         gate_context += '\n- Retention insights to sharpen hook, pacing, and story-matched ending: ' + json.dumps(retention_context, ensure_ascii=False)
+    if streak_winners:
+        short_followups = [
+            {'pillar': w.get('topic_pillar'), 'title': w.get('title'), 'variations': w.get('followup_variations', [])[:2]}
+            for w in streak_winners[:3]
+        ]
+        gate_context += '\n- Active >=3x streak-winner follow-up opportunities (spin fresh numbers/angles): ' + json.dumps(short_followups, ensure_ascii=False)
     gate_context += (
         f'\n- Strategy weights selection: topic_pillar={topic_pillar}, '
         f'target_hook_pattern={target_hook_pattern}, target_visual_recipe={target_visual_recipe}.'
-        '\n- Everyday US/UK story focus: ground the scenario in real household money math '
-        '(commute vs. real hourly pay, draining cash for low-rate debt vs. emergency buffer, '
-        'housing/rent/mortgage trade-offs, or hidden fees/subscriptions) with a clear human stake and turning point.'
+        '\n- Everyday US/UK story focus: put Finley inside a relatable household money dilemma '
+        '(first salary after rent/commute, 0% APR car deal trap, daily habit vs. house deposit, or debt vs. emergency buffer) '
+        'with a clear human stake and turning point.'
     )
 
     agent_cfg = models_cfg['agents']['topic']

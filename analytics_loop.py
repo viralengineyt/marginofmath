@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+from statistics import median
 import sys
 from typing import Any
 
@@ -777,6 +778,109 @@ def tune_thumbnail_weights(
     return updated, shifted, observations
 
 
+def _build_streak_followup_variations(item: dict[str, Any]) -> list[dict[str, str]]:
+    """Build deterministic, non-duplicative follow-up variations for a >=3x median streak winner."""
+    fmt = str(item.get('format') or 'short')
+    pillar = str(item.get('topic_pillar') or 'behavioral_trap')
+    title = str(item.get('title') or '').strip()
+    variations = [
+        {
+            'variation_type': 'us_uk_currency_flip',
+            'topic_pillar': pillar,
+            'prompt_hint': f'Recast the winning angle ({title or pillar}) in fresh US/UK currency & household numbers without reusing old figures.',
+        },
+        {
+            'variation_type': 'stakes_rung_escalation',
+            'topic_pillar': pillar,
+            'prompt_hint': f'Escalate the core dilemma ({title or pillar}) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr).',
+        },
+    ]
+    if fmt == 'short':
+        variations.append({
+            'variation_type': 'longform_series_deep_dive',
+            'topic_pillar': pillar,
+            'prompt_hint': f'Expand {title or pillar} into an 8-9m 3-act US/UK persona case study to capture session watch hours.',
+        })
+    else:
+        variations.append({
+            'variation_type': 'short_story_teaser_spin_off',
+            'topic_pillar': pillar,
+            'prompt_hint': f'Extract a tight 45-55s Short focusing on one turning point from {title or pillar} linking back to the episode.',
+        })
+    return variations
+
+
+def detect_streak_winners(
+    videos: list[dict[str, Any]],
+    *,
+    now: datetime,
+    window_days: int = BASELINE_WINDOW_DAYS,
+    median_multiplier: float = 3.0,
+    min_views_floor: int = 50,
+) -> tuple[dict[str, Any], list[str]]:
+    """Flag mature videos hitting >= 3x channel median views and emit follow-up variation specs."""
+    cutoff = now - timedelta(days=window_days)
+    min_cutoff = now - timedelta(hours=MATURE_MIN_AGE_HOURS)
+    buckets: dict[str, list[tuple[dict[str, Any], float]]] = {'short': [], 'long': []}
+    for item in videos:
+        fmt = item.get('format')
+        if fmt not in buckets:
+            continue
+        pub = _parse_iso_utc(item.get('publish_timestamp'))
+        if pub is None or pub < cutoff or pub > min_cutoff:
+            continue
+        m = item.get('metrics')
+        if not isinstance(m, dict):
+            continue
+        views = float(m.get('views') or 0.0)
+        if views > 0:
+            buckets[fmt].append((item, views))
+
+    med_by_fmt: dict[str, float | None] = {}
+    winners: list[dict[str, Any]] = []
+    observations: list[str] = []
+
+    for fmt, rows in buckets.items():
+        if not rows:
+            med_by_fmt[fmt] = None
+            continue
+        med_val = float(median(v for _, v in rows))
+        med_by_fmt[fmt] = round(med_val, 2)
+        threshold = max(float(min_views_floor), med_val * float(median_multiplier))
+        for item, views in sorted(rows, key=lambda pair: pair[1], reverse=True):
+            if views >= threshold:
+                mult = round(views / max(1.0, med_val), 2)
+                variations = _build_streak_followup_variations(item)
+                winners.append({
+                    'video_id': item['video_id'],
+                    'format': fmt,
+                    'title': item.get('title', ''),
+                    'topic_id': item.get('topic_id', ''),
+                    'topic_pillar': item.get('topic_pillar', ''),
+                    'hook_pattern': item.get('hook_pattern', ''),
+                    'visual_recipe': item.get('visual_recipe', ''),
+                    'thumbnail_archetype': item.get('thumbnail_archetype', ''),
+                    'views': int(views),
+                    'channel_median_views': med_by_fmt[fmt],
+                    'median_multiple': mult,
+                    'followup_variations': variations,
+                })
+                obs = (
+                    f"[streak_winner:{item['video_id']}] Hit {mult:.1f}x {fmt} median views "
+                    f"({int(views)} vs median {med_by_fmt[fmt]:.0f}); queue fresh US/UK currency & escalated follow-up variations."
+                )
+                if not observation_violates_guardrails(obs):
+                    observations.append(obs)
+
+    summary = {
+        'median_multiplier': float(median_multiplier),
+        'shorts_median_views': med_by_fmt['short'],
+        'longform_median_views': med_by_fmt['long'],
+        'winners': winners[:10],
+    }
+    return summary, observations
+
+
 def tune_strategy_weights(
     current_weights: dict[str, Any],
     baseline: dict[str, Any],
@@ -1099,8 +1203,10 @@ def run_analytics_loop(
         min_samples=min_samples,
     )
     new_weights, thumb_shifted, thumb_obs = tune_thumbnail_weights(new_weights, thumb_ctr)
-    shifted = shifted or thumb_shifted
-    observations = observations + thumb_obs
+    streak_summary, streak_obs = detect_streak_winners(updated_state.get('videos', []), now=ref_now, window_days=days)
+    new_weights['streak_winners'] = streak_summary
+    shifted = shifted or thumb_shifted or bool(streak_summary.get('winners'))
+    observations = observations + thumb_obs + streak_obs
     new_weights.setdefault('ypp_readiness', {}).update({
         'target_monetization_date': ypp_readiness['target_date'],
         'target_public_watch_hours': ypp_readiness['target_public_watch_hours'],
@@ -1131,6 +1237,7 @@ def run_analytics_loop(
         'baseline': new_weights['baseline'],
         'longform_baseline': new_weights.get('longform_baseline'),
         'thumbnail_ctr': new_weights.get('thumbnail_experiments'),
+        'streak_winners': new_weights.get('streak_winners'),
         'weights_shifted': shifted,
         'weights': new_weights['weights'],
         'rules_updated': rules_changed,
