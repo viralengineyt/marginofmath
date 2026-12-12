@@ -419,5 +419,28 @@
     "opening_scene": "grocery_aisle",
     "closing_line": "Margin Rule: compare cost per unit you\u2019ll actually use.",
     "bundle_created_at": "2026-12-11T16:06:42+00:00"
+  },
+  {
+    "created_at": "2026-12-12T19:56:28+00:00",
+    "format": "short",
+    "topic_id": "money-20",
+    "topic_idea": "Nominal Return vs Real Return: The Math Most People Skip",
+    "premise": "Sitting at his office desk, Sam stares at his high-yield savings account statement showing a 5% annual return. He feels a surge of pride, thinking he has finally mastered his cash management while his colleague discusses a 'risky' stock market investment.",
+    "scenario": "Sitting at his office desk, Sam stares at his high-yield savings account statement showing a 5% annual return. He feels a surge of pride, thinking he has finally mastered his cash management while his colleague discusses a 'risky' stock market investment.",
+    "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+    "title_pattern": "why:plain",
+    "hook_line": "Five percent gain or one percent loss?",
+    "opening_structure": "binary_choice",
+    "key_numbers": [
+      "5",
+      "$10,000",
+      "$500",
+      "6",
+      "$100",
+      "1"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: subtract inflation from your savings rate to measure buying power.",
+    "bundle_created_at": "2026-12-12T19:55:10+00:00"
   }
 ]

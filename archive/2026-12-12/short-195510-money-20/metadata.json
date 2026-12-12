@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-12T19:55:10+00:00",
+  "script": {
+    "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+    "description": "Sam's savings balance rose by $500, but his rent and groceries cost more than they did last year. Here's how 6% inflation turns a 5% gain into a $100 loss in purchasing power.",
+    "instagram_caption": "A bigger balance doesn't always mean more buying power. Compare your savings return with inflation before celebrating the green number.",
+    "tags": [
+      "real rate of return",
+      "inflation and savings",
+      "high yield savings",
+      "personal finance basics"
+    ],
+    "margin_rule": "Margin Rule: subtract inflation from your savings rate to measure buying power.",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Five percent gain or one percent loss?",
+        "badge_text": "5% gain vs 1% loss",
+        "choices": [
+          "5% Gain",
+          "1% Loss"
+        ],
+        "scene": "office_desk",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "Sam stares at his statement, proud of that five percent interest. Ten thousand dollars becomes ten five hundred, a nice five hundred dollar win. But his grocery bill jumped, and his rent is creeping up. He's working harder, saving more, but the treadmill is moving backward.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "thinking",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "Here's the hidden variable. Inflation is running at six percent. So that five hundred dollar gain? It doesn't cover the price hike. You actually lose one hundred dollars in buying power. Your real return is negative one percent. You're poorer than you were last year.",
+        "badge_text": "Real return: -1%",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "punch_in",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "side": "left",
+          "title": "Real Return",
+          "rows": [
+            {
+              "label": "5% - 6%",
+              "value": "-1%"
+            },
+            {
+              "label": "Loss",
+              "value": "-$100"
+            }
+          ]
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "Don't just look at the green number. If inflation eats your gains, you're running in place. Subtract it to see if you're actually moving forward. That's how you know if you're truly winning.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.2,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards"
+      }
+    ],
+    "topic_pillar": "inflation_drag",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "comparison_cards",
+    "story_arc": "everyday_45_55s",
+    "closing_line": "Margin Rule: subtract inflation from your savings rate to measure buying power."
+  },
+  "topic": {
+    "id": "money-20",
+    "bucket": "Compounding, Cash & Time Math",
+    "idea": "Nominal Return vs Real Return: The Math Most People Skip",
+    "opening_scene": "office_desk",
+    "suggested_scenes": [
+      "office_desk",
+      "explainer"
+    ],
+    "title": "That 5% gain is actually a loss",
+    "contrarian_objection": "A positive return number on your bank statement doesn't always mean you are getting wealthier.",
+    "scenario": "Sitting at his office desk, Sam stares at his high-yield savings account statement showing a 5% annual return. He feels a surge of pride, thinking he has finally mastered his cash management while his colleague discusses a 'risky' stock market investment.",
+    "math_insight": "If Sam earns 5% interest on $10,000 ($500) but inflation is running at 6%, his purchasing power actually drops by $100 over the year.",
+    "human_stake": "Sam is working harder and saving more than ever, yet he feels like he is running on a treadmill that is slowly moving backward, unable to keep up with the rising cost of his monthly groceries and rent.",
+    "turning_point": "The turning point occurs when he looks at the 'Real Rate of Return' label in his financial planning app, realizing his 5% nominal gain is actually a -1% real loss in actual buying power.",
+    "topic_pillar": "inflation_drag",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "comparison_cards",
+    "retention_guidance": {
+      "status": "ok",
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "blocked_hooks": [
+      "Spend thirty pounds for two percent?",
+      "$500 card win costs $280 extra.",
+      "One fifty monthly or eighteen hundred yearly?",
+      "Spend five pounds or invest it?",
+      "Save four hundred or commute daily?",
+      "Seventy pound warranty on a three hundred fifty pound blender?",
+      "That free trial cost forty-nine pounds?",
+      "Two packs $12, only three days"
+    ],
+    "blocked_titles": [
+      "That \u00a3150 Monthly Bill Is Actually \u00a31,800 Per Year",
+      "Why Reinvesting \u00a35 Weekly Payouts Beats Spending",
+      "Does a Cheaper Commuter Town Actually Save Money?",
+      "Why store extended warranties waste your money",
+      "That Free Trial Just Billed \u00a349",
+      "The Salad Pack That Cost Me Four Times More"
+    ],
+    "blocked_title_pattern": {
+      "opener": "the_noun",
+      "punct": "plain",
+      "signature": "the_noun:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: annualize monthly bills to reveal their true capital weight.",
+      "Margin Rule: reinvesting small weekly payouts builds thousands over a decade.",
+      "Margin Rule: subtract transit expenses and travel time from your hourly earnings.",
+      "Margin Rule: self insure appliances with your own savings instead of buying warranties.",
+      "Margin Rule: cancel subscription trials immediately to stop expensive inertia traps.",
+      "Margin Rule: compare cost per unit you\u2019ll actually use."
+    ],
+    "blocked_last_numbers": [
+      "4",
+      "2",
+      "$12.00",
+      "6",
+      "$6.00",
+      "3 days",
+      "12",
+      "1",
+      "3",
+      "9",
+      "$4.00",
+      "$1.00",
+      "$12",
+      "$9",
+      "$6",
+      "$50",
+      "$4",
+      "$1",
+      "$3"
+    ]
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-12/short-195510-money-20",
+  "archive_expires_at": "2026-12-15T19:55:10+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-12T19:56:28+00:00",
+  "expires_at": "2026-12-15T19:55:10+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "2x7RNXg2Ims",
+      "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+      "companion_explainer": {
+        "video_id": "8rx-tYq4nOo",
+        "title": "Would You Spend $14 to Save $6 on Shipping?",
+        "url": "https://youtu.be/8rx-tYq4nOo",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "",
+        "duration_label": "full",
+        "match_score": 0.0,
+        "match_reason": "latest_explainer"
+      },
+      "related_video_handoff": {
+        "video_id": "8rx-tYq4nOo",
+        "title": "Would You Spend $14 to Save $6 on Shipping?",
+        "url": "https://youtu.be/8rx-tYq4nOo",
+        "duration_label": "full",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "publish_at": "2026-12-12T20:40:53Z",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 45.03,
+      "analytics_tags": {
+        "video_id": "2x7RNXg2Ims",
+        "publish_timestamp": "2026-12-12T20:40:53Z",
+        "video_format": "short",
+        "topic_pillar": "inflation_drag",
+        "hook_pattern": "hidden_cost_reveal",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 45.03,
+        "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+        "topic_id": "money-20",
+        "companion_video_id": "8rx-tYq4nOo",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-12T03:13:19+00:00",
+  "updated_at": "2026-12-12T19:56:28+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -341,6 +341,20 @@
       "duration_sec": 47.03,
       "title": "The Salad Pack That Cost Me Four Times More",
       "topic_id": "money-46",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "2x7RNXg2Ims",
+      "publish_timestamp": "2026-12-12T20:40:53Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 45.03,
+      "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+      "topic_id": "money-20",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"
