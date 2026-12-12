@@ -2,6 +2,7 @@ name: Daily Automated Short
 
 on:
   schedule:
+    # 3 Shorts per day (02:30, 10:30, 18:30 UTC = 08:00, 16:00, 00:00 IST)
     - cron: '30 2 * * *'
     - cron: '30 10 * * *'
     - cron: '30 18 * * *'
@@ -15,7 +16,7 @@ on:
           - youtube
           - instagram
           - none
-        default: none
+        default: both
       palette:
         description: Visual palette variant
         type: choice
@@ -33,14 +34,14 @@ on:
         type: string
         default: ""
 
-concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('marginofmath-daily-short-{0}', github.run_id) || 'marginofmath-daily-short' }}
-  cancel-in-progress: false
-
 permissions:
   contents: write
   actions: read
   models: read
+
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && format('daily-short-{0}', github.run_id) || 'daily-short' }}
+  cancel-in-progress: false
 
 jobs:
   pipeline:
@@ -49,6 +50,6 @@ jobs:
       content_mode: short
       platforms: ${{ github.event_name == 'schedule' && 'both' || inputs.platforms }}
       palette: ${{ github.event_name == 'schedule' && 'default' || inputs.palette }}
-      sample: ${{ github.event_name == 'schedule' && false || inputs.sample }}
+      sample: ${{ github.event_name != 'schedule' && inputs.sample == true }}
       source_run_id: ${{ github.event_name == 'schedule' && '' || inputs.source_run_id }}
     secrets: inherit
