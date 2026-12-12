@@ -281,14 +281,15 @@ def _build_reach_metadata(
                 f'Margin of Math Money Series (Episode {len(prior_episodes) + 1}): continues from "{prev_title}".'
             )
 
-    # Build varied, non-repetitive US/UK hashtags (4-5 per upload instead of identical wall of 9).
+    # Build 2-3 clean, varied US/UK hashtags (never a hashtag wall).
     pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)
     general_tags = _rotate_list(list(_GENERAL_US_UK_HASHTAGS), seed // 5)
-    hashtag_candidates = ['#MarginOfMath']
+    hashtag_candidates: list[str] = []
     if fmt == 'short':
         hashtag_candidates.append('#Shorts')
-    hashtag_candidates.extend(pillar_tags[:2])
-    hashtag_candidates.extend(general_tags[:2])
+    hashtag_candidates.extend(pillar_tags[:1])
+    hashtag_candidates.extend(general_tags[:1])
+    hashtag_candidates.append('#MarginOfMath')
 
     hashtags: list[str] = []
     seen_hash: set[str] = set()
@@ -299,7 +300,7 @@ def _build_reach_metadata(
         if key not in seen_hash:
             seen_hash.add(key)
             hashtags.append(tag)
-        if len(hashtags) >= 5:
+        if len(hashtags) >= 3:
             break
 
     footer = cfg['disclaimer']

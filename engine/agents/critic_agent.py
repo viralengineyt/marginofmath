@@ -5,6 +5,7 @@ import re
 from engine.agents.script_packaging_rules import (
     has_banned_display_stamp,
     has_banned_meta_label,
+    validate_description_clean,
     validate_ending_and_ctas,
     validate_hook_opening,
     validate_packaging,
@@ -169,6 +170,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
             for row in chart.get('rows') or []:
                 if isinstance(row, dict):
                     text_parts.extend([str(row.get('label', '')), str(row.get('value', ''))])
+    if desc_err := validate_description_clean(script_data['description'], video_format='short'):
+        return desc_err
     packaging_error = validate_packaging(
         script_data['title'],
         beats[0]['spoken_text'],

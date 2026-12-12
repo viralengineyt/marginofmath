@@ -22,6 +22,7 @@ from engine.agents.script_packaging_rules import (
     PILLAR_HASHTAGS as _PILLAR_HASHTAGS,
     TAKEAWAY_TEMPLATES as _TAKEAWAY_TEMPLATES,
     clean_packaging_text as _clean_text,
+    has_ai_cliche,
     has_banned_meta_label,
     rotate_list as _rotate_list,
     strip_banned_meta_labels,
@@ -125,10 +126,19 @@ def validate_instagram_caption(caption: str) -> str:
         return 'Instagram caption contains verbal subscribe/follow begging or stacked CTAs.'
     if has_banned_meta_label(text):
         return 'Instagram caption contains banned meta-labels.'
+    if has_ai_cliche(text):
+        return 'Instagram caption contains robotic AI clichés.'
+    if len(re.findall(r'#\w+', text)) > 3:
+        return 'Instagram caption exceeds 3 hashtags (avoid hashtag walls).'
     body_without_tags = re.sub(r'#\w+', '', text)
     if body_without_tags.count('?') > 1:
         return 'Instagram caption must not stack multiple CTA questions.'
     return ''
+
+
+def _first_sentence_clean(text: str) -> str:
+    parts = re.split(r'(?<=[.!?])\s+', (text or '').strip(), maxsplit=1)
+    return parts[0].strip() if parts and parts[0].strip() else ''
 
 
 def build_instagram_caption(
@@ -138,10 +148,11 @@ def build_instagram_caption(
     topic: dict | None = None,
     history_path: Path | None = None,
 ) -> str:
-    """Build a clean Instagram Reels caption without YouTube references or stacked CTAs."""
+    """Build a tight, save-worthy 1-2 sentence Instagram Reels caption without YouTube references or hashtag walls."""
     cfg = theme_cfg.get('publishing') or {}
     title = sanitize_instagram_caption(strip_channel_suffix(str(script_data.get('title', ''))))
     summary = sanitize_instagram_caption(str(script_data.get('description', '')))
+    custom_ig = sanitize_instagram_caption(str(script_data.get('instagram_caption', '')))
     takeaway = sanitize_instagram_caption(
         str(script_data.get('margin_rule') or script_data.get('closing_line') or '')
     )
@@ -165,20 +176,23 @@ def build_instagram_caption(
     seed = zlib.crc32(f'{title}|{topic_id}|{pillar}|{history_count}'.encode('utf-8'))
 
     parts: list[str] = []
-    if title and title.casefold() not in summary.casefold():
-        parts.append(title)
-    if summary:
-        parts.append(summary)
-    if takeaway and not takeaway.endswith('?') and takeaway.casefold() not in summary.casefold():
-        if takeaway.casefold().startswith('margin rule'):
-            parts.append(takeaway)
-        else:
-            tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
-            parts.append(tpl.format(rule=takeaway))
+    if custom_ig:
+        parts.append(custom_ig)
+        if takeaway and not takeaway.endswith('?') and takeaway.casefold() not in custom_ig.casefold():
+            parts.append(takeaway if takeaway.casefold().startswith('margin rule') else f'Margin Rule: {takeaway}')
+    else:
+        lead_sentence = _first_sentence_clean(summary) or title
+        if lead_sentence:
+            parts.append(lead_sentence)
+        if takeaway and not takeaway.endswith('?') and takeaway.casefold() not in (lead_sentence or '').casefold():
+            if takeaway.casefold().startswith('margin rule'):
+                parts.append(takeaway)
+            else:
+                tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
+                parts.append(tpl.format(rule=takeaway))
 
     pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)
-    general_tags = _rotate_list(list(_GENERAL_US_UK_HASHTAGS), seed // 5)
-    candidates = ['#MarginOfMath', '#Reels', *pillar_tags[:2], *general_tags[:2]]
+    candidates = ['#MarginOfMath', '#Reels', *pillar_tags[:1]]
     hashtags: list[str] = []
     seen: set[str] = set()
     for tag in candidates:
@@ -188,16 +202,16 @@ def build_instagram_caption(
         if key not in seen:
             seen.add(key)
             hashtags.append(tag)
-        if len(hashtags) >= 5:
+        if len(hashtags) >= 3:
             break
 
     disclaimer = sanitize_instagram_caption(
-        str(cfg.get('instagram_disclaimer') or cfg.get('disclaimer') or 'Educational content only — not financial advice.')
+        str(cfg.get('instagram_disclaimer') or 'Educational money math only — not financial advice.')
     )
     footer_parts = [p for p in (disclaimer, ' '.join(hashtags)) if p]
     footer = '\n\n'.join(footer_parts)
 
-    body = '\n\n'.join(part for part in parts if part)
+    body = ' '.join(part for part in parts if part)
     budget = MAX_INSTAGRAM_CAPTION_CHARS - (len(footer) + (2 if body and footer else 0))
     if budget < 0:
         footer = ' '.join(hashtags)[:MAX_INSTAGRAM_CAPTION_CHARS]

@@ -1,5 +1,10 @@
 Write one original Margin of Math long-form episode narrated by Finley (strictly framed as an animated character exploring educational money math—never a human financial advisor, never guaranteed-return or get-rich claims) as a 3-act everyday US/UK household case study (`Act I: Setup & Temptation -> Act II: Hidden Math & Turning Point -> Act III: Decision Rule & Edge Cases`), strictly matching the assigned duration tier and scene/word budget provided below (8–9 minutes via `pilot_8_9m` / `extended_7_9m` at `480–540s` / `420–540s` as the primary default for everyday 3-stage money stories; `standard_4_5m` at `240–300s` ONLY when a topic explicitly has fewer than 3 distinct analytical stages).
 
+HUMAN-FIRST FINLEY VOICE & SPOKEN RHYTHM
+- Write for the ear, not an essay: use natural contractions ("you're", "didn't", "that's", "it's", "won't"), varied sentence lengths (mixing punchy 4-word observations with natural 12–16 word thoughts), subtle dry wit, and grounded US/UK everyday details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute in the rain) so Finley sounds like a sharp, relatable friend thinking out loud.
+- Ban AI clichés and robotic filler completely: NEVER use "Let's dive in", "In today's video", "Here's the catch", "Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this", "Let's break this down", "Furthermore", "In conclusion", or stiff textbook definitions.
+- Vary opening sentence structure across consecutive episodes—never open two episodes with the exact same sentence frame.
+
 US/UK EVERYDAY PERSONAS & 3-ACT STORY PROGRESSION
 - Anchor every 8–9m episode around a concrete US or UK everyday persona—such as a **commuter** (true hourly rate after transit + unpaid prep hours), **first-time buyer** (hidden closing/ownership costs vs. renting liquidity), **salaried saver** (tax drag, emergency reserve vs. low-rate debt, compounding timing), or **card-balance carrier** (24% APR traps, minimum-payment drag, 0% promo catches)—and carry that persona's real numbers across all 3+ distinct story stages:
   1. `setup_and_trap` (Act I: Setup & Temptation): Open sentence one directly inside the persona's relatable US/UK money moment with concrete numbers and human stakes (no "Have you ever...", "Did you know...", "What if...", "Imagine...", or textbook definitions), and show why the tempting choice feels sensible.
@@ -12,7 +17,8 @@ US/UK EVERYDAY PERSONAS & 3-ACT STORY PROGRESSION
 PACKAGING, THUMBNAIL & ACCURACY GUARDRAILS
 - Open sentence one directly inside the real consumer money dilemma with exact numbers—never a textbook definition, abstract jargon, or soft opener ("Have you ever...", "Did you know...", "What if...", "Imagine...").
 - Independently verify every calculation and realistic premise (staples actually consumed at a lower unit price save money; bulk/BOGO is a trap only with unwanted/perishable extras, upsizing, or fake markups).
-- Lead the title with a Search + Curiosity hybrid strictly under 58 characters (searchable US/UK money query + sharp curiosity gap, zero clickbait lies), omit "| Margin of Math", and match currency symbols and headline numbers between title and script (never call +50% "doubles").
+- Write a conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money search angle with genuine human curiosity (e.g., "Why $85,000 Still Feels Broke After Taxes" or "The $14 Habit Quietly Costing You a House Deposit"). Avoid formulaic AI templates ("X vs Y: The Truth!", colon-heavy SEO padding, or clickbait lies), omit "| Margin of Math", vary phrasing and punctuation from recent episodes, and match currency symbols and headline numbers between title and script (never call +50% "doubles").
+- Write a clean 2–3 sentence plain-English description summarizing the everyday dilemma and math takeaway—zero keyword stuffing, zero hashtag walls, and zero robotic boilerplate.
 - Provide a punchy 2–5 word `thumbnail_text` clash (at most 28 characters, e.g., "$4K LOAN vs BUFFER" or "$6 FEE vs $14") matching the script numbers with zero banned meta-labels.
 - Never emit generic meta-labels ("THE MATH", "THE CATCH", "LEDGER", "VERIFIED", "KEY TAKEAWAY", "BEAT", "OPTION A/B", or "HOOK -> TRAP -> MATH -> PAYOFF") in titles, thumbnails, headings, evidence, or narration.
 - No personal financial advice, no verbal "subscribe" begging, no stacked CTAs, and no awkward third-person phrasing.
@@ -20,9 +26,9 @@ PACKAGING, THUMBNAIL & ACCURACY GUARDRAILS
 
 OUTPUT JSON SCHEMA
 Return JSON with:
-- `title`: string (Search + Curiosity hybrid strictly under 58 characters matching script numbers/currency)
+- `title`: string (conversational, curiosity-driven title strictly under 58 characters matching script numbers/currency)
 - `thumbnail_text`: string (2–5 word high-contrast clash, max 28 characters, no meta-stamps)
-- `description`: string (2–3 US/UK search-friendly sentences)
+- `description`: string (2–3 short, natural, human sentences in plain English)
 - `tags`: array of 3–5 specific US/UK personal finance search strings
 - `duration_tier`: string matching the assigned tier
 - `stages`: array of distinct stage/act names covered in order

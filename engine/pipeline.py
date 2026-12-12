@@ -32,8 +32,8 @@ VALID_PLATFORMS = ('both', 'youtube', 'instagram', 'none')
 VALID_MODES = ('short', 'longform')
 
 DEFAULT_SAMPLE_SHORT_SCRIPT = {
-    'title': 'Why the Giant Pack Can Cost More Per Gram',
-    'description': 'Finley compares a regular 300 g bag against a giant 400 g pack to check the real price per hundred grams.',
+    'title': 'Why the Bigger Bag Actually Costs More Per Gram',
+    'description': 'A 400 g coffee bag looks cheaper per scoop until you divide the shelf tag by weight. The smaller 300 g bag beats it by fifty cents every hundred grams.',
     'tags': ['Margin of Math', 'unit price', 'grocery math'],
     'margin_rule': 'Margin Rule: price the unit weight, never the size of the bag.',
     'story_arc': 'everyday_45_55s',
@@ -54,10 +54,9 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
             'pose': 'looking_right',
             'camera_motion': 'steady',
             'spoken_text': (
-                'On a Sunday grocery run, you spot a four-hundred-gram coffee bag marked ten dollars right beside '
-                'the regular three-hundred-gram bag at six dollars. Most shoppers grab the giant pack assuming bulk '
-                'always saves cash, until you flip the shelf tag and notice the smaller pack actually prices out '
-                'cheaper per hundred grams.'
+                "It's a rainy Sunday morning, your coffee's lukewarm, and there's a four-hundred-gram bag marked ten "
+                "dollars right beside the smaller three-hundred-gram bag at six. Bulk usually wins, right? Until you "
+                "squint at the tiny shelf tag and realize the bigger bag is quietly charging you more."
             ),
             'badge_text': 'Check the unit tag',
             'pause_after_sec': 0.25,
@@ -77,9 +76,9 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
             'pose': 'explaining_chart_right',
             'camera_motion': 'steady',
             'spoken_text': (
-                'Three hundred grams holds three hundred-gram portions, so six dollars divided by three equals two '
-                'dollars per portion. Four hundred grams holds four portions, so ten dollars divided by four comes '
-                'to two dollars fifty per portion, a twenty five percent markup hiding inside the bigger bag.'
+                "Three hundred grams gives you three hundred-gram portions. Six dollars divided by three is two bucks "
+                "a portion. That bigger four-hundred-gram bag holds four portions, so ten divided by four lands at "
+                "two dollars fifty each—a sneaky twenty-five percent markup hiding in plain sight."
             ),
             'badge_text': 'Per 100 g math',
             'chart': {
@@ -99,8 +98,8 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
             'pose': 'confident',
             'camera_motion': 'steady',
             'spoken_text': (
-                'Unless the giant bag actually beats the smaller unit price, reaching for bulk quietly adds fifty '
-                'cents per hundred grams to your weekly coffee bill.'
+                "Unless the big bag genuinely beats the smaller unit price, grabbing bulk just adds fifty cents per "
+                "hundred grams to your Tuesday morning mug."
             ),
             'badge_text': 'Divide by weight',
             'pause_after_sec': 0.2,

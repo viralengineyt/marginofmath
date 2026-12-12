@@ -154,7 +154,7 @@ def strip_channel_suffix(title: str) -> str:
 
 def has_banned_meta_label(text: str) -> bool:
     """Return True if text contains banned stamps/meta-labels ('LEDGER', 'VERIFIED', 'THE MATH', 'THE CATCH', or script-beat bars)."""
-    raw = text or ''
+    raw = re.sub(r'\b(?:here|what)(?:\x27s|\s+is)\s+the\s+catch\b', '', text or '', flags=re.I)
     return bool(_BANNED_META_LABEL_RE.search(raw) or _SCRIPT_BEAT_BAR_RE.search(raw))
 
 
@@ -357,6 +357,8 @@ def validate_pre_publish_gate(
     full_text = ' '.join(part for part in (title, desc, closing, beats_txt, scenes_txt) if part)
     if ypp_err := validate_ypp_compliance(full_text):
         return ypp_err
+    if v_err := validate_human_voice(full_text):
+        return v_err
     if has_banned_meta_label(title):
         return 'Pre-publish gate blocked banned meta-label in title.'
 
@@ -391,6 +393,78 @@ def validate_pre_publish_gate(
     return ''
 
 
+
+_AI_RE = re.compile(r'\b(?:let\x27s\s+dive\s+in|in\s+today\x27s\s+video|here\x27s\s+the\s+catch|imagine\s+this|moreover|crucially|delve|game-?changer|unlock|picture\s+this)\b', re.I)
+_AUX_RE = re.compile(r'^(?:do|does|did|is|are|can|could|will|would|should|have|has)\b', re.I)
+_FORM_RE = re.compile(r'(?::\s*the\s+truth\b|\bvs\b[^:]*:|\bsecret\s+they\b|\bnobody\s+tells\s+you\b)', re.I)
+def find_ai_cliches(s):
+    seen, out = set(), []
+    for m in _AI_RE.findall(s or ''):
+        k = re.sub(r'\s+', ' ', m).strip().casefold()
+        if k and k not in seen: seen.add(k); out.append(m.strip())
+    return out
+def has_ai_cliche(s): return bool(_AI_RE.search(s or ''))
+def validate_human_voice(s):
+    c = find_ai_cliches(s)
+    return 'Remove robotic AI clichés (' + ', '.join(repr(x) for x in c[:3]) + ') and write in natural spoken English.' if c else ''
+
+
+def classify_title_pattern(title):
+    c = strip_channel_suffix(clean_packaging_text(title or '')).strip(); low = c.casefold()
+    op = 'number_lead' if re.match(r'^[$£€\d]', c) else ('why' if low.startswith('why ') else ('how' if low.startswith('how ') else ('when' if low.startswith('when ') else ('what' if low.startswith('what ') else ('that_this' if low.startswith(('that ', 'this ')) else ('the_noun' if low.startswith('the ') else ('question_aux' if _AUX_RE.match(low) else 'statement_or_gerund')))))))
+    pu = 'colon' if ':' in c else ('question' if c.endswith('?') else ('dash' if any(d in c for d in (' — ', ' – ', ' - ')) else 'plain'))
+    return {'opener': op, 'punct': pu, 'signature': f'{op}:{pu}'}
+def validate_title_variety(title, rec):
+    c = strip_channel_suffix(clean_packaging_text(title or '')).strip()
+    r = [strip_channel_suffix(clean_packaging_text(x)).strip() for x in (rec or []) if str(x).strip()]
+    if not c or not r: return ''
+    cur, prv = classify_title_pattern(c), classify_title_pattern(r[-1])
+    if cur['opener'] == prv['opener']: return 'Vary title phrasing: consecutive titles should not share the same ' + repr(cur['opener']) + ' opening structure (previous: ' + repr(r[-1]) + ').'
+    if cur['punct'] == 'colon' and prv['punct'] == 'colon': return 'Vary title punctuation: avoid back-to-back colon-split titles.'
+    if len(r) >= 2 and cur['punct'] == 'question' and prv['punct'] == 'question' and classify_title_pattern(r[-2])['punct'] == 'question': return 'Vary title punctuation: avoid three question titles in a row; try a conversational curiosity statement.'
+    return ''
+def validate_opening_variety(hk, rec):
+    r = [str(x).strip() for x in (rec or []) if str(x).strip()]
+    if not (hk or '').strip() or not r: return ''
+    cur, prv = classify_opening_structure(hk), classify_opening_structure(r[-1])
+    return 'Vary the opening sentence structure: consecutive videos should not both open with ' + repr(cur) + '.' if cur != 'empty' and cur == prv else ''
+def validate_youtube_description(d):
+    d = (d or '').strip()
+    if not d: return 'Provide a concise human YouTube description.'
+    if e := validate_human_voice(d): return e
+    if len(re.findall(r'#\w+', d)) > 3: return 'Keep YouTube descriptions clean with at most 3 hashtags.'
+    if re.search(r'\b(?:in this video we|subscribe for more|hit the bell)\b', d, re.I): return 'Remove robotic boilerplate from YouTube description.'
+    return ''
+def validate_instagram_caption(c):
+    c = (c or '').strip()
+    if not c: return 'Provide a concise Instagram caption.'
+    if e := validate_human_voice(c): return e
+    if len(re.findall(r'#\w+', c)) > 3: return 'Keep Instagram captions clean with at most 3 hashtags.'
+    if re.search(r'(?:youtu|subscribe|bell|description below)', c, re.I): return 'Remove YouTube-specific wording from Instagram caption.'
+    return ''
+def _val_style(title):
+    c = strip_channel_suffix(clean_packaging_text(title or '')).strip()
+    return 'Avoid formulaic colon-split or clickbait titles.' if (c.count(':') >= 2 or _FORM_RE.search(c)) else ''
+
+
+def classify_opening_structure(hook_text):
+    s = clean_packaging_text(hook_text or '').strip(); low = s.casefold()
+    if not s: return 'empty'
+    if re.search(r'\b(?:or|vs\.?|versus)\b', low) and ('?' in s or re.match(r'^(?:pay|spend|save|keep|take|buy|pick|choose)\b', low)): return 'binary_choice'
+    if s.endswith('?'): return 'question'
+    if re.match(r'^[$£€\d]', s): return 'number_lead'
+    if re.match(r'^(?:you|your|when you|every time|if you)\b', low): return 'second_person'
+    return 'statement'
+def validate_description_clean(description, *, video_format=None):
+    d = (description or '').strip()
+    if not d: return 'Provide a concise human YouTube description.'
+    if e := validate_human_voice(d): return e
+    if has_banned_meta_label(d): return 'Remove banned meta-labels from description.'
+    if len(re.findall(r'#\w+', d)) not in (0, 1, 2, 3): return 'Avoid hashtag walls: keep descriptions clean with at most 3 hashtags.'
+    if re.search(r'\b(?:in this video we|subscribe for more|hit the bell|like and subscribe)\b', d, re.I): return 'Remove robotic boilerplate from description.'
+    if d.count(',') not in (0, 1, 2, 3) and not re.search(r'[.!?]', d): return 'Avoid keyword stuffing: write natural sentences instead of a comma-separated tag list.'
+    return ''
+
 def validate_packaging(
     title: str,
     opening_text: str,
@@ -406,6 +480,9 @@ def validate_packaging(
         validate_title_and_math_consistency(title, full_text),
         validate_ending_and_ctas(closing_text, full_text, video_format=video_format),
         validate_ypp_compliance(full_text),
+        _val_style(title),
+        validate_human_voice(title),
+        validate_human_voice(full_text),
     ):
         if check:
             return check

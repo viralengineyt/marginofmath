@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 from typing import Any
 
+from engine.agents.script_packaging_rules import classify_opening_structure, classify_title_pattern
+
 
 DEFAULT_RECENT_SCRIPTS_PATH = Path('memory/recent_scripts.json')
 MAX_RECENT_SCRIPTS = 50
@@ -114,7 +116,9 @@ def load_recent_scripts(
                     'topic_idea': '',
                     'scenario': title,
                     'title': title,
+                    'title_pattern': classify_title_pattern(title).get('signature', ''),
                     'hook_line': hook_line,
+                    'opening_structure': classify_opening_structure(hook_line),
                     'key_numbers': extract_key_numbers(title, hook_line),
                     'opening_scene': item.get('opening_scene', ''),
                     'closing_line': item.get('closing_line', ''),
@@ -161,7 +165,9 @@ def record_recent_script(
         'premise': premise,
         'scenario': premise,
         'title': str(script_data.get('title', '')).strip(),
+        'title_pattern': classify_title_pattern(str(script_data.get('title', '')).strip()).get('signature', ''),
         'hook_line': hook_line,
+        'opening_structure': classify_opening_structure(hook_line),
         'key_numbers': extract_key_numbers(*texts),
         'opening_scene': opening_scene,
         'closing_line': closing_line,

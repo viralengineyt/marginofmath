@@ -9,6 +9,11 @@ from engine.agents.script_memory import (
     load_recent_scripts,
     normalize_number_core,
 )
+from engine.agents.script_packaging_rules import (
+    classify_opening_structure,
+    classify_title_pattern,
+    has_ai_cliche,
+)
 from engine.agents.strategy_store import (
     DEFAULT_STRATEGY_WEIGHTS_PATH,
     HOOK_PATTERNS,
@@ -226,6 +231,16 @@ def pick_topic(
         for entry in recent_scripts[-6:]
         if entry.get('closing_line')
     ]
+    blocked_titles = [
+        str(entry.get('title', '')).strip()
+        for entry in recent_scripts[-6:]
+        if entry.get('title')
+    ]
+    last_title_pattern = classify_title_pattern(blocked_titles[-1]) if blocked_titles else {}
+    last_opening_structure = (
+        str(recent_scripts[-1].get('opening_structure') or '').strip()
+        or (classify_opening_structure(blocked_hooks[-1]) if blocked_hooks else '')
+    ) if recent_scripts else ''
     last_numbers = recent_scripts[-1].get('key_numbers', []) if recent_scripts else []
     recent_core_numbers = [
         num
@@ -240,6 +255,8 @@ def pick_topic(
         + '\n- Do NOT reuse these recent opening hooks: ' + json.dumps(blocked_hooks, ensure_ascii=False)
         + '\n- Do NOT repeat these recent closing lines / Margin Rules: ' + json.dumps(blocked_closings, ensure_ascii=False)
         + '\n- Do NOT reuse the immediately preceding video\'s key numbers: ' + json.dumps(last_numbers, ensure_ascii=False)
+        + (f"\n- Vary title structure away from recent titles (last pattern={last_title_pattern.get('signature', '')}): {json.dumps(blocked_titles[-3:], ensure_ascii=False)}" if blocked_titles else '')
+        + (f"\n- Vary opening sentence structure away from last video's '{last_opening_structure}'." if last_opening_structure else '')
     )
     if retention_context:
         gate_context += '\n- Retention insights to sharpen hook, pacing, and story-matched ending: ' + json.dumps(retention_context, ensure_ascii=False)
@@ -294,6 +311,8 @@ def pick_topic(
             rejection_reasons.append('scenario duplicates a recent scenario')
         if _is_similar_text(candidate_angle['contrarian_objection'], blocked_hooks, threshold=0.75):
             rejection_reasons.append('opening hook duplicates a recent hook')
+        if any(has_ai_cliche(candidate_angle.get(k, '')) for k in ('title', 'contrarian_objection', 'scenario', 'math_insight')):
+            rejection_reasons.append('contains robotic AI cliché phrasing')
         if _has_back_to_back_numbers(
             [candidate_angle['scenario'], candidate_angle['math_insight'], candidate_angle.get('title', '')],
             recent_core_numbers if recent_core_numbers else last_numbers,
@@ -321,6 +340,12 @@ def pick_topic(
         result['retention_guidance'] = retention_context
     if blocked_hooks:
         result['blocked_hooks'] = blocked_hooks
+    if blocked_titles:
+        result['blocked_titles'] = blocked_titles
+    if last_title_pattern:
+        result['blocked_title_pattern'] = last_title_pattern
+    if last_opening_structure:
+        result['blocked_opening_structure'] = last_opening_structure
     if blocked_closings:
         result['blocked_closings'] = blocked_closings
     if last_numbers:

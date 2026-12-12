@@ -2,7 +2,13 @@ import json
 import math
 from pathlib import Path
 
-from engine.agents.script_packaging_rules import strip_banned_meta_labels
+from engine.agents.script_packaging_rules import (
+    classify_opening_structure,
+    classify_title_pattern,
+    strip_banned_meta_labels,
+    validate_opening_variety,
+    validate_title_variety,
+)
 from engine.agents.strategy_store import (
     HOOK_PATTERNS,
     VISUAL_RECIPES,
@@ -75,19 +81,40 @@ def write_script(
                 f"\nCompanion explainer context (Short serves as a focused story beat feeding into): "
                 f"{companion['title']!r} ({companion.get('duration_label', 'full')})."
             )
-    if not experiment and (topic.get('blocked_hooks') or topic.get('blocked_last_numbers') or topic.get('blocked_closings')):
+    if not experiment and (
+        topic.get('blocked_hooks')
+        or topic.get('blocked_titles')
+        or topic.get('blocked_last_numbers')
+        or topic.get('blocked_closings')
+    ):
+        last_open_struct = topic.get('blocked_opening_structure') or (
+            classify_opening_structure(topic['blocked_hooks'][-1]) if topic.get('blocked_hooks') else ''
+        )
+        last_title_sig = (topic.get('blocked_title_pattern') or {}).get('signature') or (
+            classify_title_pattern(topic['blocked_titles'][-1]).get('signature', '') if topic.get('blocked_titles') else ''
+        )
         insights_note += (
             '\nAvoid repeating recent hooks: ' + json.dumps(topic.get('blocked_hooks', []), ensure_ascii=False)
+            + ', recent titles: ' + json.dumps(topic.get('blocked_titles', []), ensure_ascii=False)
             + ', previous video numbers: ' + json.dumps(topic.get('blocked_last_numbers', []), ensure_ascii=False)
             + ', and recent closing lines: ' + json.dumps(topic.get('blocked_closings', []), ensure_ascii=False)
+            + (f"\nOpening & title variety lock: do NOT start beat 0 with '{last_open_struct}' structure, and do NOT reuse title pattern '{last_title_sig}'." if (last_open_struct or last_title_sig) else '')
         )
     prompt = (
         f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
-        'Return a JSON object with title (Search + Curiosity hybrid strictly under 58 characters), description (two varied US/UK personal finance '
-        'search-friendly sentences stating the decision and stake), tags (3–5 specific US/UK personal finance '
-        'search strings), margin_rule (7–13 words starting with "Margin Rule:", landing one memorable '
-        'single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive '
-        'question, subscribe plea, or meta-stamp), and beats (5–6 objects). Each beat has:\n'
+        'VOICE & PACKAGING QUALITY (MANDATORY):\n'
+        '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
+        'varied sentence rhythm (mix punchy 4-word observations with natural 12-16 word thoughts), subtle dry wit, '
+        'and concrete everyday US/UK details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute in the rain).\n'
+        '- NEVER use AI clichés or robotic filler: "Let\'s dive in", "In today\'s video", "Here\'s the catch", '
+        '"Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
+        '- Return a JSON object with:\n'
+        '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money angle with genuine curiosity (NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
+        '  * description: 2–3 short, natural, human sentences summarizing the everyday dilemma and math takeaway in plain English (zero keyword stuffing, zero hashtags, zero boilerplate)\n'
+        '  * instagram_caption: optional 1–2 tight, save-worthy human reflection/rule sentences tailored to Instagram (zero YouTube wording or subscribe CTAs)\n'
+        '  * tags: 3–5 specific US/UK personal finance search strings\n'
+        '  * margin_rule: 7–13 words starting with "Margin Rule:", landing one memorable single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive question, subscribe plea, or meta-stamp\n'
+        '  * beats: 5–6 objects. Each beat has:\n'
         '- story_role, spoken_text, badge_text (max 34 chars; optional / empty "" if unused)\n'
         '- optional hook choices (beat 0 only): ["Option A", "Option B"] (two distinct strings up to 28 chars each; '
         'optional for story-driven Shorts when sentence one already states a clear financial contrast/stake)\n'
@@ -207,6 +234,15 @@ def write_script(
         if not raw:
             return {}
         local_err = validate_script(cfg, raw, experiment=experiment, story_mode=is_story_mode)
+        if not local_err and not experiment:
+            blocked_titles = topic.get('blocked_titles') or []
+            blocked_hooks = topic.get('blocked_hooks') or []
+            beats_raw = raw.get('beats') or []
+            hook_spoken = str(beats_raw[0].get('spoken_text', '')) if beats_raw and isinstance(beats_raw[0], dict) else ''
+            local_err = (
+                validate_title_variety(str(raw.get('title') or ''), blocked_titles)
+                or validate_opening_variety(hook_spoken, blocked_hooks)
+            )
         if not local_err or repair_try == 2:
             return raw
         word_count = sum(len(str(b.get('spoken_text') or '').split()) for b in raw.get('beats', []) if isinstance(b, dict))

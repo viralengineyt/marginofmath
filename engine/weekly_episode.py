@@ -17,7 +17,17 @@ import yaml
 from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
-from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, strip_banned_meta_labels, validate_packaging
+from engine.agents.script_packaging_rules import (
+    classify_opening_structure,
+    classify_title_pattern,
+    has_banned_display_stamp,
+    has_banned_meta_label,
+    strip_banned_meta_labels,
+    validate_description_clean,
+    validate_opening_variety,
+    validate_packaging,
+    validate_title_variety,
+)
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     DEFAULT_STRATEGY_WEIGHTS_PATH,
@@ -467,6 +477,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         if has_banned_meta_label(t_text):
             return 'Remove banned meta-labels from thumbnail_text.'
 
+    if desc_err := validate_description_clean(episode['description'], video_format='long'):
+        return desc_err
     full_text = ' '.join(
         [episode['title'], episode['description'], str(episode.get('thumbnail_text') or '')]
         + [f"{s['heading']} {s['evidence']} {s['spoken_text']}" for s in scenes]
@@ -504,6 +516,18 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         for i, r in enumerate(history[-4:])
         if isinstance(r, dict) and r.get('title')
     ]
+    recent_long_titles = [
+        str(r.get('title', '')).strip()
+        for r in history[-6:]
+        if isinstance(r, dict) and r.get('title')
+    ]
+    recent_long_hooks = [
+        str(r.get('hook_line', '')).strip()
+        for r in recent_scripts[-6:]
+        if isinstance(r, dict) and r.get('format') == 'longform' and r.get('hook_line')
+    ]
+    last_title_sig = classify_title_pattern(recent_long_titles[-1]).get('signature', '') if recent_long_titles else ''
+    last_open_struct = classify_opening_structure(recent_long_hooks[-1]) if recent_long_hooks else ''
     tier_brief = (
         f"\nAssigned duration tier: {resolved_plan['duration_tier']} "
         f"(target_words={resolved_plan['target_words']}, word_count={resolved_plan['word_count']}, "
@@ -511,8 +535,12 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"required_stages={resolved_plan['stages']}).\n"
         f"Series continuity (Episode #{series_ep_num} of the @marginofmath Household Money Math Series): "
         f"open scene 0 directly inside the story tension (zero slow intros) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
-        f"Title requirement: Search + Curiosity hybrid strictly under 58 characters.\n"
-        f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
+        f"Title & voice requirements: conversational, curiosity-driven human title strictly under 58 characters "
+        f"(NO 'X vs Y: The Truth!' or colon-heavy SEO templates); write Finley for the ear with natural contractions, "
+        f"varied sentence rhythm, subtle dry wit, and grounded US/UK everyday details; zero AI clichés "
+        f"('Let\\'s dive in', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Moreover', 'Crucially', 'Delve', 'Game-changer', 'Unlock', 'Picture this').\n"
+        + (f"Variety lock: avoid repeating title pattern '{last_title_sig}' or opening structure '{last_open_struct}'.\n" if (last_title_sig or last_open_struct) else '')
+        + f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
     )
     prompt = (
         (THEME / 'longform_prompt.md').read_text(encoding='utf-8')
@@ -531,6 +559,13 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
     for _ in range(3):
         episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=timeout)
         validation_err = validate_longform_episode(episode, resolved_plan, history)
+        if not validation_err:
+            ep_scenes = episode.get('scenes') or []
+            ep_hook = str(ep_scenes[0].get('spoken_text', '')) if ep_scenes and isinstance(ep_scenes[0], dict) else ''
+            validation_err = (
+                validate_title_variety(str(episode.get('title') or ''), recent_long_titles)
+                or validate_opening_variety(ep_hook, recent_long_hooks)
+            )
         if validation_err:
             prompt += '\nCorrect this issue: ' + validation_err
             continue
@@ -538,9 +573,12 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
             prompt=(
                 'Independently recalculate every example and verify realistic US/UK household premises. '
                 f"Confirm the script matches {resolved_plan['duration_tier']} ({resolved_plan['stages']}) with ZERO filler or padded recaps. "
-                'Approve only accurate educational narration that opens naturally on sentence one inside a concrete '
-                'everyday money situation with exact numbers (no clunky "hook" framing or slide-deck recaps), '
-                'pain-point title matching script currency and numbers (never call +50% "doubles"), '
+                'Approve only natural, human-sounding educational narration with contractions and varied spoken rhythm '
+                '(reject AI clichés like "Let\'s dive in", "In today\'s video", "Here\'s the catch", "Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this") '
+                'that opens naturally on sentence one inside a concrete everyday money situation with exact numbers '
+                '(no clunky "hook" framing or slide-deck recaps), '
+                'conversational curiosity title under 58 chars matching script currency and numbers (never call +50% "doubles"), '
+                'clean 2-3 sentence plain-English description, '
                 'no repeated middle arithmetic recaps, no verbal subscribe outros, and one clean takeaway '
                 'or single binary-choice ending without stacked CTAs or third-person phrasing. '
                 'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
@@ -1051,11 +1089,11 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Four Thousand Cash Dilemma',
                 'evidence': '$4,000 at 4% vs Cash',
                 'spoken_text': (
-                    'Paying off a four thousand dollar loan at four percent interest or keeping four thousand dollars '
-                    'in cash sounds like a simple debt-free win, until one surprise bill arrives on Tuesday morning. '
-                    'After months of strict budgeting on an entry-level paycheck, you finally see four thousand dollars '
-                    'sitting in checking right across from a car balance with four thousand dollars left. Clearing that '
-                    'note today feels clean, responsible, and emotionally rewarding right after payday, yet flexible cash leaves forever.'
+                    "Paying off a four thousand dollar loan at four percent or keeping four thousand dollars in cash "
+                    "sounds like an easy win—until a warning light pops up on a rainy Tuesday morning. After months of "
+                    "skipping takeout and stretching paychecks, you've finally got four thousand dollars sitting in checking "
+                    "right across from a four-thousand-dollar car note. Wiping that debt out today feels tidy and "
+                    "grown-up on payday. Yet once it's gone, your flexible cash disappears for good."
                 ),
             },
             {
@@ -1063,11 +1101,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Why Debt Payoff Tempts Us',
                 'evidence': 'Zero monthly bill feels safe',
                 'spoken_text': (
-                    'Every personal finance slogan tells households to hate debt and wipe balances out the second '
-                    'spare cash shows up inside checking. Seeing a three hundred fifty dollar monthly car payment vanish '
-                    'promises immediate breathing room in next month’s rent and grocery budget before winter starts. That '
-                    'visible monthly relief tricks smart salaried savers into ignoring what happens the morning their '
-                    'liquid checking cushion hits zero and every recurring bill drafts at once.'
+                    "Every money slogan tells you to hate debt and zero out every balance the second spare cash lands in "
+                    "checking. Watching a three-hundred-fifty-dollar car payment vanish feels like instant oxygen before "
+                    "rent and groceries hit next month. That visible monthly relief is sneaky. It nudges sharp savers into "
+                    "ignoring what happens the morning checking hits zero and three autopays draft at once."
                 ),
             },
             {
@@ -1075,10 +1112,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'The Overlooked Liquidity Gap',
                 'evidence': 'Buffer drops from $4,000 to $0',
                 'spoken_text': (
-                    'Debt payoff is a strict one-way door in a tight month when every single paycheck already has a job. '
-                    'Once four thousand dollars leaves your bank account to retire a four percent car note, you cannot '
-                    'phone the auto lender to mail two thousand dollars back when a dental crown, boiler valve, or '
-                    'transmission repair hits. Giving up cash trades low four percent interest for fragile household liquidity. Replacing spent reserve dollars takes months longer.'
+                    "Debt payoff in a tight month is a strict one-way door. Once four thousand dollars "
+                    "leaves your account to clear a four percent car note, you can't ring the lender and ask for two "
+                    "grand back when a dental crown, boiler valve, or clutch gives up. You've traded cheap four percent "
+                    "interest for zero breathing room. Refilling that cushion takes months."
                 ),
             },
             {
@@ -1086,10 +1123,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Two Household Paths Diverge',
                 'evidence': 'Path A: $0 cash vs Path B: $4,000',
                 'spoken_text': (
-                    'Let us put two identical salaried commuter households side by side over twelve full months using clean, '
-                    'comparable dollars on paper. Household Alpha drains every dollar of its four thousand dollar emergency '
-                    'reserve on day one just to own the hatchback outright before Friday. Household Bravo keeps all four '
-                    'thousand dollars in an accessible four percent savings account and makes regular scheduled monthly car payments.'
+                    "So let's put two identical commuters side by side for twelve months with clean numbers on a napkin. "
+                    "Household Alpha drains every dollar of its four-thousand-dollar cushion on day one just to own the "
+                    "hatchback outright before Friday. Household Bravo keeps all four thousand dollars in an easy-access "
+                    "four percent savings account and just pays the regular monthly car bill."
                 ),
             },
             {
@@ -1097,10 +1134,11 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Sticker Rate vs Real Cost',
                 'evidence': '4% APR = $160 per year',
                 'spoken_text': (
-                    'Before any surprise repair happens, measure the actual annual dollar stake of that four percent '
-                    'interest rate instead of guessing nervously. Four percent on four thousand dollars equals roughly one '
-                    'hundred sixty dollars over an entire twelve-month year, or slightly above thirteen dollars a month on '
-                    'a declining balance. Many savers picture thousands in wasted interest when the real annual cost equals one lunch weekly. Seeing that exact figure calms impulsive debt-payoff urges.'
+                    "Before anything breaks, check what that four percent rate actually costs instead of guessing with "
+                    "your gut. Four percent on four thousand dollars is roughly one hundred sixty dollars over a full "
+                    "twelve months—just over thirteen bucks a month on a shrinking balance. Most folks picture thousands "
+                    "bleeding out in interest when the real annual bill is one lukewarm cafe lunch a week. Seeing the "
+                    "actual number takes the panic down."
                 ),
             },
             {
@@ -1108,10 +1146,11 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Car Equity Cannot Pay Bills',
                 'evidence': 'Paid-off car != cash',
                 'spoken_text': (
-                    'Think honestly about how everyday household emergencies behave in practice when checking hits zero '
-                    'on a rainy workweek. You cannot slice off a car fender or hand a pharmacy clerk your paid-off title '
-                    'at the checkout counter when an urgent prescription or transit repair shows up on Thursday afternoon. '
-                    'Equity locked inside a depreciating car cannot settle urgent rent, utility, or medical bills when due. Cash in checking settles pressing obligations that very afternoon, protecting essential credit scores and monthly peace.'
+                    "Think about how real emergencies behave when checking sits at zero during a wet November week. You "
+                    "can't unbolt a car fender or hand the pharmacist a paid-off vehicle title when an urgent prescription "
+                    "or forty-five-minute train replacement pops up on Thursday afternoon. Equity trapped in a parked "
+                    "hatchback won't cover rent or power tonight. Cash in checking settles the bill before dinner and "
+                    "keeps your credit clean."
                 ),
             },
             {
@@ -1130,10 +1169,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step One: Alpha Savings',
                 'evidence': '4% avoided = +$160/yr',
                 'spoken_text': (
-                    'Let us walk through the twelve-month household receipt step by step for Household Alpha first so every '
-                    'dollar stays crystal clear. By paying off four thousand dollars on day one, Alpha avoids roughly one '
-                    'hundred sixty dollars of scheduled car interest for the calendar year. On paper, before any mechanical '
-                    'breakdown enters the picture, Alpha starts one hundred sixty dollars ahead of zero-yield idle checking. Every line item holds up on paper until reality intervenes.'
+                    "Now walk through Household Alpha's twelve-month receipt first, line by line. By paying off four "
+                    "thousand dollars on day one, Alpha dodges roughly one hundred sixty dollars of scheduled car interest "
+                    "for the year. On paper, before any mechanic enters the story, Alpha sits one hundred sixty dollars "
+                    "ahead of zero-interest checking. Everything looks spotless until real life shows up."
                 ),
             },
             {
@@ -1263,10 +1302,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Tax Drag on Savings Yield',
                 'evidence': '4% gross vs ~3% after tax',
                 'spoken_text': (
-                    'Let us also factor marginal income tax drag on bank interest so the arithmetic holds up reliably across '
-                    'US and UK brackets. If taxes trim twenty-five percent from bank interest, a four percent savings account '
-                    'nets three percent after tax, leaving just a one percent net spread, or forty dollars annually on four '
-                    'thousand dollars for instant emergency cash flexibility all year long. Keep net yield differential clear rather than assuming gross advertised headline rates.'
+                    "Let's also price in tax drag on bank interest so the numbers hold up across both US and UK brackets. If "
+                    "taxes shave twenty-five percent off your savings interest, a four percent account nets three percent "
+                    "after tax. That leaves just a one percent spread—forty dollars a year on four grand—for round-the-clock "
+                    "emergency cash flexibility. Price the real after-tax spread, never the shiny headline rate."
                 ),
             },
             {
@@ -1298,8 +1337,8 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
             'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
             'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
             'description': (
-                'Finley runs a 3-act household cash-buffer case study comparing a $4,000 loan at 4% APR against '
-                'keeping an emergency reserve for US and UK budgets.'
+                "Paying off a $4,000 car loan at 4% feels smart until one Tuesday repair hits with zero cash left. "
+                "This three-act breakdown compares annual interest saved against emergency borrowing costs for US and UK households."
             ),
             'tags': ['debt vs savings', 'emergency fund', 'personal finance math', '4% loan vs cash'],
             'duration_tier': tier,
@@ -1405,9 +1444,9 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
             'heading': 'The True Break-Even Rule',
             'evidence': 'Staple cost > fee + storage',
             'spoken_text': (
-                'So where does the calculation cleanly reverse in your favor? Adding an item to unlock free shipping wins '
-                'only when three tests hold together: you already consume that item regularly, you buy it at its normal '
-                'unit price without markup, and combining orders avoids a second paid trip or delivery charge later.'
+                "So when do the numbers actually flip in your favor? Adding an item to get free shipping wins only "
+                "when three tests pass together: you'll genuinely use it soon, you're paying its normal unit price "
+                "with zero markup, and bundling it now saves a second paid delivery or cross-town trip later."
             ),
         },
         {
@@ -1443,13 +1482,13 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
         },
     ]
     return {
-        'title': 'Spend $14 to Save $6 on Shipping? The Checkout Trap',
+        'title': 'Why Paying $14 to Dodge a $6 Fee Costs You $8',
         'thumbnail_text': '$6 FEE vs $14',
         'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
         'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
         'description': (
-            'Finley breaks down the $6 shipping fee vs $14 cart-filler math across three acts to show when free '
-            'shipping saves money and when it leaks $8.'
+            "Tossing a $14 bottle of soap into your cart to dodge a $6 delivery fee quietly raises your bill by $8. "
+            "Here's a quick three-second test showing when free shipping saves money and when it doesn't."
         ),
         'tags': ['free shipping trap', 'checkout math', 'personal finance', 'smart spending'],
         'duration_tier': 'standard_4_5m',
