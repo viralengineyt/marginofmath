@@ -122,7 +122,7 @@ def main() -> None:
     parser.add_argument('--thumbnail', type=Path, default=None,
                         help='Optional 1280x720 thumbnail PNG output path when --longform is set.')
     parser.add_argument('--thumb-archetype',
-                        choices=['auto', 'split_contrast', 'stake_callout', 'three_panel_arc', 'meter_verdict'],
+                        choices=['auto', 'split_contrast', 'bold_number_prop', 'triptych_arc', 'diegetic_meter'],
                         default='auto',
                         help='Optional 1280x720 thumbnail archetype override when --longform is set.')
     parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,

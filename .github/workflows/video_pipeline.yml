@@ -1,6 +1,6 @@
 name: Unified Video Generation & Publishing
 
-# Invoked on schedule via daily_short.yml (3 Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/day -> YouTube)
+# Invoked on schedule via daily_short.yml (3 Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/week -> YouTube)
 # via workflow_call, or manually via workflow_dispatch with selective platform routing and source_run_id reuse.
 on:
   workflow_call:
@@ -239,6 +239,9 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OVH_AI_ENDPOINTS_ACCESS_TOKEN: ${{ secrets.OVH_AI_ENDPOINTS_ACCESS_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENWEIGHTS_API_KEY: ${{ secrets.OPENWEIGHTS_API_KEY }}
+          OPENWEIGHTS_BASE_URL: ${{ secrets.OPENWEIGHTS_BASE_URL }}
+          OPENWEIGHTS_MODEL: ${{ secrets.OPENWEIGHTS_MODEL }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

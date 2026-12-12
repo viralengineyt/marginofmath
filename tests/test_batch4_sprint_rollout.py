@@ -462,6 +462,10 @@ class TestBatch4SprintRollout(unittest.TestCase):
         self.assertIn('cash buffer', cl.lower())
 
     def test_signature_thumbnail_archetypes_safe_zones_and_ctr_loop(self):
+        self.assertEqual(
+            THUMBNAIL_ARCHETYPES,
+            ('split_contrast', 'bold_number_prop', 'triptych_arc', 'diegetic_meter'),
+        )
         episode = {
             'title': 'Pay Off a $4,000 4% Loan or Keep Your Cash Buffer?',
             'thumbnail_text': '$4K LOAN vs BUFFER',
@@ -476,7 +480,18 @@ class TestBatch4SprintRollout(unittest.TestCase):
                 with Image.open(out_png) as im:
                     self.assertEqual(im.size, (1280, 720))
                 self.assertTrue(2 <= meta['word_count'] <= 4, f'{arch} word count {meta["word_count"]} out of 2-4 range')
+                self.assertFalse(meta.get('repeats_title'))
                 self.assertEqual(meta['geometry_issues'], [], f'{arch} geometry issues: {meta["geometry_issues"]}')
+
+            # Title-repeat fallback distills to evidence tokens rather than echoing full title
+            repeat_meta = render_thumbnail_archetype(
+                {'title': 'Pay Off a $4,000 4% Loan?', 'thumbnail_text': 'Pay Off a $4,000 4% Loan?', 'scenes': [{'evidence': '$4,000 vs $160'}]},
+                self.theme_cfg,
+                tmp_dir / 'repeat_guard.png',
+                archetype='bold_number_prop',
+            )
+            self.assertFalse(repeat_meta.get('repeats_title'))
+            self.assertEqual(repeat_meta['geometry_issues'], [])
 
             # Variant selector respects exploration floor and avoids immediate consecutive repeats.
             weights_path = tmp_dir / 'strategy_weights.json'
@@ -495,7 +510,7 @@ class TestBatch4SprintRollout(unittest.TestCase):
             for vid, arch in (
                 ('lf_win1', 'split_contrast'),
                 ('lf_win2', 'split_contrast'),
-                ('lf_low1', 'three_panel_arc'),
+                ('lf_low1', 'triptych_arc'),
             ):
                 record_video_upload(
                     video_id=vid,
@@ -525,7 +540,7 @@ class TestBatch4SprintRollout(unittest.TestCase):
             self.assertTrue(summary['weights_shifted'])
             self.assertEqual(summary['thumbnail_ctr']['baseline_ctr_pct'], BASELINE_THUMBNAIL_CTR_PCT)
             t_weights = summary['weights']['thumbnail_archetype']
-            self.assertGreater(t_weights['split_contrast'], t_weights['three_panel_arc'])
+            self.assertGreater(t_weights['split_contrast'], t_weights['triptych_arc'])
             for val in t_weights.values():
                 self.assertGreaterEqual(val, WEIGHT_FLOOR)
                 self.assertLessEqual(val, WEIGHT_CEILING)

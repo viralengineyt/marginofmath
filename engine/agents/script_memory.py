@@ -152,12 +152,14 @@ def record_recent_script(
             closing_line = str(scenes[-1].get('spoken_text', '')).strip()[:160]
 
     texts = _collect_script_texts(script_data, topic)
+    premise = str((topic or {}).get('scenario') or script_data.get('description') or '').strip()
     entry: dict[str, Any] = {
         'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         'format': video_format,
         'topic_id': (topic or {}).get('id', ''),
         'topic_idea': (topic or {}).get('idea', ''),
-        'scenario': (topic or {}).get('scenario', '') or script_data.get('description', ''),
+        'premise': premise,
+        'scenario': premise,
         'title': str(script_data.get('title', '')).strip(),
         'hook_line': hook_line,
         'key_numbers': extract_key_numbers(*texts),

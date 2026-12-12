@@ -95,12 +95,15 @@ def generate_short_bundle(
             beat.pop('bag_offers', None)
             if beat.get('chart'):
                 beat['chart'].pop('receipt', None)
+            elif str(beat.get('pose') or '').startswith('explaining_chart_'):
+                beat['pose'] = 'explaining'
         if experiment and experiment.get('bag_offers'):
             for beat in script['beats']:
                 beat['bag_offers'] = experiment['bag_offers']
         if experiment and experiment.get('receipt'):
             proof = next(beat for beat in script['beats'] if beat['story_role'] == 'revelation')
-            proof['chart']['receipt'] = experiment['receipt']
+            if isinstance(proof.get('chart'), dict):
+                proof['chart']['receipt'] = experiment['receipt']
 
         # Selective stage loop-back (max 2 retries per failing stage: director or renderer).
         video_ready = False

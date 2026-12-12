@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 from engine.agents.script_packaging_rules import (
+    has_banned_display_stamp,
     has_banned_meta_label,
     validate_ending_and_ctas,
     validate_hook_opening,
@@ -57,8 +58,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
         badge = '' if beat.get('badge_text') is None else beat.get('badge_text')
         if not isinstance(text, str) or not isinstance(badge, str) or len(badge) > 34:
             return f'Provide spoken_text and badge_text strings on {role}; badge limit is 34 characters.'
-        if has_banned_meta_label(text) or has_banned_meta_label(badge):
-            return f'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or script-beat bars) on {role} and use concrete numbers.'
+        if has_banned_meta_label(text) or has_banned_display_stamp(badge):
+            return f'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or ACT/BEAT stamps) on {role} and use concrete numbers.'
         if re.search(r'\b(?:subscribe|share this with a friend)\b', text, re.I):
             return 'Drop verbal subscribe/share phrases. End on one clean takeaway or single binary-choice question.'
         pause = beat.get('pause_after_sec')
@@ -74,7 +75,9 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
             return f'{role} needs speech and a non-pause scene.'
 
         chart = beat.get('chart')
-        if chart is None:
+        if not chart:
+            if chart is not None and chart != {}:
+                return 'Charts belong on revelations and require a left or right side.'
             if beat['pose'].startswith('explaining_chart_'):
                 return 'Use chart poses only with chart data.'
             continue
@@ -85,6 +88,8 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
         title, rows = chart.get('title'), chart.get('rows')
         if not isinstance(title, str) or not 1 <= len(title.strip()) <= 22 or not isinstance(rows, list) or len(rows) != 2:
             return 'Chart needs a short title with a unit or basis as needed, and two comparison rows.'
+        if has_banned_display_stamp(title):
+            return f'Remove banned meta-labels or ACT/BEAT stamps from chart title on {role}.'
         equations = chart.get('equations')
         if equations is not None and not (
             isinstance(equations, list) and len(equations) == 2

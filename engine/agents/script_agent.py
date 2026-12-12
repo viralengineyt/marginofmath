@@ -50,13 +50,17 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
-        story_words = cfg.get('story_word_count') or [112, 138]
+        story_words = cfg.get('story_word_count') or [108, 142]
         insights_note += (
             f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
             '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
-            'with a clear US/UK household human stake, turning-point variable before the pause, exact worked arithmetic '
-            '(verify every subtraction/division/percentage matches across hook, escalation, revelation, and chart), '
-            'and a single-takeaway Margin Rule payoff.'
+            'with Frame-1 Mute Contrast (immediate numeric/cost tension in beat 0 before audio registers) '
+            'and structure the arc around EITHER exponential escalation rungs (1 yr -> 5 yr -> 10 yr -> 20 yr / '
+            'progressive cost stakes, optionally listed in revelation chart.milestones) OR a chain-of-fixes '
+            'consumer trade-off (habit -> hidden trap -> fix -> secondary catch -> sharp payoff). '
+            'Verify every calculation matches across hook, escalation, revelation, and chart, keep Finley framed '
+            'strictly as an animated educational character exploring money math (never a financial advisor), '
+            'and end on a single-takeaway Margin Rule payoff.'
         )
         companion = select_companion_explainer(
             {'title': str(topic.get('title') or topic.get('idea') or ''), 'description': str(topic.get('scenario') or '')},
@@ -110,8 +114,21 @@ def write_script(
             if type(suggested) not in (int, float) or not math.isfinite(suggested):
                 suggested = (low + high) / 2
             beat['pause_after_sec'] = min(high, max(low, suggested))
-            if role == 'pause' and experiment and 'thinking_pause_sec' in experiment:
-                beat['pause_after_sec'] = experiment['thinking_pause_sec']
+            if role == 'pause':
+                beat['scene'] = 'thinking_pause'
+                beat['pose'] = 'thinking'
+                beat['camera_motion'] = 'steady'
+                beat['spoken_text'] = ''
+                beat['badge_text'] = ''
+                beat.pop('chart', None)
+                if experiment and 'thinking_pause_sec' in experiment:
+                    beat['pause_after_sec'] = experiment['thinking_pause_sec']
+                continue
+            if role == 'hook':
+                if beat.get('pose') not in cfg.get('hook_poses', ['neutral', 'explaining', 'stressed', 'confident']):
+                    beat['pose'] = 'explaining'
+                if beat.get('camera_motion') not in ('steady', 'zoom_in'):
+                    beat['camera_motion'] = 'steady'
             if isinstance(beat.get('badge_text'), str):
                 beat['badge_text'] = strip_banned_meta_labels(beat['badge_text'])
             elif beat.get('badge_text') is None:
@@ -120,14 +137,37 @@ def write_script(
             if role != 'revelation' and chart is not None:
                 beat.pop('chart', None)
                 chart = None
-            if isinstance(chart, dict):
+            has_valid_chart = (
+                isinstance(chart, dict)
+                and bool(chart)
+                and isinstance(chart.get('rows'), list)
+                and len(chart['rows']) > 0
+            )
+            if has_valid_chart:
                 if isinstance(chart.get('title'), str):
                     chart['title'] = strip_banned_meta_labels(chart['title'])
+                if isinstance(chart.get('top_badge'), str):
+                    chart['top_badge'] = strip_banned_meta_labels(chart['top_badge'])
+                if isinstance(chart.get('milestones'), list):
+                    bad_ms = {'HOOK', 'TRAP', 'MATH', 'PAYOFF', 'PAUSE', 'ESCALATION', 'REVELATION', 'OUTRO'}
+                    cleaned_ms = [
+                        str(m).strip() for m in chart['milestones']
+                        if str(m).strip() and str(m).strip().upper() not in bad_ms
+                    ]
+                    if len(cleaned_ms) >= 2:
+                        chart['milestones'] = cleaned_ms
+                    else:
+                        chart.pop('milestones', None)
                 side = chart.get('side')
-                if side in ('left', 'right'):
-                    beat['pose'] = f'explaining_chart_{side}'
-            elif str(beat.get('pose') or '').startswith('explaining_chart_'):
-                beat['pose'] = 'explaining'
+                if side not in ('left', 'right'):
+                    side = 'right'
+                    chart['side'] = side
+                beat['pose'] = f'explaining_chart_{side}'
+            else:
+                if chart is not None:
+                    beat.pop('chart', None)
+                if str(beat.get('pose') or '').startswith('explaining_chart_'):
+                    beat['pose'] = 'explaining'
         if isinstance(raw_obj.get('margin_rule'), str):
             raw_obj['margin_rule'] = strip_banned_meta_labels(raw_obj['margin_rule'])
         raw_obj['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(

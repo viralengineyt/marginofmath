@@ -8,7 +8,8 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from engine.agents.script_packaging_rules import strip_banned_meta_labels
+from engine.agents.script_packaging_rules import has_banned_display_stamp, strip_banned_meta_labels
+from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, normalize_thumbnail_archetype
 from engine.renderer.design_tokens import (
     PALETTE,
     boxes_overlap,
@@ -27,13 +28,6 @@ THUMB_SAFE_MARGIN = 48
 THUMB_SAFE_BOX = (THUMB_SAFE_MARGIN, 44, THUMB_WIDTH - THUMB_SAFE_MARGIN, THUMB_HEIGHT - 44)
 DURATION_BADGE_SAFE_ZONE = (1060, 610, THUMB_WIDTH, THUMB_HEIGHT)
 
-THUMBNAIL_ARCHETYPES: tuple[str, ...] = (
-    'split_contrast',
-    'stake_callout',
-    'three_panel_arc',
-    'meter_verdict',
-)
-
 _FILLER_WORDS = frozenset({
     'the', 'a', 'an', 'to', 'of', 'for', 'and', 'or', 'in', 'on', 'at', 'with',
     'your', 'you', 'is', 'are', 'why', 'how', 'when', 'what', 'can', 'actually',
@@ -47,10 +41,17 @@ def _clean_tokens(text: str) -> list[str]:
 
 
 def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
-    """Extract a punchy 2-4 word/number headline (and optional vs split) with zero meta-stamps."""
+    """Extract a punchy 2-4 word/number headline (never repeating the video title) with zero meta-stamps."""
+    title_str = strip_banned_meta_labels(str(episode.get('title') or 'Money Math').strip())
     raw = strip_banned_meta_labels(str(episode.get('thumbnail_text') or '').strip())
-    if not raw:
-        raw = strip_banned_meta_labels(str(episode.get('title') or 'Money Math').strip())
+    if not raw or raw.casefold() == title_str.casefold() or has_banned_display_stamp(raw):
+        raw = ''
+        for sc in (episode.get('scenes') or [])[:2]:
+            if isinstance(sc, dict) and str(sc.get('evidence') or '').strip():
+                raw = strip_banned_meta_labels(str(sc['evidence']).strip())
+                break
+        if not raw:
+            raw = title_str
 
     vs_match = re.match(r'^(.+?)\s+(?:vs\.?|versus)\s+(.+)$', raw, re.IGNORECASE)
     if vs_match:
@@ -78,6 +79,7 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
             'line2': ' '.join(right_toks).upper(),
             'tokens': tokens,
             'word_count': len(tokens),
+            'repeats_title': ' '.join(tokens).casefold() == title_str.casefold(),
         }
 
     raw_tokens = _clean_tokens(raw)
@@ -104,6 +106,7 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
         'line2': line2,
         'tokens': chosen,
         'word_count': len(chosen),
+        'repeats_title': ' '.join(chosen).casefold() == title_str.casefold(),
     }
 
 
@@ -162,21 +165,33 @@ def _paste_finley_portrait(
     paste_x = round(center_x - new_w / 2)
     paste_y = round(top_y - round(rig.height * scale * HEAD_TOP_NORM * 0.75))
     canvas.paste(portrait, (paste_x, paste_y), portrait)
+    tight = portrait.getbbox()
+    if tight is not None:
+        return (
+            paste_x + tight[0],
+            paste_y + tight[1],
+            paste_x + tight[2],
+            min(THUMB_HEIGHT, paste_y + tight[3]),
+        )
     return (paste_x, paste_y, paste_x + new_w, min(THUMB_HEIGHT, paste_y + target_height))
 
 
-def _draw_cash_cards_accent(draw: ImageDraw.ImageDraw, x: int, y: int, pal: dict) -> None:
-    """Draw subtle clean editorial ledger/coin visual cues without adding word clutter."""
-    for idx in range(3):
-        dx = x + idx * 38
-        dy = y + (2 - idx) * 14
-        draw.rounded_rectangle((dx, dy, dx + 130, dy + 82), radius=12, fill='#F0EEE6', outline=pal['border'], width=2)
-        draw.rounded_rectangle((dx + 14, dy + 16, dx + 94, dy + 28), radius=6, fill=pal['teal'])
-        draw.rounded_rectangle((dx + 14, dy + 40, dx + 68, dy + 50), radius=5, fill=pal['terracotta'])
+def _draw_tangible_money_prop(draw: ImageDraw.ImageDraw, x: int, y: int, pal: dict) -> None:
+    """Draw a tangible editorial receipt + stacked currency bills/coins prop without text clutter."""
+    # Stacked banknotes / receipt slip
+    draw.rounded_rectangle((x, y + 18, x + 230, y + 150), radius=16, fill='#24313E', outline=pal['teal'], width=3)
+    draw.rounded_rectangle((x + 18, y, x + 248, y + 132), radius=16, fill='#FAF9F5', outline=pal['border'], width=2)
+    draw.rounded_rectangle((x + 36, y + 20, x + 156, y + 34), radius=6, fill=pal['teal'])
+    draw.rounded_rectangle((x + 36, y + 48, x + 196, y + 60), radius=5, fill=pal['terracotta'])
+    draw.rounded_rectangle((x + 36, y + 74, x + 136, y + 86), radius=5, fill=pal['border'])
+    # Gold coin stack beside the receipt prop
+    for k in range(4):
+        cy = y + 122 - k * 14
+        draw.ellipse((x + 258, cy - 11, x + 318, cy + 11), fill=pal['gold'], outline='#16202A', width=3)
 
 
 def _draw_margin_meter(draw: ImageDraw.ImageDraw, cx: int, cy: int, radius: int, pal: dict, *, good_side: bool = True) -> None:
-    """Draw a clean editorial semicircular margin gauge without clutter."""
+    """Draw a clean editorial semicircular margin gauge + slider bar without clutter."""
     bbox = (cx - radius, cy - radius, cx + radius, cy + radius)
     draw.pieslice(bbox, 180, 240, fill=pal['terracotta'], outline='#16202A', width=4)
     draw.pieslice(bbox, 240, 300, fill=pal['gold'], outline='#16202A', width=4)
@@ -189,6 +204,13 @@ def _draw_margin_meter(draw: ImageDraw.ImageDraw, cx: int, cy: int, radius: int,
     ny = cy + round(radius * 0.80 * math.sin(rad))
     draw.line((cx, cy, nx, ny), fill='#FAF9F5', width=9)
     draw.ellipse((cx - 18, cy - 18, cx + 18, cy + 18), fill=pal['gold'], outline='#16202A', width=4)
+    # Clean diegetic threshold slider track below the dial
+    sy = cy + 28
+    sx0, sx1 = cx - radius + 14, cx + radius - 14
+    draw.rounded_rectangle((sx0, sy, sx1, sy + 14), radius=7, fill='#24313E', outline='#384A5C', width=2)
+    fill_x = round(sx0 + (sx1 - sx0) * (0.76 if good_side else 0.28))
+    draw.rounded_rectangle((sx0, sy, fill_x, sy + 14), radius=7, fill=pal['teal'] if good_side else pal['terracotta'])
+    draw.ellipse((fill_x - 13, sy - 6, fill_x + 13, sy + 20), fill=pal['gold'], outline='#16202A', width=3)
 
 
 def _render_split_contrast(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
@@ -199,14 +221,14 @@ def _render_split_contrast(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy:
     draw.rectangle((640, 0, THUMB_WIDTH, 16), fill=pal['teal'])
     draw.line((640, 0, 640, THUMB_HEIGHT), fill=pal['gold'], width=6)
 
-    left_font = fit_font(draw, cfg, copy['left'], 88, 500, mono=False)
-    right_font = fit_font(draw, cfg, copy['right'], 88, 500, mono=False)
-    left_box = _draw_outlined_text(draw, (305, 130), copy['left'], left_font, '#FAF9F5', stroke_fill='#110C0B', stroke_width=6, anchor='mm')
-    right_box = _draw_outlined_text(draw, (975, 130), copy['right'], right_font, pal['teal_on_light'], stroke_fill=pal['bg'], stroke_width=4, anchor='mm')
+    left_font = fit_font(draw, cfg, copy['left'], 84, 480, mono=False)
+    right_font = fit_font(draw, cfg, copy['right'], 84, 480, mono=False)
+    left_box = _draw_outlined_text(draw, (295, 118), copy['left'], left_font, '#FAF9F5', stroke_fill='#110C0B', stroke_width=6, anchor='mm')
+    right_box = _draw_outlined_text(draw, (985, 118), copy['right'], right_font, pal['teal_on_light'], stroke_fill=pal['bg'], stroke_width=4, anchor='mm')
 
     # Crisp gold VS medallion bridging the split divider above Finley's head
-    draw.ellipse((602, 92, 678, 168), fill='#16202A', outline=pal['gold'], width=4)
-    draw.text((640, 130), 'VS', font=load_sans_font(cfg, 34), fill=pal['gold'], anchor='mm')
+    draw.ellipse((602, 80, 678, 156), fill='#16202A', outline=pal['gold'], width=4)
+    draw.text((640, 118), 'VS', font=load_sans_font(cfg, 34), fill=pal['gold'], anchor='mm')
 
     # Clean visual comparison bars (clear of Finley & bottom-right duration badge)
     draw.rounded_rectangle((72, 245, 352, 305), radius=14, fill='#3B2724', outline=pal['terracotta'], width=2)
@@ -214,11 +236,11 @@ def _render_split_contrast(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy:
     draw.rounded_rectangle((928, 245, 1208, 305), radius=14, fill=pal['surface'], outline=pal['teal'], width=2)
     draw.rounded_rectangle((942, 259, 1085, 291), radius=10, fill=pal['teal'])
 
-    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=640, top_y=235, target_height=560, tie_hex=tie_hex)
-    return {'text_boxes': [left_box, right_box], 'finley_box': finley_box}
+    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=640, top_y=252, target_height=540, tie_hex=tie_hex)
+    return {'text_boxes': [left_box, right_box], 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_stake_callout(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
+def _render_bold_number_prop(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
     for y in range(THUMB_HEIGHT):
         shade = round(20 + 14 * y / THUMB_HEIGHT)
         draw.line((0, y, THUMB_WIDTH, y), fill=(shade, shade + 10, shade + 20))
@@ -228,96 +250,117 @@ def _render_stake_callout(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: 
     for step in range(6, 0, -1):
         frac = step / 6.0
         gd.ellipse(
-            (940 - 340 * frac, 380 - 320 * frac, 940 + 340 * frac, 380 + 320 * frac),
+            (920 - 340 * frac, 380 - 320 * frac, 920 + 340 * frac, 380 + 320 * frac),
             fill=(224, 169, 56, round(24 * (1.0 - frac * 0.65))),
         )
     canvas.paste(Image.alpha_composite(canvas.convert('RGBA'), glow).convert('RGB'))
     draw = ImageDraw.Draw(canvas)
 
-    l1_font = fit_font(draw, cfg, copy['line1'], 138, 650, mono=False)
+    l1_font = fit_font(draw, cfg, copy['line1'], 136, 620, mono=False)
     l1_box = _draw_outlined_text(draw, (64, 185), copy['line1'], l1_font, '#FAF9F5', stroke_fill='#0E141A', stroke_width=7, anchor='lm')
     text_boxes = [l1_box]
     if copy['line2']:
-        l2_font = fit_font(draw, cfg, copy['line2'], 86, 650, mono=False)
-        l2_box = _draw_outlined_text(draw, (68, 338), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=6, anchor='lm')
+        l2_font = fit_font(draw, cfg, copy['line2'], 84, 620, mono=False)
+        l2_box = _draw_outlined_text(draw, (68, 336), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=6, anchor='lm')
         text_boxes.append(l2_box)
 
-    _draw_cash_cards_accent(draw, 76, 470, pal)
-    finley_box = _paste_finley_portrait(canvas, pose='explaining', center_x=945, top_y=120, target_height=610, tie_hex=tie_hex)
-    return {'text_boxes': text_boxes, 'finley_box': finley_box}
+    _draw_tangible_money_prop(draw, 76, 468, pal)
+    finley_box = _paste_finley_portrait(canvas, pose='explaining', center_x=920, top_y=120, target_height=590, tie_hex=tie_hex)
+    return {'text_boxes': text_boxes, 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_three_panel_arc(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
+def _render_triptych_arc(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
     draw.rectangle((0, 0, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['bg'])
     draw.rectangle((0, 560, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['surface'])
     draw.line((0, 560, THUMB_WIDTH, 560), fill=pal['border'], width=2)
 
     panel_specs = [
-        (60, 185, 340, 540, pal['terracotta'], [0.85, 0.72, 0.45]),
-        (365, 185, 645, 540, pal['gold'], [0.55, 0.65, 0.42]),
-        (670, 185, 950, 540, pal['teal'], [0.32, 0.58, 0.88]),
+        (56, 188, 312, 540, pal['terracotta'], [0.85, 0.72, 0.45]),
+        (338, 188, 594, 540, pal['gold'], [0.55, 0.65, 0.42]),
+        (620, 188, 876, 540, pal['teal'], [0.32, 0.58, 0.88]),
     ]
     for idx, (x0, y0, x1, y1, accent, heights) in enumerate(panel_specs):
         draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light', radius=20, accent_bar=accent, theme_cfg=cfg)
-        draw.ellipse((x0 + 24, y0 + 28, x0 + 68, y0 + 72), fill=accent)
-        draw.text((x0 + 46, y0 + 50), str(idx + 1), font=load_mono_font(cfg, 26), fill='#FAF9F5', anchor='mm')
-        # Clean 3-column mini progression chart inside each panel (zero blank boxes)
+        draw.ellipse((x0 + 22, y0 + 26, x0 + 64, y0 + 68), fill=accent)
+        draw.text((x0 + 43, y0 + 47), str(idx + 1), font=load_mono_font(cfg, 24), fill='#FAF9F5', anchor='mm')
+        if idx < 2:
+            ax = x1 + 4
+            ay = (y0 + y1) // 2
+            draw.polygon([(ax, ay - 10), (ax + 16, ay), (ax, ay + 10)], fill=pal['ink'])
         chart_base_y = y1 - 44
-        chart_top_y = y0 + 130
-        col_w = 56
-        gap = 20
-        start_cx = x0 + 42
+        chart_top_y = y0 + 128
+        col_w = 50
+        gap = 18
+        start_cx = x0 + 34
         for bi, frac in enumerate(heights):
             bx0 = start_cx + bi * (col_w + gap)
             bh = round((chart_base_y - chart_top_y) * frac)
             col_fill = accent if bi == len(heights) - 1 else pal['surface_alt']
             draw.rounded_rectangle((bx0, chart_base_y - bh, bx0 + col_w, chart_base_y), radius=10, fill=col_fill)
-        draw.line((x0 + 32, chart_base_y, x1 - 32, chart_base_y), fill=pal['border'], width=2)
+        draw.line((x0 + 26, chart_base_y, x1 - 26, chart_base_y), fill=pal['border'], width=2)
 
     headline = f"{copy['line1']} {copy['line2']}".strip()
-    h_font = fit_font(draw, cfg, headline, 82, 800, mono=False)
+    h_font = fit_font(draw, cfg, headline, 80, 760, mono=False)
     h_box = _draw_outlined_text(draw, (64, 110), headline, h_font, '#1F1E1D', stroke_fill=pal['bg'], stroke_width=4, anchor='lm')
-    finley_box = _paste_finley_portrait(canvas, pose='thinking', center_x=1070, top_y=115, target_height=585, tie_hex=tie_hex)
-    return {'text_boxes': [h_box], 'finley_box': finley_box}
+    finley_box = _paste_finley_portrait(canvas, pose='thinking', center_x=1045, top_y=120, target_height=560, tie_hex=tie_hex)
+    return {'text_boxes': [h_box], 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_meter_verdict(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
+def _render_diegetic_meter(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
     draw.rectangle((0, 0, THUMB_WIDTH, THUMB_HEIGHT), fill='#16202A')
-    draw_editorial_plate(draw, (52, 52, 740, 660), surface='dark', radius=24, accent_bar=pal['teal'], theme_cfg=cfg)
+    draw_editorial_plate(draw, (52, 52, 725, 668), surface='dark', radius=24, accent_bar=pal['teal'], theme_cfg=cfg)
 
-    l1_font = fit_font(draw, cfg, copy['line1'], 96, 610, mono=False)
-    l1_box = _draw_outlined_text(draw, (92, 145), copy['line1'], l1_font, '#FAF9F5', stroke_fill='#0E141A', stroke_width=5, anchor='lm')
+    l1_font = fit_font(draw, cfg, copy['line1'], 92, 595, mono=False)
+    l1_box = _draw_outlined_text(draw, (92, 138), copy['line1'], l1_font, '#FAF9F5', stroke_fill='#0E141A', stroke_width=5, anchor='lm')
     text_boxes = [l1_box]
     if copy['line2']:
-        l2_font = fit_font(draw, cfg, copy['line2'], 76, 610, mono=False)
-        l2_box = _draw_outlined_text(draw, (92, 245), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=5, anchor='lm')
+        l2_font = fit_font(draw, cfg, copy['line2'], 74, 595, mono=False)
+        l2_box = _draw_outlined_text(draw, (92, 232), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=5, anchor='lm')
         text_boxes.append(l2_box)
 
-    _draw_margin_meter(draw, 396, 600, 235, pal, good_side=True)
-    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=985, top_y=110, target_height=600, tie_hex=tie_hex)
-    return {'text_boxes': text_boxes, 'finley_box': finley_box}
+    _draw_margin_meter(draw, 388, 566, 222, pal, good_side=True)
+    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=960, top_y=118, target_height=585, tie_hex=tie_hex)
+    return {'text_boxes': text_boxes, 'finley_box': finley_box, 'focal_elements': 3}
 
 
 _ARCHETYPE_RENDERERS = {
     'split_contrast': _render_split_contrast,
-    'stake_callout': _render_stake_callout,
-    'three_panel_arc': _render_three_panel_arc,
-    'meter_verdict': _render_meter_verdict,
+    'bold_number_prop': _render_bold_number_prop,
+    'triptych_arc': _render_triptych_arc,
+    'diegetic_meter': _render_diegetic_meter,
 }
 
 
 def inspect_thumbnail_geometry(layout_meta: dict[str, Any]) -> list[str]:
-    """Verify safe margins, zero bottom-right duration-badge collisions, and 2-4 word bounds."""
+    """Verify safe margins, zero duration-badge/Finley/text collisions, 1-3 focal elements, and 2-4 word bounds."""
     issues: list[str] = []
     wc = int(layout_meta.get('word_count', 0))
     if not 2 <= wc <= 4:
         issues.append(f'Thumbnail word_count={wc} outside strict 2-4 bold words/numbers limit.')
-    for idx, box in enumerate(layout_meta.get('text_boxes') or []):
+    if layout_meta.get('repeats_title'):
+        issues.append('Thumbnail copy repeats the full video title verbatim.')
+    focal = int(layout_meta.get('focal_elements', 3))
+    if not 1 <= focal <= 3:
+        issues.append(f'Thumbnail focal_elements={focal} outside 1-3 limit.')
+
+    text_boxes = layout_meta.get('text_boxes') or []
+    for idx, box in enumerate(text_boxes):
         x0, y0, x1, y1 = box
         if x0 < THUMB_SAFE_BOX[0] - 4 or y0 < THUMB_SAFE_BOX[1] - 4 or x1 > THUMB_SAFE_BOX[2] + 4 or y1 > THUMB_SAFE_BOX[3] + 4:
             issues.append(f'Text box {idx} {box} exceeds safe margins {THUMB_SAFE_BOX}.')
         if boxes_overlap(box, DURATION_BADGE_SAFE_ZONE, pad=8):
             issues.append(f'Text box {idx} {box} overlaps bottom-right duration badge zone {DURATION_BADGE_SAFE_ZONE}.')
+        for j in range(idx + 1, len(text_boxes)):
+            if boxes_overlap(box, text_boxes[j], pad=4):
+                issues.append(f'Text boxes {idx} and {j} overlap ({box} vs {text_boxes[j]}).')
+
+    finley_box = layout_meta.get('finley_box')
+    if finley_box:
+        fx0, fy0, fx1, fy1 = finley_box
+        face_box = (fx0 + 24, fy0, fx1 - 24, fy0 + round((fy1 - fy0) * 0.56))
+        for idx, box in enumerate(text_boxes):
+            if boxes_overlap(box, face_box, pad=4):
+                issues.append(f'Text box {idx} {box} overlaps Finley face/glasses zone {face_box}.')
     return issues
 
 
@@ -329,9 +372,8 @@ def render_thumbnail_archetype(
     archetype: str | None = None,
 ) -> dict[str, Any]:
     """Render a 1280x720 signature thumbnail for the requested archetype and return metadata + layout checks."""
-    chosen = archetype if archetype in _ARCHETYPE_RENDERERS else str(episode.get('thumbnail_archetype') or 'split_contrast')
-    if chosen not in _ARCHETYPE_RENDERERS:
-        chosen = 'split_contrast'
+    raw_arch = archetype or str(episode.get('thumbnail_archetype') or 'split_contrast')
+    chosen = normalize_thumbnail_archetype(raw_arch) or 'split_contrast'
     pal = get_palette(cfg)
     tie_hex = (cfg.get('visuals') or {}).get('accent_tie_hex', PALETTE['cobalt'])
     copy = extract_thumbnail_copy(episode)
@@ -339,6 +381,8 @@ def render_thumbnail_archetype(
     canvas = Image.new('RGB', (THUMB_WIDTH, THUMB_HEIGHT), pal['bg'])
     draw = ImageDraw.Draw(canvas)
     layout = _ARCHETYPE_RENDERERS[chosen](canvas, draw, copy, cfg, pal, tie_hex)
+    # Subtle 2px perimeter frame ensures crisp separation against both light and dark YouTube feeds.
+    draw.rectangle((0, 0, THUMB_WIDTH - 1, THUMB_HEIGHT - 1), outline='#16202A', width=2)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, format='PNG')
@@ -349,6 +393,8 @@ def render_thumbnail_archetype(
         'variant_id': f'{chosen}_v1',
         'headline_tokens': copy['tokens'],
         'word_count': copy['word_count'],
+        'repeats_title': bool(copy.get('repeats_title')),
+        'focal_elements': layout.get('focal_elements', 3),
         'text_boxes': layout['text_boxes'],
         'finley_box': layout['finley_box'],
     }

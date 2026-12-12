@@ -1,5 +1,6 @@
 import json
 import math
+import re
 import subprocess
 
 from PIL import Image
@@ -10,6 +11,47 @@ from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_b
 from engine.renderer.compositor import compute_finley_placement, ease_in_out_cosine, render_frame
 from engine.renderer.manim_layer import try_prepare_manim_cache
 from engine.renderer.shot_recipes import resolve_shot_recipe
+
+_NEG_CUE_RE = re.compile(r'\b(?:trap|fee|cost|costs|drain|lose|loss|extra|debt|repair|broke|overdraft|penalty|markup)\b', re.I)
+_POS_CUE_RE = re.compile(r'\b(?:save|saves|saved|cash|buffer|fix|smart|gain|wins?|keep)\b', re.I)
+_MUTE_NUM_RE = re.compile(
+    r'(?:[$£€]\s?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[kKmM])?(?:/[a-z]+)?'
+    r'|\b\d+(?:,\d{3})*(?:\.\d+)?(?:\s*%|\s+(?:percent|yr|yrs|years?|months?|hrs?|hours?)\b))',
+    re.I,
+)
+
+
+def _derive_mute_contrast_choices(beats: list[dict], script_data: dict | None = None) -> list[str] | None:
+    """Build a Frame-1 mute contrast pair from hook/chart data when choices are omitted."""
+    if not beats:
+        return None
+    hook = beats[0]
+    if hook.get('choices') or hook.get('bag_offers') or hook.get('chart'):
+        return hook.get('choices')
+    explicit = hook.get('mute_contrast')
+    if isinstance(explicit, list) and len(explicit) >= 2:
+        return [str(explicit[0])[:30], str(explicit[1])[:30]]
+    rev_chart = next((b.get('chart') for b in beats if isinstance(b, dict) and isinstance(b.get('chart'), dict)), None)
+    if rev_chart and isinstance(rev_chart.get('rows'), list) and len(rev_chart['rows']) >= 2:
+        r0, r1 = rev_chart['rows'][0], rev_chart['rows'][1]
+        if isinstance(r0, dict) and isinstance(r1, dict):
+            l0 = f"{str(r0.get('label', '')).strip()} {str(r0.get('value', '')).strip()}".strip()
+            l1 = f"{str(r1.get('label', '')).strip()} {str(r1.get('value', '')).strip()}".strip()
+            if l0 and l1:
+                return [l0[:30], l1[:30]]
+    pool_text = ' '.join(
+        [str(hook.get('spoken_text', '')), str(hook.get('badge_text', '')), str((script_data or {}).get('title', ''))]
+    )
+    tokens = []
+    seen = set()
+    for m in _MUTE_NUM_RE.findall(pool_text):
+        tok = re.sub(r'\s+', ' ', m).strip()
+        if tok.casefold() not in seen:
+            seen.add(tok.casefold())
+            tokens.append(tok[:28])
+    if len(tokens) >= 2:
+        return [tokens[0], tokens[1]]
+    return None
 
 
 def _speech_energy(beat, t, fps):
@@ -28,11 +70,15 @@ def _speech_energy(beat, t, fps):
     return energy
 
 
-def _sub_beat_stage(beat, sub_idx, n_subs):
+def _sub_beat_stage(beat, sub_idx, n_subs, slice_text: str = ''):
     role = beat.get('story_role')
     pose = beat['pose']
     if role == 'escalation' and n_subs > 1:
-        if sub_idx >= n_subs - 1:
+        if slice_text and _NEG_CUE_RE.search(slice_text):
+            pose = 'stressed'
+        elif slice_text and _POS_CUE_RE.search(slice_text) and sub_idx < n_subs - 1:
+            pose = 'explaining'
+        elif sub_idx >= n_subs - 1:
             pose = 'stressed'
         elif sub_idx == 0 and pose == 'looking_right' and n_subs >= 3:
             pose = 'explaining'
@@ -42,7 +88,9 @@ def _sub_beat_stage(beat, sub_idx, n_subs):
         chart = beat.get('chart')
         if chart:
             # Comparison cards sit in the right editorial column; always face viewer or point right toward the card.
-            cycle = ['explaining_chart_right', 'pointing_b', 'explaining']
+            side = chart.get('side', 'right')
+            chart_pose = 'explaining_chart_left' if side == 'left' else 'explaining_chart_right'
+            cycle = [chart_pose, 'pointing_b', 'explaining']
             if sub_idx > 0:
                 pose = cycle[sub_idx % len(cycle)]
         elif sub_idx > 0:
@@ -50,7 +98,7 @@ def _sub_beat_stage(beat, sub_idx, n_subs):
     return pose, None
 
 
-def iter_short_frames(theme_cfg, beats, duration):
+def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = None):
     visuals = theme_cfg['visuals']
     fps = int(visuals['fps'])
     motion = visuals.get('mascot_motion', {})
@@ -87,6 +135,19 @@ def iter_short_frames(theme_cfg, beats, duration):
     move_duration = 0.48
     boxes = shorts_safe_boxes(theme_cfg)
     bounds = (boxes['header'][0], boxes['header'][2])
+    frame1_choices = _derive_mute_contrast_choices(beats, script_data)
+    beat_slice_texts = [
+        [
+            ' '.join(
+                w['word']
+                for ch in b.get('caption_chunks', [])
+                for w in (ch.get('words') or [])
+                if b['start'] + s0 <= w.get('start', 0.0) < b['start'] + s1
+            )
+            for s0, s1 in sls
+        ]
+        for b, sls in zip(beats, beat_slices)
+    ]
     manim_frames = []
     story_milestones = next(
         (b['chart'].get('milestones') for b in beats if isinstance(b.get('chart'), dict) and b['chart'].get('milestones')),
@@ -100,11 +161,12 @@ def iter_short_frames(theme_cfg, beats, duration):
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
             prev_beat = beats[active_idx]
             prev_slices = beat_slices[active_idx]
-            prev_pose, _ = _sub_beat_stage(prev_beat, last_sub_idx, len(prev_slices))
+            prev_slice_txt = beat_slice_texts[active_idx][last_sub_idx] if last_sub_idx < len(beat_slice_texts[active_idx]) else ''
+            prev_pose, _ = _sub_beat_stage(prev_beat, last_sub_idx, len(prev_slices), prev_slice_txt)
             prev_chart = prev_beat.get('chart') or (active_chart if prev_beat.get('story_role') == 'payoff' else None)
             prev_finley_placement = compute_finley_placement(
                 boxes['stage'], bounds, prev_chart, prev_beat.get('bag_offers'),
-                beats[0].get('choices') if active_idx < 2 else None,
+                frame1_choices if active_idx < 2 else None,
                 prev_beat.get('story_role'), active_idx == 0, prev_beat['end'] - prev_beat['start'],
                 prev_placement=prev_finley_placement, move_duration=move_duration,
             )
@@ -117,7 +179,8 @@ def iter_short_frames(theme_cfg, beats, duration):
             move_duration = max(0.40, min(0.60, snapped_end - next_start))
             if beats[active_idx].get("story_role") == "revelation":
                 proof_count += 1
-            next_pose, _ = _sub_beat_stage(beats[active_idx], 0, len(beat_slices[active_idx]))
+            next_slice_txt = beat_slice_texts[active_idx][0] if beat_slice_texts[active_idx] else ''
+            next_pose, _ = _sub_beat_stage(beats[active_idx], 0, len(beat_slices[active_idx]), next_slice_txt)
             if next_pose != prior_pose:
                 pose_start = beats[active_idx]['start']
         beat = beats[active_idx]
@@ -126,8 +189,10 @@ def iter_short_frames(theme_cfg, beats, duration):
         slices = beat_slices[active_idx]
         sub_idx = next((si for si, (s0, s1) in enumerate(slices) if elapsed < s1 or si == len(slices) - 1), 0)
         if sub_idx != last_sub_idx:
-            old_pose, _ = _sub_beat_stage(beat, last_sub_idx, len(slices))
-            new_pose, _ = _sub_beat_stage(beat, sub_idx, len(slices))
+            old_txt = beat_slice_texts[active_idx][last_sub_idx] if last_sub_idx < len(beat_slice_texts[active_idx]) else ''
+            new_txt = beat_slice_texts[active_idx][sub_idx] if sub_idx < len(beat_slice_texts[active_idx]) else ''
+            old_pose, _ = _sub_beat_stage(beat, last_sub_idx, len(slices), old_txt)
+            new_pose, _ = _sub_beat_stage(beat, sub_idx, len(slices), new_txt)
             if new_pose != old_pose:
                 prior_pose = old_pose
                 prior_elapsed = t - pose_start
@@ -135,7 +200,8 @@ def iter_short_frames(theme_cfg, beats, duration):
             last_sub_idx = sub_idx
 
         first = active_idx == 0
-        target_pose, micro_tag = _sub_beat_stage(beat, sub_idx, len(slices))
+        cur_slice_txt = beat_slice_texts[active_idx][sub_idx] if sub_idx < len(beat_slice_texts[active_idx]) else ''
+        target_pose, micro_tag = _sub_beat_stage(beat, sub_idx, len(slices), cur_slice_txt)
         pose_age = max(0.0, t - pose_start)
         blend_sec = min(beat.get("transition_sec", transition_sec), max(0.04, span * 0.64))
         blend = 1.0 if (first and sub_idx == 0) or target_pose == prior_pose else min(1.0, pose_age / blend_sec)
@@ -162,7 +228,7 @@ def iter_short_frames(theme_cfg, beats, duration):
             camera_motion='steady' if chart else beat['camera_motion'],
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
-            choices=beats[0].get('choices') if active_idx < 2 else None,
+            choices=frame1_choices if active_idx < 2 else None,
             choice_tones=beats[0].get('choice_tones') if active_idx < 2 else None,
             shot_role=beat.get('story_role'), shot_time=elapsed, shot_span=span,
             bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
@@ -306,7 +372,7 @@ def render_short(theme_cfg, script_data, work_dir):
     ) as proc:
         assert proc.stdin is not None
         try:
-            for frame in iter_short_frames(theme_cfg, beats, body_duration):
+            for frame in iter_short_frames(theme_cfg, beats, body_duration, script_data=script_data):
                 proc.stdin.write(frame.tobytes())
             if outro_cfg := theme_cfg.get('outro'):
                 remaining_frames = round((duration - body_duration) * fps)

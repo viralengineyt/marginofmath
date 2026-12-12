@@ -19,6 +19,7 @@ PALETTES = {
         'surface_alt': '#E6E2D5',
         'border': '#D5CFC0',
         'dark_surface': '#1F1E1D',
+        'deep_slate': '#16202A',
         'dark_surface_alt': '#2C2A28',
         'dark_border': '#3F3C39',
         'parchment': '#FAF9F5',
@@ -58,6 +59,7 @@ PALETTES = {
         'surface_alt': '#E4DFCE',
         'border': '#CFC8B4',
         'dark_surface': '#1F1E1D',
+        'deep_slate': '#16202A',
         'dark_surface_alt': '#2C2A28',
         'dark_border': '#3F3C39',
         'parchment': '#F7F5EB',
@@ -311,13 +313,35 @@ def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str =
     return tokens
 
 
-def shorts_safe_boxes(theme_cfg: dict | None = None) -> dict[str, tuple[int, int, int, int]]:
-    """Return strict non-overlapping bounding boxes for 1080x1920 Shorts layout."""
-    safe = (theme_cfg or {}).get('visuals', {}).get('safe_zone', {})
+def instagram_3_4_crop_box(width: int = 1080, height: int = 1920) -> tuple[int, int, int, int]:
+    """Return centered 3:4 (1080x1440) Instagram grid/cover crop box inside a 9:16 canvas."""
+    target_h = min(height, round(width * 4 / 3))
+    top = max(0, (height - target_h) // 2)
+    return (0, top, width, top + target_h)
+
+
+def render_instagram_3_4_cover(frame_9_16):
+    """Crop a 1080x1920 Shorts frame cleanly to its centered 1080x1440 (3:4) Instagram cover."""
+    w, h = frame_9_16.size
+    return frame_9_16.crop(instagram_3_4_crop_box(w, h))
+
+
+def shorts_safe_boxes(
+    theme_cfg: dict | None = None,
+    *,
+    instagram_safe: bool | None = None,
+) -> dict[str, tuple[int, int, int, int]]:
+    """Return strict non-overlapping bounding boxes for 1080x1920 Shorts (and optional 3:4 Instagram safe) layout."""
+    visuals = (theme_cfg or {}).get('visuals', {})
+    safe = visuals.get('safe_zone', {})
+    ig_safe = bool(visuals.get('instagram_3_4_safe', False)) if instagram_safe is None else bool(instagram_safe)
     x_min = int(safe.get('x_min', 90))
     x_max = int(safe.get('x_max', 990))
     y_min = int(safe.get('y_min', 200))
     caption_y = int(safe.get('caption_y', 1460))
+    if ig_safe:
+        y_min = max(y_min, 256)
+        caption_y = min(caption_y, 1520)
     return {
         'header': (x_min, y_min, x_max, y_min + 150),
         'stage': (x_min, y_min + 166, x_max, caption_y - 115),

@@ -75,9 +75,9 @@
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
-      "stake_callout": 0.25,
-      "three_panel_arc": 0.25,
-      "meter_verdict": 0.25
+      "bold_number_prop": 0.25,
+      "triptych_arc": 0.25,
+      "diegetic_meter": 0.25
     }
   },
   "diagnostics": {
@@ -91,19 +91,19 @@
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "stake_callout": {
+      "bold_number_prop": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "three_panel_arc": {
+      "triptych_arc": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "meter_verdict": {
+      "diegetic_meter": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,
@@ -144,19 +144,19 @@
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "stake_callout": {
+      "bold_number_prop": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "three_panel_arc": {
+      "triptych_arc": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,
         "weight": 0.25
       },
-      "meter_verdict": {
+      "diegetic_meter": {
         "samples": 0,
         "impressions": 0,
         "mean_ctr_pct": null,

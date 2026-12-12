@@ -35,6 +35,7 @@ from engine.agents.strategy_store import (
     evaluate_ypp_readiness,
     load_analytics_state,
     load_strategy_weights,
+    normalize_thumbnail_archetype,
     observation_violates_guardrails,
     save_analytics_state,
     save_strategy_weights,
@@ -361,6 +362,8 @@ def import_channel_report_csv(csv_path: Path, state: dict[str, Any]) -> tuple[di
                 or norm.get('impressions click-through rate')
                 or norm.get('thumbnail click-through rate (%)')
                 or norm.get('thumbnail click-through rate')
+                or norm.get('thumbnail ctr (%)')
+                or norm.get('thumbnail ctr')
                 or norm.get('ctr (%)')
                 or norm.get('ctr')
             )
@@ -662,7 +665,7 @@ def compute_thumbnail_ctr_scoring(
         ctr_raw = m.get('thumbnailCtrPct') if m.get('thumbnailCtrPct') is not None else m.get('impressionsClickThroughRate')
         if impressions <= 0 or ctr_raw is None:
             continue
-        arch = str(item.get('thumbnail_archetype') or '').strip()
+        arch = normalize_thumbnail_archetype(str(item.get('thumbnail_archetype') or ''))
         if arch not in grouped:
             continue
         grouped[arch].append({

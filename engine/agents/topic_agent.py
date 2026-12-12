@@ -210,21 +210,26 @@ def pick_topic(
     target_visual_recipe = weighted_choice_from_weights(list(VISUAL_RECIPES), recipe_weights)
 
     blocked_scenarios = [
-        str(entry.get('scenario', '')).strip()
+        str(entry.get('premise') or entry.get('scenario') or '').strip()
         for entry in recent_scripts[-20:]
-        if entry.get('scenario')
+        if entry.get('premise') or entry.get('scenario')
     ]
     blocked_hooks = [
         str(entry.get('hook_line', '')).strip()
-        for entry in recent_scripts[-5:]
+        for entry in recent_scripts[-8:]
         if entry.get('hook_line')
     ]
     blocked_closings = [
         str(entry.get('closing_line', '')).strip()
-        for entry in recent_scripts[-5:]
+        for entry in recent_scripts[-6:]
         if entry.get('closing_line')
     ]
     last_numbers = recent_scripts[-1].get('key_numbers', []) if recent_scripts else []
+    recent_core_numbers = [
+        num
+        for entry in recent_scripts[-3:]
+        for num in (entry.get('key_numbers') or [])
+    ]
 
     gate_context = (
         '\nPre-run gate constraints (MUST obey):\n'
@@ -283,9 +288,9 @@ def pick_topic(
             rejection_reasons.append('opening hook duplicates a recent hook')
         if _has_back_to_back_numbers(
             [candidate_angle['scenario'], candidate_angle['math_insight'], candidate_angle.get('title', '')],
-            last_numbers,
+            recent_core_numbers if recent_core_numbers else last_numbers,
         ):
-            rejection_reasons.append(f'reuses back-to-back key numbers from {last_numbers}')
+            rejection_reasons.append(f'reuses recent key numbers from {last_numbers or recent_core_numbers}')
 
         if not rejection_reasons:
             angle = candidate_angle

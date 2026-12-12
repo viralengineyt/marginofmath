@@ -4,6 +4,8 @@ import os
 import random
 import time
 from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 from engine.open_llm import ENDPOINTS as OPEN_ENDPOINTS, generate_open_text, parse_json_object
 
@@ -36,7 +38,7 @@ def _is_transient_error(exc: Exception) -> bool:
             return True
 
     cls_name = type(exc).__name__.lower()
-    if any(k in cls_name for k in ("unavailable", "resourceexhausted", "toomanyrequests", "timeout", "connection")):
+    if any(k in cls_name for k in ("unavailable", "resourceexhausted", "toomanyrequests", "timeout", "connection", "servererror")):
         return True
 
     msg = str(exc).lower()
@@ -49,6 +51,120 @@ def _is_transient_error(exc: Exception) -> bool:
         "server disconnected",
     )
     return any(marker in msg for marker in transient_markers)
+
+
+def _openweights_config(model_override: str | None = None) -> tuple[str, str, str] | None:
+    """Return (api_key, chat_completions_url, model) when OPENWEIGHTS_* env vars are configured."""
+    api_key = os.environ.get("OPENWEIGHTS_API_KEY", "").strip()
+    base_url = os.environ.get("OPENWEIGHTS_BASE_URL", "").strip()
+    model = (model_override or os.environ.get("OPENWEIGHTS_MODEL", "")).strip()
+    if not (api_key and base_url and model):
+        return None
+    endpoint = base_url.rstrip("/")
+    if not endpoint.endswith("/chat/completions"):
+        endpoint = f"{endpoint}/chat/completions"
+    return api_key, endpoint, model
+
+
+def _is_openweights_explicit(model: str) -> bool:
+    s = (model or "").strip().lower()
+    return s == "openweights" or s.startswith("openweights:")
+
+
+def _call_openweights(
+    *,
+    prompt: str,
+    api_key: str,
+    endpoint: str,
+    model_name: str,
+    system_instruction: str | None = None,
+    response_json: bool = False,
+    timeout_sec: int = 60,
+    max_retries: int = 2,
+) -> str:
+    """Call an OpenAI-compatible open-weights chat completions endpoint with strict JSON repair."""
+    sys_msg = (system_instruction or "").strip()
+    if response_json:
+        json_rule = "Reply with one valid JSON object only. No markdown fences, no commentary."
+        sys_msg = f"{sys_msg}\n{json_rule}".strip() if sys_msg else json_rule
+
+    messages: list[dict[str, str]] = []
+    if sys_msg:
+        messages.append({"role": "system", "content": sys_msg})
+    messages.append({"role": "user", "content": prompt})
+
+    use_response_format = response_json
+    last_err: Exception | None = None
+
+    for repair_try in range(2 if response_json else 1):
+        body: dict[str, Any] = {
+            "model": model_name,
+            "messages": messages,
+            "temperature": 0.4 if response_json else 0.6,
+        }
+        if use_response_format:
+            body["response_format"] = {"type": "json_object"}
+
+        raw_content = ""
+        for attempt in range(1, max_retries + 1):
+            req = Request(
+                endpoint,
+                data=json.dumps(body).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "Accept": "application/json",
+                    "User-Agent": "marginofmath-openweights-fallback",
+                },
+                method="POST",
+            )
+            try:
+                with urlopen(req, timeout=timeout_sec) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                choices = payload.get("choices") or []
+                if not choices:
+                    raise RuntimeError(f"Open-weights {model_name} returned empty choices.")
+                content = (choices[0].get("message") or {}).get("content")
+                if isinstance(content, list):
+                    content = "".join(part.get("text", "") for part in content if isinstance(part, dict))
+                if not content or not str(content).strip():
+                    raise RuntimeError(f"Open-weights {model_name} returned empty content.")
+                raw_content = str(content).strip()
+                break
+            except HTTPError as exc:
+                raw_err = exc.read().decode("utf-8", errors="replace") if hasattr(exc, "read") else str(exc)
+                if exc.code == 400 and use_response_format:
+                    use_response_format = False
+                    body.pop("response_format", None)
+                    continue
+                last_err = RuntimeError(f"Open-weights {model_name} HTTP {exc.code}: {raw_err[:240]}")
+                if exc.code in _TRANSIENT_HTTP_CODES and attempt < max_retries:
+                    time.sleep(_retry_sleep_seconds(attempt))
+                    continue
+                raise last_err from exc
+            except (URLError, TimeoutError, json.JSONDecodeError, RuntimeError) as exc:
+                last_err = exc
+                if attempt < max_retries and (_is_transient_error(exc) or isinstance(exc, (URLError, TimeoutError))):
+                    time.sleep(_retry_sleep_seconds(attempt))
+                    continue
+                raise RuntimeError(f"Open-weights {model_name} failed: {exc}") from exc
+
+        if not response_json:
+            return raw_content
+        try:
+            parse_json_object(raw_content)
+            return raw_content
+        except json.JSONDecodeError as exc:
+            last_err = exc
+            if repair_try == 0:
+                messages = messages + [
+                    {"role": "assistant", "content": raw_content[:6000]},
+                    {"role": "user", "content": f"Invalid JSON ({exc}). Return one valid JSON object only."},
+                ]
+                continue
+            raise
+
+    raise RuntimeError(f"Open-weights fallback failed: {last_err}")
 
 
 def _build_attempts_plan(
@@ -106,6 +222,24 @@ def generate_text(
     response_json: bool = False,
     max_retries_per_model: int = 3,
 ) -> str:
+    if _is_openweights_explicit(model):
+        override = model.split(":", 1)[1].strip() if ":" in model else None
+        ow_cfg = _openweights_config(model_override=override)
+        if ow_cfg is None:
+            raise RuntimeError(
+                "Missing OPENWEIGHTS_API_KEY, OPENWEIGHTS_BASE_URL, or OPENWEIGHTS_MODEL for open-weights provider."
+            )
+        api_key, endpoint, ow_model = ow_cfg
+        return _call_openweights(
+            prompt=prompt,
+            api_key=api_key,
+            endpoint=endpoint,
+            model_name=ow_model,
+            system_instruction=system_instruction,
+            response_json=response_json,
+            timeout_sec=timeout_sec,
+        )
+
     if _is_open_spec(model):
         fb = fallback_model[0] if isinstance(fallback_model, (list, tuple)) and fallback_model else fallback_model
         return generate_open_text(
@@ -121,6 +255,30 @@ def generate_text(
 
     last_err: Exception | None = None
     for idx, (target_model, target_thinking) in enumerate(attempts_plan):
+        if _is_openweights_explicit(target_model):
+            override = target_model.split(":", 1)[1].strip() if ":" in target_model else None
+            ow_cfg = _openweights_config(model_override=override)
+            if ow_cfg is not None:
+                api_key, endpoint, ow_model = ow_cfg
+                return _call_openweights(
+                    prompt=prompt,
+                    api_key=api_key,
+                    endpoint=endpoint,
+                    model_name=ow_model,
+                    system_instruction=system_instruction,
+                    response_json=response_json,
+                    timeout_sec=timeout_sec,
+                )
+            continue
+        if _is_open_spec(target_model):
+            return generate_open_text(
+                prompt=prompt,
+                model_spec=target_model,
+                system_instruction=system_instruction,
+                response_json=response_json,
+                timeout_sec=timeout_sec,
+            )
+
         for attempt in range(1, max_retries_per_model + 1):
             try:
                 client = _build_client(timeout_sec=timeout_sec)
@@ -173,6 +331,24 @@ def generate_text(
                         flush=True,
                     )
                     break
+
+    ow_cfg = _openweights_config()
+    if ow_cfg is not None:
+        api_key, endpoint, ow_model = ow_cfg
+        print(
+            f"All Gemini attempts exhausted ({type(last_err).__name__ if last_err else 'error'}); "
+            f"falling back to open-weights model {ow_model}.",
+            flush=True,
+        )
+        return _call_openweights(
+            prompt=prompt,
+            api_key=api_key,
+            endpoint=endpoint,
+            model_name=ow_model,
+            system_instruction=system_instruction,
+            response_json=response_json,
+            timeout_sec=timeout_sec,
+        )
 
     raise RuntimeError(f"All Gemini attempts failed. Last error: {last_err}")
 

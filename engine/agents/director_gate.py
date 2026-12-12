@@ -8,12 +8,13 @@ import subprocess
 
 from engine.agents.critic_agent import validate_script
 from engine.agents.qa_agent import inspect_video
-from engine.agents.script_packaging_rules import has_banned_meta_label, validate_ending_and_ctas
+from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, validate_ending_and_ctas
 from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
 from engine.renderer.design_tokens import (
     boxes_overlap,
     ffmpeg_bin,
     get_palette,
+    instagram_3_4_crop_box,
     shorts_safe_boxes,
     surface_tokens,
 )
@@ -120,10 +121,23 @@ def check_safe_zones_and_finley(theme_cfg: dict, script_data: dict) -> list[str]
         elif fx > (bounds[0] + bounds[1]) // 2:
             issues.append(f'Beat {idx} ({role}) Finley x={fx} drifted out of lower-left safe zone.')
         if col_box := stage_card_bounds(stage, bounds, chart, beat.get('bag_offers'), beat_choices, is_hook=(idx == 0)):
+            if boxes_overlap(col_box, header, pad=4):
+                issues.append(f'Beat {idx} ({role}) card column {col_box} overlaps header {header}.')
+            if boxes_overlap(col_box, boxes['caption'], pad=4):
+                issues.append(f'Beat {idx} ({role}) card column {col_box} overlaps caption {boxes["caption"]}.')
+            if isinstance(chart, dict) and chart.get('milestones') and boxes_overlap(col_box, boxes['timeline'], pad=4):
+                issues.append(f'Beat {idx} ({role}) card column {col_box} overlaps timeline {boxes["timeline"]}.')
             half_w = round(size * RIG_W / RIG_H / 2)
             finley_box = (fx - half_w, head_top, fx + half_w, feet_bot)
             if boxes_overlap(finley_box, col_box, pad=8):
                 issues.append(f'Beat {idx} ({role}) Finley box {finley_box} overlaps editorial card column {col_box}.')
+    if (theme_cfg.get('visuals') or {}).get('instagram_3_4_safe'):
+        w, h = (theme_cfg.get('visuals') or {}).get('resolution', [1080, 1920])
+        ig_box = instagram_3_4_crop_box(int(w), int(h))
+        for zone_name in ('header', 'stage', 'timeline', 'caption'):
+            zb = boxes[zone_name]
+            if zb[1] < ig_box[1] or zb[3] > ig_box[3]:
+                issues.append(f'Zone {zone_name} {zb} clips outside Instagram 3:4 center-safe box {ig_box}.')
     return issues
 
 
@@ -194,14 +208,16 @@ def evaluate_director_gate(
                 scope='Shorts',
             )
         for field in ('spoken_text', 'badge_text'):
-            if has_banned_meta_label(str(beat.get(field, ''))):
+            val = str(beat.get(field, ''))
+            bad = has_banned_display_stamp(val) if field == 'badge_text' else has_banned_meta_label(val)
+            if bad:
                 return GateResult(
                     passed=False, failing_stage='script',
-                    reasons=[f'Beat {idx} {field} contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],
+                    reasons=[f'Beat {idx} {field} contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH" / ACT/BEAT).'],
                     scope='Shorts',
                 )
         for choice in (beat.get('choices') or []):
-            if has_banned_meta_label(str(choice)):
+            if has_banned_display_stamp(str(choice)):
                 return GateResult(
                     passed=False, failing_stage='script',
                     reasons=[f'Beat {idx} choice contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],
@@ -210,7 +226,7 @@ def evaluate_director_gate(
         chart = beat.get('chart')
         if isinstance(chart, dict):
             for c_field in ('title', 'top_badge'):
-                if has_banned_meta_label(str(chart.get(c_field, ''))):
+                if has_banned_display_stamp(str(chart.get(c_field, ''))):
                     return GateResult(
                         passed=False, failing_stage='script',
                         reasons=[f'Beat {idx} chart {c_field} contains banned meta-label ("LEDGER" / "VERIFIED" / "THE MATH" / "THE CATCH").'],

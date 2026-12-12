@@ -16,7 +16,7 @@ import yaml
 from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
-from engine.agents.script_packaging_rules import has_banned_meta_label, strip_banned_meta_labels, validate_packaging
+from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, strip_banned_meta_labels, validate_packaging
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     DEFAULT_STRATEGY_WEIGHTS_PATH,
@@ -30,7 +30,7 @@ from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError
 from engine.renderer.closing import closing_line
-from engine.renderer.compositor import _chunk_caption_pairs
+from engine.renderer.compositor import _chunk_caption_pairs, _numeric_value, _tick_money_text
 from engine.renderer.design_tokens import (
     PALETTE,
     cubic_bezier_ease,
@@ -212,6 +212,9 @@ def _pick_longform_topic(
     catalog = _load_longform_catalog(cfg)
     used_ids = {str(r.get('topic_id') or '').strip() for r in history if r.get('topic_id')}
     used_titles = {str(r.get('title') or '').casefold().strip() for r in history if r.get('title')}
+    recent_lf = [r for r in load_recent_scripts() if r.get('format') == 'longform'][-8:]
+    used_ids.update(str(r.get('topic_id') or '').strip() for r in recent_lf if r.get('topic_id'))
+    used_titles.update(str(r.get('title') or '').casefold().strip() for r in recent_lf if r.get('title'))
     if preferred_ids:
         for tid in preferred_ids:
             match = next((row for row in catalog if row.get('id') == tid and tid not in used_ids), None)
@@ -397,6 +400,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
             return f'Scene {idx} must be an object.'
         if not all(isinstance(s.get(k), str) and s[k].strip() for k in ('heading', 'evidence', 'spoken_text')):
             return f'Scene {idx} requires non-empty heading, evidence, and spoken_text.'
+        if has_banned_display_stamp(s['heading']) or has_banned_display_stamp(s['evidence']):
+            return f'Scene {idx} contains banned meta-labels or ACT/BEAT stamps in heading or evidence.'
         if len(s['heading']) > 28 or len(s['evidence']) > 42:
             return f'Scene {idx} exceeds heading (28) or evidence (42) char limit.'
         sc_words = len(s['spoken_text'].split())
@@ -623,7 +628,7 @@ def _draw_landscape_story_backdrop(cfg, stage_key: str = '') -> Image.Image:
 
 
 def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s, *, scene_t: float | None = None):
-    """Render one calm, clutter-free Warm Editorial Ivory story visual without slide-deck HUDs or OPTION boxes."""
+    """Render one calm, clutter-free Warm Editorial Ivory story visual with live-updating math and zero HUD clutter."""
     del scene_idx, n_scenes, n_subs
     pal = get_palette(cfg)
     tok = surface_tokens('light', cfg)
@@ -633,39 +638,65 @@ def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_ela
 
     anim_t = sub_elapsed if (scene_t is None and sub_idx == 0) else (scene_t if scene_t is not None else 1.0)
     u = cubic_bezier_ease(anim_t / 0.36)
+    tick_p = min(1.0, max(0.0, (anim_t - 0.10) / 1.15))
     dy = round(12 * (1.0 - u))
 
     vs_match = re.match(r'^(.+?)\s+(?:versus|vs\.?)\s+(.+)$', evidence, re.IGNORECASE)
     if vs_match:
         left_txt, right_txt = vs_match.group(1).strip(), vs_match.group(2).strip()
-        x0, y0, x1, y1 = 640, 295 + dy, 1820, 565 + dy
+        x0, y0, x1, y1 = 640, 285 + dy, 1820, 590 + dy
         draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
                              radius=20, accent_bar=pal['teal'], theme_cfg=cfg)
         mid_x = (x0 + x1) // 2
-        mid_y = (y0 + y1) // 2
+        mid_y = (y0 + y1) // 2 - 14
         draw.line((mid_x, y0 + 38, mid_x, y1 - 38), fill=tok['border'], width=1)
         draw.rounded_rectangle((mid_x - 24, mid_y - 18, mid_x + 24, mid_y + 18),
                                radius=10, fill=tok['bg_alt'], outline=tok['border'], width=1)
         draw.text((mid_x, mid_y), 'vs', font=load_sans_font(cfg, 20), fill=tok['muted'], anchor='mm')
 
-        for cx, txt, col in ((915, left_txt, tok['loss']), (1545, right_txt, tok['gain'])):
+        l_num = _numeric_value(left_txt)
+        r_num = _numeric_value(right_txt)
+        max_num = max([abs(v) for v in (l_num, r_num) if v is not None], default=1.0) or 1.0
+        for cx, txt, col, val_num, bar_x0 in (
+            (915, left_txt, tok['loss'], l_num, x0 + 48),
+            (1545, right_txt, tok['gain'], r_num, mid_x + 48),
+        ):
             has_num = any(ch.isdigit() for ch in txt)
+            live_txt = _tick_money_text(txt, tick_p) if has_num else txt
             font = fit_font(draw, cfg, txt, 50, 480, mono=has_num)
             if has_num:
-                draw_tabular_text(draw, (cx, mid_y), txt, font, col, anchor='mm')
+                draw_tabular_text(draw, (cx, mid_y), live_txt, font, col, anchor='mm')
             else:
-                draw.text((cx, mid_y), txt, font=font, fill=col, anchor='mm')
+                draw.text((cx, mid_y), live_txt, font=font, fill=col, anchor='mm')
+            bar_w = 480
+            bar_y = y1 - 54
+            draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + bar_w, bar_y + 14), radius=7, fill=tok['bg_alt'])
+            frac = min(1.0, abs(val_num) / max_num) if val_num is not None else 0.65
+            fill_w = max(18, round(bar_w * cubic_bezier_ease(tick_p) * frac))
+            draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + fill_w, bar_y + 14), radius=7, fill=col)
         return
 
-    x0, y0, x1, y1 = 660, 315 + dy, 1800, 520 + dy
+    x0, y0, x1, y1 = 660, 305 + dy, 1800, 560 + dy
     draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
                          radius=20, accent_bar=pal['teal'], accent_side='left', theme_cfg=cfg)
     has_num = any(ch.isdigit() for ch in evidence)
-    font = fit_font(draw, cfg, evidence, 50, 1020, mono=has_num)
-    if has_num:
-        draw_tabular_text(draw, (720, (y0 + y1) // 2), evidence, font, tok['text'], anchor='lm')
+    if '=' in evidence and has_num:
+        lhs, rhs = evidence.split('=', 1)
+        display_ev = f'{lhs.strip()} = {_tick_money_text(rhs.strip(), tick_p)}'
+    elif has_num:
+        display_ev = _tick_money_text(evidence, tick_p)
     else:
-        draw.text((720, (y0 + y1) // 2), evidence, font=font, fill=tok['text'], anchor='lm')
+        display_ev = evidence
+    font = fit_font(draw, cfg, evidence, 50, 1020, mono=has_num)
+    text_y = y0 + 102
+    if has_num:
+        draw_tabular_text(draw, (720, text_y), display_ev, font, tok['text'], anchor='lm')
+    else:
+        draw.text((720, text_y), display_ev, font=font, fill=tok['text'], anchor='lm')
+    bar_x0, bar_x1, bar_y = 720, x1 - 60, y1 - 54
+    draw.rounded_rectangle((bar_x0, bar_y, bar_x1, bar_y + 12), radius=6, fill=tok['bg_alt'])
+    fill_w = max(24, round((bar_x1 - bar_x0) * cubic_bezier_ease(tick_p)))
+    draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + fill_w, bar_y + 12), radius=6, fill=pal['teal'])
 
 
 def _draw_landscape_caption(draw, cfg, chunk, t):

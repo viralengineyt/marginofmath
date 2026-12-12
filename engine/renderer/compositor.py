@@ -898,7 +898,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
             overlay.line((x0 + 24, y0 + 58, x1 - 24, y0 + 58), fill=dark['border'], width=1)
 
             ctx_text, anchor_text = _split_clash_anchor(label)
-            inner_w = (x1 - x0) - 48
+            inner_w = (x1 - x0) - 64
             cx = (x0 + x1) // 2
             if ctx_text:
                 ctx_y = y0 + round((y1 - y0 - 58) * 0.29) + 58

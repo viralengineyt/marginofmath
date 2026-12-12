@@ -290,7 +290,7 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
             self.assertIn(cron, daily)
 
         weekly = Path('.github/workflows/weekly_episode.yml').read_text(encoding='utf-8')
-        for cron in ("'17 3 * * *'", "'17 11 * * *'", "'17 19 * * *'"):
+        for cron in ("'17 15 * * 2'", "'17 15 * * 4'", "'17 15 * * 6'"):
             self.assertIn(cron, weekly)
 
         pub = self.theme_cfg['publishing']

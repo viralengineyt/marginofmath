@@ -39,10 +39,23 @@ VISUAL_RECIPES: tuple[str, ...] = (
 
 THUMBNAIL_ARCHETYPES: tuple[str, ...] = (
     'split_contrast',
-    'stake_callout',
-    'three_panel_arc',
-    'meter_verdict',
+    'bold_number_prop',
+    'triptych_arc',
+    'diegetic_meter',
 )
+
+THUMBNAIL_ARCHETYPE_ALIASES: dict[str, str] = {
+    'stake_callout': 'bold_number_prop',
+    'three_panel_arc': 'triptych_arc',
+    'meter_verdict': 'diegetic_meter',
+}
+
+
+def normalize_thumbnail_archetype(raw: str | None) -> str:
+    """Normalize a thumbnail archetype name (including legacy aliases) to canonical THUMBNAIL_ARCHETYPES."""
+    key = (raw or '').strip()
+    mapped = THUMBNAIL_ARCHETYPE_ALIASES.get(key, key)
+    return mapped if mapped in THUMBNAIL_ARCHETYPES else ''
 
 WEIGHT_FLOOR = 0.15
 WEIGHT_CEILING = 0.45
@@ -58,11 +71,13 @@ MIN_THUMBNAIL_IMPRESSIONS = 100
 # Immutable visual, character, and cadence guardrails that the self-updater may never modify.
 LOCKED_GUARDRAILS: dict[str, Any] = {
     'resolution': [1080, 1920],
+    'instagram_3_4_center_safe': [1080, 1440],
     'full_bleed': True,
     'palette': {
         'canvas': '#FAF9F5',
         'surface': '#F0EEE6',
         'ink': '#1F1E1D',
+        'deep_slate': '#16202A',
         'terracotta': '#D97757',
         'teal': '#2A8C82',
         'gold': '#E0A938',
@@ -271,6 +286,13 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         ('thumbnail_archetype', THUMBNAIL_ARCHETYPES),
     ):
         dim_map = raw_weights.get(dim) if isinstance(raw_weights.get(dim), dict) else {}
+        if dim == 'thumbnail_archetype':
+            normalized_dim: dict[str, Any] = {}
+            for raw_k, raw_v in dim_map.items():
+                nk = normalize_thumbnail_archetype(raw_k)
+                if nk:
+                    normalized_dim[nk] = raw_v
+            dim_map = normalized_dim
         for k in keys:
             val = dim_map.get(k)
             if isinstance(val, (int, float)):
@@ -422,7 +444,8 @@ def select_thumbnail_archetype(
 ) -> tuple[str, str]:
     """Sample a bounded long-form thumbnail archetype respecting exploration floor and avoiding repeats."""
     weights = load_strategy_weights(weights_path).get('weights', {}).get('thumbnail_archetype', {})
-    options = [a for a in THUMBNAIL_ARCHETYPES if a != exclude_archetype] or list(THUMBNAIL_ARCHETYPES)
+    excluded = normalize_thumbnail_archetype(exclude_archetype)
+    options = [a for a in THUMBNAIL_ARCHETYPES if a != excluded] or list(THUMBNAIL_ARCHETYPES)
     chosen = weighted_choice_from_weights(options, weights, rng=rng)
     return chosen, f'{chosen}_v1'
 
@@ -520,9 +543,9 @@ def record_video_upload(
     elif isinstance(existing, dict) and existing.get('pilot_id'):
         entry['pilot_id'] = existing['pilot_id']
     if thumbnail_archetype:
-        entry['thumbnail_archetype'] = thumbnail_archetype
+        entry['thumbnail_archetype'] = normalize_thumbnail_archetype(thumbnail_archetype) or thumbnail_archetype
     elif isinstance(existing, dict) and existing.get('thumbnail_archetype'):
-        entry['thumbnail_archetype'] = existing['thumbnail_archetype']
+        entry['thumbnail_archetype'] = normalize_thumbnail_archetype(existing['thumbnail_archetype']) or existing['thumbnail_archetype']
     if thumbnail_variant:
         entry['thumbnail_variant'] = thumbnail_variant
     elif isinstance(existing, dict) and existing.get('thumbnail_variant'):

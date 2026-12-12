@@ -109,7 +109,26 @@ _PASSIVE_SHORT_ENDING_RE = re.compile(
 )
 
 _CURRENCY_RE = re.compile(r'[$£€]')
-_HEADLINE_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?%?')
+_BANNED_DISPLAY_STAMP_RE = re.compile(
+    r'\b(?:ACT\s+(?:[1-3]|I{1,3})\b(?=\s*[:·\-—]|$)|BEAT\s+\d+|HOOK\s*:|STAGE\s+\d+)\b',
+    re.IGNORECASE,
+)
+
+_YPP_ADVISOR_OR_CLAIM_RE = re.compile(
+    r'\b(?:'
+    r'i\s+am\s+(?:a|your)\s+(?:certified\s+)?financial\s+(?:advisor|adviser|planner)|'
+    r'as\s+your\s+(?:financial\s+)?(?:advisor|adviser|planner|fiduciary)|'
+    r'my\s+(?:wealth|advisory)\s+clients|'
+    r'guaranteed\s+(?:return|returns|profit|profits|income)|'
+    r'risk[\s-]free\s+(?:return|returns|profit)|'
+    r'double\s+your\s+money\s+(?:fast|overnight|guaranteed)|'
+    r'get\s+rich\s+quick|'
+    r'become\s+a\s+millionaire\s+(?:overnight|fast|in\s+\d+\s+days)'
+    r')\b',
+    re.IGNORECASE,
+)
+
+_HEADLINE_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[kKmM]\b|%?)')
 _DOUBLE_CLAIM_RE = re.compile(r'\b(?:double|doubles|doubled|2x|twice\s+as\s+much)\b', re.IGNORECASE)
 _FIFTY_PCT_RE = re.compile(r'(?:\+?\s*50\s*%|50\s*percent\s+(?:more|increase|higher|extra)|1\.5x)\b', re.IGNORECASE)
 _TRUE_DOUBLE_RE = re.compile(r'(?:100\s*%|100\s*percent\s+(?:more|increase)|2x|double|doubles|doubled|twice)\b', re.IGNORECASE)
@@ -155,14 +174,39 @@ def _has_concrete_number(text: str) -> bool:
     return bool(_DIGIT_RE.search(text) or _NUMBER_WORDS_RE.search(text))
 
 
+def has_banned_display_stamp(text: str) -> bool:
+    """Return True if on-screen UI text contains banned meta-labels or ACT/BEAT/HOOK stamps."""
+    raw = text or ''
+    return bool(has_banned_meta_label(raw) or _BANNED_DISPLAY_STAMP_RE.search(raw))
+
+
+def validate_ypp_compliance(full_text: str) -> str:
+    """Enforce Finley animated educational framing (no fake advisor personas or get-rich/guaranteed claims)."""
+    if _YPP_ADVISOR_OR_CLAIM_RE.search(full_text or ''):
+        return (
+            'Keep Finley framed strictly as an animated educational character; '
+            'remove fake financial-advisor personas, guaranteed-return, or get-rich claims.'
+        )
+    return ''
+
+
 def _normalize_numeric_tokens(text: str) -> set[str]:
     tokens: set[str] = set()
     for match in _HEADLINE_NUM_RE.findall(text):
+        lower_m = match.strip().lower()
+        mult = 1000.0 if lower_m.endswith('k') else (1_000_000.0 if lower_m.endswith('m') else 1.0)
         core = re.sub(r'[^0-9.]', '', match)
         if '.' in core:
             core = core.rstrip('0').rstrip('.')
         if core:
-            tokens.add(core)
+            if mult > 1.0:
+                try:
+                    scaled = float(core) * mult
+                    tokens.add(str(int(scaled)) if scaled.is_integer() else f'{scaled:g}')
+                except ValueError:
+                    tokens.add(core)
+            else:
+                tokens.add(core)
     words = re.findall(r'[a-z]+', text.lower())
     total = 0
     current = 0
@@ -298,6 +342,7 @@ def validate_packaging(
         validate_hook_opening(opening_text, require_numbers=require_hook_numbers),
         validate_title_and_math_consistency(title, full_text),
         validate_ending_and_ctas(closing_text, full_text, video_format=video_format),
+        validate_ypp_compliance(full_text),
     ):
         if check:
             return check

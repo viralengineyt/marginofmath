@@ -2,7 +2,7 @@ name: Weekly Long-Form YouTube Episodes
 
 on:
   schedule:
-    # 3 long-form YouTube episodes per week (15:17 UTC = 20:47 IST; 2=Tue, 4=Thu, 6=Sat)
+    # 3 long-form YouTube episodes per week (Tue/Thu/Sat 15:17 UTC = 20:47 IST)
     - cron: '17 15 * * 2'
     - cron: '17 15 * * 4'
     - cron: '17 15 * * 6'

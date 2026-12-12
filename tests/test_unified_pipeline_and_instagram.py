@@ -529,7 +529,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertEqual(daily['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
 
         w_on = weekly.get(True) or weekly.get('on')
-        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 3 * * *', '17 11 * * *', '17 19 * * *'])
+        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 15 * * 2', '17 15 * * 4', '17 15 * * 6'])
         self.assertEqual(weekly['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
         self.assertIs(weekly['jobs']['pipeline']['with']['respect_slot_dedup'], False)
 
