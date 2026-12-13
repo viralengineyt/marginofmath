@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-13T03:28:28+00:00",
+  "updated_at": "2026-12-13T04:33:01+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -355,6 +355,20 @@
       "duration_sec": 45.03,
       "title": "Why a 5% Savings Gain Can Still Feel Like Losing",
       "topic_id": "money-20",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "enEosltqCpI",
+      "publish_timestamp": "2026-12-13T04:45:29Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 45.0,
+      "title": "The $30 Fee That Shrunk My Discount Win",
+      "topic_id": "money-09",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

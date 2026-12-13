@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "updated_at": "2026-12-12T19:49:31+00:00",
+  "updated_at": "2026-12-13T04:08:56+00:00",
   "window": {
-    "start_date": "2026-11-14",
-    "end_date": "2026-12-12"
+    "start_date": "2026-11-15",
+    "end_date": "2026-12-13"
   },
   "videos": [
     {
@@ -1587,7 +1587,7 @@
       "title": "Why 0% Installment Plans Can Cost More Than Cash",
       "topic_id": "money-03",
       "opening_hook": "Which payment option costs less?",
-      "views": 193,
+      "views": 194,
       "engaged_views": 61,
       "average_view_duration_sec": 23.0,
       "average_view_percentage": 74.36,
@@ -4778,30 +4778,30 @@
       "retention_summary": {}
     },
     {
-      "video_id": "H81QsNblq9Q",
-      "format": "short",
-      "title": "Why Reinvesting \u00a35 Weekly Payouts Beats Spending",
-      "topic_id": "money-21",
-      "opening_hook": "Spend five pounds or invest it?",
-      "views": 8,
-      "engaged_views": 4,
-      "average_view_duration_sec": 25.0,
-      "average_view_percentage": 52.15,
-      "estimated_minutes_watched": 1.0,
-      "subscribers_gained": 0,
-      "retention_summary": {}
-    },
-    {
       "video_id": "VZTJk4eO5z0",
       "format": "short",
       "title": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
       "topic_id": "",
       "opening_hook": "",
-      "views": 8,
-      "engaged_views": 0,
-      "average_view_duration_sec": 0.0,
-      "average_view_percentage": 0.0,
+      "views": 11,
+      "engaged_views": 1,
+      "average_view_duration_sec": 2.0,
+      "average_view_percentage": 5.13,
       "estimated_minutes_watched": 0.0,
+      "subscribers_gained": 0,
+      "retention_summary": {}
+    },
+    {
+      "video_id": "H81QsNblq9Q",
+      "format": "short",
+      "title": "Why Reinvesting \u00a35 Weekly Payouts Beats Spending",
+      "topic_id": "money-21",
+      "opening_hook": "Spend five pounds or invest it?",
+      "views": 9,
+      "engaged_views": 4,
+      "average_view_duration_sec": 25.0,
+      "average_view_percentage": 52.15,
+      "estimated_minutes_watched": 1.0,
       "subscribers_gained": 0,
       "retention_summary": {}
     },
@@ -4811,7 +4811,7 @@
       "title": "Why Clearing Small Debts Kills Momentum",
       "topic_id": "money-05",
       "opening_hook": "$500 card win costs $280 extra.",
-      "views": 5,
+      "views": 6,
       "engaged_views": 2,
       "average_view_duration_sec": 68.0,
       "average_view_percentage": 138.84,

@@ -1,6 +1,6 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-12T19:56:28+00:00",
+  "updated_at": "2026-12-13T04:33:01+00:00",
   "entries": [
     {
       "id": "short-195510-money-20",
@@ -19,6 +19,26 @@
           "status": "published",
           "video_id": "2x7RNXg2Ims",
           "publish_at": "2026-12-12T20:40:53Z"
+        }
+      }
+    },
+    {
+      "id": "short-043150-money-09",
+      "archive_rel_dir": "2026-12-13/short-043150-money-09",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-09",
+      "title": "The $30 Fee That Shrunk My Discount Win",
+      "created_at": "2026-12-13T04:31:50+00:00",
+      "archived_at": "2026-12-13T04:33:01+00:00",
+      "expires_at": "2026-12-16T04:31:50+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "enEosltqCpI",
+          "publish_at": "2026-12-13T04:45:29Z"
         }
       }
     }
