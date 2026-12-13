@@ -44,10 +44,10 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 51,
+      "days_remaining": 50,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 78.43,
+      "required_daily_watch_hours": 80.0,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
@@ -125,7 +125,7 @@
           "averageViewPercentage": 52.64,
           "subscribersGained": 0,
           "subs_per_1k_views": 0.0,
-          "maturity_weight": 0.7,
+          "maturity_weight": 1.0,
           "score": 1.0
         }
       ],
@@ -167,7 +167,7 @@
   "streak_winners": {
     "median_multiplier": 3.0,
     "shorts_median_views": null,
-    "longform_median_views": null,
+    "longform_median_views": 2.0,
     "winners": []
   },
   "ypp_readiness": {
