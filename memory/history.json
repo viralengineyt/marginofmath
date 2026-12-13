@@ -737,5 +737,44 @@
       "explainer",
       "checkout_counter"
     ]
+  },
+  {
+    "video_id": "OZBVzxZY8TM",
+    "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
+    "companion_explainer": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "",
+      "duration_label": "full",
+      "match_score": 6.0,
+      "match_reason": "keyword_overlap"
+    },
+    "related_video_handoff": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "duration_label": "full",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "publish_at": "2026-12-13T12:15:12Z",
+    "topic_pillar": "savings_vs_investing",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "duration_sec": 45.0,
+    "created_at": "2026-12-13T11:48:40+00:00",
+    "topic_id": "money-24",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "living_room_storm",
+    "opening_hook": "Five thousand dollars in savings, but just fifty cents earned this year.",
+    "closing_line": "Margin Rule: keep essential cash, then compare rates on every extra dollar.",
+    "scenes_used": [
+      "living_room_storm",
+      "living_room_storm",
+      "thinking_pause",
+      "explainer",
+      "living_room_storm"
+    ]
   }
 ]

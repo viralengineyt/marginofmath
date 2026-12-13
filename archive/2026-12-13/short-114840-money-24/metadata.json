@@ -1,0 +1,226 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-13T11:48:40+00:00",
+  "script": {
+    "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
+    "description": "Maya\u2019s $5,000 emergency fund feels reassuring, but it earns only $0.50 a year at 0.01%. Using $2,000 to reduce 6% student debt would save $120, though keeping enough cash for emergencies still matters.",
+    "instagram_caption": "Peace of mind has a price. Compare your cash rate with the interest you\u2019re paying before deciding what to move.",
+    "tags": [
+      "emergency fund interest math",
+      "student loan payoff strategy",
+      "high yield savings comparison",
+      "cash buffer opportunity cost",
+      "personal finance USA UK"
+    ],
+    "margin_rule": "Margin Rule: keep essential cash, then compare rates on every extra dollar.",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Five thousand dollars in savings, but just fifty cents earned this year.",
+        "badge_text": "$5,000 earns $0.50",
+        "choices": [
+          "$0.50 earned yearly",
+          "$120 debt interest saved"
+        ],
+        "scene": "living_room_storm",
+        "pose": "stressed",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "Maya watches the storm batter her windows, clutching her emergency fund. It feels safe, but her student loan charges six percent. She\u2019s got two thousand dollars she could use to reduce that debt.",
+        "badge_text": "$2,000 could cut debt",
+        "scene": "living_room_storm",
+        "pose": "looking_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.8,
+        "shot_recipe": "directional-paper-wipe",
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "Her savings pays half a dollar a year: five thousand times zero point zero zero one percent. But two thousand dollars used on the loan avoids one hundred twenty dollars of interest. Same money, very different year.",
+        "badge_text": "$120 avoided in year one",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "side": "left",
+          "title": "Year 1 difference",
+          "rows": [
+            {
+              "label": "Savings earns",
+              "value": "$0.50"
+            },
+            {
+              "label": "Interest saved",
+              "value": "$120"
+            }
+          ]
+        },
+        "shot_recipe": "math-focus",
+        "visual_recipe": "comparison_cards"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "Maya keeps a smaller buffer for genuine emergencies, then moves the extra cash to the debt. The storm still sounds awful, but her money finally has a job.",
+        "badge_text": "$120 less interest",
+        "scene": "living_room_storm",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "payoff-hold",
+        "visual_recipe": "comparison_cards"
+      }
+    ],
+    "topic_pillar": "savings_vs_investing",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "story_arc": "everyday_45_55s",
+    "closing_line": "Margin Rule: keep essential cash, then compare rates on every extra dollar."
+  },
+  "topic": {
+    "id": "money-24",
+    "bucket": "Compounding, Cash & Time Math",
+    "idea": "Emergency Funds: Safety Buffer vs Opportunity Cost",
+    "opening_scene": "living_room_storm",
+    "suggested_scenes": [
+      "living_room_storm",
+      "explainer"
+    ],
+    "title": "Your safety net might be shrinking your future",
+    "contrarian_objection": "Keeping every extra penny in a low-interest emergency fund to avoid all risk actually guarantees a loss of purchasing power over time.",
+    "scenario": "Sitting in a quiet living room during a heavy thunderstorm, Maya stares at her $5,000 emergency fund sitting in a standard savings account earning 0.01% interest. She feels secure knowing that if the roof leaks or the car breaks, she is covered, but she feels a nagging guilt about the $2,000 she could have put toward her high-interest student loan or a growing index fund.",
+    "math_insight": "A $5,000 buffer at 0.01% earns $0.50 in a year, while the same $5,000 in a 4.5% high-yield account earns $225, and using it to offset a 6% debt saves $300.",
+    "human_stake": "Maya wants to feel prepared for a crisis without feeling like she is stuck in financial stagnation while her peers build wealth.",
+    "turning_point": "The realization hits when she calculates that her 'safe' cash is actually losing value against inflation, turning her peace of mind into a slow-motion cost.",
+    "topic_pillar": "savings_vs_investing",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "comparison_cards",
+    "retention_guidance": {
+      "status": "ok",
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "blocked_hooks": [
+      "One fifty monthly or eighteen hundred yearly?",
+      "Spend five pounds or invest it?",
+      "Save four hundred or commute daily?",
+      "Seventy pound warranty on a three hundred fifty pound blender?",
+      "That free trial cost forty-nine pounds?",
+      "Two packs $12, only three days",
+      "Five percent gain or one percent loss?",
+      "Two hundred dollars for a blender, plus a fee?"
+    ],
+    "blocked_titles": [
+      "Does a Cheaper Commuter Town Actually Save Money?",
+      "Why store extended warranties waste your money",
+      "That Free Trial Just Billed \u00a349",
+      "The Salad Pack That Cost Me Four Times More",
+      "Why a 5% Savings Gain Can Still Feel Like Losing",
+      "The $30 Fee That Shrunk My Discount Win"
+    ],
+    "blocked_title_pattern": {
+      "opener": "the_noun",
+      "punct": "plain",
+      "signature": "the_noun:plain"
+    },
+    "blocked_opening_structure": "question",
+    "blocked_closings": [
+      "Margin Rule: subtract transit expenses and travel time from your hourly earnings.",
+      "Margin Rule: self insure appliances with your own savings instead of buying warranties.",
+      "Margin Rule: cancel subscription trials immediately to stop expensive inertia traps.",
+      "Margin Rule: compare cost per unit you\u2019ll actually use.",
+      "Margin Rule: subtract inflation from your savings rate to measure buying power.",
+      "Margin Rule: compare the final out-of-pocket cost, not the discount percentage."
+    ],
+    "blocked_last_numbers": [
+      "40",
+      "$200",
+      "$30",
+      "$170",
+      "200",
+      "0.6",
+      "30",
+      "$150"
+    ]
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-13/short-114840-money-24",
+  "archive_expires_at": "2026-12-16T11:48:40+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-13T11:49:55+00:00",
+  "expires_at": "2026-12-16T11:48:40+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "OZBVzxZY8TM",
+      "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
+      "companion_explainer": {
+        "video_id": "8rx-tYq4nOo",
+        "title": "Would You Spend $14 to Save $6 on Shipping?",
+        "url": "https://youtu.be/8rx-tYq4nOo",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "",
+        "duration_label": "full",
+        "match_score": 6.0,
+        "match_reason": "keyword_overlap"
+      },
+      "related_video_handoff": {
+        "video_id": "8rx-tYq4nOo",
+        "title": "Would You Spend $14 to Save $6 on Shipping?",
+        "url": "https://youtu.be/8rx-tYq4nOo",
+        "duration_label": "full",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "publish_at": "2026-12-13T12:15:12Z",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 45.0,
+      "analytics_tags": {
+        "video_id": "OZBVzxZY8TM",
+        "publish_timestamp": "2026-12-13T12:15:12Z",
+        "video_format": "short",
+        "topic_pillar": "savings_vs_investing",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 45.0,
+        "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
+        "topic_id": "money-24",
+        "companion_video_id": "8rx-tYq4nOo",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      }
+    }
+  }
+}

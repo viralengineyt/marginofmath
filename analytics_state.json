@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-13T04:33:01+00:00",
+  "updated_at": "2026-12-13T11:49:55+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -369,6 +369,20 @@
       "duration_sec": 45.0,
       "title": "The $30 Fee That Shrunk My Discount Win",
       "topic_id": "money-09",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "OZBVzxZY8TM",
+      "publish_timestamp": "2026-12-13T12:15:12Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 45.0,
+      "title": "Why Maya’s $5,000 Buffer Isn’t Keeping Pace",
+      "topic_id": "money-24",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

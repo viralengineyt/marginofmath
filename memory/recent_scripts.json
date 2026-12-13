@@ -467,5 +467,32 @@
     "opening_scene": "checkout_counter",
     "closing_line": "Margin Rule: compare the final out-of-pocket cost, not the discount percentage.",
     "bundle_created_at": "2026-12-13T04:31:50+00:00"
+  },
+  {
+    "created_at": "2026-12-13T11:49:55+00:00",
+    "format": "short",
+    "topic_id": "money-24",
+    "topic_idea": "Emergency Funds: Safety Buffer vs Opportunity Cost",
+    "premise": "Sitting in a quiet living room during a heavy thunderstorm, Maya stares at her $5,000 emergency fund sitting in a standard savings account earning 0.01% interest. She feels secure knowing that if the roof leaks or the car breaks, she is covered, but she feels a nagging guilt about the $2,000 she could have put toward her high-interest student loan or a growing index fund.",
+    "scenario": "Sitting in a quiet living room during a heavy thunderstorm, Maya stares at her $5,000 emergency fund sitting in a standard savings account earning 0.01% interest. She feels secure knowing that if the roof leaks or the car breaks, she is covered, but she feels a nagging guilt about the $2,000 she could have put toward her high-interest student loan or a growing index fund.",
+    "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
+    "title_pattern": "why:plain",
+    "hook_line": "Five thousand dollars in savings, but just fifty cents earned this year.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$5,000",
+      "0.01",
+      "$2,000",
+      "$0.50",
+      "4.5",
+      "$225",
+      "6",
+      "$300",
+      "$120",
+      "1"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: keep essential cash, then compare rates on every extra dollar.",
+    "bundle_created_at": "2026-12-13T11:48:40+00:00"
   }
 ]
