@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw
 
 from engine.agents.script_packaging_rules import strip_banned_meta_labels
 from engine.agents.strategy_store import DEFAULT_LEARNED_RULES_PATH, load_learned_edit_rules
+from engine.renderer.charts import CHART_TYPES, render_chart_image
 from engine.renderer.design_tokens import (
     cubic_bezier_ease,
     draw_editorial_plate,
@@ -676,6 +677,19 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
     col_mid = (col_left + col_right) // 2
     col_w = col_right - col_left
     col_h = col_bot - col_top
+    if isinstance(chart, dict) and chart.get('chart_type') in CHART_TYPES:
+        chart_img = render_chart_image(
+            theme_cfg,
+            chart,
+            max(64, col_w),
+            max(64, col_h),
+            elapsed=float(elapsed or 0.0),
+            word_timings=speech_word_timings,
+            current_t=float(current_t or 0.0),
+            shot_role=shot_role,
+        )
+        _composite_rgba_onto(draw, chart_img, (col_left, col_top))
+        return
     pal = get_palette(theme_cfg)
     callout_surface = 'dark' if pal.get('callout_surface') == 'dark' else 'light'
     card_tok = surface_tokens(callout_surface, theme_cfg)
@@ -1728,6 +1742,164 @@ def extract_frame_kinematics_telemetry(
         'wrist_x': round(float(pointing_wrist[0]), 1),
         'gaze_px': round(float(gaze_px), 2),
     }
+
+
+# ---------------------------------------------------------------------------
+# 4-Mode Dynamic Camera & Framing Engine (1920x1080 Long-Form)
+# ---------------------------------------------------------------------------
+FRAMING_MODES = ('fullscreen_data', 'center_stage', 'split_stage', 'pip_reaction')
+PIP_REACTIONS = ('shocked_math', 'skeptical_brow', 'thinking_chin', 'confident_rule')
+PIP_REACTION_TO_POSE = {
+    'shocked_math': 'surprised',
+    'skeptical_brow': 'stressed',
+    'thinking_chin': 'thinking',
+    'confident_rule': 'confident',
+}
+ACT_PROGRESS_LABELS = {
+    'setup_and_trap': 'ACT 1: THE HOOK',
+    'math_simulation': 'ACT 2: THE AUTOPSY',
+    'edge_cases_and_rule': 'ACT 3: THE MARGIN RULE',
+}
+
+
+def assign_longform_framing_modes(scenes: list[dict]) -> list[dict]:
+    """Rotate long-form scenes across 4 camera framing modes without >2 consecutive repeats."""
+    n = len(scenes)
+    if n <= 0:
+        return []
+    # Base rotation weighted ~45% fullscreen_data, ~25% split_stage, ~15% center_stage, ~15% pip_reaction
+    cycle = [
+        'fullscreen_data',
+        'split_stage',
+        'fullscreen_data',
+        'pip_reaction',
+        'fullscreen_data',
+        'split_stage',
+        'fullscreen_data',
+    ]
+    out: list[dict] = []
+    prev_stage = None
+    cycle_pos = 0
+    for idx, sc in enumerate(scenes):
+        stage = str(sc.get('stage') or 'setup_and_trap')
+        explicit = str(sc.get('framing_mode') or '').strip()
+        is_act_transition = (prev_stage is not None and stage != prev_stage)
+        if explicit in FRAMING_MODES:
+            mode = explicit
+        elif idx == 0 or idx == n - 1 or is_act_transition:
+            mode = 'center_stage'
+        else:
+            mode = cycle[cycle_pos % len(cycle)]
+            cycle_pos += 1
+
+        # Enforce never >2 consecutive identical modes
+        if len(out) >= 2 and out[-1]['mode'] == mode and out[-2]['mode'] == mode:
+            mode = next((m for m in ('fullscreen_data', 'split_stage', 'pip_reaction') if m != mode), 'split_stage')
+
+        split_side = str(sc.get('split_side') or '').strip()
+        if split_side not in ('left', 'right'):
+            if 'edge_cases' in stage or idx >= max(1, (2 * n) // 3):
+                split_side = 'right'
+            elif 'math_simulation' in stage:
+                split_side = 'left' if (idx % 2 == 0) else 'right'
+            else:
+                split_side = 'left'
+
+        pip_react = str(sc.get('pip_reaction') or PIP_REACTIONS[idx % len(PIP_REACTIONS)])
+        out.append({
+            'mode': mode,
+            'split_side': split_side,
+            'pip_reaction': pip_react,
+        })
+        prev_stage = stage
+    return out
+
+
+def render_top_act_progress_bar(
+    canvas: Image.Image,
+    theme_cfg: dict,
+    *,
+    stage_key: str,
+    episode_progress: float,
+) -> None:
+    """Draw sleek y=0..44 Top Act Progress Bar keeping top-right corner light Warm Ivory."""
+    draw = ImageDraw.Draw(canvas, 'RGBA')
+    w = canvas.width
+    p = max(0.0, min(1.0, float(episode_progress)))
+    draw.rectangle((0, 0, w, 40), fill=(240, 238, 230, 245))
+    draw.line((0, 40, w, 40), fill=(216, 211, 200, 255), width=1)
+    # Smooth episode progress fill along bottom edge of bar
+    draw.rectangle((0, 40, w, 44), fill=(230, 226, 213, 255))
+    fill_w = max(8, round(w * p))
+    draw.rectangle((0, 40, fill_w, 44), fill=(27, 107, 99, 255))
+    act_lbl = ACT_PROGRESS_LABELS.get(stage_key, 'ACT 1: THE HOOK')
+    font = load_sans_font(theme_cfg, 16)
+    draw_tracked_text(draw, (88, 20), act_lbl, font, '#1B6B63', tracking=0.08, anchor='lm', uppercase=True)
+
+
+def render_center_stage_kinetic_backdrop(
+    canvas: Image.Image,
+    theme_cfg: dict,
+    phrase: str,
+    *,
+    progress: float = 1.0,
+) -> None:
+    """Render large kinetic backdrop typography (y=190..440) behind dead-center hero Finley."""
+    clean = strip_banned_meta_labels(str(phrase or '')).strip()
+    if not clean:
+        return
+    words = clean.split()
+    if len(words) > 6:
+        words = words[:6]
+    line1 = ' '.join(words[:3]).upper()
+    line2 = ' '.join(words[3:]).upper() if len(words) > 3 else ''
+    u = cubic_bezier_ease(min(1.0, max(0.0, float(progress))))
+    layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer, 'RGBA')
+    cx = canvas.width // 2
+    dy = round(14 * (1.0 - u))
+    f1 = fit_font(ld, theme_cfg, line1, 96, canvas.width - 280, serif=True)
+    ld.text((cx, 250 + dy), line1, font=f1, fill=(31, 30, 29, round(28 * u)), anchor='mm')
+    if line2:
+        f2 = fit_font(ld, theme_cfg, line2, 88, canvas.width - 280, serif=True)
+        ld.text((cx, 355 + dy), line2, font=f2, fill=(27, 107, 99, round(38 * u)), anchor='mm')
+    _composite_rgba_onto(canvas, layer)
+
+
+def render_pip_reaction_badge(
+    canvas: Image.Image,
+    rig: Image.Image,
+    *,
+    cx: int = 1720,
+    cy: int = 880,
+    radius: int = 125,
+    border_hex: str = '#1B6B63',
+    border_px: int = 3,
+) -> None:
+    """Composite Finley inside a circular Picture-in-Picture badge with a 3px #1B6B63 border."""
+    d = radius * 2
+    badge = Image.new('RGBA', (d, d), (250, 249, 245, 255))
+    # Crop upper-body / head reaction framing from rig
+    crop_h = max(1, int(rig.height * 0.56))
+    upper = rig.crop((0, 0, rig.width, crop_h))
+    scale = (d * 1.06) / max(1, min(upper.width, upper.height))
+    resized = upper.resize((max(1, round(upper.width * scale)), max(1, round(upper.height * scale))), Image.Resampling.LANCZOS)
+    px = (d - resized.width) // 2
+    py = max(-round(d * 0.08), (d - resized.height) // 2)
+    badge.alpha_composite(resized, (px, py))
+
+    mask = Image.new('L', (d, d), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, d - 1, d - 1), fill=255)
+    badge.putalpha(mask)
+
+    bd = ImageDraw.Draw(badge, 'RGBA')
+    bd.ellipse((1, 1, d - 2, d - 2), outline=border_hex, width=border_px)
+
+    # Soft shadow behind circular PiP
+    sh = Image.new('RGBA', (d + 16, d + 16), (0, 0, 0, 0))
+    ImageDraw.Draw(sh, 'RGBA').ellipse((4, 6, d + 12, d + 14), fill=(26, 26, 26, 36))
+    _composite_rgba_onto(canvas, sh, (cx - radius - 8, cy - radius - 4))
+    _composite_rgba_onto(canvas, badge, (cx - radius, cy - radius))
 
 
 def _render_scene_backdrop(canvas: Image.Image, scene_name: str, w: int, h: int, frame_idx: int,

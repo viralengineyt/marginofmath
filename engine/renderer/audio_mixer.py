@@ -384,9 +384,182 @@ def trim_and_pace_segment(
     return adjusted_marks, adj_trim_start
 
 
-def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhythm_beats=None, rhythmic_bed_db: float = -28.0):
+def adjust_tts_rate(base_rate: str, delta_pct: int) -> str:
+    """Shift an edge-tts rate string like '+0%' by delta_pct (clamped to [-20%, +20%])."""
+    m = re.match(r'^([+\-]?)(\d+)%$', str(base_rate or '+0%').strip())
+    cur = int(m.group(2)) * (-1 if m and m.group(1) == '-' else 1) if m else 0
+    nxt = max(-20, min(20, cur + int(delta_pct)))
+    return f'{nxt:+d}%'
+
+
+def generate_procedural_ambient_bed(
+    out_wav: Path,
+    duration_sec: float,
+    *,
+    sample_rate: int = 24000,
+    rms_db: float = -31.0,
+    duck_windows: list[tuple[float, float]] | None = None,
+    fade_sec: float = 0.35,
+) -> Path:
+    """Generate a warm minimalist harmonic pulse bed (-31 dB RMS) with smooth 0.35s ducking fades."""
+    sr = max(8000, int(sample_rate))
+    dur = max(0.2, float(duration_sec))
+    n_samples = int(round(dur * sr))
+    target_rms = 32767.0 * (10.0 ** (float(rms_db) / 20.0))
+    # Raw harmonic pulse: C3 (130.81Hz) + G3 (196.00Hz) + soft C4 (261.63Hz) with 1.6Hz breathing LFO
+    raw_vals: list[float] = []
+    two_pi = 2.0 * math.pi
+    for idx in range(n_samples):
+        t = idx / sr
+        lfo = 0.72 + 0.28 * math.sin(two_pi * 1.6 * t)
+        sig = (
+            0.58 * math.sin(two_pi * 130.81 * t)
+            + 0.30 * math.sin(two_pi * 196.00 * t)
+            + 0.12 * math.sin(two_pi * 261.63 * t)
+        ) * lfo
+        raw_vals.append(sig)
+
+    mean_sq = sum(v * v for v in raw_vals) / max(1, len(raw_vals))
+    cur_rms = math.sqrt(mean_sq) if mean_sq > 0 else 1.0
+    gain = target_rms / cur_rms
+
+    # Apply smooth 0.35s cosine ducking to silence before math reveals & Margin Rule
+    windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (duck_windows or []) if b > a]
+    fade_s = max(0.05, float(fade_sec))
+    pcm = array('h')
+    edge_fade = min(0.15, dur * 0.1)
+    for idx, val in enumerate(raw_vals):
+        t = idx / sr
+        env = 1.0
+        if t < edge_fade:
+            env *= 0.5 * (1.0 - math.cos(math.pi * t / edge_fade))
+        elif t > dur - edge_fade:
+            env *= 0.5 * (1.0 - math.cos(math.pi * max(0.0, dur - t) / edge_fade))
+        for w0, w1 in windows:
+            if w0 <= t <= w1:
+                env = 0.0
+                break
+            if w0 - fade_s <= t < w0:
+                u = (t - (w0 - fade_s)) / fade_s
+                env *= 0.5 * (1.0 + math.cos(math.pi * u))
+            elif w1 < t <= w1 + fade_s:
+                u = (t - w1) / fade_s
+                env *= 0.5 * (1.0 - math.cos(math.pi * u))
+        sample = max(-32000, min(32000, int(round(val * gain * env))))
+        pcm.append(sample)
+
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out_wav), 'wb') as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+    return out_wav
+
+
+def generate_procedural_sfx_track(
+    out_wav: Path,
+    duration_sec: float,
+    *,
+    sample_rate: int = 24000,
+    whoosh_times: list[float] | None = None,
+    chime_times: list[float] | None = None,
+) -> Path:
+    """Synthesize pure-Python procedural UI cues (-20 dB air whoosh on transitions, -18 dB muted chime on payoffs)."""
+    sr = max(8000, int(sample_rate))
+    dur = max(0.2, float(duration_sec))
+    n_samples = int(round(dur * sr))
+    buf = [0.0] * n_samples
+    two_pi = 2.0 * math.pi
+
+    # Deterministic LCG for soft air whoosh noise
+    whoosh_amp = 32767.0 * (10.0 ** (-20.0 / 20.0))
+    for wt in (whoosh_times or []):
+        if wt < 0 or wt >= dur:
+            continue
+        start_i = int(round(wt * sr))
+        span_i = int(round(0.18 * sr))
+        seed = 1337 + start_i
+        lp = 0.0
+        for k in range(span_i):
+            pos = start_i + k
+            if pos >= n_samples:
+                break
+            seed = (1664525 * seed + 1013904223) & 0xFFFFFFFF
+            white = (seed / 2147483648.0) - 1.0
+            lp = 0.86 * lp + 0.14 * white
+            env = math.sin(math.pi * k / max(1, span_i - 1)) ** 1.4
+            buf[pos] += lp * env * whoosh_amp
+
+    # Warm muted chime (-18 dB peak) on chart payoff reveals
+    chime_amp = 32767.0 * (10.0 ** (-18.0 / 20.0))
+    for ct in (chime_times or []):
+        if ct < 0 or ct >= dur:
+            continue
+        start_i = int(round(ct * sr))
+        span_i = int(round(0.36 * sr))
+        for k in range(span_i):
+            pos = start_i + k
+            if pos >= n_samples:
+                break
+            tk = k / sr
+            attack = min(1.0, tk / 0.012)
+            decay = math.exp(-tk * 8.5)
+            tone = 0.68 * math.sin(two_pi * 523.25 * tk) + 0.32 * math.sin(two_pi * 783.99 * tk)
+            buf[pos] += tone * attack * decay * chime_amp
+
+    pcm = array('h', (max(-32000, min(32000, int(round(v)))) for v in buf))
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(out_wav), 'wb') as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+    return out_wav
+
+
+def mix_soundtrack(
+    concat_txt,
+    out_aac,
+    sr,
+    beats,
+    duration,
+    sound_design,
+    rhythm_beats=None,
+    rhythmic_bed_db: float = -28.0,
+    duck_windows: list[tuple[float, float]] | None = None,
+    whoosh_times: list[float] | None = None,
+    chime_times: list[float] | None = None,
+    procedural_bed: bool = False,
+):
     inputs = ['-f', 'concat', '-safe', '0', '-i', str(concat_txt)]
     if sound_design:
+        if procedural_bed or duck_windows or whoosh_times or chime_times:
+            work_dir = Path(out_aac).parent
+            bed_wav = work_dir / f'{Path(out_aac).stem}_proc_bed.wav'
+            sfx_wav = work_dir / f'{Path(out_aac).stem}_proc_sfx.wav'
+            generate_procedural_ambient_bed(
+                bed_wav,
+                duration,
+                sample_rate=24000,
+                rms_db=min(-29.0, float(rhythmic_bed_db)),
+                duck_windows=duck_windows,
+                fade_sec=0.35,
+            )
+            generate_procedural_sfx_track(
+                sfx_wav,
+                duration,
+                sample_rate=24000,
+                whoosh_times=whoosh_times,
+                chime_times=chime_times,
+            )
+            inputs += ['-i', str(bed_wav), '-i', str(sfx_wav)]
+            chain = [
+                '[0:a][1:a][2:a]amix=inputs=3:duration=first:normalize=0,alimiter=limit=0.88:level=0:latency=1[mix]',
+            ]
+            inputs += ['-filter_complex', ';'.join(chain), '-map', '[mix]']
+            _run_ffmpeg(*inputs, '-c:a', 'aac', '-b:a', '192k', '-ar', sr, '-ac', '2', str(out_aac))
+            return
         # Band-limited room tone + optional -28 dB royalty-free minimalist rhythmic pulse bed + editorial micro-SFX.
         bed_db = max(-36.0, min(-20.0, float(rhythmic_bed_db)))
         inputs += [
@@ -570,14 +743,29 @@ def synth_sentence_paced_audio(
     inter_sentence_pause_sec: float = 0.360,
     margin_rule_pause_sec: float = 0.440,
     after_margin_rule_pause_sec: float = 0.400,
+    story_role: str | None = None,
+    vocal_register_contrast: bool = False,
 ) -> tuple[list[dict], float]:
     """Synthesize continuous per-sentence TTS passes and insert exact zero-amplitude PCM breath silences."""
     sentences = split_spoken_sentences(text)
     if not sentences:
         raise PacingError('Spoken text is empty.')
+
+    def _sentence_rate(sent: str) -> str:
+        if not vocal_register_contrast:
+            return rate
+        low = sent.casefold()
+        if low.startswith('margin rule') or any(
+            k in low for k in ('$', '%', 'percent', 'equals', 'total', 'behind', 'ahead', 'break-even', 'difference')
+        ):
+            return adjust_tts_rate(rate, -3)
+        if story_role in ('hook', 'escalation', 'setup_and_trap'):
+            return adjust_tts_rate(rate, 4)
+        return rate
+
     if len(sentences) == 1:
         raw_mp3 = work_dir / f'{prefix}_raw.mp3'
-        raw_marks = asyncio.run(_synth_tts(sentences[0], voice, rate, pitch, raw_mp3))
+        raw_marks = asyncio.run(_synth_tts(sentences[0], voice, _sentence_rate(sentences[0]), pitch, raw_mp3))
         if not raw_marks:
             raise PacingError('The speech provider returned no word timings; retry narration.')
         return trim_and_pace_segment(
@@ -599,7 +787,7 @@ def synth_sentence_paced_audio(
         is_mr_header = bool(re.fullmatch(r'margin\s+rule:?', sentence.strip(), re.IGNORECASE))
         sent_mp3 = work_dir / f'{prefix}_s{s_idx:02d}_raw.mp3'
         sent_wav = work_dir / f'{prefix}_s{s_idx:02d}_paced.wav'
-        raw_s_marks = asyncio.run(_synth_tts(sentence, voice, rate, pitch, sent_mp3))
+        raw_s_marks = asyncio.run(_synth_tts(sentence, voice, _sentence_rate(sentence), pitch, sent_mp3))
         if not raw_s_marks:
             raise PacingError('The speech provider returned no word timings; retry narration.')
         if is_mr_header:

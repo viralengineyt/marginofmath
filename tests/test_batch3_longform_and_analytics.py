@@ -336,6 +336,184 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         self.assertEqual(LOCKED_GUARDRAILS['resolution'], [1080, 1920])
         self.assertEqual(LOCKED_GUARDRAILS['publishing_schedule_ist']['shorts_per_day'], 3)
 
+    def test_six_antialiased_chart_types_render_1920x1080_and_1080x1920(self):
+        from PIL import Image, ImageStat
+        from engine.renderer.charts import CHART_TYPES, render_chart_image
+        from engine.renderer.compositor import render_frame
+        from engine.weekly_episode import assign_diverse_chart_types
+
+        sample_specs = {
+            'compound_area_curve': {
+                'chart_type': 'compound_area_curve',
+                'title': '25-Year Compounding Gap',
+                'series_a': [4000, 7200, 13400, 24100, 42800],
+                'series_b': [4000, 5100, 6400, 8100, 10200],
+                'gap_badge': '+$32,600 GAP',
+            },
+            'fee_waterfall_chart': {
+                'chart_type': 'fee_waterfall_chart',
+                'title': 'Fee Drag Waterfall',
+                'steps': [
+                    {'label': 'Gross', 'delta': 4000, 'kind': 'start'},
+                    {'label': 'Card APR', 'delta': -480, 'kind': 'drop'},
+                    {'label': 'Overdraft', 'delta': -105, 'kind': 'drop'},
+                    {'label': 'Net', 'delta': 3415, 'kind': 'net'},
+                ],
+            },
+            'donut_ring_breakdown': {
+                'chart_type': 'donut_ring_breakdown',
+                'title': 'Total Payment Split',
+                'slices': [
+                    {'label': 'Interest', 'value': 64},
+                    {'label': 'Principal', 'value': 36},
+                ],
+            },
+            'unit_cost_scatter_plot': {
+                'chart_type': 'unit_cost_scatter_plot',
+                'title': 'Unit Price vs Fair Rate',
+                'points': [
+                    {'x': 300, 'y': 6.0, 'label': '300g ($6)', 'overcharge': False},
+                    {'x': 400, 'y': 10.0, 'label': '400g ($10)', 'overcharge': True},
+                ],
+            },
+            'receipt_autopsy': {
+                'chart_type': 'receipt_autopsy',
+                'title': 'Statement Autopsy',
+                'receipt': [
+                    {'label': 'Base Rate', 'value': '$160/yr'},
+                    {'label': 'Penalty APR', 'value': '$480/yr', 'trap': True},
+                ],
+            },
+            'versus_dossier': {
+                'chart_type': 'versus_dossier',
+                'title': 'Alpha vs Bravo',
+                'comparison_cards': [
+                    {'tag': 'ALPHA', 'title': 'Zero Cash', 'result': '-$320', 'tone': 'loss'},
+                    {'tag': 'BRAVO', 'title': 'Liquid Buffer', 'result': '+$2,000', 'tone': 'gain'},
+                ],
+            },
+        }
+        for ctype in CHART_TYPES:
+            spec = sample_specs[ctype]
+            # 1920x1080 stage size
+            img_lf = render_chart_image(self.theme_cfg, spec, 1100, 640, progress=0.85)
+            self.assertEqual(img_lf.size, (1100, 640))
+            self.assertGreater(ImageStat.Stat(img_lf.convert('RGB')).stddev[0], 10.0, f'{ctype} 1080p blank')
+            # 1080x1920 Shorts frame via compositor.render_frame
+            short_frame = render_frame(
+                self.theme_cfg, 'explainer', 'explaining_chart_right', 'Cost breakdown', 'Compare the numbers.',
+                True, 30, chart={**spec, 'side': 'right'}, shot_role='revelation', shot_time=1.0, shot_span=4.0,
+            )
+            self.assertEqual(short_frame.size, (1080, 1920))
+
+        # Diverse assignment never repeats consecutive chart_type
+        assigned = assign_diverse_chart_types([{'heading': f'Scene {i}'} for i in range(12)])
+        for idx in range(1, len(assigned)):
+            self.assertNotEqual(assigned[idx]['chart_type'], assigned[idx - 1]['chart_type'])
+
+    def test_four_framing_modes_rotation_and_right_stage_inward_pointing(self):
+        from engine.renderer.compositor import (
+            FRAMING_MODES,
+            assign_longform_framing_modes,
+            extract_frame_kinematics_telemetry,
+        )
+
+        scenes = [
+            {'stage': 'setup_and_trap'},
+            {'stage': 'setup_and_trap'},
+            {'stage': 'setup_and_trap'},
+            {'stage': 'setup_and_trap'},
+            {'stage': 'math_simulation'},
+            {'stage': 'math_simulation'},
+            {'stage': 'math_simulation'},
+            {'stage': 'math_simulation'},
+            {'stage': 'edge_cases_and_rule'},
+            {'stage': 'edge_cases_and_rule'},
+            {'stage': 'edge_cases_and_rule'},
+            {'stage': 'edge_cases_and_rule'},
+        ]
+        plan = assign_longform_framing_modes(scenes)
+        self.assertEqual(len(plan), len(scenes))
+        modes_seen = {p['mode'] for p in plan}
+        self.assertEqual(modes_seen, set(FRAMING_MODES))
+        for idx in range(2, len(plan)):
+            self.assertFalse(
+                plan[idx]['mode'] == plan[idx - 1]['mode'] == plan[idx - 2]['mode'],
+                f'Framing mode repeated >2 times consecutively at index {idx}: {plan}',
+            )
+        # Verify right-stage Finley (x=1580, inward_side=-1) points inward (wrist_x < finley_cx - 25)
+        tele = extract_frame_kinematics_telemetry(
+            frame_idx=10, t=0.4, finley_cx=1580.0, finley_y=200.0, size=760,
+            pose_name='explaining_chart_left', inward_side=-1,
+            aim_rig_target=(80.0, 260.0), gaze_px=-3.5, pose_elapsed=0.4,
+            has_chart=True, story_role='edge_cases_and_rule', card_side='left',
+        )
+        self.assertLess(tele['wrist_x'], tele['finley_cx'] - 25.0)
+
+    def test_procedural_ambient_bed_ducking_and_peak_below_minus_1_dbfs(self):
+        import math
+        import struct
+        import subprocess
+        import wave
+        from array import array
+        from engine.renderer.audio_mixer import (
+            adjust_tts_rate,
+            generate_procedural_ambient_bed,
+            mix_soundtrack,
+        )
+        from engine.renderer.design_tokens import ffmpeg_bin
+
+        self.assertEqual(adjust_tts_rate('+0%', 4), '+4%')
+        self.assertEqual(adjust_tts_rate('+0%', -3), '-3%')
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            voice_wav = tmp_dir / 'voice.wav'
+            sr = 24000
+            dur = 3.0
+            n = int(sr * dur)
+            # Clean spoken tone at ~-12 dBFS
+            samples = array('h', (int(8000 * math.sin(2 * math.pi * 220 * k / sr)) for k in range(n)))
+            with wave.open(str(voice_wav), 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(sr)
+                wf.writeframes(samples.tobytes())
+
+            bed_wav = tmp_dir / 'bed.wav'
+            generate_procedural_ambient_bed(
+                bed_wav, dur, sample_rate=sr, rms_db=-31.0, duck_windows=[(1.0, 1.8)], fade_sec=0.35
+            )
+            with wave.open(str(bed_wav), 'rb') as wf:
+                bed_pcm = array('h', wf.readframes(wf.getnframes()))
+            # Verify ducked window middle (1.2s..1.6s) is silent
+            mid_slice = bed_pcm[int(1.2 * sr):int(1.6 * sr)]
+            self.assertLess(max(abs(v) for v in mid_slice), 10)
+
+            concat_txt = tmp_dir / 'concat.txt'
+            concat_txt.write_text("file 'voice.wav'\n", encoding='utf-8')
+            out_m4a = tmp_dir / 'mix.m4a'
+            mix_soundtrack(
+                concat_txt, out_m4a, str(sr),
+                [{'story_role': 'revelation', 'start': 1.2, 'end': 2.0}],
+                dur, True,
+                rhythmic_bed_db=-31.0,
+                duck_windows=[(1.0, 1.8)],
+                whoosh_times=[0.8],
+                chime_times=[1.9],
+                procedural_bed=True,
+            )
+            self.assertTrue(out_m4a.exists() and out_m4a.stat().st_size > 1000)
+            proc = subprocess.run(
+                [ffmpeg_bin(), '-v', 'error', '-i', str(out_m4a), '-ac', '1', '-ar', str(sr), '-f', 's16le', '-'],
+                capture_output=True, check=True,
+            )
+            cnt = len(proc.stdout) // 2
+            mixed_pcm = struct.unpack('<' + 'h' * cnt, proc.stdout[:cnt * 2])
+            peak = max(abs(x) for x in mixed_pcm) / 32768.0
+            peak_dbfs = 20.0 * math.log10(max(1e-6, peak))
+            self.assertLess(peak_dbfs, -1.0)
+
 
 if __name__ == '__main__':
     unittest.main()

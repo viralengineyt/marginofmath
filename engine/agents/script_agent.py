@@ -22,6 +22,7 @@ from engine.agents.strategy_store import (
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
+from engine.renderer.charts import CHART_TYPES, infer_chart_spec
 from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line, ensure_margin_rule_colon
 
 
@@ -130,8 +131,9 @@ def write_script(
         f"- camera_motion: {', '.join(cfg['camera_motions'])}\n"
         f"- pause_after_sec: {cfg['spoken_pause_sec']} after spoken beats, "
         f"{cfg['hook_pause_sec']} for hook, {(experiment or {}).get('thinking_pause_sec', cfg['thinking_pause_sec'])} for pause\n"
-        '- optional chart: {"side":"left","title":"Total interest","rows":'
+        '- optional chart: {"chart_type":"versus_dossier","side":"left","title":"Total interest","rows":'
         '[{"label":"3 years","value":"$400"},{"label":"5 years","value":"$700"}]}. '
+        f'Choose chart_type from {", ".join(CHART_TYPES)} and never repeat the same chart_type on consecutive beats. '
         'Use a title at most 22 characters, labels at most 15, and values at most 12. '
         'Never use generic meta-labels like "THE MATH" or "THE CATCH" or fake verification/progress-ring badges. '
         'Match pose explaining_chart_left or explaining_chart_right to side. '
@@ -198,6 +200,7 @@ def write_script(
                 if side not in ('left', 'right'):
                     side = 'right'
                     chart['side'] = side
+                beat['chart'] = infer_chart_spec(chart)
                 beat['pose'] = f'explaining_chart_{side}'
             else:
                 if chart is not None:
@@ -234,6 +237,15 @@ def write_script(
         raw_obj['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw_obj, topic)
         if is_story_mode:
             raw_obj['story_arc'] = 'everyday_45_55s'
+        # Ensure no two consecutive chart beats share the same chart_type
+        prev_ctype = None
+        for b in beats_list:
+            if isinstance(b, dict) and isinstance(b.get('chart'), dict):
+                ct = b['chart'].get('chart_type') or 'versus_dossier'
+                if ct == prev_ctype:
+                    ct = next((c for c in CHART_TYPES if c != prev_ctype), 'versus_dossier')
+                    b['chart']['chart_type'] = ct
+                prev_ctype = ct
         return raw_obj
 
     from engine.agents.critic_agent import validate_script

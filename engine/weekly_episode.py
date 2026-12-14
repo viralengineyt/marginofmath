@@ -53,15 +53,18 @@ from engine.renderer.audio_mixer import (
     synth_sentence_paced_audio,
     trim_and_pace_segment,
 )
+from engine.renderer.charts import CHART_TYPES, infer_chart_spec, render_chart_image
 from engine.renderer.closing import closing_line
 from engine.renderer.compositor import (
     MIN_MOUTH_HOLD_SEC,
     MIN_PAUSE_GAP_SEC,
     MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
+    PIP_REACTION_TO_POSE,
     _composite_rgba_onto,
     _derive_payoff_delta_callout,
     apply_learned_rules_to_cfg,
+    assign_longform_framing_modes,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
     _chunk_caption_pairs,
@@ -69,6 +72,9 @@ from engine.renderer.compositor import (
     _tick_money_text,
     ease_out_cubic,
     extract_frame_kinematics_telemetry,
+    render_center_stage_kinetic_backdrop,
+    render_pip_reaction_badge,
+    render_top_act_progress_bar,
     resolve_active_speech_state,
     resolve_spoken_row_weights,
 )
@@ -881,6 +887,88 @@ def _draw_landscape_row_panel(
     return (ry0 + ry1) // 2
 
 
+def assign_diverse_chart_types(scenes: list[dict]) -> list[dict]:
+    """Assign diverse chart_type values across scenes so no two consecutive scenes repeat."""
+    prev_ct = None
+    out: list[dict] = []
+    for idx, sc in enumerate(scenes):
+        item = dict(sc)
+        explicit = str(item.get('chart_type') or (item.get('chart') or {}).get('chart_type') or '').strip()
+        if explicit in CHART_TYPES and explicit != prev_ct:
+            ct = explicit
+        else:
+            cand = CHART_TYPES[idx % len(CHART_TYPES)]
+            if cand == prev_ct:
+                cand = CHART_TYPES[(idx + 1) % len(CHART_TYPES)]
+            ct = cand
+        item['chart_type'] = ct
+        if isinstance(item.get('chart'), dict):
+            item['chart'] = {**item['chart'], 'chart_type': ct}
+        prev_ct = ct
+        out.append(item)
+    return out
+
+
+def _scene_to_chart_spec(s: dict) -> dict:
+    """Build a structured chart spec from a longform scene dict."""
+    if isinstance(s.get('chart'), dict):
+        spec = dict(s['chart'])
+        if s.get('chart_type'):
+            spec.setdefault('chart_type', s['chart_type'])
+        return infer_chart_spec(spec)
+    ct = str(s.get('chart_type') or 'versus_dossier')
+    heading = strip_banned_meta_labels(str(s.get('heading') or 'COST COMPARISON'))
+    ev = strip_banned_meta_labels(str(s.get('evidence') or ''))
+    nums = [float(m.replace(',', '')) for m in re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', ev)]
+    v0 = nums[0] if len(nums) >= 1 else 4000.0
+    v1 = nums[1] if len(nums) >= 2 else max(160.0, v0 * 0.25)
+    base: dict = {'chart_type': ct, 'title': heading, 'subtitle': ev[:36]}
+    if ct == 'compound_area_curve':
+        base['series_a'] = [v0, v0 * 1.18, v0 * 1.42, v0 * 1.75, v0 * 2.2]
+        base['series_b'] = [v0, v0 * 0.94, v0 * 0.88, v0 * 0.82, v0 * 0.76]
+        base['label_a'] = 'Cash Buffer'
+        base['label_b'] = 'Zero Cushion'
+    elif ct == 'fee_waterfall_chart':
+        base['steps'] = [
+            {'label': 'Start', 'delta': max(v0, 1000.0), 'kind': 'start'},
+            {'label': 'Interest', 'delta': -abs(v1), 'kind': 'drop'},
+            {'label': 'Fees', 'delta': -round(abs(v1) * 0.35), 'kind': 'drop'},
+            {'label': 'Net', 'delta': max(100.0, max(v0, 1000.0) - abs(v1) * 1.35), 'kind': 'net'},
+        ]
+    elif ct == 'donut_ring_breakdown':
+        tot = max(1.0, v0 + v1)
+        p0 = max(15, min(85, round(v1 / tot * 100)))
+        base['slices'] = [
+            {'label': 'Fee / Interest', 'value': p0},
+            {'label': 'Principal', 'value': 100 - p0},
+        ]
+    elif ct == 'unit_cost_scatter_plot':
+        base['points'] = [
+            {'x': 100, 'y': max(2.0, v1 * 0.1), 'label': 'Base Rate', 'overcharge': False},
+            {'x': 200, 'y': max(5.0, v1 * 0.32), 'label': 'Trap Tier', 'overcharge': True},
+            {'x': 300, 'y': max(6.0, v1 * 0.28), 'label': 'Fair Bulk', 'overcharge': False},
+        ]
+    elif ct == 'receipt_autopsy':
+        base['receipt'] = [
+            {'label': heading[:22] or 'Headline', 'value': f'${round(v0):,}'},
+            {'label': 'Hidden Charge', 'value': f'${round(v1):,}', 'trap': True},
+            {'label': 'Net Impact', 'value': ev[:18] or f'${round(abs(v0 - v1)):,}'},
+        ]
+    else:
+        vs_m = re.match(r'^(.+?)\s+(?:versus|vs\.?)\s+(.+)$', ev, re.IGNORECASE)
+        if vs_m:
+            base['comparison_cards'] = [
+                {'tag': 'PATH A', 'title': vs_m.group(1).strip()[:20], 'result': f'${round(v0):,}', 'tone': 'loss'},
+                {'tag': 'PATH B', 'title': vs_m.group(2).strip()[:20], 'result': f'${round(v1):,}', 'tone': 'gain'},
+            ]
+        else:
+            base['comparison_cards'] = [
+                {'tag': 'PATH A', 'title': 'Pay Early', 'result': f'${round(v0):,}', 'tone': 'loss'},
+                {'tag': 'PATH B', 'title': 'Keep Cash', 'result': f'${round(v1):,}', 'tone': 'gain'},
+            ]
+    return base
+
+
 def _draw_dynamic_stage(
     draw,
     cfg,
@@ -898,24 +986,52 @@ def _draw_dynamic_stage(
     centered: bool = False,
     canvas_img: Image.Image | None = None,
     row_target_out: dict | None = None,
+    stage_box: tuple[int, int, int, int] | None = None,
 ):
     """Render balanced 1920x1080 Warm Editorial Ivory stage cards (1120x640 right or 1440 centered) with 0.50s reveal and 0.25s row spotlight."""
     del scene_idx, n_scenes, n_subs
     pal = get_palette(cfg)
     tok = surface_tokens('light', cfg)
     evidence = strip_banned_meta_labels(str(s.get('evidence') or '')).strip()
-    if not evidence:
+    if not evidence and not s.get('chart'):
         return
     alpha = max(0.0, min(1.0, float(card_alpha)))
     if alpha <= 0.01:
         return
 
+    if stage_box is not None:
+        x0, y0, x1, y1 = stage_box[0], stage_box[1] + int(offset_y), stage_box[2], stage_box[3] + int(offset_y)
+    else:
+        x0, x1 = (240, 1680) if centered else (680, 1800)  # width = 1440px centered or 1120px right stage
+        y0, y1 = 205 + int(offset_y), 845 + int(offset_y)  # height = 640px
+    card_cx = (x0 + x1) // 2
+
+    if s.get('chart_type') in CHART_TYPES or isinstance(s.get('chart'), dict):
+        anim_t = sub_elapsed if (scene_t is None and sub_idx == 0) else (scene_t if scene_t is not None else 1.0)
+        chart_spec = _scene_to_chart_spec(s)
+        chart_img = render_chart_image(
+            cfg,
+            chart_spec,
+            max(120, x1 - x0),
+            max(120, y1 - y0),
+            elapsed=anim_t,
+            word_timings=marks,
+            current_t=anim_t,
+            shot_role=str(s.get('stage') or ''),
+        )
+        if alpha < 0.99:
+            chart_img.putalpha(chart_img.getchannel('A').point(lambda v: round(v * alpha)))
+        target_surface = canvas_img or getattr(draw, '_image', None)
+        if target_surface is not None:
+            _composite_rgba_onto(target_surface, chart_img, (x0, y0))
+        if row_target_out is not None:
+            row_target_out['card_cx'] = card_cx
+            row_target_out['active_row_cy'] = (y0 + y1) // 2
+        return
+
     anim_t = sub_elapsed if (scene_t is None and sub_idx == 0) else (scene_t if scene_t is not None else 1.0)
     # Animate numbers and pill bars ONCE from 0 -> target over 0.50s, then lock permanently at 1.0.
     tick_p = ease_out_cubic(min(1.0, max(0.0, anim_t / 0.50)))
-    x0, x1 = (240, 1680) if centered else (680, 1800)  # width = 1440px centered or 1120px right stage
-    y0, y1 = 205 + int(offset_y), 845 + int(offset_y)  # height = 640px
-    card_cx = (x0 + x1) // 2
 
     target_surface = canvas_img or getattr(draw, '_image', None)
     use_layer = target_surface is not None and alpha < 0.99
@@ -1219,11 +1335,13 @@ def render(
     telemetry_path: Path | None = None,
 ):
     apply_learned_rules_to_cfg(cfg)
-    beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in episode['scenes']]
+    raw_scenes = assign_diverse_chart_types(episode['scenes']) if not pilot else episode['scenes']
+    beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in raw_scenes]
     if offline_director:
         shots = [dict(b, shot_recipe='landscape', transition_sec=0.18) for b in beats]
     else:
         shots = direct(cfg, models, beats, 'landscape')
+    framing_plan = assign_longform_framing_modes(shots) if not pilot else [{'mode': 'split_stage', 'split_side': 'left', 'pip_reaction': 'thinking_chin'} for _ in shots]
     clips = []
     timings = []
     ff = ffmpeg_bin()
@@ -1234,6 +1352,8 @@ def render(
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
         is_last = (i == len(shots) - 1)
+        stage_s = _normalize_stage_name(s.get('stage'))
+        scene_pause_after = float(s.get('pause_after_sec') or 0.0)
         if not pilot or i in (2, 4, 5, 8, 10, 11):
             paced_wav = work / f'{i}_paced.wav'
             adj_marks, adj_trim = synth_sentence_paced_audio(
@@ -1251,6 +1371,8 @@ def render(
                 inter_sentence_pause_sec=inter_sent_pause,
                 margin_rule_pause_sec=float(cfg['audio'].get('margin_rule_pcm_pause_sec', 0.440)),
                 after_margin_rule_pause_sec=float(cfg['audio'].get('after_margin_rule_pcm_pause_sec', 0.400)),
+                story_role=stage_s,
+                vocal_register_contrast=(not pilot),
             )
             source = paced_wav
             marks = [
@@ -1259,7 +1381,8 @@ def render(
             ]
         raw = subprocess.check_output([ff, '-v', 'error', '-i', str(source), '-ar', '24000', '-ac', '1', '-f', 's16le', '-'])
         pcm = array('h', raw)
-        pad_frames = 0 if is_last else breath_frames
+        extra_pause_frames = round(scene_pause_after * FPS) if (not pilot and scene_pause_after > 0.0 and not is_last) else 0
+        pad_frames = 0 if is_last else max(breath_frames, extra_pause_frames)
         frames = math.ceil(len(pcm) / SAMPLES) + pad_frames
         pcm.extend([0] * (frames * SAMPLES - len(pcm)))
         clips.append(pcm)
@@ -1281,9 +1404,20 @@ def render(
     concat = work / 'weekly-concat.txt'
     concat.write_text("file 'voice.wav'\n", encoding='utf8')
     cues = []
+    duck_windows: list[tuple[float, float]] = []
+    whoosh_times: list[float] = []
+    chime_times: list[float] = []
     cursor = 0.0
     for index, clip in enumerate(clips):
         clip_dur = len(clip) / 24000
+        stage_i = _normalize_stage_name(shots[index].get('stage'))
+        if index > 0 and framing_plan[index]['mode'] != framing_plan[index - 1]['mode']:
+            whoosh_times.append(round(cursor, 3))
+        if stage_i == 'math_simulation' or index == len(clips) - 1:
+            chime_times.append(round(cursor + 0.15, 3))
+        if stage_i == 'math_simulation' or 'margin rule' in str(shots[index].get('spoken_text', '')).casefold():
+            # Duck 0.35s before big math reveals / Margin Rule
+            duck_windows.append((max(0.0, cursor - 0.35), cursor + 0.45))
         if index in (2, 4, 8):
             cues.append(dict(
                 start=cursor,
@@ -1292,8 +1426,14 @@ def render(
             ))
         cursor += clip_dur
     mixed = work / 'weekly.m4a'
-    mix_soundtrack(concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'),
-                   rhythmic_bed_db=float(cfg['audio'].get('rhythmic_bed_db', -28.0)))
+    mix_soundtrack(
+        concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'),
+        rhythmic_bed_db=float(cfg['audio'].get('rhythmic_bed_db', -31.0)),
+        duck_windows=duck_windows if not pilot else None,
+        whoosh_times=whoosh_times if not pilot else None,
+        chime_times=chime_times if not pilot else None,
+        procedural_bed=(not pilot),
+    )
     print(f'Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Encoding 1080p frames...', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     reveal_times: list[float] = []
@@ -1311,12 +1451,13 @@ def render(
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
     pal = get_palette(cfg)
     dark_tok = surface_tokens('dark', cfg)
-    crossfade_sec = 0.35
+    crossfade_sec = 0.32
     pose_crossfade_sec = 0.18
     move_duration_sec = 0.42
-    finley_cx_target = 360
+    finley_cx_target = 340
     prev_finley_cx = finley_cx_target
     telemetry_frames: list[dict] = []
+    total_episode_dur = max(1.0, cursor)
 
     def _draw_landscape_header_layer(heading_txt: str, alpha_val: float, dy_px: int) -> Image.Image:
         h_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
@@ -1392,19 +1533,43 @@ def render(
                 ' '.join(m['word'] for m in marks if s0 <= (m['start'] - base_mark_t) < s1)
                 for s0, s1 in slices
             ]
+            fr_plan = framing_plan[i]
+            cur_mode = fr_plan['mode']
+            cur_split_side = fr_plan['split_side']
+            cur_pip_react = fr_plan['pip_reaction']
+            prev_fr_plan = framing_plan[i - 1] if i > 0 else fr_plan
+            prev_mode = prev_fr_plan['mode']
+            prev_split_side = prev_fr_plan['split_side']
+
+            def _stage_box_for_mode(m: str, sp_side: str) -> tuple[int, int, int, int] | None:
+                if m == 'fullscreen_data':
+                    return (140, 155, 1780, 945)
+                if m == 'pip_reaction':
+                    return (140, 165, 1780, 915)
+                if m == 'center_stage':
+                    return None
+                return (120, 195, 1220, 865) if sp_side == 'right' else (700, 195, 1800, 865)
+
+            finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
+            inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
+
             for n in range(len(pcm) // SAMPLES):
                 t = n / FPS
                 global_t = clock / FPS
                 sub_idx = next((si for si, (s0, s1) in enumerate(slices) if t < s1 or si == len(slices) - 1), 0)
                 if sub_idx != last_sub:
                     if last_sub >= 0:
-                        raw_old = _micro_pose_for_slice(i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub], right_chart=(not pilot))
-                        prev_pose = raw_old if pilot else resolve_inward_pose_name(raw_old, 1)
+                        raw_old = _micro_pose_for_slice(i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub], right_chart=(not pilot and inward_side >= 0))
+                        prev_pose = raw_old if pilot else (raw_old if inward_side == 0 else resolve_inward_pose_name(raw_old, inward_side))
                         pose_start_t = slices[sub_idx][0]
                     last_sub = sub_idx
                 sub_elapsed = t - slices[sub_idx][0]
-                raw_target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx], right_chart=(not pilot))
-                target_pose = raw_target_pose if pilot else resolve_inward_pose_name(raw_target_pose, 1)
+                if cur_mode == 'pip_reaction':
+                    raw_target_pose = PIP_REACTION_TO_POSE.get(cur_pip_react, 'surprised')
+                    target_pose = raw_target_pose
+                else:
+                    raw_target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx], right_chart=(not pilot and inward_side >= 0))
+                    target_pose = raw_target_pose if pilot else (raw_target_pose if inward_side == 0 else resolve_inward_pose_name(raw_target_pose, inward_side))
 
                 row_target = {'card_cx': 1240, 'active_row_cy': 525}
                 in_scene_tx = (not pilot) and (i > 0) and (prev_scene_shot is not None) and (t < crossfade_sec)
@@ -1430,32 +1595,41 @@ def render(
                     else:
                         frame = cur_backdrop_rgb.copy()
                     draw = ImageDraw.Draw(frame)
+                    cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
+                    prev_sbox = _stage_box_for_mode(prev_mode, prev_split_side)
                     if in_scene_tx:
                         out_alpha = max(0.0, 1.0 - tx_u)
                         out_dy = -round(16 * tx_u)
                         in_dy = round(16 * (1.0 - tx_u))
                         _composite_rgba_onto(frame, _draw_landscape_header_layer(prev_scene_heading, out_alpha, out_dy))
                         _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, tx_u, in_dy))
-                        _draw_dynamic_stage(
-                            draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
-                            scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
-                            card_alpha=out_alpha, canvas_img=frame,
-                        )
-                        _draw_dynamic_stage(
-                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                            scene_t=t, marks=marks, offset_y=in_dy,
-                            card_alpha=tx_u, canvas_img=frame, row_target_out=row_target,
-                        )
+                        if prev_sbox is not None:
+                            _draw_dynamic_stage(
+                                draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
+                                scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
+                                card_alpha=out_alpha, canvas_img=frame, stage_box=prev_sbox,
+                            )
+                        else:
+                            render_center_stage_kinetic_backdrop(frame, cfg, prev_scene_shot.get('evidence') or prev_scene_heading, progress=out_alpha)
+                        if cur_sbox is not None:
+                            _draw_dynamic_stage(
+                                draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                                scene_t=t, marks=marks, offset_y=in_dy,
+                                card_alpha=tx_u, canvas_img=frame, row_target_out=row_target, stage_box=cur_sbox,
+                            )
+                        else:
+                            render_center_stage_kinetic_backdrop(frame, cfg, s.get('evidence') or heading, progress=tx_u)
                     else:
                         _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, 1.0, 0))
-                        _draw_dynamic_stage(
-                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                            scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target,
-                        )
+                        if cur_sbox is not None:
+                            _draw_dynamic_stage(
+                                draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                                scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target, stage_box=cur_sbox,
+                            )
+                        else:
+                            render_center_stage_kinetic_backdrop(frame, cfg, s.get('evidence') or heading, progress=min(1.0, t / 0.5))
 
                 active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
-                _draw_landscape_caption(draw, cfg, active_chunk, t)
-
                 chunk = pcm[n * SAMPLES:(n + 1) * SAMPLES]
                 amp = min(1.0, math.sqrt(sum(x * x for x in chunk) / SAMPLES) / 2700)
                 active_speaking, active_energy = resolve_active_speech_state(
@@ -1469,24 +1643,23 @@ def render(
                 blend = min(1.0, (t - pose_start_t) / pose_crossfade_sec)
                 move_u = ease_out_cubic(min(1.0, t / move_duration_sec))
                 cur_cx = round(prev_finley_cx + (finley_cx_target - prev_finley_cx) * move_u)
-                inward_side = 0 if pilot else 1
                 if pilot:
                     aim_rig_target = None
                     gaze_px = 0.0
                     rig_size_target = 790
                 else:
-                    scale_est = 760.0 / RIG_HEIGHT
+                    rig_size_target = round(760 * 1.22) if cur_mode == 'center_stage' else 760
+                    scale_est = rig_size_target / RIG_HEIGHT
                     feet_target_y = 925
-                    finley_y_est = feet_target_y - round(760 * FEET_BOT_NORM)
-                    aim_rig_target = (
+                    finley_y_est = feet_target_y - round(rig_size_target * FEET_BOT_NORM)
+                    aim_rig_target = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
                         RIG_CENTER + (row_target['card_cx'] - cur_cx) / scale_est,
                         (row_target['active_row_cy'] - finley_y_est) / scale_est,
                     )
                     cap_txt = (active_chunk or {}).get('text', '')
                     is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
                     non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
-                    gaze_px = 0.0 if ('?' in cap_txt or is_end_takeaway or non_chart_p) else 3.5
-                    rig_size_target = 760
+                    gaze_px = 0.0 if (inward_side == 0 or '?' in cap_txt or is_end_takeaway or non_chart_p) else (3.5 * inward_side)
 
                 rig = render_finley_rig(
                     prev_pose, target_pose, blend, active_speaking, clock,
@@ -1499,13 +1672,32 @@ def render(
                 move = cubic_bezier_ease(t / 0.9)
                 motion = s.get('camera_motion')
                 scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
-                height = round((760 if not pilot else 790) + (0 if not pilot else 46) * scale)
-                rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
+                height = round((rig_size_target if not pilot else 790) + (0 if not pilot else 46) * scale)
+                rig.thumbnail((round(500 * 1.22) if (not pilot and cur_mode == 'center_stage') else (500 if not pilot else 540), height), Image.Resampling.LANCZOS)
                 if pilot:
                     finley_x_paste = 60
                     finley_y_paste = 1010 - rig.height
                     frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
                     finley_cx_actual = finley_x_paste + rig.width // 2
+                elif cur_mode == 'fullscreen_data':
+                    # Subtle 1.00x -> 1.035x documentary push-in; Finley steps off-screen
+                    zoom_f = 1.0 + 0.035 * min(1.0, t / max(0.5, scene_dur))
+                    if zoom_f > 1.001:
+                        zw = round(1920 * zoom_f)
+                        zh = round(1080 * zoom_f)
+                        zoomed = frame.resize((zw, zh), Image.Resampling.BILINEAR)
+                        zx0 = (zw - 1920) // 2
+                        zy0 = (zh - 1080) // 2
+                        frame = zoomed.crop((zx0, zy0, zx0 + 1920, zy0 + 1080))
+                        draw = ImageDraw.Draw(frame)
+                    finley_x_paste = -400
+                    finley_y_paste = 925 - round(rig.height * FEET_BOT_NORM)
+                    finley_cx_actual = -200
+                elif cur_mode == 'pip_reaction':
+                    render_pip_reaction_badge(frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
+                    finley_x_paste = 1720 - 125
+                    finley_y_paste = 880 - 125
+                    finley_cx_actual = 1720
                 else:
                     finley_x_paste = cur_cx - rig.width // 2
                     feet_target_y = 925
@@ -1513,6 +1705,11 @@ def render(
                     draw.ellipse((cur_cx - 85, feet_target_y - 10, cur_cx + 85, feet_target_y + 12), fill=pal['shadow'])
                     frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
                     finley_cx_actual = cur_cx
+
+                if not pilot:
+                    render_top_act_progress_bar(frame, cfg, stage_key=stage_key, episode_progress=global_t / total_episode_dur)
+                    draw = ImageDraw.Draw(frame)
+                _draw_landscape_caption(draw, cfg, active_chunk, t)
 
                 telemetry_frames.append(
                     extract_frame_kinematics_telemetry(
@@ -1526,9 +1723,9 @@ def render(
                         aim_rig_target=aim_rig_target,
                         gaze_px=gaze_px,
                         pose_elapsed=t - pose_start_t,
-                        has_chart=(not pilot),
+                        has_chart=(not pilot and cur_mode != 'center_stage'),
                         story_role=stage_key,
-                        card_side='right',
+                        card_side=('left' if (cur_mode == 'split_stage' and cur_split_side == 'right') else 'right'),
                     )
                 )
                 encoder.stdin.write(frame.tobytes())
@@ -1573,12 +1770,12 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'stage': 'setup_and_trap',
                 'heading': 'Four Thousand Cash Dilemma',
                 'evidence': '$4,000 at 4% vs Cash',
+                'chart_type': 'versus_dossier',
                 'spoken_text': (
-                    "Paying off a four thousand dollar loan at four percent or keeping four thousand dollars in cash "
-                    "sounds like an easy win—until a warning light pops up on a rainy Tuesday morning. After months of "
-                    "skipping takeout and stretching paychecks, you've finally got four thousand dollars sitting in checking "
-                    "right across from a four-thousand-dollar car note. Wiping that debt out today feels tidy and "
-                    "grown-up on payday. Yet once it's gone, your flexible cash disappears for good."
+                    "Household Alpha pays off a four-thousand-dollar car loan at four percent, while Household Bravo keeps "
+                    "every dollar in cash—and twelve months later Bravo finishes three hundred twenty dollars ahead. "
+                    "After months of skipping takeout and stretching paychecks, wiping out that debt feels grown-up on payday. "
+                    "Yet the real culprit isn't the four percent headline rate—it's a four-word liquidity trap we'll expose in Act 2."
                 ),
             },
             {
@@ -1642,12 +1839,12 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'stage': 'setup_and_trap',
                 'heading': 'When Surprise Bills Strike',
                 'evidence': '$2,000 repair on 24% card',
+                'pause_after_sec': 0.6,
                 'spoken_text': (
                     'Real households rarely cruise through twelve consecutive months without a single unexpected cash shock. '
                     'Suppose in month four a dead alternator, timing sensor, or urgent home plumbing leak demands two '
-                    'thousand dollars up front before Monday morning commuting begins. Household Alpha now holds zero cash '
-                    'and must put two thousand dollars onto a twenty-four percent credit card at painful monthly interest. '
-                    'Wait—does dodging one hundred sixty dollars of loan interest actually leave Alpha three hundred twenty dollars behind next?'
+                    'thousand dollars up front before Monday morning commuting begins. '
+                    'Before Column B unlocks—guess what that twenty-four percent fallback card steals over twelve months compared to a four percent car note?'
                 ),
             },
             {
