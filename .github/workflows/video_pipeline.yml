@@ -1,6 +1,6 @@
 name: Unified Video Generation & Publishing
 
-# Invoked on schedule via daily_short.yml (3 Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/week -> YouTube)
+# Invoked on schedule via daily_short.yml (2 spaced Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/week -> YouTube)
 # via workflow_call, or manually via workflow_dispatch with selective platform routing and source_run_id reuse.
 on:
   workflow_call:
@@ -96,7 +96,7 @@ permissions:
   models: read
 
 concurrency:
-  group: marginofmath-unified-${{ github.run_id }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('marginofmath-unified-{0}', github.run_id) || 'marginofmath-state-sync' }}
   cancel-in-progress: false
 
 jobs:
@@ -129,6 +129,7 @@ jobs:
           IN_SAMPLE: ${{ inputs.sample }}
           IN_SOURCE_RUN_ID: ${{ inputs.source_run_id }}
           IN_RESPECT_SLOT_DEDUP: ${{ inputs.respect_slot_dedup }}
+          EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref }}
         run: |
           mode="${IN_MODE:-short}"
@@ -136,6 +137,7 @@ jobs:
 
           sample="false"
           if [ "$IN_SAMPLE" = "true" ]; then sample="true"; fi
+          if [ "$EVENT_NAME" = "schedule" ]; then sample="false"; fi
 
           platforms="${IN_PLATFORMS:-none}"
           if [ "$sample" = "true" ]; then platforms="none"; fi

@@ -6,10 +6,12 @@ from engine.agents.script_packaging_rules import (
     ABRUPT_DEAD_STOP_RE,
     has_banned_display_stamp,
     has_banned_meta_label,
+    has_uk_only_currency,
     validate_description_clean,
     validate_ending_and_ctas,
     validate_hook_opening,
     validate_packaging,
+    validate_us_or_neutral_currency,
 )
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import measure_trailing_silence_sec
@@ -188,6 +190,13 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     if not min_words <= len(hook['spoken_text'].split()) <= max_words:
         return f'Hook must be {min_words}–{max_words} words.'
     hook_badge = (hook.get('badge_text') or '').strip()
+    if hook_badge:
+        if uk_err := validate_us_or_neutral_currency(hook_badge, context='Frame-1 hook badges'):
+            return uk_err
+    for c_item in (choices or []):
+        c_label = c_item.get('label', '') if isinstance(c_item, dict) else c_item
+        if isinstance(c_label, str) and has_uk_only_currency(c_label):
+            return 'Use US "$" or currency-neutral framing on Frame-1 choice cards; avoid UK-only "£" currency drag.'
     badge_words = len(hook_badge.split()) if hook_badge else 0
     if experiment is not None or not (is_story_arc or has_opening_stake):
         if not 2 <= badge_words <= 4:

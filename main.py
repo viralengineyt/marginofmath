@@ -90,7 +90,9 @@ def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
     sample = dict(SAMPLE_SCRIPT)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, sample, Path(temp))
-        gate = evaluate_director_gate(theme_cfg, sample, video_path=video_path, check_media=True)
+        gate = evaluate_director_gate(
+            theme_cfg, sample, video_path=video_path, check_media=True, ignore_fingerprint_history=True,
+        )
         if not gate.passed:
             raise RuntimeError(f'Sample preview failed Director gate ({gate.failing_stage}): {"; ".join(gate.reasons)}')
         ok, reason = inspect_video(video_path, theme_cfg)

@@ -6,6 +6,7 @@ import re
 from engine.agents.script_memory import (
     DEFAULT_RECENT_SCRIPTS_PATH,
     extract_key_numbers,
+    is_variation_duplicate,
     load_recent_scripts,
     normalize_number_core,
 )
@@ -13,6 +14,7 @@ from engine.agents.script_packaging_rules import (
     classify_opening_structure,
     classify_title_pattern,
     has_ai_cliche,
+    has_uk_only_currency,
 )
 from engine.agents.strategy_store import (
     DEFAULT_STRATEGY_WEIGHTS_PATH,
@@ -103,6 +105,36 @@ def load_retention_context(
     return {}
 
 
+def score_topic_candidate(
+    row: dict,
+    full_strategy: dict,
+    *,
+    pending_outlier_pillars: set[str] | None = None,
+    pending_outlier_topic_ids: set[str] | None = None,
+) -> float:
+    """Score a topic candidate using pillar weights, proven channel winners, and queued outlier boosts."""
+    pillar_weights = (full_strategy.get('weights') or {}).get('topic_pillar') or {}
+    tid = str(row.get('id') or '').strip()
+    pillar = infer_topic_pillar(tid, str(row.get('bucket', '')), str(row.get('idea', '')))
+    score = max(WEIGHT_FLOOR, float(pillar_weights.get(pillar, 1.0 / 6.0)))
+    winners = full_strategy.get('proven_channel_winners') or {}
+    if isinstance(winners, dict):
+        for spec in winners.values():
+            if not isinstance(spec, dict):
+                continue
+            mult = float(spec.get('score_multiplier') or 1.0)
+            if tid and tid in (spec.get('topic_ids') or []):
+                score *= max(1.0, mult)
+                break
+            if pillar and spec.get('topic_pillar') == pillar:
+                score *= max(1.0, 1.0 + (mult - 1.0) * 0.5)
+    if pending_outlier_topic_ids and tid in pending_outlier_topic_ids:
+        score *= 1.35
+    elif pending_outlier_pillars and pillar in pending_outlier_pillars:
+        score *= 1.18
+    return round(score, 4)
+
+
 def pick_topic(
     theme_cfg: dict,
     models_cfg: dict,
@@ -120,6 +152,7 @@ def pick_topic(
     full_strategy = load_strategy_weights(strategy_weights_path)
     strategy_weights = full_strategy.get('weights', {})
     streak_winners = (full_strategy.get('streak_winners') or {}).get('winners') or []
+    outlier_queue_raw = ((full_strategy.get('outlier_cloning') or {}).get('queue') or [])
     pillar_weights = strategy_weights.get('topic_pillar', {})
     hook_weights = strategy_weights.get('hook_pattern', {})
     recipe_weights = strategy_weights.get('visual_recipe', {})
@@ -201,13 +234,21 @@ def pick_topic(
     }
     candidates = [row for row in candidates if row['opening_scene'] not in recent_openers] or candidates
 
+    valid_outlier_queue = [
+        q for q in outlier_queue_raw
+        if isinstance(q, dict)
+        and str(q.get('status') or 'pending') == 'pending'
+        and not is_variation_duplicate(q, recent_scripts, history)
+    ]
+    pending_outlier_pillars = {str(q.get('topic_pillar') or '') for q in valid_outlier_queue if q.get('topic_pillar')}
+    pending_outlier_topic_ids = {str(q.get('topic_id') or '') for q in valid_outlier_queue if q.get('topic_id')}
+
     candidate_weights = [
-        max(
-            WEIGHT_FLOOR,
-            float(pillar_weights.get(
-                infer_topic_pillar(row['id'], row.get('bucket', ''), row.get('idea', '')),
-                1.0 / 6.0,
-            )),
+        score_topic_candidate(
+            row,
+            full_strategy,
+            pending_outlier_pillars=pending_outlier_pillars,
+            pending_outlier_topic_ids=pending_outlier_topic_ids,
         )
         for row in candidates
     ]
@@ -215,6 +256,13 @@ def pick_topic(
     topic_pillar = infer_topic_pillar(picked['id'], picked.get('bucket', ''), picked.get('idea', ''))
     target_hook_pattern = weighted_choice_from_weights(list(HOOK_PATTERNS), hook_weights)
     target_visual_recipe = weighted_choice_from_weights(list(VISUAL_RECIPES), recipe_weights)
+    matched_outlier = next(
+        (
+            q for q in valid_outlier_queue
+            if q.get('topic_id') == picked['id'] or q.get('topic_pillar') == topic_pillar
+        ),
+        None,
+    )
 
     blocked_scenarios = [
         str(entry.get('premise') or entry.get('scenario') or '').strip()
@@ -266,9 +314,21 @@ def pick_topic(
             for w in streak_winners[:3]
         ]
         gate_context += '\n- Active >=3x streak-winner follow-up opportunities (spin fresh numbers/angles): ' + json.dumps(short_followups, ensure_ascii=False)
+    if matched_outlier:
+        gate_context += '\n- Active deduplicated outlier-cloning angle variation: ' + json.dumps(
+            {
+                'variation_slot': matched_outlier.get('variation_slot'),
+                'variation_type': matched_outlier.get('variation_type'),
+                'prompt_hint': matched_outlier.get('prompt_hint'),
+                'target_opening_structure': matched_outlier.get('target_opening_structure'),
+            },
+            ensure_ascii=False,
+        )
     gate_context += (
         f'\n- Strategy weights selection: topic_pillar={topic_pillar}, '
         f'target_hook_pattern={target_hook_pattern}, target_visual_recipe={target_visual_recipe}.'
+        '\n- Currency framing lock: use US "$" or currency-neutral framing ("%", hours, ratios) in title and Frame-1 hook '
+        '(never UK-only "£" in titles, hooks, or thumbnails; natural UK/US details remain fine in body examples).'
         '\n- Everyday US/UK story focus: put Finley inside a relatable household money dilemma '
         '(first salary after rent/commute, 0% APR car deal trap, daily habit vs. house deposit, or debt vs. emergency buffer) '
         'with a clear human stake and turning point.'
@@ -313,6 +373,8 @@ def pick_topic(
             rejection_reasons.append('opening hook duplicates a recent hook')
         if any(has_ai_cliche(candidate_angle.get(k, '')) for k in ('title', 'contrarian_objection', 'scenario', 'math_insight')):
             rejection_reasons.append('contains robotic AI cliché phrasing')
+        if has_uk_only_currency(candidate_angle.get('title', '')) or has_uk_only_currency(candidate_angle.get('contrarian_objection', '')):
+            rejection_reasons.append('uses UK-only £ currency in title or Frame-1 hook (use US "$" or currency-neutral framing)')
         if _has_back_to_back_numbers(
             [candidate_angle['scenario'], candidate_angle['math_insight'], candidate_angle.get('title', '')],
             recent_core_numbers if recent_core_numbers else last_numbers,
@@ -338,6 +400,8 @@ def pick_topic(
     }
     if retention_context:
         result['retention_guidance'] = retention_context
+    if matched_outlier:
+        result['outlier_variation'] = matched_outlier
     if blocked_hooks:
         result['blocked_hooks'] = blocked_hooks
     if blocked_titles:

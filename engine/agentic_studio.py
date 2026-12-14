@@ -229,7 +229,9 @@ def run_produce_stage(
                 video_path = render_short(theme_cfg, dict(script), Path(td))
                 vp['detail'] = str(video_path.name)
             with track_agent(events_path, 'video_qa', 'qa_gate', subject=topic['id']) as vq:
-                gate = evaluate_director_gate(theme_cfg, dict(script), video_path=video_path, check_media=True)
+                gate = evaluate_director_gate(
+                    theme_cfg, dict(script), video_path=video_path, check_media=True, ignore_fingerprint_history=True,
+                )
                 if not gate.passed:
                     raise RuntimeError('; '.join(gate.reasons))
                 ok, reason = inspect_video(video_path, theme_cfg)

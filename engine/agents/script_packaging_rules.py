@@ -119,6 +119,15 @@ ABRUPT_DEAD_STOP_RE = re.compile(
 )
 
 _CURRENCY_RE = re.compile(r'[$£€]')
+_UK_ONLY_CURRENCY_RE = re.compile(
+    r'£|\bgbp\b|\bpence\b|\b\d+(?:,\d{3})*(?:\.\d+)?\s*pounds?\b'
+    r'|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)\s+pounds?\b',
+    re.IGNORECASE,
+)
+_PASSIVE_YES_NO_TITLE_RE = re.compile(
+    r'^\s*(?:would|should|could|do|does|did|can|is|are|was|were|will|have|has)\b.*\?\s*$',
+    re.IGNORECASE,
+)
 _BANNED_DISPLAY_STAMP_RE = re.compile(
     r'\b(?:ACT\s+(?:[1-3]|I{1,3})\b(?=\s*[:·\-—]|$)|BEAT\s+\d+|HOOK\s*:|STAGE\s+\d+)\b',
     re.IGNORECASE,
@@ -270,11 +279,49 @@ def _normalize_numeric_tokens(text: str) -> set[str]:
     return tokens
 
 
+def has_uk_only_currency(text: str) -> bool:
+    """Return True if text uses UK-only GBP/£/pounds/pence currency framing."""
+    return bool(_UK_ONLY_CURRENCY_RE.search(text or ''))
+
+
+def validate_us_or_neutral_currency(text: str, *, context: str = 'title') -> str:
+    """Enforce US '$' or currency-neutral ('%', hours, ratios) framing for titles, Frame-1 hooks, and thumbnails."""
+    if has_uk_only_currency(text):
+        return (
+            f'Use US "$" or currency-neutral framing ("%", hours, ratios) in {context}; '
+            'avoid UK-only "£" currency drag.'
+        )
+    return ''
+
+
+def validate_longform_title(title: str, *, require_numbers: bool = False) -> str:
+    """Enforce punchy, concrete loss/paradox long-form titles (<58 chars) and reject passive yes/no questions."""
+    cleaned = strip_channel_suffix(clean_packaging_text(title or '')).strip()
+    if not cleaned:
+        return 'Long-form title must be non-empty.'
+    if len(cleaned) > 58:
+        return f'Title exceeds 58 characters ({len(cleaned)} chars); keep long-form titles under 58 characters.'
+    if curr_err := validate_us_or_neutral_currency(cleaned, context='long-form titles'):
+        return curr_err
+    if _PASSIVE_YES_NO_TITLE_RE.match(cleaned) or (
+        cleaned.endswith('?') and not re.search(r'\b(?:or|vs\.?|versus)\b', cleaned, re.IGNORECASE)
+    ):
+        return (
+            'Avoid passive yes/no question titles on long-form explainers; '
+            'use a punchy concrete loss/paradox statement with US "$" or "%" numbers.'
+        )
+    if require_numbers and not _has_concrete_number(cleaned):
+        return 'Include a concrete US "$" or "%" number in 8–9m long-form titles.'
+    return ''
+
+
 def validate_hook_opening(hook_text: str, *, require_numbers: bool = True) -> str:
     """Enforce a concrete contradiction + numbers on word 1, never textbook definitions or soft openers."""
     first = _first_sentence(hook_text)
     if not first:
         return 'Opening hook is empty.'
+    if curr_err := validate_us_or_neutral_currency(first, context='Frame-1 hooks'):
+        return curr_err
     if _TEXTBOOK_OPENING_RE.search(first):
         return 'Open with a concrete consumer money trade-off and curiosity gap, not a textbook definition.'
     if _SOFT_QUESTION_OPENER_RE.search(first):
@@ -292,6 +339,8 @@ def validate_title_and_math_consistency(title: str, full_text: str) -> str:
         return 'Remove "| Margin of Math" from the title.'
     if len(title.strip()) > 58:
         return f'Title exceeds 58 characters ({len(title.strip())} chars); keep Search + Curiosity hybrid titles under 58 characters.'
+    if curr_err := validate_us_or_neutral_currency(title, context='titles'):
+        return curr_err
     if has_banned_meta_label(title) or has_banned_meta_label(full_text):
         return 'Remove banned meta-labels ("LEDGER", "VERIFIED", "THE MATH", "THE CATCH", or script-beat bars) and use concrete story numbers.'
     if _TEXTBOOK_OPENING_RE.search(title):
@@ -373,14 +422,36 @@ def validate_pre_publish_gate(
         return v_err
     if has_banned_meta_label(title):
         return 'Pre-publish gate blocked banned meta-label in title.'
+    if curr_err := validate_us_or_neutral_currency(title, context='titles'):
+        return f'Pre-publish gate blocked UK-only currency in title: {curr_err}'
 
     bundle_ts = str(metadata.get('created_at') or '').strip()
     norm_title = re.sub(r'[^a-z0-9]+', ' ', title.casefold()).strip()
     norm_premise = re.sub(r'[^a-z0-9]+', ' ', str(topic.get('scenario') or '').casefold()).strip()
-    hook_line = ''
+    hook_raw = ''
     beats = script_data.get('beats') or []
+    scenes = script_data.get('scenes') or []
     if beats and isinstance(beats[0], dict):
-        hook_line = re.sub(r'[^a-z0-9]+', ' ', str(beats[0].get('spoken_text') or '').casefold()).strip()
+        hook_raw = str(beats[0].get('spoken_text') or '').strip()
+    elif scenes and isinstance(scenes[0], dict):
+        hook_raw = str(scenes[0].get('spoken_text') or '').strip()
+    if hook_raw:
+        if hook_curr_err := validate_us_or_neutral_currency(_first_sentence(hook_raw), context='Frame-1 hooks'):
+            return f'Pre-publish gate blocked UK-only currency in hook: {hook_curr_err}'
+    hook_line = re.sub(r'[^a-z0-9]+', ' ', hook_raw.casefold()).strip()
+    cur_open_struct = classify_opening_structure(hook_raw) if hook_raw else ''
+
+    latest_recent = next(
+        (
+            e for e in reversed(recent_scripts or [])
+            if isinstance(e, dict) and not (bundle_ts and str(e.get('bundle_created_at') or e.get('created_at') or '').strip() == bundle_ts)
+        ),
+        None,
+    )
+    if latest_recent and cur_open_struct and cur_open_struct != 'empty':
+        prev_open_struct = str(latest_recent.get('opening_structure') or '').strip()
+        if prev_open_struct and prev_open_struct == cur_open_struct:
+            return f'Pre-publish deduplication gate blocked repeated opening structure {cur_open_struct!r}.'
 
     for pool in (recent_scripts or [], history or []):
         for entry in pool:
@@ -487,7 +558,7 @@ def validate_packaging(
     video_format: str | None = None,
 ) -> str:
     """Run all script and packaging checks and return the first error, or ''."""
-    for check in (
+    checks = [
         validate_hook_opening(opening_text, require_numbers=require_hook_numbers),
         validate_title_and_math_consistency(title, full_text),
         validate_ending_and_ctas(closing_text, full_text, video_format=video_format),
@@ -495,7 +566,10 @@ def validate_packaging(
         _val_style(title),
         validate_human_voice(title),
         validate_human_voice(full_text),
-    ):
+    ]
+    if video_format == 'long':
+        checks.append(validate_longform_title(title))
+    for check in checks:
         if check:
             return check
     return ''

@@ -18,6 +18,8 @@ from engine.agents.script_packaging_rules import (
     rotate_list as _rotate_list,
     strip_banned_meta_labels,
     strip_channel_suffix,
+    validate_description_clean,
+    validate_ypp_compliance,
 )
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
@@ -532,6 +534,26 @@ def _tag_upload_state(
     )
 
 
+def validate_youtube_educational_metadata(body: dict) -> str:
+    """Verify YouTube snippet metadata meets Education (categoryId='27') & non-spam YPP hygiene."""
+    snippet = body.get('snippet') if isinstance(body, dict) else None
+    if not isinstance(snippet, dict):
+        return 'Missing YouTube snippet metadata.'
+    if str(snippet.get('categoryId') or '') != '27':
+        return f"YouTube categoryId must be '27' (Education), got {snippet.get('categoryId')!r}."
+    title = str(snippet.get('title') or '').strip()
+    desc = str(snippet.get('description') or '').strip()
+    if not title or not desc:
+        return 'YouTube upload requires non-empty title and description.'
+    if ypp_err := validate_ypp_compliance(f'{title} {desc}'):
+        return ypp_err
+    if desc_err := validate_description_clean(desc):
+        return desc_err
+    if 'educational' not in desc.casefold():
+        return 'YouTube description must include clear educational non-advisory framing.'
+    return ''
+
+
 def upload_video(
     video_path: Path,
     script_data: dict,
@@ -589,12 +611,14 @@ def upload_video(
             'title': title,
             'description': description,
             'tags': tags,
-            'categoryId': str(cfg.get('default_category_id', '27')),
+            'categoryId': '27' if str(cfg.get('default_category_id', '27')) != '27' else str(cfg.get('default_category_id', '27')),
             'defaultLanguage': cfg.get('default_language', 'en'),
             'defaultAudioLanguage': cfg.get('default_language', 'en'),
         },
         'status': status,
     }
+    if meta_err := validate_youtube_educational_metadata(body):
+        raise ValueError(meta_err)
     media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=8 * 1024 * 1024, resumable=True)
     request = youtube.videos().insert(part='snippet,status', body=body, media_body=media)
     response = None

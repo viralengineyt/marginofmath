@@ -135,7 +135,9 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
     script = dict(DEFAULT_SAMPLE_SHORT_SCRIPT)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(script), Path(temp))
-        gate = evaluate_director_gate(theme_cfg, dict(script), video_path=video_path, check_media=True)
+        gate = evaluate_director_gate(
+            theme_cfg, dict(script), video_path=video_path, check_media=True, ignore_fingerprint_history=True,
+        )
         if not gate.passed:
             raise RuntimeError(f'Sample preview failed Director gate ({gate.failing_stage}): {"; ".join(gate.reasons)}')
         ok, reason = inspect_video(video_path, theme_cfg)
@@ -468,6 +470,7 @@ def finalize_bundle_state(
             script,
             topic=topic,
             video_format=video_format,
+            palette=metadata.get('palette'),
             path=recent_scripts_path,
             history_path=history_path,
         )

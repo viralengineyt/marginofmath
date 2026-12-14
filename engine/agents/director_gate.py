@@ -4,10 +4,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+import re
 import subprocess
 
 from engine.agents.critic_agent import MAX_SHORT_TRAILING_SILENCE_MS, validate_script
 from engine.agents.qa_agent import inspect_video
+from engine.agents.script_memory import (
+    DEFAULT_RECENT_SCRIPTS_PATH,
+    extract_visual_fingerprint,
+    load_recent_scripts,
+)
 from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, validate_ending_and_ctas
 from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
 from engine.renderer.design_tokens import (
@@ -163,12 +169,163 @@ def check_full_bleed_ivory_video(video_path: Path, theme_cfg: dict) -> str:
     return ''
 
 
+_WORD_TOKEN_RE = re.compile(r"[a-z0-9']+", re.IGNORECASE)
+
+
+def _unique_word_tokens(text: str) -> set[str]:
+    return {tok for tok in _WORD_TOKEN_RE.findall((text or '').casefold()) if tok}
+
+
+def _extract_chart_card_texts(chart: dict) -> list[str]:
+    parts: list[str] = []
+    for key in ('title', 'top_badge', 'delta_callout'):
+        if isinstance(chart.get(key), str) and chart[key].strip():
+            parts.append(chart[key])
+    for eq in chart.get('equations') or []:
+        if isinstance(eq, str) and eq.strip():
+            parts.append(eq)
+    for ms in chart.get('milestones') or []:
+        if isinstance(ms, str) and ms.strip():
+            parts.append(ms)
+    for row in chart.get('rows') or []:
+        if isinstance(row, dict):
+            parts.append(str(row.get('label', '')))
+            parts.append(str(row.get('value', '')))
+    for item in chart.get('receipt') or []:
+        if isinstance(item, dict):
+            parts.append(str(item.get('label', '')))
+            parts.append(str(item.get('value', '')))
+    for card in chart.get('comparison_cards') or []:
+        if isinstance(card, dict):
+            for k in ('tag', 'title', 'result'):
+                if isinstance(card.get(k), str):
+                    parts.append(card[k])
+            for st in card.get('steps') or []:
+                if isinstance(st, dict):
+                    parts.append(str(st.get('label', '')))
+                    parts.append(str(st.get('value', '')))
+    return parts
+
+
+def check_spoken_commentary_density(
+    script_data: dict,
+    *,
+    min_ratio: float = 1.8,
+) -> list[str]:
+    """Verify original spoken narration is substantial relative to on-screen card text (>=1.8x unique word ratio)."""
+    if not isinstance(script_data, dict):
+        return ['Script data must be a JSON object.']
+    issues: list[str] = []
+
+    scenes = script_data.get('scenes') or []
+    if scenes and not script_data.get('beats'):
+        all_spoken: set[str] = set()
+        all_onscreen: set[str] = set()
+        for idx, sc in enumerate(scenes):
+            if not isinstance(sc, dict):
+                continue
+            sp_toks = _unique_word_tokens(str(sc.get('spoken_text') or ''))
+            on_toks = _unique_word_tokens(f"{sc.get('heading', '')} {sc.get('evidence', '')}")
+            all_spoken |= sp_toks
+            all_onscreen |= on_toks
+            if on_toks:
+                ratio = len(sp_toks) / len(on_toks)
+                if ratio < min_ratio:
+                    issues.append(
+                        f'Long-form scene {idx} spoken-to-onscreen unique word ratio {ratio:.2f}x '
+                        f'is below {min_ratio:.1f}x; add original educational commentary instead of reading slide text.'
+                    )
+        if all_onscreen:
+            overall_ratio = len(all_spoken) / len(all_onscreen)
+            if overall_ratio < min_ratio:
+                issues.append(
+                    f'Long-form overall spoken-to-onscreen unique word ratio {overall_ratio:.2f}x '
+                    f'is below {min_ratio:.1f}x.'
+                )
+        return issues
+
+    beats = script_data.get('beats') or []
+    all_spoken_b: set[str] = set()
+    all_onscreen_b: set[str] = set()
+    for idx, beat in enumerate(beats):
+        if not isinstance(beat, dict):
+            continue
+        role = str(beat.get('story_role') or '')
+        if role == 'pause':
+            continue
+        sp_toks = _unique_word_tokens(str(beat.get('spoken_text') or ''))
+        card_parts: list[str] = []
+        if isinstance(beat.get('badge_text'), str) and beat['badge_text'].strip():
+            card_parts.append(beat['badge_text'])
+        for c in beat.get('choices') or []:
+            label = c.get('label', '') if isinstance(c, dict) else c
+            if isinstance(label, str) and label.strip():
+                card_parts.append(label)
+        if isinstance(beat.get('chart'), dict):
+            card_parts.extend(_extract_chart_card_texts(beat['chart']))
+        on_toks = _unique_word_tokens(' '.join(card_parts))
+        all_spoken_b |= sp_toks
+        all_onscreen_b |= on_toks
+        if role != 'hook' and on_toks and len(sp_toks) < len(on_toks):
+            issues.append(
+                f'Beat {idx} ({role}) unique spoken words ({len(sp_toks)}) cannot be fewer than '
+                f'on-screen card words ({len(on_toks)}); deliver original narration beyond card labels.'
+            )
+    if all_onscreen_b:
+        overall = len(all_spoken_b) / len(all_onscreen_b)
+        if overall < min_ratio:
+            issues.append(
+                f'Short spoken-to-onscreen unique word ratio {overall:.2f}x is below {min_ratio:.1f}x '
+                '(anti-template commentary density check).'
+            )
+    return issues
+
+
+def check_visual_fingerprint_rotation(
+    script_data: dict,
+    recent_scripts: list[dict] | None,
+    *,
+    palette: str | None = None,
+) -> str:
+    """Block consecutive uploads from reusing the exact same (chart_archetype, finley_pose_sequence) pair."""
+    if not recent_scripts:
+        return ''
+    cur_fp = extract_visual_fingerprint(script_data, palette=palette)
+    cur_arch = str(cur_fp.get('chart_archetype') or '').strip()
+    cur_poses = tuple(cur_fp.get('finley_pose_sequence') or [])
+    if not cur_poses:
+        return ''
+
+    cur_fmt = 'longform' if (script_data.get('scenes') and not script_data.get('beats')) else 'short'
+    for entry in reversed(recent_scripts):
+        if not isinstance(entry, dict):
+            continue
+        fp = entry.get('visual_fingerprint')
+        if not isinstance(fp, dict):
+            continue
+        entry_fmt = str(entry.get('format') or 'short')
+        if entry_fmt != cur_fmt:
+            continue
+        prev_arch = str(fp.get('chart_archetype') or '').strip()
+        prev_poses = tuple(str(p).strip() for p in (fp.get('finley_pose_sequence') or []) if str(p).strip())
+        if prev_poses and (cur_arch, cur_poses) == (prev_arch, prev_poses):
+            return (
+                f'Visual fingerprint ({cur_arch}, {list(cur_poses)}) repeats the immediately preceding upload; '
+                'rotate Finley pose sequence or chart archetype for YPP originality.'
+            )
+        break
+    return ''
+
+
 def evaluate_director_gate(
     theme_cfg: dict,
     script_data: dict,
     video_path: Path | None = None,
     *,
     check_media: bool = True,
+    recent_scripts: list[dict] | None = None,
+    recent_scripts_path: Path | None = None,
+    ignore_fingerprint_history: bool = False,
 ) -> GateResult:
     """Run all Director gate checks and identify the single failing stage for selective loop-back."""
     if script_cfg := theme_cfg.get('script'):
@@ -242,6 +399,22 @@ def evaluate_director_gate(
                     reasons=[f'Beat {idx} milestones expose internal script-stage or banned stamp labels {bad_nodes}.'],
                     scope='Shorts',
                 )
+
+    if density_issues := check_spoken_commentary_density(script_data):
+        return GateResult(passed=False, failing_stage='script', reasons=density_issues, scope='Shorts')
+
+    if not ignore_fingerprint_history:
+        if recent_scripts is not None:
+            fp_history = recent_scripts
+        elif recent_scripts_path is not None:
+            fp_history = load_recent_scripts(recent_scripts_path)
+        elif DEFAULT_RECENT_SCRIPTS_PATH.exists():
+            fp_history = load_recent_scripts(DEFAULT_RECENT_SCRIPTS_PATH)
+        else:
+            fp_history = []
+        palette_name = (theme_cfg.get('visuals') or {}).get('palette_variant')
+        if fp_err := check_visual_fingerprint_rotation(script_data, fp_history, palette=palette_name):
+            return GateResult(passed=False, failing_stage='director', reasons=[fp_err], scope='Shorts')
 
     if zone_issues := check_safe_zones_and_finley(theme_cfg, script_data):
         return GateResult(passed=False, failing_stage='director', reasons=zone_issues, scope='Shorts')

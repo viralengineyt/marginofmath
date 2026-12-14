@@ -286,8 +286,9 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
 
     def test_cadence_and_schedule_guardrails_preserved(self):
         daily = Path('.github/workflows/daily_short.yml').read_text(encoding='utf-8')
-        for cron in ("'30 2 * * *'", "'30 10 * * *'", "'30 18 * * *'"):
+        for cron in ("'30 2 * * *'", "'30 12 * * *'"):
             self.assertIn(cron, daily)
+        self.assertNotIn("'30 18 * * *'", daily)
 
         weekly = Path('.github/workflows/weekly_episode.yml').read_text(encoding='utf-8')
         for cron in ("'17 15 * * 2'", "'17 15 * * 4'", "'17 15 * * 6'"):

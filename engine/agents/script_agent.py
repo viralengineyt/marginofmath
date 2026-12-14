@@ -21,7 +21,7 @@ from engine.agents.strategy_store import (
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
-from engine.renderer.closing import bridge_margin_rule_to_hook
+from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line
 
 
 def write_script(
@@ -112,12 +112,12 @@ def write_script(
         '- NEVER use AI clichés or robotic filler: "Let\'s dive in", "In today\'s video", "Here\'s the catch", '
         '"Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
         '- Return a JSON object with:\n'
-        '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money angle with genuine curiosity (NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
+        '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money angle with genuine curiosity using US "$" or currency-neutral framing ("%", hours, ratios—never UK-only "£" in title or Frame-1 hook; NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
         '  * description: 2–3 short, natural, human sentences summarizing the everyday dilemma and math takeaway in plain English (zero keyword stuffing, zero hashtags, zero boilerplate)\n'
         '  * instagram_caption: optional 1–2 tight, save-worthy human reflection/rule sentences tailored to Instagram (zero YouTube wording or subscribe CTAs)\n'
         '  * tags: 3–5 specific US/UK personal finance search strings\n'
-        '  * margin_rule: 7–15 words (~2.5s) ALWAYS starting with "Margin Rule: " (including the colon for a crisp pause), landing one memorable single-takeaway financial insight with numbers spelled naturally and ending on an open forward-leading loop bridge (e.g., "—which explains why", "—before deciding whether to", or ", because") with NO terminal dead-stop period, passive question, subscribe plea, or meta-stamp so it grammatically and rhythmically leads directly back into Beat 1\'s opening contradiction at t=0.0s\n'
-        '  * beats: 5–6 objects. Each beat has:\n'
+        '  * margin_rule: 7–15 words (~2.5s) ALWAYS starting with "Margin Rule: " (including the colon for a crisp pause), landing one memorable, save-worthy named rule or concrete series callback (e.g., "Margin Rule: price the unit weight, never the bag") with numbers spelled naturally and ending on an open forward-leading loop bridge (e.g., "—which explains why", "—before deciding whether to", or ", because") with NO terminal dead-stop period, passive question, verbal "subscribe"/"like"/"comment"/"follow for more" begging, or meta-stamp so it grammatically leads directly back into Beat 1\'s opening contradiction at t=0.0s\n'
+        '  * beats: 5–6 objects (payoff beat lands the concrete dollar/time outcome plus a save-worthy series callback to the Margin Rule with ZERO subscribe/like/comment begging). Each beat has:\n'
         '- story_role, spoken_text, badge_text (max 34 chars; optional / empty "" if unused)\n'
         '- optional hook choices (beat 0 only): ["Option A", "Option B"] (two distinct strings up to 28 chars each; '
         'optional for story-driven Shorts when sentence one already states a clear financial contrast/stake)\n'
@@ -205,7 +205,19 @@ def write_script(
         hook_spoken = str(hook_b.get('spoken_text', ''))
         if isinstance(raw_obj.get('margin_rule'), str) and raw_obj['margin_rule'].strip():
             cleaned_rule = strip_banned_meta_labels(raw_obj['margin_rule'])
+            if not cleaned_rule.casefold().startswith('margin rule'):
+                cleaned_rule = f'Margin Rule: {cleaned_rule}'
             raw_obj['margin_rule'] = bridge_margin_rule_to_hook(cleaned_rule, hook_spoken) or cleaned_rule
+        elif not experiment:
+            full_spoken = ' '.join(
+                str(b.get('spoken_text') or '') for b in beats_list if isinstance(b, dict)
+            )
+            raw_obj['margin_rule'] = closing_line(
+                theme_cfg.get('outro', {}),
+                full_spoken,
+                video_format='short',
+                script_data=raw_obj,
+            )
         raw_obj['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
             topic.get('id', ''), topic.get('bucket', ''), str(raw_obj.get('title', ''))
         )

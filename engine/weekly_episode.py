@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 import yaml
 from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
+from engine.agents.director_gate import check_spoken_commentary_density
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
 from engine.agents.script_packaging_rules import (
     _has_concrete_number,
@@ -26,9 +27,11 @@ from engine.agents.script_packaging_rules import (
     has_banned_meta_label,
     strip_banned_meta_labels,
     validate_description_clean,
+    validate_longform_title,
     validate_opening_variety,
     validate_packaging,
     validate_title_variety,
+    validate_us_or_neutral_currency,
 )
 from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
@@ -496,10 +499,17 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         return 'Missing non-empty title or description.'
     if len(episode['title'].strip()) > 58:
         return f'Episode title exceeds 58 characters ({len(episode["title"].strip())} chars); keep Search + Curiosity titles under 58 characters.'
+    if title_err := validate_longform_title(episode['title'], require_numbers=(plan.get('min_stages', 2) >= 3)):
+        return title_err
     if not isinstance(episode.get('tags'), list) or not episode['tags'] or not all(isinstance(t, str) and t.strip() for t in episode['tags']):
         return 'Provide non-empty tags list.'
     if episode['title'].casefold() in {str(r.get('title', '')).casefold() for r in history}:
         return 'Episode title duplicates an existing release.'
+    if uk_scene0_err := validate_us_or_neutral_currency(
+        f"{scenes[0].get('heading', '')} {scenes[0].get('evidence', '')} {scenes[0].get('spoken_text', '')[:120]}",
+        context='Frame-1 long-form hooks',
+    ):
+        return uk_scene0_err
 
     min_w, max_w = plan['word_count']
     total_words = sum(len(s['spoken_text'].split()) for s in scenes)
@@ -551,6 +561,11 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
             return 'Provide thumbnail_text of at most 28 characters.'
         if has_banned_meta_label(t_text):
             return 'Remove banned meta-labels from thumbnail_text.'
+        if thumb_uk_err := validate_us_or_neutral_currency(t_text, context='thumbnails'):
+            return thumb_uk_err
+
+    if density_issues := check_spoken_commentary_density(episode):
+        return density_issues[0]
 
     if desc_err := validate_description_clean(episode['description'], video_format='long'):
         return desc_err
@@ -613,8 +628,10 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"required_stages={resolved_plan['stages']}).\n"
         f"Series continuity (Episode #{series_ep_num} of the @marginofmath Household Money Math Series): "
         f"open scene 0 directly inside the story tension (zero slow intros) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
-        f"Title & voice requirements: conversational, curiosity-driven human title strictly under 58 characters "
-        f"(NO 'X vs Y: The Truth!' or colon-heavy SEO templates); write Finley for the ear with natural contractions, "
+        f"Title & voice requirements: punchy, high-stakes loss/paradox statement title strictly under 58 characters "
+        f"with US '$' or '%' numbers (avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
+        f"NO '£' in title/hook/thumbnail, NO 'X vs Y: The Truth!' or colon-heavy SEO templates); "
+        f"write Finley for the ear with natural contractions, "
         f"varied sentence rhythm, subtle dry wit, and grounded US/UK everyday details; zero AI clichés "
         f"('Let\\'s dive in', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Moreover', 'Crucially', 'Delve', 'Game-changer', 'Unlock', 'Picture this').\n"
         + (
@@ -1433,7 +1450,7 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
             },
         ]
         return {
-            'title': 'Pay Off a $4,000 4% Loan or Keep Your Cash Buffer?',
+            'title': 'Why Clearing a $4,000 4% Car Loan Costs $320',
             'thumbnail_text': '$4K LOAN vs BUFFER',
             'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
             'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),

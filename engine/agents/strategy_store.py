@@ -67,6 +67,46 @@ YPP_TARGET_WATCH_HOURS = 4000.0
 YPP_TARGET_DATE = '2027-02-01'
 BASELINE_THUMBNAIL_CTR_PCT = 1.49
 MIN_THUMBNAIL_IMPRESSIONS = 100
+OUTLIER_ENGAGED_MULTIPLIER = 2.5
+OUTLIER_STAYED_TO_WATCH_PCT = 45.0
+OUTLIER_THUMBNAIL_CTR_PCT = 4.5
+
+DEFAULT_PROVEN_CHANNEL_WINNERS: dict[str, dict[str, Any]] = {
+    'bulk_buy_unit_price': {
+        'topic_ids': ['money-12', 'money-52'],
+        'topic_pillar': 'unit_price_math',
+        'engaged_views': 199,
+        'apv_pct': 59.1,
+        'score_multiplier': 1.5,
+    },
+    'low_apr_debt_vs_cash_buffer': {
+        'topic_ids': ['money-01', 'money-24'],
+        'topic_pillar': 'savings_vs_investing',
+        'engaged_views': 120,
+        'ctr_pct': 6.38,
+        'score_multiplier': 1.45,
+    },
+    'true_hourly_wage_commute': {
+        'topic_ids': ['money-35', 'money-28'],
+        'topic_pillar': 'hidden_fees',
+        'engaged_views': 95,
+        'stayed_to_watch_pct': 44.6,
+        'score_multiplier': 1.4,
+    },
+    'zero_apr_bnpl_installment_trap': {
+        'topic_ids': ['money-03', 'money-44'],
+        'topic_pillar': 'hidden_fees',
+        'engaged_views': 62,
+        'apv_pct': 73.9,
+        'score_multiplier': 1.35,
+    },
+    'hysa_vs_inflation_drag': {
+        'topic_ids': ['money-19', 'money-20'],
+        'topic_pillar': 'inflation_drag',
+        'stayed_to_watch_pct': 57.7,
+        'score_multiplier': 1.25,
+    },
+}
 
 # Immutable visual, character, and cadence guardrails that the self-updater may never modify.
 LOCKED_GUARDRAILS: dict[str, Any] = {
@@ -261,6 +301,15 @@ def default_strategy_weights() -> dict[str, Any]:
             'longform_median_views': None,
             'winners': [],
         },
+        'proven_channel_winners': json.loads(json.dumps(DEFAULT_PROVEN_CHANNEL_WINNERS)),
+        'outlier_cloning': {
+            'engaged_views_multiplier': OUTLIER_ENGAGED_MULTIPLIER,
+            'stayed_to_watch_pct_threshold': OUTLIER_STAYED_TO_WATCH_PCT,
+            'thumbnail_ctr_pct_threshold': OUTLIER_THUMBNAIL_CTR_PCT,
+            'shorts_median_engaged_views': None,
+            'longform_median_engaged_views': None,
+            'queue': [],
+        },
         'ypp_readiness': {
             'target_monetization_date': YPP_TARGET_DATE,
             'target_public_watch_hours': YPP_TARGET_WATCH_HOURS,
@@ -313,6 +362,10 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         base['thumbnail_experiments'].update(raw['thumbnail_experiments'])
     if isinstance(raw.get('streak_winners'), dict):
         base['streak_winners'].update(raw['streak_winners'])
+    if isinstance(raw.get('proven_channel_winners'), dict):
+        base['proven_channel_winners'].update(raw['proven_channel_winners'])
+    if isinstance(raw.get('outlier_cloning'), dict):
+        base['outlier_cloning'].update(raw['outlier_cloning'])
     if isinstance(raw.get('ypp_readiness'), dict):
         base['ypp_readiness'].update(raw['ypp_readiness'])
     if raw.get('updated_at'):

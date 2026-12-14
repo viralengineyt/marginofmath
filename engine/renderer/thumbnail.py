@@ -8,7 +8,11 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-from engine.agents.script_packaging_rules import has_banned_display_stamp, strip_banned_meta_labels
+from engine.agents.script_packaging_rules import (
+    has_banned_display_stamp,
+    has_uk_only_currency,
+    strip_banned_meta_labels,
+)
 from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, normalize_thumbnail_archetype
 from engine.renderer.design_tokens import (
     PALETTE,
@@ -32,6 +36,36 @@ _FILLER_WORDS = frozenset({
     'the', 'a', 'an', 'to', 'of', 'for', 'and', 'or', 'in', 'on', 'at', 'with',
     'your', 'you', 'is', 'are', 'why', 'how', 'when', 'what', 'can', 'actually',
 })
+_TARGET_NUM_RE = re.compile(r'(?:\$\s*\d|\d+\s*%|\d+\s*x\b|\d)', re.IGNORECASE)
+
+
+def _has_target_number(tokens: list[str]) -> bool:
+    return any(bool(_TARGET_NUM_RE.search(t)) for t in tokens)
+
+
+def _is_distinct_from_title(tokens: list[str], title_str: str) -> bool:
+    joined = ' '.join(tokens).casefold()
+    title_low = title_str.casefold()
+    if not joined or joined == title_low:
+        return False
+    title_words = {t.casefold() for t in _clean_tokens(title_str) if t.casefold() not in _FILLER_WORDS}
+    thumb_words = {t.casefold() for t in tokens if t.casefold() not in _FILLER_WORDS}
+    if title_words and thumb_words and thumb_words == title_words:
+        return False
+    return True
+
+
+def _extract_numeric_anchor(episode: dict) -> str:
+    pools = [
+        str(sc.get('evidence') or '')
+        for sc in (episode.get('scenes') or [])[:3]
+        if isinstance(sc, dict)
+    ] + [str(episode.get('title') or '')]
+    for blob in pools:
+        for tok in _clean_tokens(blob):
+            if not has_uk_only_currency(tok) and _TARGET_NUM_RE.search(tok):
+                return tok
+    return ''
 
 
 def _clean_tokens(text: str) -> list[str]:
@@ -44,12 +78,14 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
     """Extract a punchy 2-4 word/number headline (never repeating the video title) with zero meta-stamps."""
     title_str = strip_banned_meta_labels(str(episode.get('title') or 'Money Math').strip())
     raw = strip_banned_meta_labels(str(episode.get('thumbnail_text') or '').strip())
-    if not raw or raw.casefold() == title_str.casefold() or has_banned_display_stamp(raw):
+    if not raw or raw.casefold() == title_str.casefold() or has_banned_display_stamp(raw) or has_uk_only_currency(raw):
         raw = ''
         for sc in (episode.get('scenes') or [])[:2]:
             if isinstance(sc, dict) and str(sc.get('evidence') or '').strip():
-                raw = strip_banned_meta_labels(str(sc['evidence']).strip())
-                break
+                cand = strip_banned_meta_labels(str(sc['evidence']).strip())
+                if not has_uk_only_currency(cand):
+                    raw = cand
+                    break
         if not raw:
             raw = title_str
 
@@ -71,6 +107,12 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
         if not right_toks:
             right_toks = ['CASH']
         tokens = left_toks + right_toks
+        if not _has_target_number(tokens):
+            anchor = _extract_numeric_anchor(episode)
+            if anchor:
+                left_toks = [anchor] + ([left_toks[0]] if len(left_toks) > 0 and left_toks[0] != anchor else [])
+                left_toks = left_toks[:2]
+                tokens = left_toks + right_toks
         return {
             'mode': 'vs',
             'left': ' '.join(left_toks).upper(),
@@ -79,16 +121,22 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
             'line2': ' '.join(right_toks).upper(),
             'tokens': tokens,
             'word_count': len(tokens),
+            'has_target_number': _has_target_number(tokens),
+            'distinct_from_title': _is_distinct_from_title(tokens, title_str),
             'repeats_title': ' '.join(tokens).casefold() == title_str.casefold(),
         }
 
     raw_tokens = _clean_tokens(raw)
     priority = [t for t in raw_tokens if any(c.isdigit() or c in '$£€%' for c in t) or t.casefold() not in _FILLER_WORDS]
-    chosen = (priority or raw_tokens)[:4]
+    chosen = (priority or raw_tokens)[:3]
+    if not _has_target_number(chosen):
+        anchor = _extract_numeric_anchor(episode)
+        if anchor and anchor not in chosen:
+            chosen = ([anchor] + chosen)[:3]
     if len(chosen) < 2:
         ev_tokens = _clean_tokens(str((episode.get('scenes') or [{}])[0].get('evidence') or ''))
         for tok in ev_tokens:
-            if tok not in chosen:
+            if tok not in chosen and not has_uk_only_currency(tok):
                 chosen.append(tok)
             if len(chosen) >= 2:
                 break
@@ -106,6 +154,8 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
         'line2': line2,
         'tokens': chosen,
         'word_count': len(chosen),
+        'has_target_number': _has_target_number(chosen),
+        'distinct_from_title': _is_distinct_from_title(chosen, title_str),
         'repeats_title': ' '.join(chosen).casefold() == title_str.casefold(),
     }
 
@@ -337,8 +387,13 @@ def inspect_thumbnail_geometry(layout_meta: dict[str, Any]) -> list[str]:
     wc = int(layout_meta.get('word_count', 0))
     if not 2 <= wc <= 4:
         issues.append(f'Thumbnail word_count={wc} outside strict 2-4 bold words/numbers limit.')
-    if layout_meta.get('repeats_title'):
-        issues.append('Thumbnail copy repeats the full video title verbatim.')
+    if layout_meta.get('repeats_title') or layout_meta.get('distinct_from_title') is False:
+        issues.append('Thumbnail copy must stay distinct from the video title for complementary CTR hooks.')
+    if layout_meta.get('has_target_number') is False:
+        issues.append('Thumbnail must pair clash typography with a high-contrast target number ($ / % / 2x).')
+    tokens = layout_meta.get('headline_tokens') or []
+    if tokens and has_uk_only_currency(' '.join(str(t) for t in tokens)):
+        issues.append('Thumbnail uses UK-only "£" currency; use US "$" or currency-neutral target numbers.')
     focal = int(layout_meta.get('focal_elements', 3))
     if not 1 <= focal <= 3:
         issues.append(f'Thumbnail focal_elements={focal} outside 1-3 limit.')
@@ -393,6 +448,8 @@ def render_thumbnail_archetype(
         'variant_id': f'{chosen}_v1',
         'headline_tokens': copy['tokens'],
         'word_count': copy['word_count'],
+        'has_target_number': bool(copy.get('has_target_number')),
+        'distinct_from_title': bool(copy.get('distinct_from_title', True)),
         'repeats_title': bool(copy.get('repeats_title')),
         'focal_elements': layout.get('focal_elements', 3),
         'text_boxes': layout['text_boxes'],

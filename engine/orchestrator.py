@@ -107,13 +107,15 @@ def generate_short_bundle(
 
         # Selective stage loop-back (max 2 retries per failing stage: director or renderer).
         video_ready = False
+        alt_recipes = ('comparison_cards', 'receipt_breakdown', 'animated_curve', 'shelf_props')
+        cur_recipe = script.get('visual_recipe') or topic.get('target_visual_recipe')
         for director_try in range(2):
             script['beats'] = direct(
                 theme_cfg,
                 models_cfg,
                 script['beats'],
                 'short',
-                visual_recipe=script.get('visual_recipe') or topic.get('target_visual_recipe'),
+                visual_recipe=cur_recipe,
             )
             pre_gate = evaluate_director_gate(theme_cfg, script, check_media=False)
             if not pre_gate.passed:
@@ -127,6 +129,11 @@ def generate_short_bundle(
                     )
                 print(f'Director gate ({pre_gate.failing_stage}): {feedback}', flush=True)
                 if pre_gate.failing_stage == 'director' and director_try == 0:
+                    cur_recipe = next((r for r in alt_recipes if r != cur_recipe), cur_recipe)
+                    for b in script['beats']:
+                        if isinstance(b, dict) and b.get('story_role') == 'escalation':
+                            b['pose'] = 'explaining' if b.get('pose') != 'explaining' else 'looking_right'
+                            break
                     continue
                 break
 

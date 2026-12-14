@@ -2,10 +2,9 @@ name: Daily Automated Short
 
 on:
   schedule:
-    # 3 Shorts per day (02:30, 10:30, 18:30 UTC = 08:00, 16:00, 00:00 IST)
+    # 2 spaced Shorts per day separated by 10 hours (02:30 & 12:30 UTC = 08:00 & 18:00 IST)
     - cron: '30 2 * * *'
-    - cron: '30 10 * * *'
-    - cron: '30 18 * * *'
+    - cron: '30 12 * * *'
   workflow_dispatch:
     inputs:
       platforms:
@@ -40,7 +39,7 @@ permissions:
   models: read
 
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('daily-short-{0}', github.run_id) || 'daily-short' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && format('daily-short-{0}', github.run_id) || 'marginofmath-state-sync' }}
   cancel-in-progress: false
 
 jobs:
@@ -50,6 +49,6 @@ jobs:
       content_mode: short
       platforms: ${{ github.event_name == 'schedule' && 'both' || inputs.platforms }}
       palette: ${{ github.event_name == 'schedule' && 'default' || inputs.palette }}
-      sample: ${{ github.event_name != 'schedule' && inputs.sample == true }}
+      sample: ${{ github.event_name == 'schedule' && false || inputs.sample }}
       source_run_id: ${{ github.event_name == 'schedule' && '' || inputs.source_run_id }}
     secrets: inherit

@@ -12,6 +12,17 @@ from statistics import median
 import sys
 from typing import Any
 
+from engine.agents.script_memory import (
+    DEFAULT_RECENT_SCRIPTS_PATH,
+    extract_key_numbers,
+    is_variation_duplicate,
+    load_recent_scripts,
+    normalize_number_core,
+)
+from engine.agents.script_packaging_rules import (
+    classify_opening_structure,
+    validate_pre_publish_gate,
+)
 from engine.agents.strategy_store import (
     BASELINE_THUMBNAIL_CTR_PCT,
     BASELINE_WINDOW_DAYS,
@@ -24,6 +35,9 @@ from engine.agents.strategy_store import (
     MAX_PERFORMANCE_OBSERVATIONS,
     MIN_SAMPLE_THRESHOLD,
     MIN_THUMBNAIL_IMPRESSIONS,
+    OUTLIER_ENGAGED_MULTIPLIER,
+    OUTLIER_STAYED_TO_WATCH_PCT,
+    OUTLIER_THUMBNAIL_CTR_PCT,
     THUMBNAIL_ARCHETYPES,
     TOPIC_PILLARS,
     VISUAL_RECIPES,
@@ -31,10 +45,12 @@ from engine.agents.strategy_store import (
     WEIGHT_FLOOR,
     YPP_TARGET_DATE,
     YPP_TARGET_WATCH_HOURS,
+    atomic_write_json,
     atomic_write_text,
     clamp_weight,
     evaluate_ypp_readiness,
     load_analytics_state,
+    load_json_safe,
     load_strategy_weights,
     normalize_thumbnail_archetype,
     observation_violates_guardrails,
@@ -881,6 +897,310 @@ def detect_streak_winners(
     return summary, observations
 
 
+_OUTLIER_FRESH_SCENARIO_POOLS: dict[str, list[tuple[str, str, str, str]]] = {
+    'unit_price_math': [
+        ('pantry coffee', '$18', '$27', '33%'),
+        ('laundry detergent', '$11', '$19', '28%'),
+        ('olive oil bottles', '$16', '$29', '22%'),
+        ('sparkling water packs', '$9', '$15', '35%'),
+    ],
+    'savings_vs_investing': [
+        ('auto loan vs cash reserve', '$3,200', '$580', '5%'),
+        ('student balance vs buffer', '$6,500', '$740', '4.5%'),
+        ('personal loan vs emergency cash', '$2,800', '$490', '6%'),
+        ('home repair reserve vs note', '$5,400', '$690', '3.8%'),
+    ],
+    'hidden_fees': [
+        ('commute pass and unpaid prep', '$27', '$19', '55%'),
+        ('split BNPL phone plan', '$42', '$504', '18%'),
+        ('delivery surcharge threshold', '$13', '$312', '24%'),
+        ('gym and app renewal audit', '$23', '$276', '30%'),
+    ],
+    'inflation_drag': [
+        ('checking vs treasury yield', '$7,500', '$315', '4.2%'),
+        ('bonus cash losing buying power', '$4,800', '$192', '3.9%'),
+        ('emergency tier split', '$8,200', '$369', '4.5%'),
+        ('idle savings rate check', '$6,400', '$256', '4.0%'),
+    ],
+    'compounding': [
+        ('weekly brokerage transfer', '$35', '$1,820', '7%'),
+        ('early retirement contribution', '$175', '$2,100', '8%'),
+        ('dividend auto-reinvest', '$48', '$2,496', '6.5%'),
+        ('mid-career catch-up plan', '$240', '$2,880', '7.5%'),
+    ],
+    'behavioral_trap': [
+        ('cashback card impulse add-on', '$29', '$348', '2%'),
+        ('extended appliance warranty', '$85', '$420', '20%'),
+        ('unused bundle upgrade', '$34', '$408', '15%'),
+        ('loyalty points minimum spend', '$44', '$528', '3%'),
+    ],
+}
+
+_OPENING_STRUCTURES_ORDER: tuple[str, ...] = (
+    'statement',
+    'number_lead',
+    'second_person',
+    'binary_choice',
+)
+
+
+def _pick_non_repeating_opener(recent_scripts: list[dict] | None, offset: int = 0) -> str:
+    last_struct = ''
+    if recent_scripts:
+        for entry in reversed(recent_scripts):
+            if isinstance(entry, dict):
+                last_struct = str(entry.get('opening_structure') or '').strip() or (
+                    classify_opening_structure(str(entry.get('hook_line') or ''))
+                    if entry.get('hook_line')
+                    else ''
+                )
+                if last_struct:
+                    break
+    options = [s for s in _OPENING_STRUCTURES_ORDER if s != last_struct] or list(_OPENING_STRUCTURES_ORDER)
+    return options[offset % len(options)]
+
+
+def _format_hook_for_structure(structure: str, amt_a: str, amt_b: str, pct: str, cat: str) -> str:
+    if structure == 'number_lead':
+        return f'{amt_a} on {cat} quietly turns into {amt_b}.'
+    if structure == 'second_person':
+        return f'Your {amt_a} {cat} habit actually costs {amt_b}.'
+    if structure == 'binary_choice':
+        return f'Spend {amt_a} now or save {amt_b}?'
+    return f'Chasing {pct} off {cat} drains {amt_b} extra.'
+
+
+def _build_outlier_variations_for_video(
+    item: dict[str, Any],
+    *,
+    trigger_reasons: list[str],
+    recent_scripts: list[dict] | None = None,
+    history: list[dict] | None = None,
+    existing_queue: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Build 3 deduplicated follow-up angle variations (A, B, C) for an outlier upload."""
+    vid = str(item.get('video_id') or '').strip()
+    fmt = str(item.get('format') or 'short')
+    pillar = str(item.get('topic_pillar') or 'behavioral_trap')
+    if pillar not in _OUTLIER_FRESH_SCENARIO_POOLS:
+        pillar = 'behavioral_trap'
+    pool = _OUTLIER_FRESH_SCENARIO_POOLS[pillar]
+    src_title = str(item.get('title') or '').strip()
+    pillar_label = pillar.replace('_', ' ').title()
+
+    recent_nums: set[str] = set()
+    for entry in (recent_scripts or [])[-4:]:
+        if isinstance(entry, dict):
+            recent_nums.update(
+                normalize_number_core(n) for n in (entry.get('key_numbers') or []) if normalize_number_core(n)
+            )
+    queued_titles = {
+        str(q.get('title') or '').strip().casefold()
+        for q in (existing_queue or [])
+        if isinstance(q, dict)
+    }
+
+    # Pick a scenario tuple from the pillar pool whose numbers do not overlap recent scripts.
+    chosen_idx = 0
+    for idx_opt, (cat, a1, a2, pct) in enumerate(pool):
+        cores = {normalize_number_core(a1), normalize_number_core(a2), normalize_number_core(pct)}
+        if not (cores & recent_nums):
+            chosen_idx = idx_opt
+            break
+
+    cat_a, amt_a1, amt_a2, pct_a = pool[chosen_idx]
+    cat_b, amt_b1, amt_b2, pct_b = pool[(chosen_idx + 1) % len(pool)]
+    cat_c, amt_c1, amt_c2, pct_c = pool[(chosen_idx + 2) % len(pool)]
+
+    op_a = _pick_non_repeating_opener(recent_scripts, offset=0)
+    op_b = _pick_non_repeating_opener(recent_scripts, offset=1)
+    op_c = _pick_non_repeating_opener(recent_scripts, offset=2)
+
+    raw_specs = [
+        {
+            'variation_slot': 'A',
+            'variation_type': 'distinct_scenario_numbers',
+            'source_video_id': vid,
+            'source_title': src_title,
+            'topic_id': str(item.get('topic_id') or ''),
+            'topic_pillar': pillar,
+            'target_format': fmt,
+            'trigger_reasons': trigger_reasons,
+            'title': f'Why {amt_a1} on {cat_a.title()} Costs {amt_a2}'[:58],
+            'scenario': f'Comparing {cat_a} options at {amt_a1} versus {amt_a2} ({pct_a} spread) over a 12-month household budget.',
+            'hook_line': _format_hook_for_structure(op_a, amt_a1, amt_a2, pct_a, cat_a),
+            'target_opening_structure': op_a,
+            'key_numbers': extract_key_numbers(amt_a1, amt_a2, pct_a, '12 months'),
+            'prompt_hint': f'Variation A: Recast {src_title or pillar_label} into a fresh {cat_a} scenario with distinct US $ amounts ({amt_a1} vs {amt_a2}).',
+            'status': 'pending',
+        },
+        {
+            'variation_slot': 'B',
+            'variation_type': 'inverse_threshold_framing',
+            'source_video_id': vid,
+            'source_title': src_title,
+            'topic_id': str(item.get('topic_id') or ''),
+            'topic_pillar': pillar,
+            'target_format': fmt,
+            'trigger_reasons': trigger_reasons,
+            'title': f'The Exact {pct_b} Point Where {cat_b.title()} Wins'[:58],
+            'scenario': f'Inverse break-even test for {cat_b}: the exact {pct_b} and {amt_b1} threshold where {amt_b2} flips into a net win.',
+            'hook_line': _format_hook_for_structure(op_b, amt_b1, amt_b2, pct_b, cat_b),
+            'target_opening_structure': op_b,
+            'key_numbers': extract_key_numbers(amt_b1, amt_b2, pct_b),
+            'prompt_hint': f'Variation B: Flip "{src_title or pillar_label}" into the exact threshold ({pct_b} / {amt_b1}) where the opposite choice wins.',
+            'status': 'pending',
+        },
+        {
+            'variation_slot': 'C',
+            'variation_type': 'companion_deep_dive',
+            'source_video_id': vid,
+            'source_title': src_title,
+            'topic_id': str(item.get('topic_id') or ''),
+            'topic_pillar': pillar,
+            'target_format': 'longform' if fmt == 'short' else 'short',
+            'trigger_reasons': trigger_reasons,
+            'title': f'How {amt_c1} {cat_c.title()} Traps Snowball to {amt_c2}'[:58],
+            'scenario': f'Second-order 3-act breakdown of {cat_c} starting at {amt_c1} and compounding to {amt_c2} ({pct_c} swing).',
+            'hook_line': _format_hook_for_structure(op_c, amt_c1, amt_c2, pct_c, cat_c),
+            'target_opening_structure': op_c,
+            'key_numbers': extract_key_numbers(amt_c1, amt_c2, pct_c),
+            'prompt_hint': (
+                f'Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of '
+                f'{src_title or pillar_label} ({amt_c1} -> {amt_c2}).'
+            ),
+            'status': 'pending',
+        },
+    ]
+
+    accepted: list[dict[str, Any]] = []
+    running_recent = list(recent_scripts or [])
+    for spec in raw_specs:
+        if spec['title'].casefold() in queued_titles:
+            continue
+        dup_reason = is_variation_duplicate(spec, running_recent, history)
+        if dup_reason:
+            continue
+        gate_err = validate_pre_publish_gate(
+            {
+                'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+                'script': {
+                    'title': spec['title'],
+                    'description': spec['scenario'],
+                    'beats': [{'spoken_text': spec['hook_line']}],
+                },
+                'topic': {'scenario': spec['scenario']},
+            },
+            recent_scripts=running_recent,
+            history=history,
+        )
+        if gate_err:
+            continue
+        accepted.append(spec)
+        queued_titles.add(spec['title'].casefold())
+        running_recent.append({
+            'title': spec['title'],
+            'premise': spec['scenario'],
+            'scenario': spec['scenario'],
+            'hook_line': spec['hook_line'],
+            'opening_structure': spec['target_opening_structure'],
+            'key_numbers': spec['key_numbers'],
+        })
+    return accepted
+
+
+def detect_and_enqueue_outliers(
+    videos: list[dict[str, Any]],
+    *,
+    now: datetime,
+    existing_cloning: dict[str, Any] | None = None,
+    recent_scripts: list[dict] | None = None,
+    history: list[dict] | None = None,
+    window_days: int = BASELINE_WINDOW_DAYS,
+    engaged_multiplier: float = OUTLIER_ENGAGED_MULTIPLIER,
+    stayed_threshold_pct: float = OUTLIER_STAYED_TO_WATCH_PCT,
+    ctr_threshold_pct: float = OUTLIER_THUMBNAIL_CTR_PCT,
+) -> tuple[dict[str, Any], bool, list[str]]:
+    """Enqueue 3 deduplicated follow-up variations for any video hitting >=2.5x median engaged, >=45% stayed, or >=4.5% CTR."""
+    cutoff = now - timedelta(days=window_days)
+    min_cutoff = now - timedelta(hours=MATURE_MIN_AGE_HOURS)
+    buckets: dict[str, list[tuple[dict[str, Any], float, float | None, float | None]]] = {'short': [], 'long': []}
+    for item in videos:
+        fmt = item.get('format')
+        if fmt not in buckets:
+            continue
+        pub = _parse_iso_utc(item.get('publish_timestamp'))
+        if pub is None or pub < cutoff or pub > min_cutoff:
+            continue
+        m = item.get('metrics')
+        if not isinstance(m, dict):
+            continue
+        views = float(m.get('views') or 0.0)
+        engaged = float(m.get('engagedViews') if m.get('engagedViews') is not None else views)
+        stayed_raw = m.get('stayedToWatchPct')
+        if stayed_raw is not None:
+            stayed_pct: float | None = float(stayed_raw)
+        elif fmt == 'short' and views > 0:
+            stayed_pct = round(min(100.0, max(0.0, engaged / views * 100.0)), 2)
+        else:
+            stayed_pct = None
+        ctr_raw = m.get('thumbnailCtrPct') if m.get('thumbnailCtrPct') is not None else m.get('impressionsClickThroughRate')
+        ctr_pct: float | None = float(ctr_raw) if ctr_raw is not None else None
+        if engaged > 0 or views > 0 or (ctr_pct is not None and ctr_pct > 0):
+            buckets[fmt].append((item, engaged, stayed_pct, ctr_pct))
+
+    existing_queue = list((existing_cloning or {}).get('queue') or [])
+    queued_sources = {str(q.get('source_video_id') or '').strip() for q in existing_queue if isinstance(q, dict)}
+    med_engaged: dict[str, float | None] = {}
+    new_items: list[dict[str, Any]] = []
+    observations: list[str] = []
+
+    for fmt, rows in buckets.items():
+        eng_vals = [eng for _, eng, _, _ in rows if eng > 0]
+        med_val = float(median(eng_vals)) if eng_vals else None
+        med_engaged[fmt] = round(med_val, 2) if med_val is not None else None
+        for item, engaged, stayed_pct, ctr_pct in rows:
+            reasons: list[str] = []
+            if med_val is not None and med_val > 0 and len(eng_vals) >= 2 and engaged >= med_val * engaged_multiplier:
+                reasons.append(f'engaged_views={int(engaged)} (>={engaged_multiplier}x median {med_val:.1f})')
+            if stayed_pct is not None and stayed_pct >= stayed_threshold_pct:
+                reasons.append(f'stayed_to_watch={stayed_pct:.1f}% (>={stayed_threshold_pct:.1f}%)')
+            if ctr_pct is not None and ctr_pct >= ctr_threshold_pct:
+                reasons.append(f'thumbnail_ctr={ctr_pct:.2f}% (>={ctr_threshold_pct:.1f}%)')
+            if not reasons:
+                continue
+            vid = str(item.get('video_id') or '').strip()
+            if not vid or vid in queued_sources:
+                continue
+            variations = _build_outlier_variations_for_video(
+                item,
+                trigger_reasons=reasons,
+                recent_scripts=recent_scripts,
+                history=history,
+                existing_queue=existing_queue + new_items,
+            )
+            if variations:
+                new_items.extend(variations)
+                queued_sources.add(vid)
+                obs = (
+                    f"[outlier_clone:{vid}] Triggered 3x angle cloning ({'; '.join(reasons)}); "
+                    f"enqueued {len(variations)} deduplicated follow-up variations."
+                )
+                if not observation_violates_guardrails(obs):
+                    observations.append(obs)
+
+    combined_queue = (existing_queue + new_items)[-60:]
+    summary = {
+        'engaged_views_multiplier': float(engaged_multiplier),
+        'stayed_to_watch_pct_threshold': float(stayed_threshold_pct),
+        'thumbnail_ctr_pct_threshold': float(ctr_threshold_pct),
+        'shorts_median_engaged_views': med_engaged['short'],
+        'longform_median_engaged_views': med_engaged['long'],
+        'queue': combined_queue,
+    }
+    return summary, bool(new_items), observations
+
+
 def tune_strategy_weights(
     current_weights: dict[str, Any],
     baseline: dict[str, Any],
@@ -1109,6 +1429,8 @@ def run_analytics_loop(
     history_path: Path | None = None,
     longform_path: Path | None = None,
     csv_path: Path | None = None,
+    recent_scripts_path: Path | None = None,
+    outlier_queue_path: Path | None = None,
 ) -> dict[str, Any]:
     """Execute one cycle of the YouTube Analytics fetcher and guardrailed strategy weight tuner."""
     ref_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
@@ -1205,8 +1527,30 @@ def run_analytics_loop(
     new_weights, thumb_shifted, thumb_obs = tune_thumbnail_weights(new_weights, thumb_ctr)
     streak_summary, streak_obs = detect_streak_winners(updated_state.get('videos', []), now=ref_now, window_days=days)
     new_weights['streak_winners'] = streak_summary
+    resolved_recent_path = recent_scripts_path or (
+        DEFAULT_RECENT_SCRIPTS_PATH if weights_path == DEFAULT_STRATEGY_WEIGHTS_PATH else None
+    )
+    recent_pool = (
+        load_recent_scripts(resolved_recent_path, history_path or Path('memory/history.json'))
+        if resolved_recent_path is not None
+        else []
+    )
+    history_pool = (
+        load_json_safe(history_path, [])
+        if history_path is not None
+        else (load_json_safe(Path('memory/history.json'), []) if weights_path == DEFAULT_STRATEGY_WEIGHTS_PATH else [])
+    )
+    outlier_summary, outlier_enqueued, outlier_obs = detect_and_enqueue_outliers(
+        updated_state.get('videos', []),
+        now=ref_now,
+        existing_cloning=weights.get('outlier_cloning'),
+        recent_scripts=recent_pool,
+        history=history_pool if isinstance(history_pool, list) else [],
+        window_days=days,
+    )
+    new_weights['outlier_cloning'] = outlier_summary
     shifted = shifted or thumb_shifted or bool(streak_summary.get('winners'))
-    observations = observations + thumb_obs + streak_obs
+    observations = observations + thumb_obs + streak_obs + outlier_obs
     new_weights.setdefault('ypp_readiness', {}).update({
         'target_monetization_date': ypp_readiness['target_date'],
         'target_public_watch_hours': ypp_readiness['target_public_watch_hours'],
@@ -1223,8 +1567,13 @@ def run_analytics_loop(
 
     if not dry_run:
         save_analytics_state(updated_state, state_path)
-        if shifted or longform_baseline['sample_count'] > 0 or not weights_path.exists():
+        if shifted or outlier_enqueued or longform_baseline['sample_count'] > 0 or not weights_path.exists():
             save_strategy_weights(new_weights, weights_path)
+        resolved_queue_path = outlier_queue_path or (
+            Path('memory/outlier_queue.json') if weights_path == DEFAULT_STRATEGY_WEIGHTS_PATH else None
+        )
+        if resolved_queue_path is not None and outlier_enqueued:
+            atomic_write_json(resolved_queue_path, outlier_summary)
 
     return {
         'dry_run': dry_run,
@@ -1238,6 +1587,8 @@ def run_analytics_loop(
         'longform_baseline': new_weights.get('longform_baseline'),
         'thumbnail_ctr': new_weights.get('thumbnail_experiments'),
         'streak_winners': new_weights.get('streak_winners'),
+        'outlier_cloning': new_weights.get('outlier_cloning'),
+        'outlier_queue_updated': outlier_enqueued,
         'weights_shifted': shifted,
         'weights': new_weights['weights'],
         'rules_updated': rules_changed,

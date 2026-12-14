@@ -523,9 +523,9 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertIn('META_IG_ACCOUNT_ID', ig_text)
         self.assertIn('run-id: ${{ needs.prepare.outputs.source_run_id }}', ig_text)
 
-        # Verify daily_short.yml (3x daily YouTube Shorts + IG Reels) and weekly_episode.yml (3x daily YouTube long-form)
+        # Verify daily_short.yml (2 spaced daily YouTube Shorts + IG Reels) and weekly_episode.yml (3x weekly YouTube long-form)
         d_on = daily.get(True) or daily.get('on')
-        self.assertEqual([c['cron'] for c in d_on['schedule']], ['30 2 * * *', '30 10 * * *', '30 18 * * *'])
+        self.assertEqual([c['cron'] for c in d_on['schedule']], ['30 2 * * *', '30 12 * * *'])
         self.assertEqual(daily['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
 
         w_on = weekly.get(True) or weekly.get('on')
