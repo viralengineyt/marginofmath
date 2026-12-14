@@ -37,6 +37,7 @@ from engine.agents.strategy_store import (
     DEFAULT_ANALYTICS_STATE_PATH,
     DEFAULT_STRATEGY_WEIGHTS_PATH,
     WEIGHT_FLOOR,
+    format_learned_rules_prompt,
     infer_topic_pillar,
     load_analytics_state,
     load_strategy_weights,
@@ -44,19 +45,32 @@ from engine.agents.strategy_store import (
 )
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
-from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError, trim_and_pace_segment
+from engine.renderer.audio_mixer import (
+    _caption_chunks,
+    _synth_tts,
+    mix_soundtrack,
+    PacingError,
+    synth_sentence_paced_audio,
+    trim_and_pace_segment,
+)
 from engine.renderer.closing import closing_line
 from engine.renderer.compositor import (
     MIN_MOUTH_HOLD_SEC,
     MIN_PAUSE_GAP_SEC,
     MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
+    _composite_rgba_onto,
+    _derive_payoff_delta_callout,
+    apply_learned_rules_to_cfg,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
     _chunk_caption_pairs,
     _numeric_value,
     _tick_money_text,
+    ease_out_cubic,
+    extract_frame_kinematics_telemetry,
     resolve_active_speech_state,
+    resolve_spoken_row_weights,
 )
 from engine.renderer.design_tokens import (
     PALETTE,
@@ -74,7 +88,13 @@ from engine.renderer.design_tokens import (
     surface_tokens,
     tabular_text_length,
 )
-from engine.renderer.finley_rig import FEET_BOT_NORM, render_finley_rig
+from engine.renderer.finley_rig import (
+    CENTER as RIG_CENTER,
+    FEET_BOT_NORM,
+    HEIGHT as RIG_HEIGHT,
+    render_finley_rig,
+    resolve_inward_pose_name,
+)
 from engine.renderer.pilot_art import set_art
 from engine.renderer.shot_recipes import act_backdrop_colors
 from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
@@ -643,8 +663,10 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         + (f"Variety lock: avoid repeating title pattern '{last_title_sig}' or opening structure '{last_open_struct}'.\n" if (last_title_sig or last_open_struct) else '')
         + f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
     )
+    learned_rules_block = format_learned_rules_prompt(max_rules=10)
     prompt = (
         (THEME / 'longform_prompt.md').read_text(encoding='utf-8')
+        + (f'\nLearned Edit & Video QA Rules (apply strictly):\n{learned_rules_block}' if learned_rules_block else '')
         + tier_brief
         + '\nRecent episodes: ' + json.dumps([r['title'] for r in history[-40:]])
     )
@@ -771,83 +793,267 @@ def _draw_landscape_story_backdrop(cfg, stage_key: str = '') -> Image.Image:
         frac = step / 6.0
         alpha = round(14 * (1.0 - frac * 0.7))
         glow_draw.ellipse(
-            (310 - 290 * frac, 560 - 320 * frac, 310 + 290 * frac, 560 + 320 * frac),
+            (360 - 290 * frac, 560 - 320 * frac, 360 + 290 * frac, 560 + 320 * frac),
             fill=(224, 169, 56, alpha),
         )
     canvas.alpha_composite(glow_layer)
     return canvas.convert('RGB')
 
 
-def _draw_dynamic_stage(draw, cfg, scene_idx, n_scenes, sub_idx, n_subs, sub_elapsed, s, *, scene_t: float | None = None):
-    """Render one calm, clutter-free Warm Editorial Ivory story visual with live-updating math and zero HUD clutter."""
+def _pick_row_accent(text: str, default_hex: str, pal: dict) -> str:
+    low = (text or '').casefold()
+    if any(k in low for k in ('card', '24%', '22%', 'trap', 'fee', 'overdraft', 'lost', 'loss', 'alpha', 'cost', 'extra', '$0 cash', '39.9%')):
+        return '#C84B31'
+    if any(k in low for k in ('cash', 'bravo', 'savings', 'buffer', 'keep', 'safe', '4%')):
+        return '#1B6B63'
+    return default_hex
+
+
+def _draw_landscape_row_panel(
+    layer_draw: ImageDraw.ImageDraw,
+    cfg: dict,
+    box: tuple[int, int, int, int],
+    *,
+    label_txt: str,
+    val_num: float | None,
+    max_num: float,
+    tick_p: float,
+    accent_hex: str,
+    spot_w: float,
+    row_alpha: float,
+    target_surface: Image.Image | None = None,
+) -> int:
+    """Draw one landscape comparison row with chunky 24px pill bar, 46px tabular number, and 0.25s spotlight."""
+    tok = surface_tokens('light', cfg)
+    x0, y0, x1, y1 = box
+    # Subtle 1.02x scale lift for active spoken row; 0.55 pre-speech calm preview, 0.45 dimmed inactive row.
+    lift = round(max(0.0, spot_w) * 4.0)
+    rx0, ry0, rx1, ry1 = x0 - lift, y0 - lift, x1 + lift, y1 + lift
+    row_op = max(0.0, min(1.0, float(row_alpha)))
+
+    pad_r = 8
+    row_img = None
+    if target_surface is not None and row_op < 0.99:
+        rw_px = max(20, (rx1 - rx0) + pad_r * 2)
+        rh_px = max(20, (ry1 - ry0) + pad_r * 2)
+        row_img = Image.new('RGBA', (rw_px, rh_px), (0, 0, 0, 0))
+        d = ImageDraw.Draw(row_img, 'RGBA')
+        ox, oy = pad_r - rx0, pad_r - ry0
+    else:
+        d = layer_draw
+        ox, oy = 0, 0
+
+    bx0, by0, bx1, by1 = rx0 + ox, ry0 + oy, rx1 + ox, ry1 + oy
+    border_w = 3 if spot_w > 0.55 else 2
+    border_col = accent_hex if spot_w > 0.55 else '#D8D3C8'
+    panel_fill = tok['bg_alt'] if spot_w <= 0.55 else '#FFFFFF'
+    d.rounded_rectangle(
+        (bx0, by0, bx1, by1),
+        radius=18,
+        fill=panel_fill,
+        outline=border_col,
+        width=border_w,
+    )
+    has_num = any(ch.isdigit() for ch in label_txt)
+    live_txt = _tick_money_text(label_txt, tick_p) if has_num else label_txt
+    font = fit_font(d, cfg, label_txt, 46, max(240, (bx1 - bx0) - 96), mono=has_num)
+    tx_y = by0 + 54
+    if has_num:
+        draw_tabular_text(d, (bx0 + 36, tx_y), live_txt, font, tok['text'], anchor='lm')
+    else:
+        d.text((bx0 + 36, tx_y), live_txt, font=font, fill=tok['text'], anchor='lm')
+
+    # Chunky 24px-tall rounded pill bar (radius=12px)
+    bar_x0, bar_x1 = bx0 + 36, bx1 - 36
+    bar_y0 = by1 - 52
+    bar_h = 24
+    d.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + bar_h), radius=12, fill='#E6E1D5')
+    frac = min(1.0, max(0.18, abs(val_num) / max_num)) if val_num is not None else 0.72
+    fill_w = max(24, round((bar_x1 - bar_x0) * cubic_bezier_ease(tick_p) * frac))
+    d.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y0 + bar_h), radius=12, fill=accent_hex)
+    if spot_w > 0.55:
+        d.rounded_rectangle((bx0 + 14, by0 + 18, bx0 + 20, by1 - 18), radius=3, fill=accent_hex)
+
+    if row_img is not None and target_surface is not None:
+        row_img.putalpha(row_img.getchannel('A').point(lambda v: round(v * row_op)))
+        dest_surface = layer_draw._image if isinstance(layer_draw, ImageDraw.ImageDraw) else target_surface
+        _composite_rgba_onto(dest_surface, row_img, (rx0 - pad_r, ry0 - pad_r))
+    return (ry0 + ry1) // 2
+
+
+def _draw_dynamic_stage(
+    draw,
+    cfg,
+    scene_idx,
+    n_scenes,
+    sub_idx,
+    n_subs,
+    sub_elapsed,
+    s,
+    *,
+    scene_t: float | None = None,
+    marks: list[dict] | None = None,
+    offset_y: int = 0,
+    card_alpha: float = 1.0,
+    centered: bool = False,
+    canvas_img: Image.Image | None = None,
+    row_target_out: dict | None = None,
+):
+    """Render balanced 1920x1080 Warm Editorial Ivory stage cards (1120x640 right or 1440 centered) with 0.50s reveal and 0.25s row spotlight."""
     del scene_idx, n_scenes, n_subs
     pal = get_palette(cfg)
     tok = surface_tokens('light', cfg)
     evidence = strip_banned_meta_labels(str(s.get('evidence') or '')).strip()
     if not evidence:
         return
+    alpha = max(0.0, min(1.0, float(card_alpha)))
+    if alpha <= 0.01:
+        return
 
     anim_t = sub_elapsed if (scene_t is None and sub_idx == 0) else (scene_t if scene_t is not None else 1.0)
-    u = cubic_bezier_ease(anim_t / 0.36)
-    tick_p = min(1.0, max(0.0, (anim_t - 0.10) / 1.15))
-    dy = round(12 * (1.0 - u))
+    # Animate numbers and pill bars ONCE from 0 -> target over 0.50s, then lock permanently at 1.0.
+    tick_p = ease_out_cubic(min(1.0, max(0.0, anim_t / 0.50)))
+    x0, x1 = (240, 1680) if centered else (680, 1800)  # width = 1440px centered or 1120px right stage
+    y0, y1 = 205 + int(offset_y), 845 + int(offset_y)  # height = 640px
+    card_cx = (x0 + x1) // 2
+
+    target_surface = canvas_img or getattr(draw, '_image', None)
+    use_layer = target_surface is not None and alpha < 0.99
+    if use_layer:
+        layer = Image.new('RGBA', target_surface.size, (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer, 'RGBA')
+    else:
+        layer = None
+        d = draw
+
+    # Soft ambient drop shadow rgba(26, 26, 26, 0.07)
+    shadow_layer = Image.new('RGBA', target_surface.size, (0, 0, 0, 0)) if target_surface is not None else None
+    if shadow_layer is not None:
+        sd = ImageDraw.Draw(shadow_layer, 'RGBA')
+        sd.rounded_rectangle((x0 + 6, y0 + 10, x1 + 6, y1 + 14), radius=24, fill=(26, 26, 26, round(18 * alpha)))
+        _composite_rgba_onto(target_surface, shadow_layer)
+
+    d.rounded_rectangle(
+        (x0, y0, x1, y1),
+        radius=24,
+        fill='#FAF9F5',
+        outline='#D8D3C8',
+        width=2,
+    )
+    d.rounded_rectangle((x0 + 2, y0 + 20, x0 + 9, y1 - 20), radius=4, fill='#1B6B63')
+
+    pad = 36
+    heading_txt = strip_banned_meta_labels(str(s.get('heading') or '')).strip().upper()
+    eyebrow = heading_txt[:46] if heading_txt else 'COST COMPARISON'
+    draw_tracked_text(d, (x0 + pad, y0 + 38), eyebrow, load_sans_font(cfg, 20), tok['muted'], tracking=0.06, anchor='lm', uppercase=True)
+    d.line((x0 + pad, y0 + 68, x1 - pad, y0 + 68), fill='#D8D3C8', width=1)
 
     vs_match = re.match(r'^(.+?)\s+(?:versus|vs\.?)\s+(.+)$', evidence, re.IGNORECASE)
+    eq_match = None if vs_match else (evidence.split('=', 1) if '=' in evidence else None)
+    stage_key = str(s.get('stage') or '')
+
     if vs_match:
         left_txt, right_txt = vs_match.group(1).strip(), vs_match.group(2).strip()
-        x0, y0, x1, y1 = 640, 285 + dy, 1820, 590 + dy
-        draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
-                             radius=20, accent_bar=pal['teal'], theme_cfg=cfg)
-        mid_x = (x0 + x1) // 2
-        mid_y = (y0 + y1) // 2 - 14
-        draw.line((mid_x, y0 + 38, mid_x, y1 - 38), fill=tok['border'], width=1)
-        draw.rounded_rectangle((mid_x - 24, mid_y - 18, mid_x + 24, mid_y + 18),
-                               radius=10, fill=tok['bg_alt'], outline=tok['border'], width=1)
-        draw.text((mid_x, mid_y), 'vs', font=load_sans_font(cfg, 20), fill=tok['muted'], anchor='mm')
-
         l_num = _numeric_value(left_txt)
         r_num = _numeric_value(right_txt)
         max_num = max([abs(v) for v in (l_num, r_num) if v is not None], default=1.0) or 1.0
-        for cx, txt, col, val_num, bar_x0 in (
-            (915, left_txt, tok['loss'], l_num, x0 + 48),
-            (1545, right_txt, tok['gain'], r_num, mid_x + 48),
-        ):
-            has_num = any(ch.isdigit() for ch in txt)
-            live_txt = _tick_money_text(txt, tick_p) if has_num else txt
-            font = fit_font(draw, cfg, txt, 50, 480, mono=has_num)
-            if has_num:
-                draw_tabular_text(draw, (cx, mid_y), live_txt, font, col, anchor='mm')
-            else:
-                draw.text((cx, mid_y), live_txt, font=font, fill=col, anchor='mm')
-            bar_w = 480
-            bar_y = y1 - 54
-            draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + bar_w, bar_y + 14), radius=7, fill=tok['bg_alt'])
-            frac = min(1.0, abs(val_num) / max_num) if val_num is not None else 0.65
-            fill_w = max(18, round(bar_w * cubic_bezier_ease(tick_p) * frac))
-            draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + fill_w, bar_y + 14), radius=7, fill=col)
-        return
+        rw = resolve_spoken_row_weights([left_txt, right_txt], marks, anim_t, shot_role=stage_key)
+        spot_ws = rw.get('spot_weights', [0.0, 0.0])
+        opacities = rw.get('opacities', [0.55, 0.55])
 
-    x0, y0, x1, y1 = 660, 305 + dy, 1800, 560 + dy
-    draw_editorial_plate(draw, (x0, y0, x1, y1), surface='light',
-                         radius=20, accent_bar=pal['teal'], accent_side='left', theme_cfg=cfg)
-    has_num = any(ch.isdigit() for ch in evidence)
-    if '=' in evidence and has_num:
-        lhs, rhs = evidence.split('=', 1)
-        display_ev = f'{lhs.strip()} = {_tick_money_text(rhs.strip(), tick_p)}'
-    elif has_num:
-        display_ev = _tick_money_text(evidence, tick_p)
+        r0_box = (x0 + pad, y0 + 92, x1 - pad, y0 + 292)
+        r1_box = (x0 + pad, y0 + 318, x1 - pad, y0 + 518)
+        col0 = _pick_row_accent(left_txt, '#C84B31', pal)
+        col1 = _pick_row_accent(right_txt, '#1B6B63', pal)
+        cy0 = _draw_landscape_row_panel(
+            d, cfg, r0_box, label_txt=left_txt, val_num=l_num, max_num=max_num,
+            tick_p=tick_p, accent_hex=col0, spot_w=spot_ws[0], row_alpha=opacities[0],
+            target_surface=target_surface,
+        )
+        cy1 = _draw_landscape_row_panel(
+            d, cfg, r1_box, label_txt=right_txt, val_num=r_num, max_num=max_num,
+            tick_p=tick_p, accent_hex=col1, spot_w=spot_ws[1], row_alpha=opacities[1],
+            target_surface=target_surface,
+        )
+        # Bottom editorial context bar filling card balance cleanly
+        pill_box = (x0 + pad, y0 + 544, x1 - pad, y0 + 604)
+        d.rounded_rectangle(pill_box, radius=14, fill='#F0EEE6', outline='#D8D3C8', width=1)
+        d.text(
+            ((pill_box[0] + pill_box[2]) // 2, (pill_box[1] + pill_box[3]) // 2),
+            strip_banned_meta_labels(evidence),
+            font=fit_font(d, cfg, evidence, 24, (pill_box[2] - pill_box[0]) - 40, mono=True),
+            fill='#1B6B63',
+            anchor='mm',
+        )
+        w0, w1 = spot_ws[0], spot_ws[1]
+        active_cy = round((cy0 * w0 + cy1 * w1) / (w0 + w1)) if (w0 + w1) > 1e-4 else (y0 + y1) // 2
+    elif eq_match and any(ch.isdigit() for ch in evidence):
+        lhs = eq_match[0].strip()
+        rhs = eq_match[1].strip()
+        l_num = _numeric_value(lhs)
+        r_num = _numeric_value(rhs)
+        max_num = max([abs(v) for v in (l_num, r_num) if v is not None], default=1.0) or 1.0
+        rw = resolve_spoken_row_weights([lhs, rhs], marks, anim_t, shot_role=stage_key)
+        spot_ws = rw.get('spot_weights', [0.0, 0.0])
+        opacities = rw.get('opacities', [0.55, 0.55])
+        r0_box = (x0 + pad, y0 + 96, x1 - pad, y0 + 286)
+        r1_box = (x0 + pad, y0 + 318, x1 - pad, y0 + 518)
+        col1 = _pick_row_accent(rhs, '#1B6B63', pal)
+        cy0 = _draw_landscape_row_panel(
+            d, cfg, r0_box, label_txt=lhs, val_num=l_num, max_num=max_num,
+            tick_p=tick_p, accent_hex='#1B6B63', spot_w=spot_ws[0], row_alpha=opacities[0],
+            target_surface=target_surface,
+        )
+        cy1 = _draw_landscape_row_panel(
+            d, cfg, r1_box, label_txt=f'= {rhs}', val_num=r_num, max_num=max_num,
+            tick_p=tick_p, accent_hex=col1, spot_w=spot_ws[1], row_alpha=opacities[1],
+            target_surface=target_surface,
+        )
+        pill_box = (x0 + pad, y0 + 544, x1 - pad, y0 + 604)
+        d.rounded_rectangle(pill_box, radius=14, fill='#F0EEE6', outline='#D8D3C8', width=1)
+        d.text(
+            ((pill_box[0] + pill_box[2]) // 2, (pill_box[1] + pill_box[3]) // 2),
+            'NET HOUSEHOLD IMPACT',
+            font=load_sans_font(cfg, 22),
+            fill=col1,
+            anchor='mm',
+        )
+        w0, w1 = spot_ws[0], spot_ws[1]
+        active_cy = round((cy0 * w0 + cy1 * w1) / (w0 + w1)) if (w0 + w1) > 1e-4 else (y0 + y1) // 2
     else:
-        display_ev = evidence
-    font = fit_font(draw, cfg, evidence, 50, 1020, mono=has_num)
-    text_y = y0 + 102
-    if has_num:
-        draw_tabular_text(draw, (720, text_y), display_ev, font, tok['text'], anchor='lm')
-    else:
-        draw.text((720, text_y), display_ev, font=font, fill=tok['text'], anchor='lm')
-    bar_x0, bar_x1, bar_y = 720, x1 - 60, y1 - 54
-    draw.rounded_rectangle((bar_x0, bar_y, bar_x1, bar_y + 12), radius=6, fill=tok['bg_alt'])
-    fill_w = max(24, round((bar_x1 - bar_x0) * cubic_bezier_ease(tick_p)))
-    draw.rounded_rectangle((bar_x0, bar_y, bar_x0 + fill_w, bar_y + 12), radius=6, fill=pal['teal'])
+        has_num = any(ch.isdigit() for ch in evidence)
+        display_ev = _tick_money_text(evidence, tick_p) if has_num else evidence
+        main_box = (x0 + pad, y0 + 110, x1 - pad, y0 + 485)
+        col = _pick_row_accent(evidence, '#1B6B63', pal)
+        d.rounded_rectangle(main_box, radius=20, fill='#FFFFFF', outline=col, width=3)
+        font = fit_font(d, cfg, evidence, 54, (main_box[2] - main_box[0]) - 80, mono=has_num)
+        text_y = y0 + 245
+        if has_num:
+            draw_tabular_text(d, (x0 + pad + 40, text_y), display_ev, font, tok['text'], anchor='lm')
+        else:
+            d.text((x0 + pad + 40, text_y), display_ev, font=font, fill=tok['text'], anchor='lm')
+        bar_x0, bar_x1, bar_y = x0 + pad + 40, x1 - pad - 40, y0 + 380
+        d.rounded_rectangle((bar_x0, bar_y, bar_x1, bar_y + 24), radius=12, fill='#E6E1D5')
+        fill_w = max(24, round((bar_x1 - bar_x0) * cubic_bezier_ease(tick_p)))
+        d.rounded_rectangle((bar_x0, bar_y, bar_x0 + fill_w, bar_y + 24), radius=12, fill=col)
+        pill_box = (x0 + pad, y0 + 520, x1 - pad, y0 + 596)
+        d.rounded_rectangle(pill_box, radius=14, fill='#F0EEE6', outline='#D8D3C8', width=1)
+        d.text(
+            ((pill_box[0] + pill_box[2]) // 2, (pill_box[1] + pill_box[3]) // 2),
+            strip_banned_meta_labels(str(s.get('heading') or '')),
+            font=fit_font(d, cfg, str(s.get('heading') or ''), 24, (pill_box[2] - pill_box[0]) - 40),
+            fill='#1B6B63',
+            anchor='mm',
+        )
+        active_cy = (main_box[1] + main_box[3]) // 2
+
+    if row_target_out is not None:
+        row_target_out['card_cx'] = card_cx
+        row_target_out['active_row_cy'] = active_cy
+
+    if use_layer and layer is not None and target_surface is not None:
+        layer.putalpha(layer.getchannel('A').point(lambda v: round(v * alpha)))
+        _composite_rgba_onto(target_surface, layer)
 
 
 def _draw_landscape_caption(draw, cfg, chunk, t):
@@ -908,14 +1114,18 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
         x += w_len + gap
 
 
-def _micro_pose_for_slice(scene_idx, n_scenes, sub_idx, n_subs, base_pose, slice_text=''):
+def _micro_pose_for_slice(scene_idx, n_scenes, sub_idx, n_subs, base_pose, slice_text='', *, right_chart: bool = False):
     lower = slice_text.lower()
     if any(w in lower for w in ('wait', 'trap', 'extra', 'empty', 'cost', 'lost', 'backfire')):
-        return 'stressed'
+        return 'stressed_pointing' if right_chart else 'stressed'
     if scene_idx == 0 and sub_idx == 0:
-        return 'neutral'
+        return 'explaining_chart_right' if right_chart else 'neutral'
     if scene_idx == n_scenes - 1 and sub_idx == n_subs - 1:
         return 'confident'
+    if right_chart:
+        cycle = ['explaining_chart_right', 'pointing_b', 'explaining', 'confident']
+        cand = cycle[(scene_idx + sub_idx) % len(cycle)] if sub_idx > 0 else resolve_inward_pose_name(base_pose, 1)
+        return cand if cand in ('explaining_chart_right', 'pointing_b', 'explaining', 'confident', 'stressed_pointing') else 'explaining_chart_right'
     cycle = ['looking_right', 'explaining', 'pointing_right', 'confident']
     return cycle[(scene_idx + sub_idx) % len(cycle)] if sub_idx > 0 else base_pose
 
@@ -961,12 +1171,22 @@ def render_longform_thumbnail(
     out_path: Path,
     *,
     archetype: str | None = None,
+    history: list[dict] | None = None,
+    sample: bool = False,
 ) -> Path:
     """Render a signature 1280x720 Margin of Math thumbnail and attach variant metadata."""
-    meta = render_thumbnail_archetype(episode, cfg, out_path, archetype=archetype)
+    recent = [
+        str(r.get('thumbnail_archetype') or '').strip()
+        for r in (history or [])[-6:]
+        if isinstance(r, dict) and r.get('thumbnail_archetype')
+    ] or None
+    meta = render_thumbnail_archetype(
+        episode, cfg, out_path, archetype=archetype, sample=sample, recent_archetypes=recent,
+    )
     episode['thumbnail_archetype'] = meta['archetype']
     episode['thumbnail_variant'] = meta['variant_id']
     episode['thumbnail_headline_tokens'] = meta['headline_tokens']
+    episode['mobile_contrast_std'] = meta.get('mobile_contrast_std')
     return Path(meta['thumbnail_path'])
 
 
@@ -985,35 +1205,52 @@ def resolve_weekly_slot(
     return 'midweek' if day < 5 else 'weekend'
 
 
-def render(episode, cfg, models, work, output, pilot, *, duration_range=None, target_mid_sec=None, offline_director=False):
+def render(
+    episode,
+    cfg,
+    models,
+    work,
+    output,
+    pilot,
+    *,
+    duration_range=None,
+    target_mid_sec=None,
+    offline_director=False,
+    telemetry_path: Path | None = None,
+):
+    apply_learned_rules_to_cfg(cfg)
     beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in episode['scenes']]
     if offline_director:
-        shots = [dict(b, shot_recipe='landscape', transition_sec=0.34) for b in beats]
+        shots = [dict(b, shot_recipe='landscape', transition_sec=0.18) for b in beats]
     else:
         shots = direct(cfg, models, beats, 'landscape')
     clips = []
     timings = []
     ff = ffmpeg_bin()
-    tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.05))
-    breath = float(cfg['audio'].get('inter_sentence_breath_sec', 0.11))
-    breath_frames = max(2, round(0.12 * FPS)) if not pilot else FPS
+    tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.07))
+    inter_sent_pause = float(cfg['audio'].get('inter_sentence_pcm_pause_sec', 0.360))
+    breath_frames = max(2, round(inter_sent_pause * FPS)) if not pilot else FPS
     for i, s in enumerate(shots):
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
+        is_last = (i == len(shots) - 1)
         if not pilot or i in (2, 4, 5, 8, 10, 11):
-            raw_mp3 = work / f'{i}.mp3'
-            raw_marks = asyncio.run(_synth_tts(s['spoken_text'], cfg['audio']['tts_voice'], cfg['audio'].get('tts_rate', '+0%'), '+0Hz', raw_mp3))
             paced_wav = work / f'{i}_paced.wav'
-            adj_marks, adj_trim = trim_and_pace_segment(
-                raw_mp3,
+            adj_marks, adj_trim = synth_sentence_paced_audio(
+                s['spoken_text'],
                 paced_wav,
-                raw_marks,
+                voice=cfg['audio']['tts_voice'],
+                rate=cfg['audio'].get('tts_rate', '+0%'),
+                pitch=cfg['audio'].get('tts_pitch', '+0Hz'),
+                work_dir=work,
+                prefix=f'lf_{i:02d}',
                 lead_pad=0.02,
-                tail_pad=0.08,
-                max_breath_sec=breath,
+                tail_pad=0.28 if is_last else 0.02,
                 tempo=tempo,
                 sample_rate='24000',
-                preserve_natural_pauses=True,
+                inter_sentence_pause_sec=inter_sent_pause,
+                margin_rule_pause_sec=float(cfg['audio'].get('margin_rule_pcm_pause_sec', 0.440)),
+                after_margin_rule_pause_sec=float(cfg['audio'].get('after_margin_rule_pcm_pause_sec', 0.400)),
             )
             source = paced_wav
             marks = [
@@ -1022,7 +1259,8 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             ]
         raw = subprocess.check_output([ff, '-v', 'error', '-i', str(source), '-ar', '24000', '-ac', '1', '-f', 's16le', '-'])
         pcm = array('h', raw)
-        frames = math.ceil(len(pcm) / SAMPLES) + breath_frames
+        pad_frames = 0 if is_last else breath_frames
+        frames = math.ceil(len(pcm) / SAMPLES) + pad_frames
         pcm.extend([0] * (frames * SAMPLES - len(pcm)))
         clips.append(pcm)
         timings.append(marks)
@@ -1058,20 +1296,53 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                    rhythmic_bed_db=float(cfg['audio'].get('rhythmic_bed_db', -28.0)))
     print(f'Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Encoding 1080p frames...', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    # Use a gentle 1.00x -> 1.03x landscape push-in + reveal punch-ins inside safe border padding.
     reveal_times: list[float] = []
     t_run = 0.0
     for idx_c, pcm_c in enumerate(clips):
         if idx_c in (2, 7, 11, 15):
             reveal_times.append(round(t_run, 2))
         t_run += len(pcm_c) / 24000
-    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.03, punch_times=reveal_times)
+    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.03, punch_times=None)
     args = [ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080',
             '-r', str(FPS), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
             '-c:v', 'libx264', '-preset', 'veryfast',
             '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', str(output)]
     clock = 0
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
+    pal = get_palette(cfg)
+    dark_tok = surface_tokens('dark', cfg)
+    crossfade_sec = 0.35
+    pose_crossfade_sec = 0.18
+    move_duration_sec = 0.42
+    finley_cx_target = 360
+    prev_finley_cx = finley_cx_target
+    telemetry_frames: list[dict] = []
+
+    def _draw_landscape_header_layer(heading_txt: str, alpha_val: float, dy_px: int) -> Image.Image:
+        h_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
+        hd = ImageDraw.Draw(h_layer, 'RGBA')
+        draw_tracked_text(
+            hd, (88, 62 + dy_px), '@MARGINOFMATH',
+            load_sans_font(cfg, 20), pal['muted'], tracking=0.08, anchor='lm', uppercase=True,
+        )
+        hd.text(
+            (88, 118 + dy_px),
+            heading_txt,
+            font=fit_font(hd, cfg, heading_txt, 56, 1380, serif=True),
+            fill=pal['ink'],
+            anchor='lm',
+        )
+        hd.line((88, 168 + dy_px, 1832, 168 + dy_px), fill=pal['border'], width=1)
+        if alpha_val < 0.99:
+            h_layer.putalpha(h_layer.getchannel('A').point(lambda v: round(v * alpha_val)))
+        return h_layer
+
+    prev_backdrop_rgb = None
+    prev_scene_shot = None
+    prev_scene_heading = ''
+    prev_scene_marks: list[dict] = []
+    prev_scene_last_pose = resolve_inward_pose_name(shots[0]['pose'], 1) if shots else 'explaining_chart_right'
+
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder:
         for i, (s, pcm) in enumerate(zip(shots, clips)):
             stage_key = _normalize_stage_name(s.get('stage'))
@@ -1080,8 +1351,6 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             slices = micro_beat_slices(scene_dur, marks)
             chunks = _caption_chunks(s['spoken_text'], marks, 0.0, 0.0, scene_dur,
                                      cfg['audio'].get('caption_pause_sec', 0.24))
-            pal = get_palette(cfg)
-            dark_tok = surface_tokens('dark', cfg)
             heading = strip_banned_meta_labels(s['heading'])
             if pilot:
                 scene = 4 if i == 5 else i
@@ -1102,18 +1371,14 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                                      radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
                 revealed = bg.copy()
                 _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), strip_banned_meta_labels(s['evidence']), 76, 1090, dark_tok['number'], True)
+                cur_backdrop_rgb = bg
             else:
-                bg = _draw_landscape_story_backdrop(cfg, stage_key)
+                cur_backdrop_rgb = _draw_landscape_story_backdrop(cfg, stage_key)
                 pilot_cues = {}
                 start_bar = float('inf')
-                d = ImageDraw.Draw(bg)
-                draw_tracked_text(d, (88, 62), '@MARGINOFMATH',
-                                  load_sans_font(cfg, 20), pal['muted'], tracking=0.08, anchor='lm', uppercase=True)
-                d.text((88, 118), heading, font=fit_font(d, cfg, heading, 56, 1740, serif=True), fill=pal['ink'], anchor='lm')
-                d.line((88, 168, 1832, 168), fill=pal['border'], width=1)
-                revealed = bg
+                revealed = cur_backdrop_rgb
 
-            prev_pose = shots[max(0, i - 1)]['pose']
+            prev_pose = prev_scene_last_pose if (not pilot and i > 0) else ('neutral' if pilot else 'explaining_chart_right')
             last_sub = -1
             pose_start_t = 0.0
             scene_phrases = build_debounced_speech_windows(
@@ -1129,30 +1394,64 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             ]
             for n in range(len(pcm) // SAMPLES):
                 t = n / FPS
+                global_t = clock / FPS
                 sub_idx = next((si for si, (s0, s1) in enumerate(slices) if t < s1 or si == len(slices) - 1), 0)
                 if sub_idx != last_sub:
                     if last_sub >= 0:
-                        prev_pose = _micro_pose_for_slice(i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub])
+                        raw_old = _micro_pose_for_slice(i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub], right_chart=(not pilot))
+                        prev_pose = raw_old if pilot else resolve_inward_pose_name(raw_old, 1)
                         pose_start_t = slices[sub_idx][0]
                     last_sub = sub_idx
                 sub_elapsed = t - slices[sub_idx][0]
-                target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx])
+                raw_target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx], right_chart=(not pilot))
+                target_pose = raw_target_pose if pilot else resolve_inward_pose_name(raw_target_pose, 1)
+
+                row_target = {'card_cx': 1240, 'active_row_cy': 525}
+                in_scene_tx = (not pilot) and (i > 0) and (prev_scene_shot is not None) and (t < crossfade_sec)
+                tx_u = ease_out_cubic(t / crossfade_sec) if in_scene_tx else 1.0
 
                 if pilot:
                     reveal_at = pilot_cues['total'] if i in (4, 5) else (0 if i == 0 else 1.0)
                     if i in (8, 10):
                         reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
-                    frame = (revealed if t >= reveal_at else bg).copy()
+                    frame = (revealed if t >= reveal_at else cur_backdrop_rgb).copy()
                     draw = ImageDraw.Draw(frame)
                     if i in (4, 5, 8, 10):
                         comparison_receipts(draw, cfg, i, t, pilot_cues)
                     else:
-                        _draw_dynamic_stage(draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s, scene_t=t)
+                        _draw_dynamic_stage(
+                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                            scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target,
+                        )
                     progress_bar(frame, t, start_bar, (710, 445, 1360, 490), theme_cfg=cfg)
                 else:
-                    frame = bg.copy()
+                    if in_scene_tx and prev_backdrop_rgb is not None:
+                        frame = Image.blend(prev_backdrop_rgb, cur_backdrop_rgb, tx_u)
+                    else:
+                        frame = cur_backdrop_rgb.copy()
                     draw = ImageDraw.Draw(frame)
-                    _draw_dynamic_stage(draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s, scene_t=t)
+                    if in_scene_tx:
+                        out_alpha = max(0.0, 1.0 - tx_u)
+                        out_dy = -round(16 * tx_u)
+                        in_dy = round(16 * (1.0 - tx_u))
+                        _composite_rgba_onto(frame, _draw_landscape_header_layer(prev_scene_heading, out_alpha, out_dy))
+                        _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, tx_u, in_dy))
+                        _draw_dynamic_stage(
+                            draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
+                            scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
+                            card_alpha=out_alpha, canvas_img=frame,
+                        )
+                        _draw_dynamic_stage(
+                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                            scene_t=t, marks=marks, offset_y=in_dy,
+                            card_alpha=tx_u, canvas_img=frame, row_target_out=row_target,
+                        )
+                    else:
+                        _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, 1.0, 0))
+                        _draw_dynamic_stage(
+                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                            scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target,
+                        )
 
                 active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
                 _draw_landscape_caption(draw, cfg, active_chunk, t)
@@ -1167,31 +1466,101 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                     _precomputed_windows=scene_phrases,
                     tracker=mouth_tracker,
                 )
-                blend = min(1.0, (t - pose_start_t) / 0.34)
+                blend = min(1.0, (t - pose_start_t) / pose_crossfade_sec)
+                move_u = ease_out_cubic(min(1.0, t / move_duration_sec))
+                cur_cx = round(prev_finley_cx + (finley_cx_target - prev_finley_cx) * move_u)
+                inward_side = 0 if pilot else 1
+                if pilot:
+                    aim_rig_target = None
+                    gaze_px = 0.0
+                    rig_size_target = 790
+                else:
+                    scale_est = 760.0 / RIG_HEIGHT
+                    feet_target_y = 925
+                    finley_y_est = feet_target_y - round(760 * FEET_BOT_NORM)
+                    aim_rig_target = (
+                        RIG_CENTER + (row_target['card_cx'] - cur_cx) / scale_est,
+                        (row_target['active_row_cy'] - finley_y_est) / scale_est,
+                    )
+                    cap_txt = (active_chunk or {}).get('text', '')
+                    is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
+                    non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
+                    gaze_px = 0.0 if ('?' in cap_txt or is_end_takeaway or non_chart_p) else 3.5
+                    rig_size_target = 760
+
                 rig = render_finley_rig(
                     prev_pose, target_pose, blend, active_speaking, clock,
                     fps=FPS, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
+                    inward_side=inward_side,
+                    prev_inward_side=inward_side,
+                    aim_rig_target=aim_rig_target,
+                    gaze_px=gaze_px,
                 )
                 move = cubic_bezier_ease(t / 0.9)
                 motion = s.get('camera_motion')
                 scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
-                height = round((760 if not pilot else 790) + (30 if not pilot else 46) * scale)
+                height = round((760 if not pilot else 790) + (0 if not pilot else 46) * scale)
                 rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
                 if pilot:
-                    frame.paste(rig, (60, 1010 - rig.height), rig)
+                    finley_x_paste = 60
+                    finley_y_paste = 1010 - rig.height
+                    frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
+                    finley_cx_actual = finley_x_paste + rig.width // 2
                 else:
-                    finley_x = 310 - rig.width // 2
+                    finley_x_paste = cur_cx - rig.width // 2
                     feet_target_y = 925
-                    finley_y = feet_target_y - round(rig.height * FEET_BOT_NORM)
-                    draw.ellipse((225, feet_target_y - 10, 395, feet_target_y + 12), fill=pal['shadow'])
-                    frame.paste(rig, (finley_x, finley_y), rig)
+                    finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
+                    draw.ellipse((cur_cx - 85, feet_target_y - 10, cur_cx + 85, feet_target_y + 12), fill=pal['shadow'])
+                    frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
+                    finley_cx_actual = cur_cx
+
+                telemetry_frames.append(
+                    extract_frame_kinematics_telemetry(
+                        frame_idx=clock,
+                        t=global_t,
+                        finley_cx=finley_cx_actual,
+                        finley_y=finley_y_paste,
+                        size=rig.height,
+                        pose_name=target_pose,
+                        inward_side=inward_side,
+                        aim_rig_target=aim_rig_target,
+                        gaze_px=gaze_px,
+                        pose_elapsed=t - pose_start_t,
+                        has_chart=(not pilot),
+                        story_role=stage_key,
+                        card_side='right',
+                    )
+                )
                 encoder.stdin.write(frame.tobytes())
                 clock += 1
+
+            prev_backdrop_rgb = cur_backdrop_rgb
+            prev_scene_shot = s
+            prev_scene_heading = heading
+            prev_scene_marks = marks
+            prev_scene_last_pose = target_pose
+            prev_finley_cx = finley_cx_target
+
         encoder.stdin.close()
         if encoder.wait():
             raise RuntimeError('Video encode failed')
     subprocess.run([ff, '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
-    episode['chapters'] = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
+    chapters = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
+    episode['chapters'] = chapters
+    tele_target = Path(telemetry_path) if telemetry_path is not None else (work / 'telemetry.json')
+    tele_target.parent.mkdir(parents=True, exist_ok=True)
+    tele_payload = {
+        'content_mode': 'longform',
+        'width': 1920,
+        'height': 1080,
+        'fps': FPS,
+        'duration_sec': round(cursor, 4),
+        'title': str(episode.get('title') or ''),
+        'chapters': chapters,
+        'frames': telemetry_frames,
+    }
+    tele_target.write_text(json.dumps(tele_payload), encoding='utf-8')
+    episode['_telemetry_path'] = str(tele_target)
 
 
 def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
@@ -1650,6 +2019,7 @@ def render_sample_longform_preview(
     models = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
     preview_path.parent.mkdir(parents=True, exist_ok=True)
     thumb_out = thumbnail_path or preview_path.with_name(f'{preview_path.stem}-thumb.png')
+    tele_out = preview_path.with_name(f'{preview_path.stem}-telemetry.json')
     with TemporaryDirectory(prefix='marginofmath-longform-sample-') as td:
         tmp_mp4 = Path(td) / 'sample_longform.mp4'
         render(
@@ -1657,10 +2027,11 @@ def render_sample_longform_preview(
             duration_range=tuple(plan['duration_sec']),
             target_mid_sec=plan['target_mid_sec'],
             offline_director=True,
+            telemetry_path=tele_out,
         )
         copyfile(tmp_mp4, preview_path)
     chosen_arch = thumb_archetype if thumb_archetype in THUMBNAIL_ARCHETYPES else None
-    render_longform_thumbnail(episode, cfg, thumb_out, archetype=chosen_arch)
+    render_longform_thumbnail(episode, cfg, thumb_out, archetype=chosen_arch, sample=True)
     chapters = episode.get('chapters') or []
     print(
         f"Sample long-form preview rendered: {preview_path} ({plan['duration_tier']}, "
@@ -1670,6 +2041,7 @@ def render_sample_longform_preview(
     return {
         'video_path': str(preview_path),
         'thumbnail_path': str(thumb_out),
+        'telemetry_path': str(tele_out),
         'thumbnail_archetype': episode.get('thumbnail_archetype', ''),
         'thumbnail_variant': episode.get('thumbnail_variant', ''),
         'duration_tier': plan['duration_tier'],
@@ -1714,6 +2086,10 @@ def generate_longform_bundle(
         episode['chapters'] = info.get('chapters') or []
         episode['thumbnail_archetype'] = info.get('thumbnail_archetype', '')
         episode['thumbnail_variant'] = info.get('thumbnail_variant', '')
+        tele_src = Path(info['telemetry_path']) if info.get('telemetry_path') else None
+        if tele_src and tele_src.exists() and tele_src != (bundle_dir / 'telemetry.json'):
+            copyfile(tele_src, bundle_dir / 'telemetry.json')
+            episode['_telemetry_path'] = str(bundle_dir / 'telemetry.json')
         metadata = {
             'version': 1,
             'content_mode': 'longform',
@@ -1745,6 +2121,10 @@ def generate_longform_bundle(
     enable_third = bool((cfg.get('longform') or {}).get('cadence', {}).get('enable_third_slot', False))
     resolved_slot = resolve_weekly_slot(now_utc, explicit_slot=slot, enable_third_slot=enable_third)
     if respect_slot_dedup and any(r.get('week') == week and r.get('slot', 'weekend') == resolved_slot for r in history):
+        tele_src = Path(info['telemetry_path']) if info.get('telemetry_path') else None
+        if tele_src and tele_src.exists() and tele_src != (bundle_dir / 'telemetry.json'):
+            copyfile(tele_src, bundle_dir / 'telemetry.json')
+            episode['_telemetry_path'] = str(bundle_dir / 'telemetry.json')
         metadata = {
             'version': 1,
             'content_mode': 'longform',
@@ -1772,6 +2152,7 @@ def generate_longform_bundle(
                 render(
                     episode, cfg, models, work, video_out, is_shipping_pilot,
                     duration_range=duration_range, target_mid_sec=target_mid,
+                    telemetry_path=bundle_dir / 'telemetry.json',
                 )
                 break
             except PacingError as exc:
@@ -1779,7 +2160,7 @@ def generate_longform_bundle(
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
 
-    render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override)
+    render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override, history=history, sample=False)
     metadata = {
         'version': 1,
         'content_mode': 'longform',

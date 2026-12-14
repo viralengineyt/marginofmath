@@ -1,19 +1,22 @@
 """Signature 1280x720 long-form thumbnail generator with 4 deterministic archetypes and safe-zone enforcement."""
 from __future__ import annotations
 
+import json
 import math
+import os
 from pathlib import Path
 import re
 from typing import Any
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageStat
 
 from engine.agents.script_packaging_rules import (
     has_banned_display_stamp,
     has_uk_only_currency,
     strip_banned_meta_labels,
 )
-from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, normalize_thumbnail_archetype
+from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, load_json_safe, normalize_thumbnail_archetype
+from engine.llm_client import generate_json, generate_vision_json
 from engine.renderer.design_tokens import (
     PALETTE,
     boxes_overlap,
@@ -24,7 +27,7 @@ from engine.renderer.design_tokens import (
     load_sans_font,
     surface_tokens,
 )
-from engine.renderer.finley_rig import HEAD_TOP_NORM, render_finley_rig
+from engine.renderer.finley_rig import CENTER as RIG_CENTER, HEAD_TOP_NORM, HEIGHT as RIG_HEIGHT, render_finley_rig
 
 THUMB_WIDTH = 1280
 THUMB_HEIGHT = 720
@@ -201,11 +204,40 @@ def _paste_finley_portrait(
     top_y: int,
     target_height: int,
     tie_hex: str,
+    gaze_target: tuple[float, float] | None = None,
+    expression: str = '',
 ) -> tuple[int, int, int, int]:
-    """Render chest-up Finley portrait with round glasses clearly visible and return face/body bounds."""
+    """Render chest-up Finley portrait with round glasses, expression, gaze, and finger aimed at hero number."""
+    pose_map = {
+        'shocked_math': 'stressed_pointing',
+        'skeptical_pointing': 'pointing_a',
+        'urgent_warning': 'pointing_b',
+    }
+    eff_pose = pose_map.get(expression, pose)
+    gaze_px = 0.0
+    inward_side = 0
+    aim_rig = None
+    if gaze_target is not None:
+        tx, ty = float(gaze_target[0]), float(gaze_target[1])
+        dx = tx - float(center_x)
+        if abs(dx) > 40:
+            inward_side = -1 if dx < 0 else 1
+            gaze_px = 3.5 * inward_side
+            est_scale = max(0.3, (target_height / 0.72) / RIG_HEIGHT)
+            aim_rig = (
+                RIG_CENTER + dx / est_scale,
+                max(120.0, (ty - top_y) / est_scale),
+            )
+            if eff_pose in ('confident', 'thinking'):
+                eff_pose = 'pointing_a' if inward_side < 0 else 'pointing_b'
+
     rig = render_finley_rig(
-        pose, pose, 1.0, False, 0,
+        eff_pose, eff_pose, 1.0, False, 0,
         fps=24, pose_elapsed=0.6, speech_energy=0.0, tie_hex=tie_hex,
+        inward_side=inward_side,
+        prev_inward_side=inward_side,
+        aim_rig_target=aim_rig,
+        gaze_px=gaze_px,
     )
     crop_h = round(rig.height * 0.72)
     portrait = rig.crop((0, 0, rig.width, crop_h))
@@ -263,11 +295,16 @@ def _draw_margin_meter(draw: ImageDraw.ImageDraw, cx: int, cy: int, radius: int,
     draw.ellipse((fill_x - 13, sy - 6, fill_x + 13, sy + 20), fill=pal['gold'], outline='#16202A', width=3)
 
 
-def _render_split_contrast(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
-    # Left: Terracotta/Dark trap side; Right: Warm Ivory/Teal clarity side.
-    draw.rectangle((0, 0, 640, THUMB_HEIGHT), fill='#241A19')
+def _render_split_contrast(
+    canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str,
+    *, art_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    theme = (art_plan or {}).get('accent_theme', 'ivory_terracotta')
+    dark_side = '#16202A' if theme == 'deep_navy_gold' else '#241A19'
+    left_bar = pal['gold'] if theme == 'deep_navy_gold' else pal['terracotta']
+    draw.rectangle((0, 0, 640, THUMB_HEIGHT), fill=dark_side)
     draw.rectangle((640, 0, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['bg'])
-    draw.rectangle((0, 0, 640, 16), fill=pal['terracotta'])
+    draw.rectangle((0, 0, 640, 16), fill=left_bar)
     draw.rectangle((640, 0, THUMB_WIDTH, 16), fill=pal['teal'])
     draw.line((640, 0, 640, THUMB_HEIGHT), fill=pal['gold'], width=6)
 
@@ -281,45 +318,69 @@ def _render_split_contrast(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy:
     draw.text((640, 118), 'VS', font=load_sans_font(cfg, 34), fill=pal['gold'], anchor='mm')
 
     # Clean visual comparison bars (clear of Finley & bottom-right duration badge)
-    draw.rounded_rectangle((72, 245, 352, 305), radius=14, fill='#3B2724', outline=pal['terracotta'], width=2)
-    draw.rounded_rectangle((86, 259, 324, 291), radius=10, fill=pal['terracotta'])
+    draw.rounded_rectangle((72, 245, 352, 305), radius=14, fill='#28323D' if theme == 'deep_navy_gold' else '#3B2724', outline=left_bar, width=2)
+    draw.rounded_rectangle((86, 259, 324, 291), radius=10, fill=left_bar)
     draw.rounded_rectangle((928, 245, 1208, 305), radius=14, fill=pal['surface'], outline=pal['teal'], width=2)
     draw.rounded_rectangle((942, 259, 1085, 291), radius=10, fill=pal['teal'])
 
-    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=640, top_y=252, target_height=540, tie_hex=tie_hex)
+    gaze_tgt = _resolve_gaze_target(art_plan, (left_box[2] - 40, (left_box[1] + left_box[3]) // 2))
+    finley_box = _paste_finley_portrait(
+        canvas, pose='confident', center_x=640, top_y=252, target_height=540, tie_hex=tie_hex,
+        gaze_target=gaze_tgt, expression=str((art_plan or {}).get('finley_expression') or ''),
+    )
     return {'text_boxes': [left_box, right_box], 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_bold_number_prop(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
-    for y in range(THUMB_HEIGHT):
-        shade = round(20 + 14 * y / THUMB_HEIGHT)
-        draw.line((0, y, THUMB_WIDTH, y), fill=(shade, shade + 10, shade + 20))
+def _render_bold_number_prop(
+    canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str,
+    *, art_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    theme = (art_plan or {}).get('accent_theme', 'deep_navy_gold')
+    is_ivory = theme == 'ivory_terracotta'
+    if is_ivory:
+        draw.rectangle((0, 0, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['bg'])
+        draw.rectangle((0, 0, THUMB_WIDTH, 18), fill='#C84B31')
+    else:
+        for y in range(THUMB_HEIGHT):
+            shade = round(20 + 14 * y / THUMB_HEIGHT)
+            draw.line((0, y, THUMB_WIDTH, y), fill=(shade, shade + 10, shade + 20))
 
-    glow = Image.new('RGBA', (THUMB_WIDTH, THUMB_HEIGHT))
-    gd = ImageDraw.Draw(glow, 'RGBA')
-    for step in range(6, 0, -1):
-        frac = step / 6.0
-        gd.ellipse(
-            (920 - 340 * frac, 380 - 320 * frac, 920 + 340 * frac, 380 + 320 * frac),
-            fill=(224, 169, 56, round(24 * (1.0 - frac * 0.65))),
-        )
-    canvas.paste(Image.alpha_composite(canvas.convert('RGBA'), glow).convert('RGB'))
-    draw = ImageDraw.Draw(canvas)
+        glow = Image.new('RGBA', (THUMB_WIDTH, THUMB_HEIGHT))
+        gd = ImageDraw.Draw(glow, 'RGBA')
+        for step in range(6, 0, -1):
+            frac = step / 6.0
+            gd.ellipse(
+                (920 - 340 * frac, 380 - 320 * frac, 920 + 340 * frac, 380 + 320 * frac),
+                fill=(224, 169, 56, round(24 * (1.0 - frac * 0.65))),
+            )
+        canvas.paste(Image.alpha_composite(canvas.convert('RGBA'), glow).convert('RGB'))
+        draw = ImageDraw.Draw(canvas)
 
     l1_font = fit_font(draw, cfg, copy['line1'], 136, 620, mono=False)
-    l1_box = _draw_outlined_text(draw, (64, 185), copy['line1'], l1_font, '#FAF9F5', stroke_fill='#0E141A', stroke_width=7, anchor='lm')
+    l1_fill = '#C84B31' if is_ivory else '#FAF9F5'
+    l1_stroke = pal['bg'] if is_ivory else '#0E141A'
+    l1_box = _draw_outlined_text(draw, (64, 185), copy['line1'], l1_font, l1_fill, stroke_fill=l1_stroke, stroke_width=7, anchor='lm')
     text_boxes = [l1_box]
     if copy['line2']:
-        l2_font = fit_font(draw, cfg, copy['line2'], 84, 620, mono=False)
-        l2_box = _draw_outlined_text(draw, (68, 336), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=6, anchor='lm')
+        line2_disp = f"VS {copy['line2']}" if (copy.get('mode') == 'vs' and not copy['line2'].lower().startswith('vs ')) else copy['line2']
+        l2_font = fit_font(draw, cfg, line2_disp, 84, 620, mono=False)
+        l2_fill = '#1F1E1D' if is_ivory else pal['gold']
+        l2_box = _draw_outlined_text(draw, (68, 336), line2_disp, l2_font, l2_fill, stroke_fill=l1_stroke, stroke_width=6, anchor='lm')
         text_boxes.append(l2_box)
 
     _draw_tangible_money_prop(draw, 76, 468, pal)
-    finley_box = _paste_finley_portrait(canvas, pose='explaining', center_x=920, top_y=120, target_height=590, tie_hex=tie_hex)
+    gaze_tgt = _resolve_gaze_target(art_plan, ((l1_box[0] + l1_box[2]) // 2, (l1_box[1] + l1_box[3]) // 2))
+    finley_box = _paste_finley_portrait(
+        canvas, pose='explaining', center_x=920, top_y=120, target_height=590, tie_hex=tie_hex,
+        gaze_target=gaze_tgt, expression=str((art_plan or {}).get('finley_expression') or 'shocked_math'),
+    )
     return {'text_boxes': text_boxes, 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_triptych_arc(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
+def _render_triptych_arc(
+    canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str,
+    *, art_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     draw.rectangle((0, 0, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['bg'])
     draw.rectangle((0, 560, THUMB_WIDTH, THUMB_HEIGHT), fill=pal['surface'])
     draw.line((0, 560, THUMB_WIDTH, 560), fill=pal['border'], width=2)
@@ -352,11 +413,18 @@ def _render_triptych_arc(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: d
     headline = f"{copy['line1']} {copy['line2']}".strip()
     h_font = fit_font(draw, cfg, headline, 80, 760, mono=False)
     h_box = _draw_outlined_text(draw, (64, 110), headline, h_font, '#1F1E1D', stroke_fill=pal['bg'], stroke_width=4, anchor='lm')
-    finley_box = _paste_finley_portrait(canvas, pose='thinking', center_x=1045, top_y=120, target_height=560, tie_hex=tie_hex)
+    gaze_tgt = _resolve_gaze_target(art_plan, ((h_box[0] + h_box[2]) // 2, (h_box[1] + h_box[3]) // 2))
+    finley_box = _paste_finley_portrait(
+        canvas, pose='thinking', center_x=1045, top_y=120, target_height=560, tie_hex=tie_hex,
+        gaze_target=gaze_tgt, expression=str((art_plan or {}).get('finley_expression') or 'skeptical_pointing'),
+    )
     return {'text_boxes': [h_box], 'finley_box': finley_box, 'focal_elements': 3}
 
 
-def _render_diegetic_meter(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str) -> dict[str, Any]:
+def _render_diegetic_meter(
+    canvas: Image.Image, draw: ImageDraw.ImageDraw, copy: dict, cfg: dict, pal: dict, tie_hex: str,
+    *, art_plan: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     draw.rectangle((0, 0, THUMB_WIDTH, THUMB_HEIGHT), fill='#16202A')
     draw_editorial_plate(draw, (52, 52, 725, 668), surface='dark', radius=24, accent_bar=pal['teal'], theme_cfg=cfg)
 
@@ -364,12 +432,17 @@ def _render_diegetic_meter(canvas: Image.Image, draw: ImageDraw.ImageDraw, copy:
     l1_box = _draw_outlined_text(draw, (92, 138), copy['line1'], l1_font, '#FAF9F5', stroke_fill='#0E141A', stroke_width=5, anchor='lm')
     text_boxes = [l1_box]
     if copy['line2']:
-        l2_font = fit_font(draw, cfg, copy['line2'], 74, 595, mono=False)
-        l2_box = _draw_outlined_text(draw, (92, 232), copy['line2'], l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=5, anchor='lm')
+        line2_disp = f"VS {copy['line2']}" if (copy.get('mode') == 'vs' and not copy['line2'].lower().startswith('vs ')) else copy['line2']
+        l2_font = fit_font(draw, cfg, line2_disp, 74, 595, mono=False)
+        l2_box = _draw_outlined_text(draw, (92, 232), line2_disp, l2_font, pal['gold'], stroke_fill='#0E141A', stroke_width=5, anchor='lm')
         text_boxes.append(l2_box)
 
     _draw_margin_meter(draw, 388, 566, 222, pal, good_side=True)
-    finley_box = _paste_finley_portrait(canvas, pose='confident', center_x=960, top_y=118, target_height=585, tie_hex=tie_hex)
+    gaze_tgt = _resolve_gaze_target(art_plan, ((l1_box[0] + l1_box[2]) // 2, (l1_box[1] + l1_box[3]) // 2))
+    finley_box = _paste_finley_portrait(
+        canvas, pose='confident', center_x=960, top_y=118, target_height=585, tie_hex=tie_hex,
+        gaze_target=gaze_tgt, expression=str((art_plan or {}).get('finley_expression') or 'urgent_warning'),
+    )
     return {'text_boxes': text_boxes, 'finley_box': finley_box, 'focal_elements': 3}
 
 
@@ -419,32 +492,192 @@ def inspect_thumbnail_geometry(layout_meta: dict[str, Any]) -> list[str]:
     return issues
 
 
+_DIRECTOR_ARCHETYPES = ('receipt_shock', 'split_paradox', 'diegetic_meter', 'cash_leak_ledger')
+_CANONICAL_TO_DIRECTOR = {
+    'bold_number_prop': 'receipt_shock',
+    'split_contrast': 'split_paradox',
+    'diegetic_meter': 'diegetic_meter',
+    'triptych_arc': 'cash_leak_ledger',
+}
+_VALID_EXPRESSIONS = frozenset({'shocked_math', 'skeptical_pointing', 'urgent_warning'})
+_VALID_ACCENT_THEMES = frozenset({'ivory_terracotta', 'deep_navy_gold'})
+
+
+def _load_recent_thumbnail_archetypes(history_path: Path = Path('memory/longform.json')) -> list[str]:
+    entries = load_json_safe(history_path, []) or []
+    recent = [
+        str(r.get('thumbnail_archetype') or '').strip()
+        for r in entries[-6:]
+        if isinstance(r, dict) and r.get('thumbnail_archetype')
+    ]
+    return recent
+
+
+def _resolve_gaze_target(art_plan: dict[str, Any] | None, fallback_xy: tuple[float, float]) -> tuple[float, float]:
+    tgt = (art_plan or {}).get('gaze_and_point_target')
+    if isinstance(tgt, dict) and 'x' in tgt and 'y' in tgt:
+        try:
+            return float(tgt['x']), float(tgt['y'])
+        except (TypeError, ValueError):
+            pass
+    elif isinstance(tgt, (list, tuple)) and len(tgt) >= 2:
+        try:
+            return float(tgt[0]), float(tgt[1])
+        except (TypeError, ValueError):
+            pass
+    return fallback_xy
+
+
+def art_direct_thumbnail(
+    episode: dict,
+    *,
+    recent_archetypes: list[str] | None = None,
+    sample: bool = False,
+    target_audience: str = 'US and UK adults',
+    model: str = 'gemini-2.5-flash',
+    history_path: Path = Path('memory/longform.json'),
+) -> dict[str, Any]:
+    """Call Gemini Packaging Art Director (>6% CTR) with offline deterministic fallback when sample/no key."""
+    recent = list(recent_archetypes) if recent_archetypes is not None else _load_recent_thumbnail_archetypes(history_path)
+    last_norm = normalize_thumbnail_archetype(recent[-1]) if recent else ''
+    fallback_arch = next(
+        (d for d in _DIRECTOR_ARCHETYPES if normalize_thumbnail_archetype(d) != last_norm),
+        'receipt_shock',
+    )
+    copy_info = extract_thumbnail_copy(episode)
+    default_badge = f"{copy_info['line1']} {copy_info['line2']}".strip()
+    default_theme = 'ivory_terracotta' if normalize_thumbnail_archetype(fallback_arch) in ('split_contrast', 'triptych_arc') else 'deep_navy_gold'
+    fallback_plan = {
+        'archetype': fallback_arch,
+        'canonical_archetype': normalize_thumbnail_archetype(fallback_arch) or 'bold_number_prop',
+        'clash_badge': default_badge,
+        'finley_expression': 'shocked_math' if fallback_arch == 'receipt_shock' else 'skeptical_pointing',
+        'gaze_and_point_target': {'x': 300, 'y': 190},
+        'accent_theme': default_theme,
+        'source': 'deterministic_fallback',
+    }
+    if sample or not os.environ.get('GEMINI_API_KEY'):
+        return fallback_plan
+
+    title = str(episode.get('title') or '').strip()
+    math_cue = ' | '.join(
+        str(sc.get('evidence') or '')
+        for sc in (episode.get('scenes') or [])[:3]
+        if isinstance(sc, dict) and sc.get('evidence')
+    )
+    prompt = (
+        'Act as an elite YouTube Packaging Art Director optimizing @marginofmath thumbnails for >6% browse CTR.\n'
+        f'Episode title: {title!r}\n'
+        f'Core math contradiction: {math_cue!r}\n'
+        f'Target audience: {target_audience}\n'
+        f'Recently used archetypes (MUST rotate away from most recent): {json.dumps(recent)}\n\n'
+        'Return strict JSON with keys:\n'
+        '- "archetype": one of ["receipt_shock", "split_paradox", "diegetic_meter", "cash_leak_ledger"] (avoid last used)\n'
+        '- "clash_badge": 2 to 3 bold words/numbers contrasting the financial stake (e.g. "-$18,400 LOST", "$44 vs $6", "3% TRAP"); MUST stay strictly different from the video title and use "$" or "%" (never "£")\n'
+        '- "finley_expression": one of ["shocked_math", "skeptical_pointing", "urgent_warning"]\n'
+        '- "gaze_and_point_target": {"x": 280, "y": 185} pointing directly at the hero number on 1280x720\n'
+        '- "accent_theme": one of ["ivory_terracotta", "deep_navy_gold"]'
+    )
+    try:
+        raw = generate_json(prompt=prompt, model=model, thinking_level='low', timeout_sec=45, fallback_model='gemini-2.5-flash-lite')
+    except Exception:
+        return fallback_plan
+
+    raw_arch = str(raw.get('archetype') or '').strip()
+    canon = normalize_thumbnail_archetype(raw_arch)
+    if not canon or (last_norm and canon == last_norm):
+        canon = fallback_plan['canonical_archetype']
+        raw_arch = fallback_arch
+    badge = strip_banned_meta_labels(str(raw.get('clash_badge') or '').strip())
+    test_copy = extract_thumbnail_copy({**episode, 'thumbnail_text': badge})
+    if not (2 <= test_copy['word_count'] <= 4 and test_copy.get('has_target_number') and not test_copy.get('repeats_title')):
+        badge = default_badge
+    expr = str(raw.get('finley_expression') or '').strip()
+    if expr not in _VALID_EXPRESSIONS:
+        expr = fallback_plan['finley_expression']
+    accent = str(raw.get('accent_theme') or '').strip()
+    if accent not in _VALID_ACCENT_THEMES:
+        accent = default_theme
+    tgt_raw = raw.get('gaze_and_point_target')
+    tgt = _resolve_gaze_target({'gaze_and_point_target': tgt_raw}, (300, 190))
+    return {
+        'archetype': raw_arch if raw_arch in _DIRECTOR_ARCHETYPES else _CANONICAL_TO_DIRECTOR.get(canon, 'receipt_shock'),
+        'canonical_archetype': canon,
+        'clash_badge': badge,
+        'finley_expression': expr,
+        'gaze_and_point_target': {'x': round(tgt[0]), 'y': round(tgt[1])},
+        'accent_theme': accent,
+        'source': 'gemini_art_director',
+    }
+
+
+def audit_mobile_thumbnail_contrast(thumb_img: Image.Image, *, min_mobile_std: float = 32.0) -> dict[str, Any]:
+    """Downscale thumbnail to 168x94 mobile feed size and verify high visual contrast."""
+    mobile = thumb_img.convert('RGB').resize((168, 94), Image.Resampling.LANCZOS)
+    std_l = float(ImageStat.Stat(mobile.convert('L')).stddev[0])
+    return {
+        'mobile_size': [168, 94],
+        'mobile_contrast_std': round(std_l, 2),
+        'passed': std_l >= float(min_mobile_std),
+    }
+
+
 def render_thumbnail_archetype(
     episode: dict,
     cfg: dict,
     out_path: Path,
     *,
     archetype: str | None = None,
+    sample: bool = False,
+    recent_archetypes: list[str] | None = None,
+    use_art_director: bool = True,
 ) -> dict[str, Any]:
-    """Render a 1280x720 signature thumbnail for the requested archetype and return metadata + layout checks."""
-    raw_arch = archetype or str(episode.get('thumbnail_archetype') or 'split_contrast')
+    """Render a 1280x720 Art-Directed thumbnail, audit 168x94 mobile contrast & safe zones, and return metadata."""
+    art_plan = (
+        art_direct_thumbnail(episode, recent_archetypes=recent_archetypes, sample=sample)
+        if use_art_director
+        else None
+    )
+    raw_arch = archetype or (art_plan or {}).get('canonical_archetype') or str(episode.get('thumbnail_archetype') or 'split_contrast')
     chosen = normalize_thumbnail_archetype(raw_arch) or 'split_contrast'
     pal = get_palette(cfg)
     tie_hex = (cfg.get('visuals') or {}).get('accent_tie_hex', PALETTE['cobalt'])
-    copy = extract_thumbnail_copy(episode)
+
+    # Honor explicit valid clash badge from Art Director when live or when episode lacks a curated thumbnail_text.
+    effective_ep = dict(episode)
+    if art_plan and art_plan.get('clash_badge'):
+        if art_plan.get('source') == 'gemini_art_director' or not str(episode.get('thumbnail_text') or '').strip():
+            effective_ep['thumbnail_text'] = art_plan['clash_badge']
+    copy = extract_thumbnail_copy(effective_ep)
 
     canvas = Image.new('RGB', (THUMB_WIDTH, THUMB_HEIGHT), pal['bg'])
     draw = ImageDraw.Draw(canvas)
-    layout = _ARCHETYPE_RENDERERS[chosen](canvas, draw, copy, cfg, pal, tie_hex)
+    layout = _ARCHETYPE_RENDERERS[chosen](canvas, draw, copy, cfg, pal, tie_hex, art_plan=art_plan)
     # Subtle 2px perimeter frame ensures crisp separation against both light and dark YouTube feeds.
     draw.rectangle((0, 0, THUMB_WIDTH - 1, THUMB_HEIGHT - 1), outline='#16202A', width=2)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out_path, format='PNG')
 
+    mobile_audit = audit_mobile_thumbnail_contrast(canvas, min_mobile_std=32.0)
+    vision_ctr_check: dict[str, Any] = {'skipped': True}
+    if not sample and os.environ.get('GEMINI_API_KEY'):
+        try:
+            vision_ctr_check = generate_vision_json(
+                f"Evaluate this YouTube thumbnail at mobile scale for CTR legibility on title {episode.get('title', '')!r}. "
+                'Return JSON {"ctr_score_1_to_10": number, "mobile_legible": boolean, "note": string}.',
+                out_path,
+                model='gemini-2.5-flash',
+                thinking_level='low',
+                timeout_sec=35,
+            )
+        except Exception as exc:
+            vision_ctr_check = {'skipped': False, 'error': str(exc)}
+
     meta = {
         'thumbnail_path': str(out_path),
         'archetype': chosen,
+        'director_archetype': (art_plan or {}).get('archetype', _CANONICAL_TO_DIRECTOR.get(chosen, chosen)),
         'variant_id': f'{chosen}_v1',
         'headline_tokens': copy['tokens'],
         'word_count': copy['word_count'],
@@ -454,6 +687,14 @@ def render_thumbnail_archetype(
         'focal_elements': layout.get('focal_elements', 3),
         'text_boxes': layout['text_boxes'],
         'finley_box': layout['finley_box'],
+        'art_director_plan': art_plan,
+        'mobile_contrast_std': mobile_audit['mobile_contrast_std'],
+        'mobile_audit_passed': mobile_audit['passed'],
+        'vision_ctr_check': vision_ctr_check,
     }
     meta['geometry_issues'] = inspect_thumbnail_geometry(meta)
+    if not mobile_audit['passed']:
+        meta['geometry_issues'].append(
+            f"Mobile 168x94 contrast std {mobile_audit['mobile_contrast_std']:.1f} < 32.0."
+        )
     return meta

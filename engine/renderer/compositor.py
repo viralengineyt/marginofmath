@@ -3,9 +3,11 @@ import math
 import random
 import re
 
+from pathlib import Path
 from PIL import Image, ImageDraw
 
 from engine.agents.script_packaging_rules import strip_banned_meta_labels
+from engine.agents.strategy_store import DEFAULT_LEARNED_RULES_PATH, load_learned_edit_rules
 from engine.renderer.design_tokens import (
     cubic_bezier_ease,
     draw_editorial_plate,
@@ -26,6 +28,7 @@ from engine.renderer.finley_rig import (
     FEET_BOT_NORM,
     HEAD_TOP_NORM,
     HEIGHT as RIG_HEIGHT,
+    get_finley_wrist_positions,
     render_finley_rig,
 )
 from engine.renderer.manim_layer import build_manim_or_fallback_overlay
@@ -1668,6 +1671,65 @@ def _resolve_card_aim_and_gaze(
     return inward_side, aim_rig, gaze_px
 
 
+def apply_learned_rules_to_cfg(
+    theme_cfg: dict,
+    *,
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
+) -> list[str]:
+    """Load config/learned_edit_rules.md once per render config and return active QA/edit rules."""
+    cached = theme_cfg.get('_loaded_learned_rules') if isinstance(theme_cfg, dict) else None
+    if isinstance(cached, list) and rules_path == DEFAULT_LEARNED_RULES_PATH:
+        return cached
+    rules = load_learned_edit_rules(rules_path, max_rules=40)
+    if isinstance(theme_cfg, dict):
+        theme_cfg['_loaded_learned_rules'] = rules
+    return rules
+
+
+def extract_frame_kinematics_telemetry(
+    *,
+    frame_idx: int,
+    t: float,
+    finley_cx: float,
+    finley_y: float,
+    size: int,
+    pose_name: str,
+    inward_side: int,
+    aim_rig_target: tuple[float, float] | None,
+    gaze_px: float,
+    pose_elapsed: float,
+    has_chart: bool,
+    story_role: str | None = None,
+    card_side: str | None = None,
+) -> dict:
+    """Compute crisp stage wrist coordinates and gaze telemetry for Gate 3 inward-pointing checks."""
+    lw, rw = get_finley_wrist_positions(
+        pose_name,
+        finley_cx=finley_cx,
+        finley_y=finley_y,
+        size=size,
+        inward_side=inward_side,
+        aim_rig_target=aim_rig_target,
+        pose_elapsed=pose_elapsed,
+    )
+    pointing_wrist = rw if inward_side >= 0 else lw
+    return {
+        'frame_idx': int(frame_idx),
+        't': round(float(t), 4),
+        'story_role': str(story_role or ''),
+        'has_chart': bool(has_chart),
+        'card_side': str(card_side or ''),
+        'finley_cx': round(float(finley_cx), 1),
+        'finley_y': round(float(finley_y), 1),
+        'pose': str(pose_name),
+        'inward_side': int(inward_side),
+        'left_wrist_x': round(float(lw[0]), 1),
+        'right_wrist_x': round(float(rw[0]), 1),
+        'wrist_x': round(float(pointing_wrist[0]), 1),
+        'gaze_px': round(float(gaze_px), 2),
+    }
+
+
 def _render_scene_backdrop(canvas: Image.Image, scene_name: str, w: int, h: int, frame_idx: int,
                            act_pal: dict, pal: dict, theme_cfg: dict) -> None:
     draw = ImageDraw.Draw(canvas, 'RGBA')
@@ -1708,8 +1770,10 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  outgoing_choice_tones=None, outgoing_card_alpha=0.0, outgoing_visual_recipe=None,
                  outgoing_badge_text='', outgoing_badge_alpha=0.0, outgoing_is_hook=False,
                  badge_alpha=1.0, caption_alpha=1.0, loop_settle_progress=0.0, loop_target_scene=None,
-                 outgoing_shot_role=None):
+                 outgoing_shot_role=None, outgoing_scene_name=None, scene_tx_alpha: float = 1.0,
+                 telemetry_sink: dict | None = None):
     visuals = theme_cfg['visuals']
+    apply_learned_rules_to_cfg(theme_cfg)
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
     act_top, act_bot = act_backdrop_colors(shot_role, pal)
@@ -1747,6 +1811,15 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
             eff_pose_elapsed = interrupt_state['phase_elapsed']
     canvas = Image.new('RGBA', (w, h), pal['bg'])
     _render_scene_backdrop(canvas, scene_name, w, h, frame_idx, act_pal, pal, theme_cfg)
+    sc_alpha = max(0.0, min(1.0, float(scene_tx_alpha)))
+    if sc_alpha < 0.99 and (outgoing_scene_name or outgoing_shot_role):
+        out_sc_name = outgoing_scene_name or scene_name
+        out_sc_role = outgoing_shot_role or shot_role
+        out_top, out_bot = act_backdrop_colors(out_sc_role, pal)
+        out_pal = {**pal, 'bg_top': out_top, 'bg_bot': out_bot}
+        out_bg = Image.new('RGBA', (w, h), pal['bg'])
+        _render_scene_backdrop(out_bg, out_sc_name, w, h, frame_idx, out_pal, pal, theme_cfg)
+        canvas = Image.blend(out_bg, canvas, sc_alpha)
     settle_u = max(0.0, min(1.0, float(loop_settle_progress)))
     if settle_u > 0.01 and (loop_target_scene or shot_role == 'outro'):
         hook_top, hook_bot = act_backdrop_colors('hook', pal)
@@ -1807,6 +1880,24 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         gaze_px=gaze_px,
         loop_settle_progress=settle_u,
     )
+    if telemetry_sink is not None:
+        telemetry_sink.update(
+            extract_frame_kinematics_telemetry(
+                frame_idx=frame_idx,
+                t=current_t,
+                finley_cx=finley_x,
+                finley_y=finley_y,
+                size=size,
+                pose_name=eff_pose,
+                inward_side=inward_side,
+                aim_rig_target=aim_rig_target,
+                gaze_px=gaze_px,
+                pose_elapsed=eff_pose_elapsed,
+                has_chart=bool(chart and (shot_role in ('revelation', 'payoff'))),
+                story_role=shot_role,
+                card_side=(chart.get('side', 'right') if isinstance(chart, dict) else ''),
+            )
+        )
 
     glow_layer = Image.new('RGBA', (w, h))
     _draw_studio_glow(ImageDraw.Draw(glow_layer, 'RGBA'), finley_x, finley_y + round(size * 0.45))

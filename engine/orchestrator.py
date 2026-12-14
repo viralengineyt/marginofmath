@@ -143,7 +143,8 @@ def generate_short_bundle(
                 render_passed = False
                 for render_try in range(2):
                     try:
-                        video_path = render_short(theme_cfg, script, work_dir)
+                        tele_work = work_dir / 'telemetry.json'
+                        video_path = render_short(theme_cfg, script, work_dir, telemetry_path=tele_work)
                     except PacingError as exc:
                         feedback = str(exc)
                         print(f'Audio pacing: {feedback}', flush=True)
@@ -166,6 +167,8 @@ def generate_short_bundle(
                 if not render_passed:
                     break
                 copyfile(video_path, video_out)
+                if (work_dir / 'telemetry.json').exists():
+                    copyfile(work_dir / 'telemetry.json', bundle_dir / 'telemetry.json')
                 video_ready = True
             break
         if video_ready:

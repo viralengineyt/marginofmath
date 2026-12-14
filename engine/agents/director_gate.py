@@ -15,6 +15,7 @@ from engine.agents.script_memory import (
     load_recent_scripts,
 )
 from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, validate_ending_and_ctas
+from engine.agents.strategy_store import DEFAULT_LEARNED_RULES_PATH, insert_before_perf_section
 from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
 from engine.renderer.design_tokens import (
     boxes_overlap,
@@ -454,9 +455,9 @@ def record_learned_rule(
     *,
     scope: str = 'Shorts',
     files: list[str] | None = None,
-    rules_path: Path = Path('config/learned_edit_rules.md'),
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
 ) -> bool:
-    """Append a recurring fix to config/learned_edit_rules.md if not already present."""
+    """Append a recurring fix to config/learned_edit_rules.md BEFORE performance observations if not already present."""
     existing = rules_path.read_text(encoding='utf-8') if rules_path.exists() else '# @marginofmath Learned Edit Rules\n\n## Active Rules\n'
     normalized_rule = ' '.join(rule.strip().casefold().split())
     if normalized_rule in ' '.join(existing.casefold().split()):
@@ -466,12 +467,13 @@ def record_learned_rule(
     title = trigger.strip().rstrip('.')[:64]
     file_str = ', '.join(f'`{f}`' for f in (files or ['engine/agents/director_gate.py']))
     entry = (
-        f'\n### {stamp} — {title}\n'
+        f'### {stamp} — {title}\n'
         f'- **Scope:** `{scope}`\n'
         f'- **Trigger / Symptom:** {trigger.strip()}\n'
         f'- **Permanent Rule:** {rule.strip()}\n'
-        f'- **Files:** {file_str}\n'
+        f'- **Files:** {file_str}'
     )
     rules_path.parent.mkdir(parents=True, exist_ok=True)
-    rules_path.write_text(existing.rstrip() + '\n' + entry, encoding='utf-8')
+    updated = insert_before_perf_section(existing, entry)
+    rules_path.write_text(updated, encoding='utf-8')
     return True

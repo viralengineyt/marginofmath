@@ -259,6 +259,7 @@ POSE_PARAMS = {
     'explaining': EXPLAINING,
     'welcoming_open_hands': WELCOMING_OPEN_HANDS,
     'stressed': STRESSED,
+    'stressed_pointing': replace(POINT_B, smile=-0.85, brow=-0.95, sweat=0.65, crouch=10.0),
     'surprised': SURPRISED,
     'confident': CONFIDENT,
     'confident_rule': CONFIDENT_RULE,
@@ -304,7 +305,7 @@ _RIGHT_TO_LEFT_INWARD = {
 _INWARD_AIM_POSES = frozenset({
     'explaining', 'pointing_b', 'pointing', 'pointing_right',
     'explaining_chart_right', 'explaining_chart_left',
-    'pointing_a', 'pointing_left', 'confident',
+    'pointing_a', 'pointing_left', 'confident', 'stressed_pointing',
 })
 
 
@@ -1052,7 +1053,7 @@ def _render_single_finley_pose(
     _draw_face(ink, pose, head_x, head_y, blink, mouth, pose.yaw, active_speech=active_speech, gaze_px=gaze_px)
 
     protected_pose = POSE_ALIASES.get(eff_name, eff_name) in (
-        'stressed', 'thinking', 'confident', 'confident_rule', 'welcoming_open_hands',
+        'stressed', 'stressed_pointing', 'thinking', 'confident', 'confident_rule', 'welcoming_open_hands',
         'pointing_a', 'pointing_b', 'pointing', 'pointing_loop', 'surprised',
     ) or (inward_side != 0 and eff_name in _INWARD_AIM_POSES)
     wrists: list[Point] = []

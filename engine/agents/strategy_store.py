@@ -13,6 +13,9 @@ from engine.agents.script_packaging_rules import has_banned_meta_label
 DEFAULT_ANALYTICS_STATE_PATH = Path('analytics_state.json')
 DEFAULT_STRATEGY_WEIGHTS_PATH = Path('strategy_weights.json')
 DEFAULT_LEARNED_RULES_PATH = Path('config/learned_edit_rules.md')
+AUTO_QA_RULES_HEADER = '## Auto-Learned Video QA Rules'
+PERF_SECTION_HEADER = '## Performance Loop Observations'
+AUTO_QA_RULES_CAP = 40
 
 TOPIC_PILLARS: tuple[str, ...] = (
     'compounding',
@@ -48,6 +51,9 @@ THUMBNAIL_ARCHETYPE_ALIASES: dict[str, str] = {
     'stake_callout': 'bold_number_prop',
     'three_panel_arc': 'triptych_arc',
     'meter_verdict': 'diegetic_meter',
+    'receipt_shock': 'bold_number_prop',
+    'split_paradox': 'split_contrast',
+    'cash_leak_ledger': 'triptych_arc',
 }
 
 
@@ -797,3 +803,154 @@ def evaluate_ypp_readiness(
             'Manual check required: verify 2-Step Verification is enabled in YouTube Studio -> Earn tab before 2027-02-01.'
         ),
     }
+
+
+def _normalize_rule_key(text: str) -> str:
+    cleaned = re.sub(r'^\[[^\]]+\]\s*', '', (text or '').strip())
+    cleaned = re.sub(r'^\*\*[^*]+:\*\*\s*', '', cleaned.strip())
+    return re.sub(r'\s+', ' ', cleaned).strip().casefold()
+
+
+def insert_before_perf_section(
+    existing_text: str,
+    block: str,
+    *,
+    perf_header: str = PERF_SECTION_HEADER,
+) -> str:
+    """Insert a markdown block immediately before PERF_SECTION_HEADER so performance observations stay isolated."""
+    clean_block = (block or '').strip()
+    if not clean_block:
+        return existing_text
+    if perf_header in existing_text:
+        head, tail = existing_text.split(perf_header, 1)
+        return head.rstrip() + '\n\n' + clean_block + '\n\n' + perf_header + tail
+    return existing_text.rstrip() + '\n\n' + clean_block + '\n'
+
+
+def _parse_auto_qa_section(text: str) -> tuple[str, list[str], str]:
+    """Return (before_section, auto_qa_bullets, after_section) for AUTO_QA_RULES_HEADER."""
+    if AUTO_QA_RULES_HEADER in text:
+        before, rest = text.split(AUTO_QA_RULES_HEADER, 1)
+        next_sec = re.search(r'^##\s+', rest, re.MULTILINE)
+        if next_sec:
+            sec_body = rest[:next_sec.start()]
+            after = rest[next_sec.start():]
+        else:
+            sec_body = rest
+            after = ''
+    elif PERF_SECTION_HEADER in text:
+        before, tail = text.split(PERF_SECTION_HEADER, 1)
+        sec_body = ''
+        after = PERF_SECTION_HEADER + tail
+    else:
+        before = text
+        sec_body = ''
+        after = ''
+    bullets = [
+        line.strip()[2:].strip()
+        for line in sec_body.splitlines()
+        if line.strip().startswith('- ') and line.strip()[2:].strip()
+    ]
+    return before.rstrip(), bullets, after.lstrip('\r\n')
+
+
+def load_learned_edit_rules(
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
+    *,
+    max_rules: int = AUTO_QA_RULES_CAP,
+) -> list[str]:
+    """Load deduplicated actionable rules from config/learned_edit_rules.md without touching GEMINI.md."""
+    if not rules_path.exists():
+        return []
+    text = rules_path.read_text(encoding='utf-8')
+    _, auto_bullets, _ = _parse_auto_qa_section(text)
+
+    rules: list[str] = []
+    seen: set[str] = set()
+    # Prioritize newest auto-learned QA bullets first (stored oldest -> newest).
+    for item in reversed(auto_bullets):
+        key = _normalize_rule_key(item)
+        if key and key not in seen:
+            seen.add(key)
+            rules.append(item)
+
+    # Also extract concise Permanent Rule bullets from ## Active Rules (before PERF_SECTION_HEADER).
+    active_part = text.split(PERF_SECTION_HEADER, 1)[0]
+    for match in re.finditer(r'^\s*-\s*\*\*Permanent Rule:\*\*\s*(.+)$', active_part, re.MULTILINE):
+        rule_txt = match.group(1).strip()
+        key = _normalize_rule_key(rule_txt)
+        if key and key not in seen:
+            seen.add(key)
+            rules.append(rule_txt)
+
+    return rules[:max(1, int(max_rules))]
+
+
+def format_learned_rules_prompt(
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
+    *,
+    max_rules: int = 12,
+    max_chars_per_rule: int = 240,
+) -> str:
+    """Format compact learned edit rules block suitable for script/motion prompts."""
+    rules = load_learned_edit_rules(rules_path, max_rules=max_rules)
+    if not rules:
+        return ''
+    lines = []
+    for item in rules[:max_rules]:
+        compact = re.sub(r'\s+', ' ', item).strip()
+        if len(compact) > max_chars_per_rule:
+            compact = compact[: max_chars_per_rule - 3].rstrip() + '...'
+        lines.append(f'- {compact}')
+    return '\n'.join(lines)
+
+
+def append_auto_learned_qa_rules(
+    new_rules: list[str],
+    *,
+    scope: str = 'Global',
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
+    max_rules: int = AUTO_QA_RULES_CAP,
+) -> tuple[bool, list[str]]:
+    """Deduplicate and append up to 40 auto-learned video QA rules BEFORE PERF_SECTION_HEADER."""
+    if not new_rules:
+        return False, []
+    existing = (
+        rules_path.read_text(encoding='utf-8')
+        if rules_path.exists()
+        else f'# @marginofmath Learned Edit Rules\n\n## Active Rules\n\n{PERF_SECTION_HEADER}\n'
+    )
+    before, bullets, after = _parse_auto_qa_section(existing)
+    seen = {_normalize_rule_key(b) for b in bullets if _normalize_rule_key(b)}
+    for line in before.splitlines():
+        s = line.strip()
+        if s.startswith('- '):
+            seen.add(_normalize_rule_key(s[2:]))
+
+    added: list[str] = []
+    for raw in new_rules:
+        cleaned = re.sub(r'\s+', ' ', str(raw or '').strip()).lstrip('- ').strip()
+        if not cleaned or observation_violates_guardrails(cleaned):
+            continue
+        tagged = cleaned if cleaned.startswith('[') else f'[{scope}] {cleaned}'
+        key = _normalize_rule_key(tagged)
+        if key and key not in seen:
+            seen.add(key)
+            bullets.append(tagged)
+            added.append(tagged)
+
+    if not added:
+        return False, []
+
+    cap = max(1, int(max_rules))
+    kept = bullets[-cap:]
+    sec_lines = [
+        AUTO_QA_RULES_HEADER,
+        '<!-- Automated Gemini Vision video QA critiques; capped cleanly before performance loop observations. -->',
+        *[f'- {b}' for b in kept],
+    ]
+    rebuilt = before + '\n\n' + '\n'.join(sec_lines) + '\n'
+    if after:
+        rebuilt += '\n' + after.rstrip() + '\n'
+    atomic_write_text(rules_path, rebuilt)
+    return True, added

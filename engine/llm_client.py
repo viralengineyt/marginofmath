@@ -375,3 +375,60 @@ def generate_json(
         max_retries_per_model=max_retries_per_model,
     )
     return parse_json_object(raw)
+
+
+def generate_vision_json(
+    prompt: str,
+    image_paths: str | os.PathLike[str] | Sequence[str | os.PathLike[str]],
+    model: str = "gemini-2.5-flash",
+    thinking_level: str | None = "low",
+    timeout_sec: int = 75,
+    fallback_model: str | Sequence[str] | None = ("gemini-2.5-flash", "gemini-2.5-flash-lite"),
+    system_instruction: str | None = None,
+    max_retries_per_model: int = 2,
+) -> dict[str, Any]:
+    """Call Gemini Multimodal Vision with retries/fallback on one or more local PNG/JPEG images and parse JSON."""
+    from pathlib import Path
+    from google.genai import types
+
+    paths = [Path(image_paths)] if isinstance(image_paths, (str, os.PathLike)) else [Path(p) for p in image_paths]
+    parts: list[Any] = [prompt]
+    for p in paths:
+        mime = "image/jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "image/png"
+        parts.append(types.Part.from_bytes(data=p.read_bytes(), mime_type=mime))
+
+    plan: list[tuple[str, str | None]] = [(model, thinking_level)]
+    seen: set[str] = {model}
+    fb_list = [fallback_model] if isinstance(fallback_model, str) else list(fallback_model or ())
+    for fb in fb_list:
+        if fb and fb not in seen and not _is_open_spec(fb) and not _is_openweights_explicit(fb):
+            plan.append((fb, thinking_level))
+            seen.add(fb)
+
+    last_err: Exception | None = None
+    for target_model, target_thinking in plan:
+        for attempt in range(1, max_retries_per_model + 1):
+            try:
+                client = _build_client(timeout_sec=timeout_sec)
+                cfg_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
+                if system_instruction:
+                    cfg_kwargs["system_instruction"] = system_instruction
+                if target_thinking:
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=target_thinking.upper())
+                cfg = types.GenerateContentConfig(**cfg_kwargs)
+                with client as active_client:
+                    resp = active_client.models.generate_content(
+                        model=target_model,
+                        contents=parts,
+                        config=cfg,
+                    )
+                if resp and resp.text:
+                    return parse_json_object(resp.text.strip())
+                raise RuntimeError("Empty multimodal response text from Gemini.")
+            except Exception as exc:
+                last_err = exc
+                if _is_transient_error(exc) and attempt < max_retries_per_model:
+                    time.sleep(_retry_sleep_seconds(attempt))
+                    continue
+                break
+    raise RuntimeError(f"Gemini Vision JSON failed: {last_err}")

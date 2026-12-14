@@ -13,6 +13,7 @@ import yaml
 
 from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.editor_agent import render_short
+from engine.agents.video_qa_gate import run_gemini_vision_rule_learner, run_mp4_qa_gate
 from engine.agents.instagram_uploader import (
     DEFAULT_INSTAGRAM_HISTORY_PATH,
     _record_instagram_history,
@@ -41,8 +42,8 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
         {
             'story_role': 'hook',
             'scene': 'grocery_aisle',
-            'pose': 'explaining',
-            'camera_motion': 'zoom_in',
+            'pose': 'welcoming_open_hands',
+            'camera_motion': 'steady',
             'spoken_text': 'Ten dollars costs more per gram?',
             'badge_text': '25% higher unit cost',
             'choices': ['300 g for $6', '400 g for $10'],
@@ -131,10 +132,11 @@ def load_theme_and_models(palette: str | None = None) -> tuple[str, dict, dict]:
 def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
     bundle_dir.mkdir(parents=True, exist_ok=True)
     video_out = bundle_dir / 'video.mp4'
+    tele_out = bundle_dir / 'telemetry.json'
     meta_out = bundle_dir / 'metadata.json'
     script = dict(DEFAULT_SAMPLE_SHORT_SCRIPT)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
-        video_path = render_short(theme_cfg, dict(script), Path(temp))
+        video_path = render_short(theme_cfg, dict(script), Path(temp), telemetry_path=tele_out)
         gate = evaluate_director_gate(
             theme_cfg, dict(script), video_path=video_path, check_media=True, ignore_fingerprint_history=True,
         )
@@ -175,43 +177,72 @@ def generate_bundle(
     max_qa_retries: int = 4,
     archive_dir: Path | None = None,
     archive_retention_days: int = DEFAULT_RETENTION_DAYS,
+    max_video_qa_rerenders: int = 2,
 ) -> dict:
-    """Generate a single verified video bundle (MP4 + metadata.json + optional thumbnail) without uploading."""
+    """Generate a single verified video bundle (MP4 + metadata.json + optional thumbnail) with full MP4 QA gate."""
     if content_mode not in VALID_MODES:
         raise ValueError(f'Unsupported content_mode={content_mode!r}; expected one of {VALID_MODES}.')
     bundle_dir = Path(bundle_dir)
     theme_name, theme_cfg, models_cfg = load_theme_and_models(palette=palette)
 
-    if content_mode == 'short':
-        if sample:
-            metadata = _render_sample_short_bundle(theme_cfg, bundle_dir)
-        else:
-            from engine.orchestrator import generate_short_bundle
+    last_qa_res = None
+    metadata: dict[str, Any] = {}
+    for qa_try in range(max(0, int(max_video_qa_rerenders)) + 1):
+        if content_mode == 'short':
+            if sample:
+                metadata = _render_sample_short_bundle(theme_cfg, bundle_dir)
+            else:
+                from engine.orchestrator import generate_short_bundle
 
-            metadata = generate_short_bundle(
+                metadata = generate_short_bundle(
+                    theme_cfg,
+                    models_cfg,
+                    bundle_dir,
+                    max_qa_retries=max_qa_retries,
+                    persist_learning=persist_learning,
+                )
+        else:
+            from engine.weekly_episode import generate_longform_bundle
+
+            res = generate_longform_bundle(
                 theme_cfg,
                 models_cfg,
                 bundle_dir,
-                max_qa_retries=max_qa_retries,
-                persist_learning=persist_learning,
+                tier=tier,
+                slot=slot,
+                thumb_archetype=thumb_archetype,
+                sample=sample,
+                respect_slot_dedup=respect_slot_dedup,
             )
-    else:
-        from engine.weekly_episode import generate_longform_bundle
+            if res is None:
+                metadata = json.loads((bundle_dir / 'metadata.json').read_text(encoding='utf-8'))
+            else:
+                metadata = res
 
-        res = generate_longform_bundle(
-            theme_cfg,
-            models_cfg,
-            bundle_dir,
-            tier=tier,
-            slot=slot,
-            thumb_archetype=thumb_archetype,
-            sample=sample,
-            respect_slot_dedup=respect_slot_dedup,
+        if metadata.get('skipped_reason'):
+            break
+
+        video_file = bundle_dir / (metadata.get('video_file') or 'video.mp4')
+        tele_file = bundle_dir / 'telemetry.json'
+        thumb_name = str(metadata.get('thumbnail_file') or '').strip()
+        thumb_file = (bundle_dir / thumb_name) if thumb_name and (bundle_dir / thumb_name).exists() else None
+        filmstrip_out = bundle_dir / 'qa_filmstrip.png'
+        last_qa_res = run_mp4_qa_gate(
+            video_file,
+            telemetry_path=tele_file if tele_file.exists() else None,
+            content_mode=content_mode,
+            thumb_path=thumb_file,
+            filmstrip_path=filmstrip_out,
         )
-        if res is None:
-            metadata = json.loads((bundle_dir / 'metadata.json').read_text(encoding='utf-8'))
-        else:
-            metadata = res
+        if last_qa_res.passed:
+            break
+        err_summary = '; '.join(last_qa_res.reasons)
+        print(
+            f'MP4 QA Gate failure (attempt {qa_try + 1}/{max_video_qa_rerenders + 1}): {err_summary}',
+            flush=True,
+        )
+        if qa_try >= max_video_qa_rerenders:
+            raise RuntimeError(f'MP4 QA Gate blocked {content_mode} after {qa_try + 1} attempts: {err_summary}')
 
     if not metadata.get('sample') and not metadata.get('skipped_reason'):
         gate_err = validate_pre_publish_gate(
@@ -220,6 +251,20 @@ def generate_bundle(
         )
         if gate_err:
             raise ValueError(gate_err)
+
+    if last_qa_res is not None:
+        metadata['mp4_qa_metrics'] = last_qa_res.metrics
+        filmstrip_path = Path(last_qa_res.filmstrip_path) if last_qa_res.filmstrip_path else (bundle_dir / 'qa_filmstrip.png')
+        tele_payload = json.loads((bundle_dir / 'telemetry.json').read_text(encoding='utf-8')) if (bundle_dir / 'telemetry.json').exists() else None
+        if not metadata.get('sample') and not metadata.get('skipped_reason'):
+            _, learned = run_gemini_vision_rule_learner(
+                filmstrip_path,
+                content_mode=content_mode,
+                telemetry=tele_payload,
+                sample=False,
+            )
+            if learned:
+                metadata['vision_learned_rules'] = learned
 
     metadata['theme_name'] = theme_name
     metadata['palette'] = (None if palette in (None, '', 'default') else palette)
@@ -234,6 +279,16 @@ def generate_bundle(
             copyfile(
                 bundle_dir / thumb_name,
                 preview_copy_path.with_name(f'{preview_copy_path.stem}-thumb.png'),
+            )
+        if (bundle_dir / 'qa_filmstrip.png').exists():
+            copyfile(
+                bundle_dir / 'qa_filmstrip.png',
+                preview_copy_path.with_name(f'{preview_copy_path.stem}-filmstrip.png'),
+            )
+        if (bundle_dir / 'telemetry.json').exists():
+            copyfile(
+                bundle_dir / 'telemetry.json',
+                preview_copy_path.with_name(f'{preview_copy_path.stem}-telemetry.json'),
             )
     if archive_dir is not None and not metadata.get('skipped_reason'):
         archive_info = archive_bundle(

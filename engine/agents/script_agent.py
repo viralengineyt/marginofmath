@@ -12,6 +12,7 @@ from engine.agents.script_packaging_rules import (
 from engine.agents.strategy_store import (
     HOOK_PATTERNS,
     VISUAL_RECIPES,
+    format_learned_rules_prompt,
     infer_hook_pattern,
     infer_topic_pillar,
     infer_visual_recipe,
@@ -32,6 +33,7 @@ def write_script(
     is_story_mode = (experiment is None) if story_mode is None else bool(story_mode and experiment is None)
     cfg = theme_cfg['script']
     prompt_md = Path(cfg['prompt_path']).read_text(encoding='utf-8')
+    learned_rules_block = format_learned_rules_prompt(max_rules=10)
     agent_cfg = models_cfg['agents']['script']
     revision = f'\nRevision required: {feedback}' if feedback else ''
     if previous_script:
@@ -102,7 +104,9 @@ def write_script(
             + (f"\nOpening & title variety lock: do NOT start beat 0 with '{last_open_struct}' structure, and do NOT reuse title pattern '{last_title_sig}'." if (last_open_struct or last_title_sig) else '')
         )
     prompt = (
-        f'{prompt_md}\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
+        f'{prompt_md}'
+        + (f'\nLearned Edit & Video QA Rules (apply strictly):\n{learned_rules_block}' if learned_rules_block else '')
+        + f'\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
         'VOICE & PACKAGING QUALITY (MANDATORY):\n'
         '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
         'varied sentence rhythm (mix punchy 4-word observations with natural 12-16 word thoughts), subtle dry wit, '

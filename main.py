@@ -7,6 +7,7 @@ import yaml
 from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
+from engine.agents.video_qa_gate import run_mp4_qa_gate
 
 SAMPLE_SCRIPT = {
     'title': 'Why the Bigger Bag Actually Costs More Per Gram',
@@ -88,8 +89,11 @@ SAMPLE_SCRIPT = {
 def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
     """Render a zero-API-cost local Short preview without touching YouTube or memory."""
     sample = dict(SAMPLE_SCRIPT)
+    preview_path.parent.mkdir(parents=True, exist_ok=True)
+    tele_out = preview_path.with_name(f'{preview_path.stem}-telemetry.json')
+    filmstrip_out = preview_path.parent / 'qa_filmstrip.png'
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
-        video_path = render_short(theme_cfg, sample, Path(temp))
+        video_path = render_short(theme_cfg, sample, Path(temp), telemetry_path=tele_out)
         gate = evaluate_director_gate(
             theme_cfg, sample, video_path=video_path, check_media=True, ignore_fingerprint_history=True,
         )
@@ -98,9 +102,16 @@ def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
         ok, reason = inspect_video(video_path, theme_cfg)
         if not ok:
             raise RuntimeError(f'Sample preview failed QA: {reason}')
-        preview_path.parent.mkdir(parents=True, exist_ok=True)
         copyfile(video_path, preview_path)
-        print(f'Sample preview rendered: {preview_path}')
+    qa_res = run_mp4_qa_gate(
+        preview_path,
+        telemetry_path=tele_out,
+        content_mode='short',
+        filmstrip_path=filmstrip_out,
+    )
+    if not qa_res.passed:
+        raise RuntimeError('Sample Short preview failed MP4 QA Gate: ' + '; '.join(qa_res.reasons))
+    print(f'Sample preview rendered: {preview_path} (QA passed, filmstrip={filmstrip_out})')
 
 
 def main() -> None:
@@ -185,9 +196,18 @@ def main() -> None:
         out_mp4 = args.preview or Path('tmp/weekly-episode-sample.mp4')
         arch_override = None if args.thumb_archetype == 'auto' else args.thumb_archetype
         if args.sample:
-            render_sample_longform_preview(
+            info = render_sample_longform_preview(
                 theme_cfg, out_mp4, tier=args.tier, thumbnail_path=args.thumbnail, thumb_archetype=arch_override,
             )
+            qa_res = run_mp4_qa_gate(
+                Path(info['video_path']),
+                telemetry_path=Path(info['telemetry_path']) if info.get('telemetry_path') else None,
+                content_mode='longform',
+                thumb_path=Path(info['thumbnail_path']) if info.get('thumbnail_path') else None,
+                filmstrip_path=out_mp4.with_name(f'{out_mp4.stem}-filmstrip.png'),
+            )
+            if not qa_res.passed:
+                raise SystemExit('Sample long-form failed MP4 QA Gate: ' + '; '.join(qa_res.reasons))
             return
         import sys
         argv = ['engine.weekly_episode', '--preview', str(out_mp4)]
