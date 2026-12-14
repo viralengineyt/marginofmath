@@ -217,14 +217,27 @@ CHART_RIGHT = Pose(
 
 CHART_LEFT = CHART_RIGHT.mirrored()
 
+SURPRISED = Pose(
+    Arm((118, 340), (74, 248), -36, palm=1.0),
+    Arm((362, 340), (406, 248), -36, palm=1.0),
+    yaw=0.06,
+    lean=-0.04,
+    crouch=-4.0,
+    smile=0.12,
+    brow=0.95,
+    gesture=0.85,
+)
+
 POSE_PARAMS = {
     'neutral': NEUTRAL,
     'thinking': THINKING,
     'explaining': EXPLAINING,
     'stressed': STRESSED,
+    'surprised': SURPRISED,
     'confident': CONFIDENT,
     'pointing_a': POINT_A,
     'pointing_b': POINT_B,
+    'pointing': POINT_B,
     'pointing_left': POINT_A,
     'pointing_right': POINT_B,
     'explaining_chart_left': CHART_LEFT,
@@ -815,6 +828,73 @@ def _draw_arm(ink: _Ink, arm: Arm, side: int, shoulder: Point, move_x: float, mo
     return wrist
 
 
+def _render_single_finley_pose(
+    pose_name: str,
+    pose_elapsed: float,
+    pointing_period: float,
+    t: float,
+    energy: float,
+    active_speech: bool,
+    mouth: float,
+    blink: float,
+    tie_hex: str,
+    prop_color,
+    prop_progress: float,
+) -> Image.Image:
+    pose = _sample_pose(pose_name, pose_elapsed, pointing_period)
+    idle_drift = 2.5 * sin(tau * (t / 2.2))
+    breath = energy * 0.55
+    thought = pose.look_up * (1.0 - ease_in_out_cubic(pose_elapsed / 0.65))
+    nod = energy * 2.8 + breath * 1.4 - pose.look_up * 6.0 + thought * 2.8 + idle_drift
+
+    shift = pose.lean * 22.0
+    hip_y = 448.0 + pose.crouch + idle_drift * 0.35
+    shirt_x = CENTER + shift
+    shirt_top = 270.0 + pose.crouch * 0.65 + idle_drift * 0.85
+    head_x = CENTER + shift * 1.15 + pose.yaw * 10.0 + thought * 1.5
+    head_y = 180.0 + pose.crouch * 0.72 + nod
+
+    ink = _Ink(scale=2)
+    for side in (-1, 1):
+        _draw_leg(ink, side, shirt_x, hip_y, pose.crouch, pose.yaw)
+
+    _draw_shirt(
+        ink,
+        shirt_x,
+        shirt_top,
+        hip_y,
+        pose.lean,
+        pose.yaw,
+        tie_hex,
+        pose.tie_swing + pose.yaw * 4.0,
+    )
+    _draw_face(ink, pose, head_x, head_y, blink, mouth, pose.yaw, active_speech=active_speech)
+
+    protected_pose = POSE_ALIASES.get(pose_name, pose_name) in (
+        'stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing', 'pointing_loop', 'surprised',
+    )
+    wrists: list[Point] = []
+    for side, arm in ((-1, pose.left), (1, pose.right)):
+        tag = None
+        if prop_color and side == 1 and not protected_pose:
+            lift = ease_out_back((prop_progress - 0.14) / 0.62)
+            dip = ease_in_out_cubic(prop_progress / 0.14) * (1.0 - min(1.0, max(0.0, prop_progress - 0.14) / 0.22))
+            arm = arm.blend(
+                Arm((338, 356 - 24 * lift), (366, 326 - 62 * lift + 14 * dip), -20, palm=0.4),
+                ease_in_out_cubic(prop_progress / 0.14),
+            )
+            tag = (prop_color, lift) if prop_progress >= 0.14 else None
+        gesture = pose.gesture * (2.5 * energy)
+        shoulder = (shirt_x + side * (46.0 - 8.0 * abs(pose.yaw)), shirt_top + 34.0)
+        move_y = pose.crouch * 0.65 + idle_drift * 0.85 + thought * 1.8 - gesture
+        wrists.append(_draw_arm(ink, arm, side, shoulder, shift * 0.72, move_y, tag))
+
+    if (pose.left.clasp + pose.right.clasp) * 0.5 > 0.55 and len(wrists) == 2:
+        _draw_clasped_hands(ink, wrists[0], wrists[1])
+
+    return ink.image
+
+
 def render_finley_rig(
     pose_a: str,
     pose_b: str,
@@ -832,27 +912,9 @@ def render_finley_rig(
     prop_progress: float = 0.0,
 ) -> Image.Image:
     t = frame_idx / fps
-    to_pose = _sample_pose(pose_b, pose_elapsed, pointing_period)
-    prior = _sample_pose(pose_a, previous_pose_elapsed, pointing_period)
-    blend = ease_in_out_cubic(blend_t)
-    pose = prior.blend(to_pose, blend) if blend < 1.0 else to_pose
-
     raw_energy = float(is_speaking) if speech_energy is None else max(0.0, float(speech_energy))
     active_speech = bool(is_speaking) and raw_energy > 0.05
     energy = raw_energy if active_speech else 0.0
-    gaze = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic(blend_t * 2.8))
-    yaw = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic((blend_t - 0.17) / 0.83))
-    reach = ease_out_back((blend_t - 0.1) / 0.9) - 0.045 * (1.0 - abs(min(1.0, blend_t / 0.1) * 2.0 - 1.0))
-    pose = replace(
-        pose,
-        yaw=yaw,
-        left=prior.left.blend(to_pose.left, reach),
-        right=prior.right.blend(to_pose.right, reach),
-    )
-
-    idle_breath = 0.28 * (0.5 - 0.5 * cos(tau * ((t % 1.8) / 1.8)))
-    breath = max(idle_breath, energy * 0.55)
-    sway = abs(to_pose.lean - prior.lean) * (reach - blend) * 5.0
     if active_speech:
         syllable = 0.50 + 0.50 * sin(t * 21.0 + 0.75 * sin(t * 8.2))
         mouth = max(0.0, min(1.0, energy * (0.42 + 0.68 * syllable)))
@@ -860,55 +922,27 @@ def render_finley_rig(
         mouth = 0.0
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
     blink = ease_in_out_cubic(1.0 - abs(blink_wave) / 0.092)
-    thought = pose.look_up * (1.0 - ease_in_out_cubic(pose_elapsed / 0.65))
-    nod = energy * 2.8 + breath * 1.8 - pose.look_up * 6.0 + thought * 2.8
 
-    shift = pose.lean * 22.0 + sway * 3.0
-    hip_y = 448.0 + pose.crouch + breath * 1.8
-    shirt_x = CENTER + shift
-    shirt_top = 270.0 + pose.crouch * 0.65 + breath * 2.0
-    head_x = CENTER + shift * 1.15 + pose.yaw * 10.0 + thought * 1.5
-    head_y = 180.0 + pose.crouch * 0.72 + nod
+    resolved_a = POSE_ALIASES.get(pose_a, pose_a)
+    resolved_b = POSE_ALIASES.get(pose_b, pose_b)
+    if resolved_a == resolved_b or blend_t >= 0.999:
+        return _render_single_finley_pose(
+            pose_b, pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
+            tie_hex, prop_color, prop_progress,
+        )
+    if blend_t <= 0.001:
+        return _render_single_finley_pose(
+            pose_a, previous_pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
+            tie_hex, prop_color, prop_progress,
+        )
 
-    ink = _Ink(scale=2)
-
-    for side in (-1, 1):
-        _draw_leg(ink, side, shirt_x, hip_y, pose.crouch, pose.yaw)
-
-    _draw_shirt(
-        ink,
-        shirt_x,
-        shirt_top,
-        hip_y,
-        pose.lean,
-        pose.yaw,
-        tie_hex,
-        pose.tie_swing + 8.0 * (reach - blend) + pose.yaw * 4.0,
+    img_a = _render_single_finley_pose(
+        pose_a, previous_pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
+        tie_hex, prop_color, prop_progress,
     )
-    _draw_face(ink, pose, head_x, head_y, blink, mouth, gaze, active_speech=active_speech)
-
-    # Guard stressed / thinking / confident / pointing poses so props never override iconic hand silhouettes
-    protected_pose = (
-        pose_a in ('stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing_loop')
-        or pose_b in ('stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing_loop')
+    img_b = _render_single_finley_pose(
+        pose_b, pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
+        tie_hex, prop_color, prop_progress,
     )
-    wrists: list[Point] = []
-    for side, arm in ((-1, pose.left), (1, pose.right)):
-        tag = None
-        if prop_color and side == 1 and not protected_pose:
-            lift = ease_out_back((prop_progress - 0.14) / 0.62)
-            dip = ease_in_out_cubic(prop_progress / 0.14) * (1.0 - min(1.0, max(0.0, prop_progress - 0.14) / 0.22))
-            arm = arm.blend(
-                Arm((338, 356 - 24 * lift), (366, 326 - 62 * lift + 14 * dip), -20, palm=0.4),
-                ease_in_out_cubic(prop_progress / 0.14),
-            )
-            tag = (prop_color, lift) if prop_progress >= 0.14 else None
-        gesture = pose.gesture * (7.0 * (reach - blend) + 2.5 * energy)
-        shoulder = (shirt_x + side * (46.0 - 8.0 * abs(pose.yaw)), shirt_top + 34.0)
-        move_y = pose.crouch * 0.65 + breath * 1.8 + thought * 1.8 - gesture
-        wrists.append(_draw_arm(ink, arm, side, shoulder, shift * 0.72, move_y, tag))
-
-    if (pose.left.clasp + pose.right.clasp) * 0.5 > 0.55 and len(wrists) == 2:
-        _draw_clasped_hands(ink, wrists[0], wrists[1])
-
-    return ink.image
+    alpha = max(0.0, min(1.0, ease_in_out_cubic(blend_t)))
+    return Image.blend(img_a, img_b, alpha)
