@@ -968,7 +968,7 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     ff = ffmpeg_bin()
     tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.05))
     breath = float(cfg['audio'].get('inter_sentence_breath_sec', 0.11))
-    breath_frames = max(2, round(0.12 * FPS)) if not pilot else FPS
+    breath_frames = max(2, round(0.40 * FPS)) if not pilot else FPS
     for i, s in enumerate(shots):
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
@@ -985,6 +985,16 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                 max_breath_sec=breath,
                 tempo=tempo,
                 sample_rate='24000',
+                spoken_text=s['spoken_text'],
+                clause_pauses=True,
+                comma_pause_sec=float(cfg['audio'].get('comma_pause_sec', 0.28)),
+                sentence_pause_sec=float(cfg['audio'].get('sentence_pause_sec', 0.41)),
+                reveal_pause_sec=float(cfg['audio'].get('reveal_pause_sec', 0.40)),
+                landing_pause_before_last_sentence_sec=(
+                    float(cfg['audio'].get('margin_rule_landing_pause_sec', 0.50))
+                    if i == len(shots) - 1
+                    else None
+                ),
             )
             source = paced_wav
             marks = [
@@ -1124,6 +1134,10 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
 
                 chunk = pcm[n * SAMPLES:(n + 1) * SAMPLES]
                 amp = min(1, math.sqrt(sum(x * x for x in chunk) / SAMPLES) / 2700)
+                if marks:
+                    in_phoneme = any((m['start'] - 0.015) <= t <= (m['end'] + 0.020) for m in marks)
+                    if not in_phoneme:
+                        amp = 0.0
                 blend = min(1.0, (t - pose_start_t) / 0.34)
                 rig = render_finley_rig(
                     prev_pose, target_pose, blend, amp > .05, clock,

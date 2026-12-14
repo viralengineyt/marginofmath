@@ -892,6 +892,38 @@ def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot
     return finley_x, finley_y, size
 
 
+def resolve_active_speech_state(
+    is_speaking: bool,
+    speech_energy: float | None,
+    current_t: float,
+    *,
+    word_timings: list[dict] | None = None,
+    speech_windows: list[tuple[float, float]] | tuple[tuple[float, float], ...] | None = None,
+    energy_threshold: float = 0.05,
+) -> tuple[bool, float]:
+    """Drive Finley's mouth strictly from active speech-phoneme windows so pauses hold closed lips."""
+    if not is_speaking:
+        return False, 0.0
+    t = float(current_t or 0.0)
+    if speech_windows:
+        in_window = any((float(s) - 0.015) <= t <= (float(e) + 0.020) for s, e in speech_windows if float(e) > float(s))
+        if not in_window:
+            return False, 0.0
+    elif word_timings:
+        valid_words = [w for w in word_timings if isinstance(w, dict) and 'start' in w and 'end' in w]
+        if valid_words:
+            in_word = any(
+                (float(w['start']) - 0.015) <= t <= (float(w['end']) + 0.020)
+                for w in valid_words
+            )
+            if not in_word:
+                return False, 0.0
+    eff_energy = 1.0 if speech_energy is None else max(0.0, float(speech_energy))
+    if eff_energy <= energy_threshold:
+        return False, 0.0
+    return True, eff_energy
+
+
 def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
                  camera_motion='steady', beat_progress=0.0, prev_pose=None, pose_blend=1.0,
                  word_timings=None, current_t=0.0, is_hook=False, chart=None, pose_elapsed=0.0,
@@ -899,7 +931,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
                  timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
                  manim_frame_path=None, prev_finley_placement=None, move_duration=0.50,
-                 chart_alpha=1.0, visual_recipe=None, choice_tones=None):
+                 chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
@@ -971,11 +1003,18 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         )
         else None
     )
+    active_speaking, active_energy = resolve_active_speech_state(
+        bool(is_speaking),
+        speech_energy,
+        current_t,
+        word_timings=word_timings,
+        speech_windows=speech_windows,
+    )
     rig = render_finley_rig(
-        eff_prev_pose or eff_pose, eff_pose, eff_blend, is_speaking, frame_idx,
+        eff_prev_pose or eff_pose, eff_pose, eff_blend, active_speaking, frame_idx,
         fps=visuals.get('fps', 30), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
         pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
-        speech_energy=speech_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
+        speech_energy=active_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
         prop_color=prop_color,
         prop_progress=shot_time,
     )

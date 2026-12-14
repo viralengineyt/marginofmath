@@ -107,6 +107,7 @@ def write_script(
         '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
         'varied sentence rhythm (mix punchy 4-word observations with natural 12-16 word thoughts), subtle dry wit, '
         'and concrete everyday US/UK details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute in the rain).\n'
+        '- Punctuate for natural breath pauses (the renderer injects 240–320ms comma pauses, 360–460ms sentence & pre-number reveal pauses, and a 450–550ms landing pause before Margin Rule) while keeping spoken words crisp so total runtime stays inside 45–55s.\n'
         '- NEVER use AI clichés or robotic filler: "Let\'s dive in", "In today\'s video", "Here\'s the catch", '
         '"Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
         '- Return a JSON object with:\n'

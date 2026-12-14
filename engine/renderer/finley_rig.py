@@ -620,10 +620,10 @@ def _draw_face(ink: _Ink, pose: Pose, x: float, y: float, blink: float, mouth: f
                     3.0,
                 )
 
-    # Mouth (dynamic syllable animation when speaking; clean intentional expression when silent)
+    # Mouth (dynamic syllable animation when speaking; strict closed-lip hold during pauses)
     mouth_x = face_center + yaw * 8.0
     mouth_y = y + 38.0 - pose.look_up * 5.0
-    effective_mouth = mouth if active_speech else max(mouth, pose.mouth_open_bias)
+    effective_mouth = mouth if active_speech else 0.0
     if pose.profile_nose > 0.5 and effective_mouth < 0.15:
         # 3/4 Thinking mouth tucked neatly below the soft nose profile
         tx_m = face_center + yaw * 13.0
@@ -837,7 +837,9 @@ def render_finley_rig(
     blend = ease_in_out_cubic(blend_t)
     pose = prior.blend(to_pose, blend) if blend < 1.0 else to_pose
 
-    energy = float(is_speaking) if speech_energy is None else speech_energy
+    raw_energy = float(is_speaking) if speech_energy is None else max(0.0, float(speech_energy))
+    active_speech = bool(is_speaking) and raw_energy > 0.05
+    energy = raw_energy if active_speech else 0.0
     gaze = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic(blend_t * 2.8))
     yaw = _mix(prior.yaw, to_pose.yaw, ease_in_out_cubic((blend_t - 0.17) / 0.83))
     reach = ease_out_back((blend_t - 0.1) / 0.9) - 0.045 * (1.0 - abs(min(1.0, blend_t / 0.1) * 2.0 - 1.0))
@@ -848,9 +850,8 @@ def render_finley_rig(
         right=prior.right.blend(to_pose.right, reach),
     )
 
-    breath = energy * 0.6
+    breath = energy * 0.6 if active_speech else 0.35 * (0.5 - 0.5 * cos(tau * ((t % 1.4) / 1.4)))
     sway = abs(to_pose.lean - prior.lean) * (reach - blend) * 5.0
-    active_speech = energy > 0.04
     if active_speech:
         syllable = 0.50 + 0.50 * sin(t * 21.0 + 0.75 * sin(t * 8.2))
         mouth = max(0.0, min(1.0, energy * (0.42 + 0.68 * syllable)))
@@ -859,7 +860,8 @@ def render_finley_rig(
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
     blink = ease_in_out_cubic(1.0 - abs(blink_wave) / 0.092)
     thought = pose.look_up * (1.0 - ease_in_out_cubic(pose_elapsed / 0.65))
-    nod = energy * 3.0 + breath * 1.8 - pose.look_up * 6.0 + thought * 2.8
+    pause_nod = 0.0 if active_speech else 2.2 * (0.5 - 0.5 * cos(tau * ((t % 0.85) / 0.85)))
+    nod = energy * 3.0 + breath * 1.8 - pose.look_up * 6.0 + thought * 2.8 + pause_nod
 
     shift = pose.lean * 22.0 + sway * 3.0
     hip_y = 448.0 + pose.crouch + breath * 1.8

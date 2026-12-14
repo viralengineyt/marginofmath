@@ -55,11 +55,14 @@ def _derive_mute_contrast_choices(beats: list[dict], script_data: dict | None = 
 
 
 def _speech_energy(beat, t, fps):
+    windows = beat.get('speech_windows') or ()
+    if windows and not any((s - 0.015) <= t <= (e + 0.020) for s, e in windows if e > s):
+        return 0.0
     if 'speech_levels' in beat:
         index = int((t - beat['start']) * fps + 1e-7)
         levels = beat['speech_levels']
         return levels[index] if 0 <= index < len(levels) else 0.
-    windows = beat.get('speech_windows') or ((beat['voice_start'], beat['voice_end']),)
+    windows = windows or ((beat['voice_start'], beat['voice_end']),)
     energy = 0.0
     for start, end in windows:
         if start >= end or t < start - 0.025 or t >= end + 0.055:
@@ -228,11 +231,17 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         energy = _speech_energy(beat, t, fps)
         if hook_speaking and t < beat['voice_start']:
             energy = max(energy, 0.58)
+        windows = beat.get('speech_windows') or ()
+        in_window = (
+            any((s - 0.015) <= t <= (e + 0.020) for s, e in windows if e > s)
+            if windows
+            else (beat['voice_start'] <= t < beat['voice_end'])
+        )
         cam_motion = 'punch_in' if (chart and beat.get('story_role') == 'revelation') else beat['camera_motion']
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
             badge_text=beat['badge_text'], caption_text=chunk.get('text', ''),
-            is_speaking=(beat['voice_start'] <= t < beat['voice_end']) or hook_speaking, frame_idx=idx,
+            is_speaking=(in_window and energy > 0.05) or hook_speaking, frame_idx=idx,
             camera_motion=cam_motion,
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
@@ -246,7 +255,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),
             chart_elapsed=chart_elapsed, manim_frame_path=manim_frame,
             prev_finley_placement=prev_finley_placement, move_duration=move_duration,
-            visual_recipe=beat.get('visual_recipe'),
+            visual_recipe=beat.get('visual_recipe'), speech_windows=windows or None,
         )
         yield frame
 
@@ -288,15 +297,18 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
     outro_beats = [m['start'] for m in (marks or []) if 0.40 <= m.get('start', 0.0) <= 0.60]
     move_duration = outro_beats[0] if outro_beats else max(0.45, min(0.58, float(transition_sec) + 0.16))
     card_fade_sec = 0.28
+    outro_windows = [(m['start'], m['end']) for m in (marks or []) if m['end'] > m['start']]
     for index in range(frame_count):
         t = index / fps
         blend = min(1.0, (index + 1) / transition_frames)
-        is_speaking = any(m['start'] <= t <= m['end'] for m in marks) if marks else (t < end_word)
-        energy = (
+        in_outro_word = any((s - 0.015) <= t <= (e + 0.020) for s, e in outro_windows) if outro_windows else (t < end_word)
+        raw_energy = (
             speech_levels_seq[index]
             if speech_levels_seq and index < len(speech_levels_seq)
-            else (0.72 if is_speaking else 0.0)
+            else (0.72 if in_outro_word else 0.0)
         )
+        energy = raw_energy if in_outro_word else 0.0
+        is_speaking = in_outro_word and energy > 0.05
         chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
         show_fading_card = outgoing_chart is not None and t < card_fade_sec
         card_alpha = 1.0 - ease_in_out_cosine(t / card_fade_sec) if show_fading_card else 1.0
@@ -327,6 +339,7 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             move_duration=move_duration,
             chart_alpha=card_alpha,
             visual_recipe=last_beat.get('visual_recipe'),
+            speech_windows=outro_windows or None,
         )
         yield outro_frame
 

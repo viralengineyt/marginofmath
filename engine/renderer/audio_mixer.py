@@ -240,6 +240,104 @@ def snap_to_beat(t: float, beat_times: list[float], max_snap: float = 0.14) -> f
     return nearest if abs(nearest - t) <= max_snap else t
 
 
+_SENTENCE_END_CHARS = ('.', '?', '!', '…')
+_CLAUSE_END_CHARS = (',', ';', '—', '–', ':')
+_REVEAL_LEAD_WORDS = frozenset({
+    'is', 'was', 'are', 'at', 'to', 'by', 'of', 'equals', 'totals', 'hits',
+    'costs', 'adds', 'saves', 'burns', 'drops', 'jumps', 'lands', 'reaches',
+    'becomes', 'charges', 'paying', 'about', 'roughly', 'nearly', 'over', 'under',
+})
+_NUMBER_TOKEN_RE = re.compile(
+    r'^(?:[$£€]?\d+(?:[.,]\d+)?%?'
+    r'|zero|one|two|three|four|five|six|seven|eight|nine|ten'
+    r'|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen'
+    r'|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million)$',
+    re.IGNORECASE,
+)
+_UNIT_OR_REVEAL_NEXT_RE = re.compile(
+    r'^(?:dollars?|pounds?|euros?|percent|cents?|pence|bucks?|hundred|thousand|million|yr|year|years|mo|month|months)$',
+    re.IGNORECASE,
+)
+
+
+def _align_tokens_with_punctuation(spoken_text: str, boundaries: list[dict]) -> list[str]:
+    """Attach source-text clause/sentence punctuation onto WordBoundary tokens even if TTS splits hyphenated/currency words."""
+    if not boundaries:
+        return []
+    b_words = [str(m.get('word', '')) for m in boundaries]
+    if not spoken_text:
+        return b_words
+    src_words = re.sub(r'([—–])', r'\1 ', spoken_text).split()
+    norm = lambda s: re.sub(r'[^\w]', '', (s or '').casefold())
+    if [norm(w) for w in src_words] == [norm(w) for w in b_words]:
+        return src_words
+
+    out = list(b_words)
+    s_idx = 0
+    rem = norm(src_words[0]) if src_words else ''
+
+    def _trailing_punct(word: str) -> str:
+        stripped = word.rstrip('”’"\')]}')
+        m = re.search(r'[.,?!;:\u2014\u2013\u2026]+$', stripped)
+        return m.group(0) if m else ''
+
+    punct = _trailing_punct(src_words[0]) if src_words else ''
+    for b_idx, b_word in enumerate(b_words):
+        b_norm = norm(b_word)
+        if not b_norm or s_idx >= len(src_words):
+            continue
+        if rem and rem.startswith(b_norm):
+            rem = rem[len(b_norm):]
+            if not rem:
+                if punct and not b_word.rstrip('”’"\')]}').endswith(tuple(_SENTENCE_END_CHARS + _CLAUSE_END_CHARS)):
+                    out[b_idx] = b_word + punct
+                s_idx += 1
+                if s_idx < len(src_words):
+                    rem = norm(src_words[s_idx])
+                    punct = _trailing_punct(src_words[s_idx])
+                else:
+                    rem, punct = '', ''
+            continue
+        # Currency/number expansion (e.g., "$2.50," -> "two", "dollars", "fifty"):
+        # sync on the next source word and attach the prior source word's punctuation to the last numeric token.
+        if s_idx + 1 < len(src_words):
+            nxt_norm = norm(src_words[s_idx + 1])
+            if nxt_norm and nxt_norm.startswith(b_norm):
+                if punct and b_idx > 0 and not out[b_idx - 1].rstrip('”’"\')]}').endswith(tuple(_SENTENCE_END_CHARS + _CLAUSE_END_CHARS)):
+                    out[b_idx - 1] = out[b_idx - 1] + punct
+                s_idx += 1
+                rem = nxt_norm[len(b_norm):]
+                punct = _trailing_punct(src_words[s_idx])
+                if not rem:
+                    if punct and not b_word.rstrip('”’"\')]}').endswith(tuple(_SENTENCE_END_CHARS + _CLAUSE_END_CHARS)):
+                        out[b_idx] = b_word + punct
+                    s_idx += 1
+                    if s_idx < len(src_words):
+                        rem = norm(src_words[s_idx])
+                        punct = _trailing_punct(src_words[s_idx])
+                    else:
+                        rem, punct = '', ''
+    return out
+
+
+def _is_reveal_number_boundary(tokens: list[str], idx: int, last_pause_idx: int) -> bool:
+    """Return True right before a shocking currency/percent/magnitude reveal (spaced >= 2 words from prior pause)."""
+    if idx - last_pause_idx < 2 or idx + 1 >= len(tokens):
+        return False
+    cur_raw = tokens[idx].rstrip('”’"\')]}')
+    cur = re.sub(r'[^\w]', '', cur_raw.casefold())
+    if cur not in _REVEAL_LEAD_WORDS:
+        return False
+    nxt_raw = tokens[idx + 1].strip('“‘"\'([{}')
+    nxt = re.sub(r'[^\w]', '', nxt_raw.casefold())
+    if not (_NUMBER_TOKEN_RE.match(nxt) or re.match(r'^[$£€]\d', nxt_raw) or nxt_raw.endswith('%')):
+        return False
+    if re.match(r'^[$£€]\d', nxt_raw) or nxt_raw.endswith('%'):
+        return True
+    lookahead = [re.sub(r'[^\w]', '', t.casefold()) for t in tokens[idx + 1:idx + 5]]
+    return any(_UNIT_OR_REVEAL_NEXT_RE.match(t) for t in lookahead)
+
+
 def trim_and_pace_segment(
     src_path: Path,
     out_wav: Path,
@@ -251,8 +349,14 @@ def trim_and_pace_segment(
     tempo: float = 1.06,
     sample_rate: str = '44100',
     extra_filters: list[str] | None = None,
+    spoken_text: str = '',
+    clause_pauses: bool = False,
+    comma_pause_sec: float = 0.28,
+    sentence_pause_sec: float = 0.41,
+    reveal_pause_sec: float = 0.40,
+    landing_pause_before_last_sentence_sec: float | None = None,
 ) -> tuple[list[dict], float]:
-    """Trim internal silences >0.14s down to tight 0.08-0.14s breaths and apply pitch-preserved tempo."""
+    """Pace speech with natural clause/sentence/reveal breath pauses (or tight clamping when clause_pauses=False)."""
     if not boundaries:
         filters = [f'atempo={max(0.5, min(2.0, float(tempo))):.4f}'] if abs(tempo - 1.0) > 1e-3 else []
         if extra_filters:
@@ -269,32 +373,75 @@ def trim_and_pace_segment(
     trim_start = max(0.0, float(boundaries[0]['start']) - lead_pad)
     last_end = float(boundaries[-1]['end']) + tail_pad
 
-    # Build kept audio spans by clamping any inter-word/inter-sentence gap > 0.14s down to `breath`.
-    spans: list[tuple[float, float]] = []
+    tokens = _align_tokens_with_punctuation(spoken_text, boundaries) if clause_pauses else [
+        str(m.get('word', '')) for m in boundaries
+    ]
+    last_sent_idx = -1
+    if clause_pauses and landing_pause_before_last_sentence_sec is not None:
+        for t_i in range(len(tokens) - 2, -1, -1):
+            if tokens[t_i].rstrip('”’"\')]}').endswith(_SENTENCE_END_CHARS):
+                last_sent_idx = t_i
+                break
+
+    # Build kept audio spans, clamping normal inter-word breaths or injecting calibrated clause/sentence/reveal pauses.
+    spans: list[tuple[float, float, float]] = []  # (start_sec, end_sec, pad_after_sec)
     shifts: list[float] = [0.0]
     seg_start = trim_start
     cum_removed = 0.0
+    last_pause_idx = -10
     for idx in range(len(boundaries) - 1):
         cur_end = float(boundaries[idx]['end'])
         nxt_start = float(boundaries[idx + 1]['start'])
-        gap = nxt_start - cur_end
-        # Note: gaps measured pre-tempo; aim for post-tempo gap within 0.08-0.14s.
-        max_pre_gap = 0.14 * eff_tempo
-        if gap > max_pre_gap:
-            target_pre = breath * eff_tempo
-            keep_pre = cur_end + target_pre * 0.5
-            resume_at = nxt_start - target_pre * 0.5
-            if resume_at > keep_pre + 0.01:
-                spans.append((seg_start, keep_pre))
-                cum_removed += resume_at - keep_pre
-                seg_start = resume_at
+        gap = max(0.0, nxt_start - cur_end)
+
+        target_post: float | None = None
+        if clause_pauses:
+            tok_stripped = tokens[idx].rstrip('”’"\')]}')
+            if idx == last_sent_idx and landing_pause_before_last_sentence_sec is not None:
+                target_post = max(0.45, min(0.55, float(landing_pause_before_last_sentence_sec)))
+            elif tok_stripped.endswith(_SENTENCE_END_CHARS):
+                target_post = max(0.36, min(0.46, float(sentence_pause_sec)))
+            elif tok_stripped.endswith(_CLAUSE_END_CHARS):
+                target_post = max(0.24, min(0.32, float(comma_pause_sec)))
+            elif _is_reveal_number_boundary(tokens, idx, last_pause_idx):
+                target_post = max(0.36, min(0.46, float(reveal_pause_sec)))
+
+        if target_post is not None:
+            last_pause_idx = idx
+            target_pre = target_post * eff_tempo
+            if gap > target_pre + 0.01:
+                keep_pre = cur_end + target_pre * 0.5
+                resume_at = nxt_start - target_pre * 0.5
+                if keep_pre > seg_start + 0.005 and resume_at > keep_pre + 0.005:
+                    spans.append((seg_start, keep_pre, 0.0))
+                    cum_removed += resume_at - keep_pre
+                    seg_start = resume_at
+            elif gap < target_pre - 0.01:
+                insert_pre = target_pre - gap
+                split_pt = cur_end + gap * 0.5
+                if split_pt > seg_start + 0.005 and split_pt < last_end - 0.005:
+                    spans.append((seg_start, split_pt, insert_pre))
+                    cum_removed -= insert_pre
+                    seg_start = split_pt
+        else:
+            # Note: gaps measured pre-tempo; aim for post-tempo gap within 0.08-0.14s.
+            max_pre_gap = 0.14 * eff_tempo
+            if gap > max_pre_gap:
+                target_pre = breath * eff_tempo
+                keep_pre = cur_end + target_pre * 0.5
+                resume_at = nxt_start - target_pre * 0.5
+                if resume_at > keep_pre + 0.01:
+                    spans.append((seg_start, keep_pre, 0.0))
+                    cum_removed += resume_at - keep_pre
+                    seg_start = resume_at
         shifts.append(cum_removed)
-    spans.append((seg_start, last_end))
+    spans.append((seg_start, last_end, 0.0))
 
     chain: list[str] = []
     concat_refs: list[str] = []
-    for s_idx, (sp_a, sp_b) in enumerate(spans):
-        chain.append(f'[0:a]atrim=start={sp_a:.6f}:end={sp_b:.6f},asetpts=PTS-STARTPTS[s{s_idx}]')
+    for s_idx, (sp_a, sp_b, pad_dur) in enumerate(spans):
+        pad_flt = f',apad=pad_dur={pad_dur:.6f}' if pad_dur > 0.001 else ''
+        chain.append(f'[0:a]atrim=start={sp_a:.6f}:end={sp_b:.6f},asetpts=PTS-STARTPTS{pad_flt}[s{s_idx}]')
         concat_refs.append(f'[s{s_idx}]')
     if len(concat_refs) == 1:
         merged_ref = '[s0]'
@@ -406,6 +553,8 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         max_breath_sec=breath,
         tempo=tempo,
         sample_rate=str(audio_cfg['sample_rate']),
+        spoken_text=spoken,
+        clause_pauses=True,
     )
     wav_dur = _ffprobe_duration(paced_wav)
     raw_tail = measure_trailing_silence_sec(paced_wav, threshold_db=-40.0)
@@ -464,6 +613,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
     for idx, beat in enumerate(beats):
         spoken = beat['spoken_text'].strip()
         pause_after = beat['pause_after_sec']
+        is_last_before_outro = bool(theme_cfg.get('outro')) and idx == len(beats) - 1
         beat_start = cursor
         boundaries = []
         trim_start = 0.0
@@ -493,6 +643,11 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
                 tempo=tempo,
                 sample_rate=sr,
                 extra_filters=extra_filters,
+                spoken_text=spoken,
+                clause_pauses=(idx > 0),
+                comma_pause_sec=float(audio_cfg.get('comma_pause_sec', 0.28)),
+                sentence_pause_sec=float(audio_cfg.get('sentence_pause_sec', 0.41)),
+                reveal_pause_sec=float(audio_cfg.get('reveal_pause_sec', 0.40)),
             )
             if idx == 0:
                 max_hook = audio_cfg.get('hook_max_sec', 2.0)
@@ -505,6 +660,11 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             voice_end = min(cursor, beat_start + boundaries[-1]['end'] - trim_start)
 
         speech_end = cursor
+        if is_last_before_outro and spoken:
+            # Ensure a 450-550ms landing pause right before the final Margin Rule outro line.
+            target_landing = max(0.45, min(0.55, float(audio_cfg.get('margin_rule_landing_pause_sec', 0.50))))
+            tail_already = max(0.0, cursor - voice_end)
+            pause_after = max(0.0, target_landing - tail_already)
         if pause_after > 0:
             silence = work_dir / f'beat_{idx:02d}_pause.wav'
             _run_ffmpeg('-f', 'lavfi', '-i', f'anullsrc=r={sr}:cl=mono', '-t', f'{pause_after:.3f}', str(silence))
@@ -542,10 +702,11 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         seg_files.append(outro)
         timed_beats[-1]['end'] = outro_start
     if final_window and 0 < final_window[0] - cursor <= audio_cfg.get('max_proof_hold_sec', 0):
-        # Keep the hook, speech rate, and trial pauses intact. Let the proof
-        # and payoff stay on screen a little longer, before the CTA crossfade.
+        # Keep the hook, speech rate, trial pauses, and 450-550ms Margin Rule landing pause intact.
         fps = theme_cfg['visuals']['fps']
-        holds = [i for i, beat in enumerate(timed_beats) if beat['story_role'] in ('revelation', 'payoff')]
+        holds = [i for i, beat in enumerate(timed_beats) if beat['story_role'] == 'revelation']
+        if not holds:
+            holds = [i for i, beat in enumerate(timed_beats) if beat['story_role'] in ('revelation', 'payoff')]
         frames = math.ceil((final_window[0] - cursor) * fps)
         shift = 0.
         inserted = 0
