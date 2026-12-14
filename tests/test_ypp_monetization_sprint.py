@@ -283,22 +283,30 @@ class TestYppMonetizationSprint(unittest.TestCase):
 
         d_on = daily.get(True) or daily.get('on')
         crons = [c['cron'] for c in d_on['schedule']]
-        self.assertEqual(len(crons), 2)
-        hours = sorted(int(c.split()[1]) for c in crons)
-        self.assertGreaterEqual(hours[1] - hours[0], 8)
+        self.assertEqual(crons, ['30 2 * * *', '0 11 * * *', '30 19 * * *'])
+        slot_mins = sorted(int(c.split()[1]) * 60 + int(c.split()[0]) for c in crons)
+        gaps = [slot_mins[1] - slot_mins[0], slot_mins[2] - slot_mins[1], 1440 - slot_mins[2] + slot_mins[0]]
+        self.assertEqual(gaps, [510, 510, 420])  # 8.5h / 8.5h / 7.0h spaced gaps
 
-        # Scheduled runs must never run in sample mode
+        # Scheduled runs must run YouTube-only (pausing Meta without red runs) and never in sample mode
         d_with = daily['jobs']['pipeline']['with']
+        self.assertIn("github.event_name == 'schedule' && 'youtube'", str(d_with['platforms']))
+        self.assertEqual(d_on['workflow_dispatch']['inputs']['platforms']['options'], ['both', 'youtube', 'instagram', 'none'])
         self.assertIn("github.event_name == 'schedule' && false", str(d_with['sample']))
         w_with = weekly['jobs']['pipeline']['with']
         self.assertIn("github.event_name == 'schedule' && false", str(w_with['sample']))
-        self.assertIn('if [ "$EVENT_NAME" = "schedule" ]; then sample="false"; fi', Path('.github/workflows/video_pipeline.yml').read_text(encoding='utf-8'))
+        unified_raw = Path('.github/workflows/video_pipeline.yml').read_text(encoding='utf-8')
+        self.assertIn('if [ "$EVENT_NAME" = "schedule" ]; then sample="false"; fi', unified_raw)
+        self.assertIn('cp -f memory/*.json tmp/state_updates/memory/', unified_raw)
+        self.assertIn('cp -f strategy_weights.json tmp/state_updates/strategy_weights.json', unified_raw)
+        self.assertIn('cp -f tmp/state_updates/strategy_weights.json strategy_weights.json', unified_raw)
 
         # Weekly long-form runs 3x/week on separate windows from daily shorts
         w_on = weekly.get(True) or weekly.get('on')
         self.assertEqual(len(w_on['schedule']), 3)
+        short_hours = {int(c.split()[1]) for c in crons}
         for wc in w_on['schedule']:
-            self.assertNotIn(int(wc['cron'].split()[1]), hours)
+            self.assertNotIn(int(wc['cron'].split()[1]), short_hours)
 
         # Serialized concurrency groups share a single state-sync lock on schedule while keeping run_id on manual dispatch
         self.assertIn('marginofmath-state-sync', str(daily['concurrency']['group']))

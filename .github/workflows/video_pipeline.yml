@@ -1,6 +1,6 @@
 name: Unified Video Generation & Publishing
 
-# Invoked on schedule via daily_short.yml (2 spaced Shorts/day -> YouTube + Instagram) and weekly_episode.yml (3 Long-form/week -> YouTube)
+# Invoked on schedule via daily_short.yml (3 spaced Shorts/day -> YouTube) and weekly_episode.yml (3 Long-form/week -> YouTube)
 # via workflow_call, or manually via workflow_dispatch with selective platform routing and source_run_id reuse.
 on:
   workflow_call:
@@ -281,8 +281,9 @@ jobs:
           if [ "$PERSIST_LEARNING" = "true" ]; then
             mkdir -p tmp/state_updates/data tmp/state_updates/memory tmp/state_updates/config
             cp -f data/analytics_insights.json data/analytics_insights.md tmp/state_updates/data/ 2>/dev/null || true
-            cp -f memory/learnings.json tmp/state_updates/memory/ 2>/dev/null || true
+            cp -f memory/*.json tmp/state_updates/memory/ 2>/dev/null || true
             cp -f config/learned_edit_rules.md tmp/state_updates/config/ 2>/dev/null || true
+            cp -f strategy_weights.json tmp/state_updates/strategy_weights.json 2>/dev/null || true
           fi
 
       - name: Upload generation state updates
@@ -500,6 +501,7 @@ jobs:
             cp -rf tmp/state_updates/data/* data/ 2>/dev/null || true
             cp -rf tmp/state_updates/memory/* memory/ 2>/dev/null || true
             cp -rf tmp/state_updates/config/* config/ 2>/dev/null || true
+            cp -f tmp/state_updates/strategy_weights.json strategy_weights.json 2>/dev/null || true
           fi
 
       - name: Download YouTube publish result

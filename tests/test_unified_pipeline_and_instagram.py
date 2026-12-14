@@ -523,10 +523,14 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertIn('META_IG_ACCOUNT_ID', ig_text)
         self.assertIn('run-id: ${{ needs.prepare.outputs.source_run_id }}', ig_text)
 
-        # Verify daily_short.yml (2 spaced daily YouTube Shorts + IG Reels) and weekly_episode.yml (3x weekly YouTube long-form)
+        # Verify daily_short.yml (3 spaced daily YouTube Shorts) and weekly_episode.yml (3x weekly YouTube long-form)
         d_on = daily.get(True) or daily.get('on')
-        self.assertEqual([c['cron'] for c in d_on['schedule']], ['30 2 * * *', '30 12 * * *'])
+        self.assertEqual([c['cron'] for c in d_on['schedule']], ['30 2 * * *', '0 11 * * *', '30 19 * * *'])
         self.assertEqual(daily['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
+        self.assertIn("'youtube'", str(daily['jobs']['pipeline']['with']['platforms']))
+        self.assertEqual(d_on['workflow_dispatch']['inputs']['platforms']['options'], ['both', 'youtube', 'instagram', 'none'])
+        self.assertIn('memory/*.json', ig_text)
+        self.assertIn('strategy_weights.json tmp/state_updates/strategy_weights.json', ig_text)
 
         w_on = weekly.get(True) or weekly.get('on')
         self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 15 * * 2', '17 15 * * 4', '17 15 * * 6'])
