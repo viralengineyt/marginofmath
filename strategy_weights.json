@@ -44,10 +44,10 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 50,
+      "days_remaining": 49,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 80.0,
+      "required_daily_watch_hours": 81.63,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
