@@ -25,6 +25,6 @@ def inspect_video(video_path: Path, theme_cfg: dict) -> tuple[bool, str]:
         return False, f'Duration {duration:.1f}s outside configured window.'
     if (theme_cfg.get('visuals') or {}).get('resolution') == [1080, 1920]:
         tail_sec = measure_trailing_silence_sec(video_path)
-        if tail_sec > 0.120:
-            return False, f'Trailing audio silence {tail_sec * 1000:.0f}ms exceeds 120ms Short loop limit.'
+        if tail_sec > 0.550:
+            return False, f'Trailing audio silence {tail_sec * 1000:.0f}ms exceeds 550ms Short loop-settle limit.'
     return True, 'OK'

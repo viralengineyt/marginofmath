@@ -24,9 +24,10 @@ from engine.renderer.compositor import (
 from engine.renderer.manim_layer import try_prepare_manim_cache
 from engine.renderer.shot_recipes import resolve_shot_recipe
 
-POSE_CROSSFADE_SEC = 0.16
+POSE_CROSSFADE_SEC = 0.18
 CARD_CROSSFADE_SEC = 0.35
-FINLEY_MOVE_DURATION_SEC = 0.40
+FINLEY_MOVE_DURATION_SEC = 0.42
+LOOP_SETTLE_SEC = 0.45
 
 _NEG_CUE_RE = re.compile(r'\b(?:trap|fee|cost|costs|drain|lose|loss|extra|debt|repair|broke|overdraft|penalty|markup)\b', re.I)
 _POS_CUE_RE = re.compile(r'\b(?:save|saves|saved|cash|buffer|fix|smart|gain|wins?|keep)\b', re.I)
@@ -109,14 +110,13 @@ def _sub_beat_stage(beat, sub_idx, n_subs, slice_text: str = '', *, prev_pose: s
     elif role == 'revelation' and n_subs > 1:
         chart = beat.get('chart')
         if chart:
-            # Comparison cards sit in the right editorial column; always face viewer or point right toward the card.
-            side = chart.get('side', 'right')
-            chart_pose = 'explaining_chart_left' if side == 'left' else 'explaining_chart_right'
+            # Comparison cards sit in the right editorial column; always point inward toward the card.
+            chart_pose = 'explaining_chart_right'
             cycle = [chart_pose, 'pointing_b', 'explaining']
             if sub_idx > 0:
                 pose = cycle[sub_idx % len(cycle)]
         elif sub_idx > 0:
-            pose = 'pointing_loop' if pose == 'explaining' else ('pointing_a' if sub_idx % 2 == 1 else 'pointing_b')
+            pose = 'pointing_b' if sub_idx % 2 == 1 else 'explaining'
     return pose, None
 
 
@@ -162,7 +162,10 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
     out_choice_tones = None
     out_visual_recipe = None
     out_badge_text = ''
+    out_is_hook = False
+    badge_tx_start_t = -10.0
     card_tx_start_t = -10.0
+    pause_out_fade_sec = CARD_CROSSFADE_SEC
     boxes = shorts_safe_boxes(theme_cfg)
     bounds = (boxes['header'][0], boxes['header'][2])
     frame1_choices = _derive_mute_contrast_choices(beats, script_data)
@@ -230,25 +233,34 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             next_pose, _ = beat_slice_poses[active_idx][0]
             if next_pose != prior_pose:
                 pose_start = next_beat['start']
-            # Track outgoing cards so beat/pause transitions crossfade smoothly instead of flashing a blank stage.
+            # Track outgoing cards & headers so beat/pause transitions crossfade smoothly with zero blank frames.
             next_chart = next_beat.get('chart') or (active_chart if next_beat.get('story_role') == 'payoff' else None)
             next_choices = frame1_choices if active_idx < 2 else None
+            next_span = max(0.1, next_beat['end'] - next_beat['start'])
+            pause_out_fade_sec = max(CARD_CROSSFADE_SEC, next_span * 0.85) if next_beat.get('story_role') == 'pause' else CARD_CROSSFADE_SEC
             if prev_chart is not None and prev_chart is not next_chart:
                 out_chart = prev_chart
                 out_chart_elapsed = max(0.0, prev_beat['end'] - (chart_start_t or prev_beat['start']))
                 out_choices = None
                 out_visual_recipe = prev_beat.get('visual_recipe')
-                out_badge_text = prev_beat.get('badge_text', '')
                 card_tx_start_t = next_beat['start']
             elif prev_choices and not next_choices and next_chart is None:
                 out_choices = prev_choices
                 out_choice_tones = beats[0].get('choice_tones')
                 out_chart = None
-                out_badge_text = prev_beat.get('badge_text', '')
                 card_tx_start_t = next_beat['start']
             else:
                 out_chart = None
                 out_choices = None
+
+            prev_badge = prev_beat.get('badge_text', '') or out_badge_text
+            next_badge = next_beat.get('badge_text', '')
+            if prev_badge and prev_badge != next_badge:
+                out_badge_text = prev_badge
+                out_is_hook = (active_idx - 1 == 0)
+                badge_tx_start_t = next_beat['start']
+            else:
+                out_badge_text = ''
         beat = beats[active_idx]
         elapsed = t - beat['start']
         span = beat['end'] - beat['start']
@@ -274,33 +286,47 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             if active_chart is not beat['chart']:
                 chart_start_t = beat['start']
             active_chart = beat['chart']
-        # During a pause right before a chart beat, overlap incoming card fade-in cleanly so there is zero blank stage.
+        # During a pause right before a chart beat, overlap incoming card & header fade-in cleanly so zero blank frames occur.
         chart = beat.get('chart') or (active_chart if beat.get('story_role') == 'payoff' else None)
         if chart is None and beat.get('story_role') == 'pause' and next_beat_peek and next_beat_peek.get('chart'):
-            pre_start = max(beat['start'], beat['end'] - CARD_CROSSFADE_SEC)
+            pre_start = max(beat['start'], min(beat['end'] - CARD_CROSSFADE_SEC, beat['start'] + span * 0.16))
             if t >= pre_start:
                 chart = next_beat_peek['chart']
                 if active_chart is not chart:
                     chart_start_t = pre_start
                 active_chart = chart
-                pre_chart_alpha = ease_out_cubic(min(1.0, (t - pre_start) / CARD_CROSSFADE_SEC))
+                pre_chart_alpha = ease_out_cubic(min(1.0, (t - pre_start) / max(0.10, beat['end'] - pre_start)))
 
         chart_elapsed = max(0.0, t - chart_start_t) if (chart and chart_start_t is not None) else elapsed
         tx_elapsed = max(0.0, t - card_tx_start_t)
         outgoing_card_alpha = (
-            max(0.0, 1.0 - ease_out_cubic(tx_elapsed / CARD_CROSSFADE_SEC))
-            if (out_chart is not None or out_choices is not None) and tx_elapsed < CARD_CROSSFADE_SEC
+            max(0.0, 1.0 - ease_out_cubic(tx_elapsed / pause_out_fade_sec))
+            if (out_chart is not None or out_choices is not None) and tx_elapsed < pause_out_fade_sec
             else 0.0
         )
+        badge_tx_elapsed = max(0.0, t - badge_tx_start_t)
+        badge_fade_dur = pause_out_fade_sec if beat.get('story_role') == 'pause' else CARD_CROSSFADE_SEC
+        outgoing_badge_alpha = (
+            max(0.0, 1.0 - ease_out_cubic(badge_tx_elapsed / badge_fade_dur))
+            if out_badge_text and badge_tx_elapsed < badge_fade_dur
+            else 0.0
+        )
+        eff_badge = beat['badge_text']
+        eff_badge_alpha = ease_out_cubic(min(1.0, elapsed / CARD_CROSSFADE_SEC)) if (eff_badge and badge_tx_elapsed < CARD_CROSSFADE_SEC) else 1.0
+        eff_badge_is_hook = first
+        if not eff_badge and beat.get('story_role') == 'pause' and next_beat_peek and next_beat_peek.get('badge_text'):
+            pre_b_start = max(beat['start'], min(beat['end'] - CARD_CROSSFADE_SEC, beat['start'] + span * 0.16))
+            if t >= pre_b_start:
+                eff_badge = next_beat_peek['badge_text']
+                eff_badge_alpha = ease_out_cubic(min(1.0, (t - pre_b_start) / max(0.10, beat['end'] - pre_b_start)))
+                eff_badge_is_hook = False
+
         manim_frame = None
         if chart and manim_frames:
             m_idx = min(len(manim_frames) - 1, max(0, round(chart_elapsed * fps)))
             manim_frame = manim_frames[m_idx]
         chunk = next((c for c in beat['caption_chunks'] if c['start'] <= t < c['end']), {})
-        hook_speaking = first and t <= beat['voice_start'] + 0.02 and beat['voice_end'] > beat['voice_start']
         energy = _speech_energy(beat, t, fps)
-        if hook_speaking and t < beat['voice_start']:
-            energy = max(energy, 0.58)
         phrases = beat_phrases[active_idx]
         in_phrase = (
             any(s <= t <= e for s, e in phrases)
@@ -308,11 +334,10 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             else (beat['voice_start'] <= t < beat['voice_end'] and energy > 0.05)
         )
         cam_motion = 'punch_in' if (chart and beat.get('story_role') == 'revelation') else beat['camera_motion']
-        eff_badge = beat['badge_text'] or (out_badge_text if outgoing_card_alpha > 0.01 else '')
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=target_pose,
             badge_text=eff_badge, caption_text=chunk.get('text', ''),
-            is_speaking=in_phrase or hook_speaking, frame_idx=idx,
+            is_speaking=in_phrase, frame_idx=idx,
             camera_motion=cam_motion,
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
             prev_pose=prior_pose, pose_blend=blend, pose_elapsed=t - pose_start,
@@ -321,7 +346,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             shot_role=beat.get('story_role'), shot_time=elapsed, shot_span=span,
             bag_offers=beat.get('bag_offers'), worked_bags=proof_count,
             previous_pose_elapsed=prior_elapsed, speech_energy=energy,
-            word_timings=chunk.get('words'), current_t=t, is_hook=first, chart=chart,
+            word_timings=chunk.get('words'), current_t=t, is_hook=eff_badge_is_hook if not (active_idx < 2 and frame1_choices and first) else first, chart=chart,
             micro_tag=micro_tag, timeline_progress=t / max(0.05, duration),
             milestones=story_milestones, shot_recipe=resolve_shot_recipe(beat),
             chart_elapsed=chart_elapsed, manim_frame_path=manim_frame,
@@ -332,6 +357,8 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             outgoing_chart=out_chart, outgoing_chart_elapsed=out_chart_elapsed + tx_elapsed,
             outgoing_choices=out_choices, outgoing_choice_tones=out_choice_tones,
             outgoing_card_alpha=outgoing_card_alpha, outgoing_visual_recipe=out_visual_recipe,
+            outgoing_badge_text=out_badge_text, outgoing_badge_alpha=outgoing_badge_alpha,
+            outgoing_is_hook=out_is_hook, badge_alpha=eff_badge_alpha,
         )
         yield frame
 
@@ -387,13 +414,14 @@ def _outro_chunks(marks, spoken_text, span):
 
 def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_sec, fps, spoken_text, marks,
                        outgoing_chart=None, outgoing_chart_elapsed=0.0, speech_levels_seq=None,
-                       mouth_tracker: MouthStateHysteresis | None = None, start_frame_idx: int = 0):
-    """Render the outro in the unified Finley world, smoothly gliding Finley from left to center."""
+                       mouth_tracker: MouthStateHysteresis | None = None, start_frame_idx: int = 0,
+                       hook_beat: dict | None = None, hook_choices: list | None = None):
+    """Render the outro in the unified Finley world, gliding to center and settling into Frame-0 loop pose."""
     del outgoing  # Continuous frame-by-frame glide avoids double-Finley crossfade ghosting.
     del transition_sec
     transition_frames = max(1, round(POSE_CROSSFADE_SEC * fps))
     span = max(0.2, frame_count / fps)
-    end_word = marks[-1]['end'] if marks else span * 0.85
+    end_word = marks[-1]['end'] if marks else max(0.2, span - LOOP_SETTLE_SEC)
     chunks = _outro_chunks(marks, spoken_text, span)
     boxes = shorts_safe_boxes(theme_cfg)
     bounds = (boxes['header'][0], boxes['header'][2])
@@ -410,11 +438,24 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
     tracker = mouth_tracker or MouthStateHysteresis(
         min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
     )
-    tail_cutoff_t = max(0.0, span - LOOP_TAIL_CLOSE_SEC)
+    settle_start = max(end_word, span - LOOP_SETTLE_SEC) if (span - end_word >= 0.30) else max(0.0, span - min(LOOP_SETTLE_SEC, span * 0.25))
+    tail_cutoff_t = min(settle_start, max(0.0, span - LOOP_TAIL_CLOSE_SEC))
+    hook_badge = (hook_beat or {}).get('badge_text', '')
+    hook_scene = (hook_beat or {}).get('scene') or last_beat['scene']
+    hook_pose = (hook_beat or {}).get('pose', 'welcoming_open_hands')
+    if hook_pose in ('explaining', 'neutral'):
+        hook_pose = 'welcoming_open_hands'
+    handle_badge = theme_cfg.get('channel_handle', '@marginofmath')
+    last_badge = last_beat.get('badge_text', '')
+
     for index in range(frame_count):
         t = index / fps
-        blend = min(1.0, (index + 1) / transition_frames)
-        in_tail_close = t >= tail_cutoff_t - 1e-6
+        in_settle = t >= settle_start - 1e-6
+        settle_den = max(1.0 / fps, (span - 1.0 / fps) - settle_start)
+        settle_u = min(1.0, max(0.0, (t - settle_start) / settle_den)) if in_settle else 0.0
+        settle_ease = ease_out_cubic(settle_u) if in_settle else 0.0
+
+        in_tail_close = t >= tail_cutoff_t - 1e-6 or in_settle
         in_outro_phrase = False if in_tail_close else (
             any(s <= t <= e for s, e in outro_phrases) if outro_phrases else (t < end_word)
         )
@@ -426,39 +467,113 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             )
         )
         chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
-        show_fading_card = outgoing_chart is not None and t < card_fade_sec
-        card_alpha = 1.0 - ease_out_cubic(t / card_fade_sec) if show_fading_card else 1.0
+        caption_alpha = max(0.0, 1.0 - ease_out_cubic(min(1.0, (t - settle_start) / 0.16))) if in_settle else 1.0
+
+        # Card crossfades: outgoing chart fades out cleanly before Finley settles at center.
+        outro_card_fade = 0.28
+        show_fading_chart = outgoing_chart is not None and t < outro_card_fade
+        fading_chart_alpha = max(0.0, 1.0 - ease_out_cubic(t / outro_card_fade)) if show_fading_chart else 0.0
+
+        if in_settle and hook_choices:
+            active_choices = hook_choices
+            choices_alpha = settle_ease
+            choices_is_hook = True
+            active_chart = None
+            out_chart_arg = outgoing_chart if show_fading_chart else None
+            out_chart_alpha = fading_chart_alpha
+            active_chart_alpha = choices_alpha
+        elif show_fading_chart:
+            active_choices = None
+            choices_is_hook = False
+            active_chart = None
+            out_chart_arg = outgoing_chart
+            out_chart_alpha = fading_chart_alpha
+            active_chart_alpha = 1.0
+        else:
+            active_choices = None
+            choices_is_hook = False
+            active_chart = None
+            out_chart_arg = None
+            out_chart_alpha = 0.0
+            active_chart_alpha = 1.0
+
+        # Header crossfade: last_badge -> @marginofmath at outro start, then @marginofmath -> hook_badge in final 0.45s settle.
+        if in_settle and hook_badge:
+            eff_badge = hook_badge
+            eff_badge_alpha = settle_ease
+            eff_badge_is_hook = True
+            out_b_text = handle_badge
+            out_b_alpha = max(0.0, 1.0 - settle_ease)
+            out_b_hook = False
+        elif last_badge and t < card_fade_sec:
+            eff_badge = handle_badge
+            eff_badge_alpha = ease_out_cubic(min(1.0, t / card_fade_sec))
+            eff_badge_is_hook = False
+            out_b_text = last_badge
+            out_b_alpha = max(0.0, 1.0 - eff_badge_alpha)
+            out_b_hook = False
+        else:
+            eff_badge = handle_badge
+            eff_badge_alpha = 1.0
+            eff_badge_is_hook = False
+            out_b_text = ''
+            out_b_alpha = 0.0
+            out_b_hook = False
+
+        if in_settle:
+            eff_prev_pose = 'confident_rule'
+            eff_pose = hook_pose
+            pose_blend_val = cubic_bezier_ease(min(1.0, (t - settle_start) / min(0.28, settle_den)))
+        else:
+            eff_prev_pose = last_beat.get('pose', 'confident')
+            eff_pose = 'confident_rule'
+            pose_blend_val = cubic_bezier_ease(min(1.0, (index + 1) / transition_frames))
+
         outro_frame = render_frame(
             theme_cfg=theme_cfg,
             scene_name=last_beat['scene'],
-            pose_name='confident',
-            badge_text=theme_cfg.get('channel_handle', '@marginofmath'),
+            pose_name=eff_pose,
+            badge_text=eff_badge,
             caption_text=chunk.get('text', ''),
             is_speaking=in_outro_phrase,
             frame_idx=start_frame_idx + index,
             camera_motion='steady',
             beat_progress=min(1.0, t / span),
-            prev_pose=last_beat.get('pose', 'confident'),
-            pose_blend=cubic_bezier_ease(blend),
+            prev_pose=eff_prev_pose,
+            pose_blend=pose_blend_val,
             word_timings=chunk.get('words'),
             current_t=t,
-            is_hook=False,
-            chart=outgoing_chart if show_fading_card else None,
-            pose_elapsed=t,
+            is_hook=choices_is_hook if active_choices else eff_badge_is_hook,
+            chart=active_chart,
+            pose_elapsed=(t - settle_start) if in_settle else t,
             speech_energy=raw_energy,
+            choices=active_choices,
+            choice_tones=(hook_beat or {}).get('choice_tones') if active_choices else None,
             shot_role='outro',
-            shot_time=t,
+            shot_time=max(0.0, t - 0.14) if outgoing_chart is not None else t,
             shot_span=span,
             micro_tag=None,
             chart_elapsed=outgoing_chart_elapsed + t,
             prev_finley_placement=last_placement,
             move_duration=move_duration,
-            chart_alpha=card_alpha,
+            chart_alpha=active_chart_alpha,
             visual_recipe=last_beat.get('visual_recipe'),
             speech_windows=outro_phrases or None,
             speech_word_timings=marks or None,
             mouth_tracker=tracker,
             clip_end_t=span,
+            outgoing_chart=out_chart_arg,
+            outgoing_chart_elapsed=outgoing_chart_elapsed + t,
+            outgoing_card_alpha=out_chart_alpha,
+            outgoing_visual_recipe=last_beat.get('visual_recipe'),
+            outgoing_shot_role=last_beat.get('story_role'),
+            outgoing_badge_text=out_b_text,
+            outgoing_badge_alpha=out_b_alpha,
+            outgoing_is_hook=out_b_hook,
+            badge_alpha=eff_badge_alpha,
+            caption_alpha=caption_alpha,
+            loop_settle_progress=settle_ease,
+            loop_target_scene=hook_scene,
         )
         yield outro_frame
 
@@ -486,7 +601,10 @@ def render_short(theme_cfg, script_data, work_dir):
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'
     try:
-        duration, beats = build_timed_audio_and_timeline(script_data['beats'], theme_cfg, work_dir, mixed_audio)
+        duration, beats = build_timed_audio_and_timeline(
+            script_data['beats'], theme_cfg, work_dir, mixed_audio,
+            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
+        )
     except ShortRuntime as exc:
         audio = theme_cfg['audio']
         rate = audio.get('tts_rate', '+0%')
@@ -496,7 +614,9 @@ def render_short(theme_cfg, script_data, work_dir):
         adjusted_audio = dict(audio, hook_rate=rate, tts_rate=f'{adjusted:+d}%')
         print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
         duration, beats = build_timed_audio_and_timeline(
-            script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio)
+            script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio,
+            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
+        )
     tail_file = work_dir / 'outro_tail_silence_ms.json'
     if tail_file.exists():
         try:
@@ -535,12 +655,15 @@ def render_short(theme_cfg, script_data, work_dir):
                 last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
                 outgoing_chart = last_chart_beat['chart'] if last_chart_beat else None
                 outgoing_chart_elapsed = (body_duration - last_chart_beat['start']) if last_chart_beat else 0.0
+                hook_choices = _derive_mute_contrast_choices(beats, script_data)
                 for outro_frame in _iter_outro_frames(
                     theme_cfg, beats[-1], frame, remaining_frames, outro_cfg['transition_sec'],
                     fps, outro_cfg['spoken_text'], outro_marks,
                     outgoing_chart=outgoing_chart, outgoing_chart_elapsed=outgoing_chart_elapsed,
                     speech_levels_seq=outro_levels,
                     start_frame_idx=body_frame_count,
+                    hook_beat=beats[0],
+                    hook_choices=hook_choices,
                 ):
                     proc.stdin.write(outro_frame.tobytes())
             proc.stdin.close()

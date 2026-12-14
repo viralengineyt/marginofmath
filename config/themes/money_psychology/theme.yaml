@@ -177,13 +177,13 @@ script:
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]
   scenes: [cafe, living_room_storm, checkout_counter, office_desk, grocery_aisle, apartment_tour, thinking_pause, explainer]
-  poses: [neutral, thinking, explaining, stressed, confident, pointing_a, pointing_b, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
-  hook_poses: [neutral, explaining, stressed, confident]
+  poses: [neutral, thinking, thinking_chin, explaining, welcoming_open_hands, stressed, confident, confident_rule, pointing_a, pointing_b, pointing_left, pointing_right, pointing_loop, looking_left, looking_right, explaining_chart_left, explaining_chart_right]
+  hook_poses: [neutral, explaining, welcoming_open_hands, stressed, confident, confident_rule]
   camera_motions: [steady, zoom_in, zoom_out, pan_left, pan_right, punch_in]
 
 director:
   prompt_path: config/themes/money_psychology/director_prompt.md
-  poses: [neutral, thinking, explaining, stressed, confident, looking_left, looking_right, pointing_a, pointing_b, pointing_left, pointing_right]
+  poses: [neutral, thinking, thinking_chin, explaining, welcoming_open_hands, stressed, confident, confident_rule, looking_left, looking_right, pointing_a, pointing_b, pointing_left, pointing_right]
 
 longform:
   default_tier: "extended_7_9m"

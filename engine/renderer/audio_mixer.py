@@ -294,11 +294,7 @@ def trim_and_pace_segment(
             filters.append(f'atempo={eff_tempo:.4f}')
         if extra_filters:
             filters.extend(extra_filters)
-        _run_ffmpeg(
-            '-i', str(src_path),
-            '-af', ','.join(filters),
-            '-ar', str(sample_rate), '-ac', '1', str(out_wav),
-        )
+        adj_trim = trim_start / eff_tempo
         adjusted_marks = [
             {
                 **mark,
@@ -307,7 +303,25 @@ def trim_and_pace_segment(
             }
             for mark in boundaries
         ]
-        return adjusted_marks, trim_start / eff_tempo
+        first_rel = adjusted_marks[0]['start'] - adj_trim
+        pre_pad = max(0.0, float(lead_pad) - first_rel) if float(lead_pad) >= 0.06 else 0.0
+        if pre_pad > 0.004:
+            pad_samples = round(pre_pad * int(sample_rate))
+            filters.append(f'adelay={pad_samples}S:all=1')
+            adjusted_marks = [
+                {
+                    **m,
+                    'start': round(m['start'] + pre_pad, 4),
+                    'end': round(m['end'] + pre_pad, 4),
+                }
+                for m in adjusted_marks
+            ]
+        _run_ffmpeg(
+            '-i', str(src_path),
+            '-af', ','.join(filters),
+            '-ar', str(sample_rate), '-ac', '1', str(out_wav),
+        )
+        return adjusted_marks, adj_trim
 
     breath = max(0.08, min(0.14, float(max_breath_sec)))
     # Legacy tight-breath path: clamp overly long internal dead gaps (>0.14s) without injecting digital silence.
@@ -419,7 +433,8 @@ def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhyth
     _run_ffmpeg(*inputs, '-c:a', 'aac', '-b:a', '192k', '-ar', sr, '-ac', '2', str(out_aac))
 
 
-def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
+def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps,
+                       *, tail_breath_sec: float = 0.0, loop_settle_sec: float = 0.0):
     max_dur = float(cfg.get('max_duration_sec', 7.0))
     if not 0 < cfg['transition_sec'] <= max_dur:
         raise ValueError('Outro transition must fit inside the outro duration.')
@@ -431,6 +446,8 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         raise ValueError('Outro narration text is empty.')
     tempo = float(audio_cfg.get('pacing_tempo', 1.06))
     paced_wav = work_dir / 'outro_paced.wav'
+    eff_tail_breath = max(0.0, float(tail_breath_sec))
+    eff_loop_settle = max(0.0, float(loop_settle_sec))
     adj_marks, first_word = synth_sentence_paced_audio(
         spoken,
         paced_wav,
@@ -440,12 +457,12 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         work_dir=work_dir,
         prefix='outro',
         lead_pad=0.0,
-        tail_pad=0.05,
+        tail_pad=max(0.05, eff_tail_breath),
         tempo=tempo,
         sample_rate=str(audio_cfg['sample_rate']),
         inter_sentence_pause_sec=float(audio_cfg.get('inter_sentence_pcm_pause_sec', 0.360)),
         margin_rule_pause_sec=float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.440)),
-        after_margin_rule_pause_sec=float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.420)),
+        after_margin_rule_pause_sec=float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.400)),
     )
     if not adj_marks:
         raise PacingError('The speech provider returned no timings for the outro.')
@@ -453,30 +470,58 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     raw_tail = measure_trailing_silence_sec(paced_wav, threshold_db=-40.0)
     last_word = max(0.15, adj_marks[-1]['end'] - first_word)
     sound_end = max(0.15, wav_dur - raw_tail) if wav_dur > raw_tail + 0.05 else last_word
-    # Trim trailing silence strictly under 80 ms (target ~45 ms, quantized to video frame).
-    target_end = sound_end + 0.045
-    min_card = float(cfg.get('min_duration_sec', 0.0))
-    if min_card > 0.0:
-        target_end = max(min_card, target_end)
-    outro_frames = max(1, round(target_end * fps))
-    outro_sec = outro_frames / fps
-    if outro_sec > max_dur:
-        raise ValueError('Outro narration is too long for the configured outro maximum.')
 
-    # The crossfade starts on a frame boundary. Add at most one frame of silence
-    # before the outro, then trim/pad tail under 80 ms for a seamless loop into Beat 1.
-    outro_start = math.ceil(body_duration * fps - 1e-8) / fps
-    sr = int(audio_cfg['sample_rate'])
-    pad_samples = max(0, round((outro_start - body_duration) * sr))
-    whole_len = pad_samples + round(outro_sec * sr)
-    outro = work_dir / 'outro.wav'
-    filters = (
-        f'atrim=end={outro_sec:.6f},'
-        f'adelay={pad_samples}S:all=1,'
-        f'apad=whole_len={whole_len},'
-        f'atrim=end_sample={whole_len}'
-    )
-    _run_ffmpeg('-i', str(paced_wav), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+    if eff_loop_settle > 0.0 or eff_tail_breath > 0.0:
+        breath_end = min(wav_dur, last_word + max(0.045, eff_tail_breath))
+        target_end = last_word + max(eff_loop_settle, eff_tail_breath)
+        min_card = float(cfg.get('min_duration_sec', 0.0))
+        if min_card > 0.0:
+            target_end = max(min_card, target_end)
+        outro_frames = max(1, round(target_end * fps))
+        outro_sec = outro_frames / fps
+        if outro_sec > max_dur:
+            raise ValueError('Outro narration is too long for the configured outro maximum.')
+        outro_start = math.ceil(body_duration * fps - 1e-8) / fps
+        sr = int(audio_cfg['sample_rate'])
+        pad_samples = max(0, round((outro_start - body_duration) * sr))
+        whole_len = pad_samples + round(outro_sec * sr)
+        outro = work_dir / 'outro.wav'
+        fade_start = max(last_word, breath_end - 0.06)
+        fade_dur = max(0.02, breath_end - fade_start)
+        filters = (
+            f'atrim=end={breath_end:.6f},'
+            f'afade=t=out:st={fade_start:.6f}:d={fade_dur:.6f},'
+            f'adelay={pad_samples}S:all=1,'
+            f'apad=whole_len={whole_len},'
+            f'atrim=end_sample={whole_len}'
+        )
+        _run_ffmpeg('-i', str(paced_wav), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+        tail_ms = 45.0
+    else:
+        # Trim trailing silence strictly under 80 ms (target ~45 ms, quantized to video frame).
+        target_end = sound_end + 0.045
+        min_card = float(cfg.get('min_duration_sec', 0.0))
+        if min_card > 0.0:
+            target_end = max(min_card, target_end)
+        outro_frames = max(1, round(target_end * fps))
+        outro_sec = outro_frames / fps
+        if outro_sec > max_dur:
+            raise ValueError('Outro narration is too long for the configured outro maximum.')
+
+        outro_start = math.ceil(body_duration * fps - 1e-8) / fps
+        sr = int(audio_cfg['sample_rate'])
+        pad_samples = max(0, round((outro_start - body_duration) * sr))
+        whole_len = pad_samples + round(outro_sec * sr)
+        outro = work_dir / 'outro.wav'
+        filters = (
+            f'atrim=end={outro_sec:.6f},'
+            f'adelay={pad_samples}S:all=1,'
+            f'apad=whole_len={whole_len},'
+            f'atrim=end_sample={whole_len}'
+        )
+        _run_ffmpeg('-i', str(paced_wav), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+        tail_ms = round(measure_trailing_silence_sec(outro, threshold_db=-38.0) * 1000.0, 1)
+
     rel_marks = [
         {'word': m['word'], 'start': round(m['start'] - first_word, 4), 'end': round(m['end'] - first_word, 4)}
         for m in adj_marks
@@ -484,7 +529,6 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     (work_dir / 'outro_marks.json').write_text(json.dumps(rel_marks), encoding='utf-8')
     outro_levels = [round(v, 3) for v in speech_levels(outro, fps)]
     (work_dir / 'outro_levels.json').write_text(json.dumps(outro_levels), encoding='utf-8')
-    tail_ms = round(measure_trailing_silence_sec(outro, threshold_db=-38.0) * 1000.0, 1)
     (work_dir / 'outro_tail_silence_ms.json').write_text(
         json.dumps({'trailing_silence_ms': tail_ms}),
         encoding='utf-8',
@@ -525,7 +569,7 @@ def synth_sentence_paced_audio(
     extra_filters: list[str] | None = None,
     inter_sentence_pause_sec: float = 0.360,
     margin_rule_pause_sec: float = 0.440,
-    after_margin_rule_pause_sec: float = 0.420,
+    after_margin_rule_pause_sec: float = 0.400,
 ) -> tuple[list[dict], float]:
     """Synthesize continuous per-sentence TTS passes and insert exact zero-amplitude PCM breath silences."""
     sentences = split_spoken_sentences(text)
@@ -607,7 +651,15 @@ def synth_sentence_paced_audio(
     return combined_marks, 0.0
 
 
-def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir: Path, out_aac: Path) -> tuple[float, list[dict]]:
+def build_timed_audio_and_timeline(
+    beats: list[dict],
+    theme_cfg: dict,
+    work_dir: Path,
+    out_aac: Path,
+    *,
+    tail_breath_sec: float = 0.0,
+    loop_settle_sec: float = 0.0,
+) -> tuple[float, list[dict]]:
     audio_cfg = theme_cfg['audio']
     voice = audio_cfg['tts_voice']
     rate = audio_cfg.get('tts_rate', '+0%')
@@ -636,14 +688,14 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         if spoken:
             wav_path = work_dir / f'beat_{idx:02d}_speech.wav'
             segment_rate = audio_cfg.get('hook_rate', rate) if idx == 0 else rate
-            lead_pad = 0.015 if idx == 0 else 0.04
+            lead_pad = 0.08 if idx == 0 else 0.04
             extra_filters: list[str] = []
             if idx == 0:
                 extra_filters = [f"volume={audio_cfg.get('hook_gain_db', 1.0)}dB", 'alimiter=limit=0.89:level=0:latency=1']
             tempo = float(audio_cfg.get('pacing_tempo', 1.06))
             inter_sent_sec = float(audio_cfg.get('inter_sentence_pcm_pause_sec', 0.360))
             margin_pause_sec = float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.440))
-            after_mr_sec = float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.420))
+            after_mr_sec = float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.400))
             boundaries, trim_start = synth_sentence_paced_audio(
                 spoken,
                 wav_path,
@@ -717,6 +769,7 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
     if outro_cfg := theme_cfg.get('outro'):
         outro, outro_start, cursor = _build_outro_audio(
             outro_cfg, audio_cfg, work_dir, cursor, int(theme_cfg['visuals']['fps']),
+            tail_breath_sec=tail_breath_sec, loop_settle_sec=loop_settle_sec,
         )
         seg_files.append(outro)
         timed_beats[-1]['end'] = outro_start

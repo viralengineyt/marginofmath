@@ -1,5 +1,5 @@
 from dataclasses import dataclass, replace
-from math import cos, radians, sin, tau
+from math import atan2, cos, degrees, radians, sin, tau
 
 from PIL import Image, ImageDraw
 
@@ -175,14 +175,38 @@ STRESSED = Pose(
 )
 
 CONFIDENT = Pose(
-    Arm((142, 344), (184, 404), 26, hip=1.0),
-    Arm((334, 344), (358, 250), -74, point=1.0),
+    Arm((142, 348), (184, 404), 26, hip=1.0),
+    Arm((342, 356), (404, 314), -16, palm=1.0),
     yaw=0.14,
-    lean=-0.14,
+    lean=-0.06,
     smile=0.76,
     brow=0.25,
     gesture=0.28,
     confident_eyes=1.0,
+)
+
+WELCOMING_OPEN_HANDS = Pose(
+    Arm((144, 366), (82, 310), -16, palm=1.0),
+    Arm((336, 366), (398, 310), -16, palm=1.0),
+    yaw=0.0,
+    lean=0.0,
+    smile=0.68,
+    brow=0.18,
+    gesture=0.45,
+    confident_eyes=0.0,
+    tie_swing=0.0,
+)
+
+CONFIDENT_RULE = Pose(
+    Arm((146, 356), (88, 312), -14, palm=1.0),
+    Arm((334, 356), (392, 312), -14, palm=1.0),
+    yaw=0.0,
+    lean=0.0,
+    smile=0.72,
+    brow=0.25,
+    gesture=0.35,
+    confident_eyes=1.0,
+    tie_swing=0.0,
 )
 
 POINT_A = Pose(
@@ -231,10 +255,13 @@ SURPRISED = Pose(
 POSE_PARAMS = {
     'neutral': NEUTRAL,
     'thinking': THINKING,
+    'thinking_chin': THINKING,
     'explaining': EXPLAINING,
+    'welcoming_open_hands': WELCOMING_OPEN_HANDS,
     'stressed': STRESSED,
     'surprised': SURPRISED,
     'confident': CONFIDENT,
+    'confident_rule': CONFIDENT_RULE,
     'pointing_a': POINT_A,
     'pointing_b': POINT_B,
     'pointing': POINT_B,
@@ -260,6 +287,126 @@ POSE_ALIASES = {
     'chart_right': 'explaining_chart_right',
     'side_right': 'explaining_chart_right',
 }
+
+_LEFT_TO_RIGHT_INWARD = {
+    'pointing_a': 'pointing_b',
+    'pointing_left': 'pointing_b',
+    'explaining_chart_left': 'explaining_chart_right',
+    'looking_left': 'looking_right',
+}
+_RIGHT_TO_LEFT_INWARD = {
+    'pointing_b': 'pointing_a',
+    'pointing': 'pointing_a',
+    'pointing_right': 'pointing_a',
+    'explaining_chart_right': 'explaining_chart_left',
+    'looking_right': 'looking_left',
+}
+_INWARD_AIM_POSES = frozenset({
+    'explaining', 'pointing_b', 'pointing', 'pointing_right',
+    'explaining_chart_right', 'explaining_chart_left',
+    'pointing_a', 'pointing_left', 'confident',
+})
+
+
+def resolve_inward_pose_name(pose_name: str, inward_side: int = 0) -> str:
+    """Enforce the Left/Right Half Stage Rule so Finley never points away from the active chart."""
+    resolved = POSE_ALIASES.get(pose_name, pose_name)
+    if inward_side > 0:
+        if resolved == 'pointing_loop':
+            return 'pointing_b'
+        return _LEFT_TO_RIGHT_INWARD.get(resolved, resolved)
+    if inward_side < 0:
+        if resolved == 'pointing_loop':
+            return 'pointing_a'
+        return _RIGHT_TO_LEFT_INWARD.get(resolved, resolved)
+    return resolved
+
+
+def _apply_inward_arm_aim(
+    pose: Pose,
+    pose_name: str,
+    *,
+    inward_side: int = 0,
+    aim_rig_target: Point | None = None,
+) -> Pose:
+    """Extend Finley's inward arm cleanly toward the target card's active row center (never outward or up at ear)."""
+    if inward_side == 0:
+        return pose
+    resolved = resolve_inward_pose_name(pose_name, inward_side)
+    if resolved not in _INWARD_AIM_POSES:
+        return pose
+    if inward_side > 0:
+        shoulder = (CENTER + pose.lean * 22.0 + 46.0 - 8.0 * abs(pose.yaw), 304.0 + pose.crouch * 0.65)
+        if aim_rig_target is not None:
+            dx = max(40.0, aim_rig_target[0] - shoulder[0])
+            dy = aim_rig_target[1] - shoulder[1]
+            aim_deg = max(-52.0, min(18.0, degrees(atan2(dy, dx))))
+        else:
+            aim_deg = -22.0
+        rad = radians(aim_deg)
+        hand_x = 414.0
+        hand_y = max(246.0, min(346.0, 304.0 + sin(rad) * 52.0))
+        elbow_x = 344.0
+        elbow_y = max(320.0, min(374.0, 352.0 + sin(rad) * 18.0))
+        use_palm = 0.85 if resolved == 'explaining' else 0.0
+        use_point = 0.25 if resolved == 'explaining' else 1.0
+        left_hip = Arm((144.0, 348.0), (184.0, 404.0), 26.0, hip=1.0)
+        right_aim = Arm((elbow_x, elbow_y), (hand_x, hand_y), aim_deg, palm=use_palm, point=use_point)
+        return replace(
+            pose,
+            left=left_hip,
+            right=right_aim,
+            yaw=max(0.28, abs(pose.yaw) if pose.yaw != 0.0 else 0.45),
+            lean=max(0.06, pose.lean),
+        )
+    # Mirror rule when standing on right half (finley_cx > 540): extend viewer-left arm (-x) toward left card.
+    shoulder = (CENTER + pose.lean * 22.0 - 46.0 + 8.0 * abs(pose.yaw), 304.0 + pose.crouch * 0.65)
+    if aim_rig_target is not None:
+        dx = max(40.0, shoulder[0] - aim_rig_target[0])
+        dy = aim_rig_target[1] - shoulder[1]
+        aim_deg = max(-52.0, min(18.0, degrees(atan2(dy, dx))))
+    else:
+        aim_deg = -22.0
+    rad = radians(aim_deg)
+    hand_x = WIDTH - 414.0
+    hand_y = max(246.0, min(346.0, 304.0 + sin(rad) * 52.0))
+    elbow_x = WIDTH - 344.0
+    elbow_y = max(320.0, min(374.0, 352.0 + sin(rad) * 18.0))
+    use_palm = 0.85 if resolved == 'explaining' else 0.0
+    use_point = 0.25 if resolved == 'explaining' else 1.0
+    left_aim = Arm((elbow_x, elbow_y), (hand_x, hand_y), aim_deg, palm=use_palm, point=use_point)
+    right_hip = Arm((WIDTH - 144.0, 348.0), (WIDTH - 184.0, 404.0), 26.0, hip=1.0)
+    return replace(
+        pose,
+        left=left_aim,
+        right=right_hip,
+        yaw=-max(0.28, abs(pose.yaw) if pose.yaw != 0.0 else 0.45),
+        lean=-max(0.06, abs(pose.lean)),
+    )
+
+
+def get_finley_wrist_positions(
+    pose_name: str,
+    *,
+    finley_cx: float,
+    finley_y: float,
+    size: int,
+    inward_side: int = 0,
+    aim_rig_target: Point | None = None,
+    pose_elapsed: float = 0.5,
+    pointing_period: float = 2.4,
+) -> tuple[Point, Point]:
+    """Return exact stage (left_wrist, right_wrist) coordinates for kinematic verification."""
+    eff_name = resolve_inward_pose_name(pose_name, inward_side)
+    pose = _sample_pose(eff_name, pose_elapsed, pointing_period)
+    pose = _apply_inward_arm_aim(pose, eff_name, inward_side=inward_side, aim_rig_target=aim_rig_target)
+    shift = pose.lean * 22.0
+    move_x = shift * 0.72
+    move_y = pose.crouch * 0.65
+    scale = float(size) / HEIGHT
+    lw = (finley_cx + (pose.left.hand[0] + move_x - CENTER) * scale, finley_y + (pose.left.hand[1] + move_y) * scale)
+    rw = (finley_cx + (pose.right.hand[0] + move_x - CENTER) * scale, finley_y + (pose.right.hand[1] + move_y) * scale)
+    return lw, rw
 
 
 def _sample_pose(name: str, elapsed: float, loop_period: float) -> Pose:
@@ -472,7 +619,7 @@ def _draw_shirt(ink: _Ink, x: float, y: float, hip_y: float, lean: float, yaw: f
 
 
 def _draw_face(ink: _Ink, pose: Pose, x: float, y: float, blink: float, mouth: float, gaze: float,
-               active_speech: bool = False) -> None:
+               active_speech: bool = False, gaze_px: float | None = None) -> None:
     """Draw Finley's round head, intact round glasses on ALL poses, soft 3/4 nose profile, and expressions."""
     yaw = pose.yaw
     turn = abs(yaw)
@@ -551,7 +698,13 @@ def _draw_face(ink: _Ink, pose: Pose, x: float, y: float, blink: float, mouth: f
             2.0,
         )
 
-        pupil_x = lens_x + gaze * min(8.5, lens_r - 7.0)
+        max_gaze = max(0.0, lens_r - 7.0)
+        gaze_offset = (
+            max(-max_gaze, min(max_gaze, float(gaze_px)))
+            if gaze_px is not None
+            else gaze * min(8.5, max_gaze)
+        )
+        pupil_x = lens_x + gaze_offset
         pupil_y = lens_y + 1.5 - pose.look_up * 7.0 - 1.0 * conf
         pupil_rx = min(4.8, lens_r * 0.42)
         pupil_ry = max(0.9, 5.4 * (1.0 - blink))
@@ -828,6 +981,26 @@ def _draw_arm(ink: _Ink, arm: Arm, side: int, shoulder: Point, move_x: float, mo
     return wrist
 
 
+def _premultiplied_rgba_crossfade(img_a: Image.Image, img_b: Image.Image, alpha: float) -> Image.Image:
+    """Crossfade two isolated RGBA layers cleanly without dark-fringe haloing or opacity dips."""
+    a = max(0.0, min(1.0, float(alpha)))
+    if a <= 0.001:
+        return img_a
+    if a >= 0.999:
+        return img_b
+    mask_a = img_a.getchannel('A')
+    mask_b = img_b.getchannel('A')
+    bin_a = mask_a.point(lambda v: 255 if v > 0 else 0)
+    bin_b = mask_b.point(lambda v: 255 if v > 0 else 0)
+    rgb_a_raw = img_a.convert('RGB')
+    rgb_b_raw = img_b.convert('RGB')
+    clean_a = Image.composite(rgb_a_raw, rgb_b_raw, bin_a).convert('RGBA')
+    clean_a.putalpha(mask_a)
+    clean_b = Image.composite(rgb_b_raw, rgb_a_raw, bin_b).convert('RGBA')
+    clean_b.putalpha(mask_b)
+    return Image.blend(clean_a, clean_b, a)
+
+
 def _render_single_finley_pose(
     pose_name: str,
     pose_elapsed: float,
@@ -840,9 +1013,17 @@ def _render_single_finley_pose(
     tie_hex: str,
     prop_color,
     prop_progress: float,
+    *,
+    inward_side: int = 0,
+    aim_rig_target: Point | None = None,
+    gaze_px: float | None = None,
+    loop_settle_progress: float = 0.0,
 ) -> Image.Image:
-    pose = _sample_pose(pose_name, pose_elapsed, pointing_period)
-    idle_drift = 2.5 * sin(tau * (t / 2.2))
+    eff_name = resolve_inward_pose_name(pose_name, inward_side)
+    pose = _sample_pose(eff_name, pose_elapsed, pointing_period)
+    pose = _apply_inward_arm_aim(pose, eff_name, inward_side=inward_side, aim_rig_target=aim_rig_target)
+    settle_damp = max(0.0, 1.0 - max(0.0, min(1.0, float(loop_settle_progress))))
+    idle_drift = 2.5 * sin(tau * (t / 2.2)) * settle_damp
     breath = energy * 0.55
     thought = pose.look_up * (1.0 - ease_in_out_cubic(pose_elapsed / 0.65))
     nod = energy * 2.8 + breath * 1.4 - pose.look_up * 6.0 + thought * 2.8 + idle_drift
@@ -868,11 +1049,12 @@ def _render_single_finley_pose(
         tie_hex,
         pose.tie_swing + pose.yaw * 4.0,
     )
-    _draw_face(ink, pose, head_x, head_y, blink, mouth, pose.yaw, active_speech=active_speech)
+    _draw_face(ink, pose, head_x, head_y, blink, mouth, pose.yaw, active_speech=active_speech, gaze_px=gaze_px)
 
-    protected_pose = POSE_ALIASES.get(pose_name, pose_name) in (
-        'stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing', 'pointing_loop', 'surprised',
-    )
+    protected_pose = POSE_ALIASES.get(eff_name, eff_name) in (
+        'stressed', 'thinking', 'confident', 'confident_rule', 'welcoming_open_hands',
+        'pointing_a', 'pointing_b', 'pointing', 'pointing_loop', 'surprised',
+    ) or (inward_side != 0 and eff_name in _INWARD_AIM_POSES)
     wrists: list[Point] = []
     for side, arm in ((-1, pose.left), (1, pose.right)):
         tag = None
@@ -910,6 +1092,11 @@ def render_finley_rig(
     tie_hex: str = TIE_BLUE,
     prop_color=None,
     prop_progress: float = 0.0,
+    inward_side: int = 0,
+    prev_inward_side: int | None = None,
+    aim_rig_target: Point | None = None,
+    gaze_px: float | None = None,
+    loop_settle_progress: float = 0.0,
 ) -> Image.Image:
     t = frame_idx / fps
     raw_energy = float(is_speaking) if speech_energy is None else max(0.0, float(speech_energy))
@@ -920,29 +1107,39 @@ def render_finley_rig(
         mouth = max(0.0, min(1.0, energy * (0.42 + 0.68 * syllable)))
     else:
         mouth = 0.0
+    settle_damp = max(0.0, 1.0 - max(0.0, min(1.0, float(loop_settle_progress))))
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
-    blink = ease_in_out_cubic(1.0 - abs(blink_wave) / 0.092)
+    blink = ease_in_out_cubic(1.0 - abs(blink_wave) / 0.092) * settle_damp
 
-    resolved_a = POSE_ALIASES.get(pose_a, pose_a)
-    resolved_b = POSE_ALIASES.get(pose_b, pose_b)
+    side_a = inward_side if prev_inward_side is None else prev_inward_side
+    resolved_a = resolve_inward_pose_name(pose_a, side_a)
+    resolved_b = resolve_inward_pose_name(pose_b, inward_side)
     if resolved_a == resolved_b or blend_t >= 0.999:
         return _render_single_finley_pose(
             pose_b, pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
             tie_hex, prop_color, prop_progress,
+            inward_side=inward_side, aim_rig_target=aim_rig_target, gaze_px=gaze_px,
+            loop_settle_progress=loop_settle_progress,
         )
     if blend_t <= 0.001:
         return _render_single_finley_pose(
             pose_a, previous_pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
             tie_hex, prop_color, prop_progress,
+            inward_side=side_a, aim_rig_target=aim_rig_target, gaze_px=gaze_px,
+            loop_settle_progress=loop_settle_progress,
         )
 
     img_a = _render_single_finley_pose(
         pose_a, previous_pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
         tie_hex, prop_color, prop_progress,
+        inward_side=side_a, aim_rig_target=aim_rig_target, gaze_px=gaze_px,
+        loop_settle_progress=loop_settle_progress,
     )
     img_b = _render_single_finley_pose(
         pose_b, pose_elapsed, pointing_period, t, energy, active_speech, mouth, blink,
         tie_hex, prop_color, prop_progress,
+        inward_side=inward_side, aim_rig_target=aim_rig_target, gaze_px=gaze_px,
+        loop_settle_progress=loop_settle_progress,
     )
     alpha = max(0.0, min(1.0, ease_in_out_cubic(blend_t)))
-    return Image.blend(img_a, img_b, alpha)
+    return _premultiplied_rgba_crossfade(img_a, img_b, alpha)

@@ -21,7 +21,13 @@ from engine.renderer.design_tokens import (
     tabular_text_length,
     tracked_text_length,
 )
-from engine.renderer.finley_rig import FEET_BOT_NORM, HEAD_TOP_NORM, render_finley_rig
+from engine.renderer.finley_rig import (
+    CENTER as RIG_CENTER,
+    FEET_BOT_NORM,
+    HEAD_TOP_NORM,
+    HEIGHT as RIG_HEIGHT,
+    render_finley_rig,
+)
 from engine.renderer.manim_layer import build_manim_or_fallback_overlay
 from engine.renderer.shot_recipes import (
     act_backdrop_colors,
@@ -290,11 +296,12 @@ def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook:
         return None
     stage_top, stage_bot = stage_box[1], stage_box[3]
     if is_hook and choices and not (chart or bag_offers):
-        return (bounds[0], stage_top + 16, bounds[1], stage_top + 236)
-    col_left = max(bounds[0] + 350, 440)
-    col_right = bounds[1]
-    top = stage_top + 24
-    bot = stage_bot - 16
+        hook_top = stage_top
+        return (80, hook_top, 1000, hook_top + 340)
+    col_left = 390 if bounds[0] <= 120 else max(bounds[0] + 300, 390)
+    col_right = 1030 if col_left == 390 else bounds[1]
+    top = stage_top
+    bot = min(stage_bot - 16, top + 660)
     return (col_left, top, col_right, bot)
 
 
@@ -423,7 +430,7 @@ def _extract_sync_tokens(text: str) -> set[str]:
 
 
 def _derive_payoff_delta_callout(chart: dict) -> str:
-    """Return an explicit or derived payoff delta callout (e.g. '+$0.50 / 100 g') for Beat 4 highlight."""
+    """Return an explicit or derived payoff delta callout (e.g. '+$0.50 / 100g  •  +25% HIDDEN MARKUP') for Beat 4."""
     explicit = str(chart.get('delta_callout') or '').strip()
     if explicit:
         return explicit
@@ -434,9 +441,14 @@ def _derive_payoff_delta_callout(chart: dict) -> str:
         if vals[0] is not None and vals[1] is not None and abs(vals[1] - vals[0]) > 1e-6:
             diff = abs(vals[1] - vals[0])
             sym = '$' if any('$' in rv for rv in raw_vals) else ('£' if any('£' in rv for rv in raw_vals) else '')
-            unit_suffix = ' / 100 g' if '100 g' in str(chart.get('title', '')).lower() else ''
+            title_low = str(chart.get('title', '')).lower()
+            unit_suffix = ' / 100g' if ('100 g' in title_low or '100g' in title_low) else ''
             has_cents = any('.' in rv for rv in raw_vals) or abs(diff - round(diff)) > 1e-4
             amt = f'{diff:.2f}' if has_cents else f'{round(diff)}'
+            base_min = min(abs(vals[0]), abs(vals[1]))
+            if base_min > 1e-6:
+                pct = round(diff / base_min * 100)
+                return f'+{sym}{amt}{unit_suffix}  •  +{pct}% HIDDEN MARKUP'
             return f'+{sym}{amt}{unit_suffix}'
     cards = chart.get('comparison_cards') or []
     if len(cards) >= 2:
@@ -449,37 +461,34 @@ def _derive_payoff_delta_callout(chart: dict) -> str:
     return ''
 
 
-def resolve_spoken_row_sync(
+def _compute_spoken_row_timeline(
     item_texts: list[str],
     word_timings: list[dict] | None,
-    current_t: float,
     *,
     shot_role: str | None = None,
     delta_callout: str = '',
-) -> tuple[int | None, bool, list[float | None]]:
-    """Bind chart rows/choices to exact word_timings spans so only the currently spoken item highlights."""
+) -> tuple[list[tuple[float, int | None]], float | None, list[float | None]]:
+    """Compute speech-synced switch timeline [(time, row_idx_or_None)], delta_start_t, and first_mention."""
     n = len(item_texts)
     if n == 0:
-        return None, False, []
+        return [], None, []
     valid_words = [
         w for w in (word_timings or [])
         if isinstance(w, dict) and 'start' in w and 'end' in w and str(w.get('word', '')).strip()
     ]
     if not valid_words:
-        return None, False, [None] * n
+        return [], None, [None] * n
 
     item_sets = [_extract_sync_tokens(txt) for txt in item_texts]
     common_tokens = set.intersection(*item_sets) if n >= 2 else set()
     unique_sets = [s - common_tokens for s in item_sets]
     delta_tokens = _extract_sync_tokens(delta_callout) if delta_callout else set()
 
-    t = float(current_t or 0.0)
     first_mention: list[float | None] = [None] * n
     switches: list[tuple[float, int | None]] = []
     delta_start_t: float | None = None
     cur_active: int | None = None
 
-    # Expand multi-part words (e.g. "four-hundred-gram") so compound numbers map to individual word timestamps.
     for w in valid_words:
         w_start = float(w['start'])
         sub_tokens = set(re.findall(r'[a-z0-9]+', str(w.get('word', '')).casefold())) - _SYNC_STOPWORDS
@@ -505,6 +514,24 @@ def resolve_spoken_row_sync(
                 cur_active = winner
                 switches.append((w_start, winner))
 
+    return switches, delta_start_t, first_mention
+
+
+def resolve_spoken_row_sync(
+    item_texts: list[str],
+    word_timings: list[dict] | None,
+    current_t: float,
+    *,
+    shot_role: str | None = None,
+    delta_callout: str = '',
+) -> tuple[int | None, bool, list[float | None]]:
+    """Bind chart rows/choices to exact word_timings spans so only the currently spoken item highlights."""
+    switches, delta_start_t, first_mention = _compute_spoken_row_timeline(
+        item_texts, word_timings, shot_role=shot_role, delta_callout=delta_callout,
+    )
+    if not item_texts:
+        return None, False, []
+    t = float(current_t or 0.0)
     active_row: int | None = None
     for sw_t, sw_idx in switches:
         if sw_t <= t + 1e-6:
@@ -515,11 +542,137 @@ def resolve_spoken_row_sync(
     return active_row, delta_active, first_mention
 
 
+def resolve_spoken_row_weights(
+    item_texts: list[str],
+    word_timings: list[dict] | None,
+    current_t: float,
+    *,
+    shot_role: str | None = None,
+    delta_callout: str = '',
+    transition_sec: float = 0.25,
+) -> dict:
+    """Return 0.25s cubic ease-out spotlight weights & opacities (0.55 preview -> 1.0 active / 0.45 dimmed)."""
+    n = len(item_texts)
+    switches, delta_start_t, first_mention = _compute_spoken_row_timeline(
+        item_texts, word_timings, shot_role=shot_role, delta_callout=delta_callout,
+    )
+    t = float(current_t or 0.0)
+    past = [(sw_t, sw_idx) for sw_t, sw_idx in switches if sw_t <= t + 1e-6]
+    active_row = past[-1][1] if past else None
+    prev_row = past[-2][1] if len(past) >= 2 else None
+    last_sw_t = past[-1][0] if past else None
+    delta_active = bool(delta_start_t is not None and t + 1e-6 >= delta_start_t)
+    delta_u = ease_out_cubic(min(1.0, max(0.0, t - delta_start_t) / max(0.05, transition_sec))) if delta_active else 0.0
+
+    if not past:
+        return {
+            'active_row': None,
+            'delta_active': False,
+            'delta_start_t': delta_start_t,
+            'delta_u': 0.0,
+            'spot_weights': [0.0] * n,
+            'opacities': [0.55] * n,
+            'any_spoken': False,
+            'first_mention': first_mention,
+        }
+
+    u = ease_out_cubic(min(1.0, max(0.0, t - last_sw_t) / max(0.05, transition_sec)))
+    prev_opacities = [0.55] * n if len(past) == 1 else [1.0 if i == prev_row else 0.45 for i in range(n)]
+    prev_spots = [1.0 if i == prev_row else 0.0 for i in range(n)]
+    if delta_active:
+        target_opacities = [0.58] * n
+        target_spots = [0.0] * n
+    elif active_row is None:
+        target_opacities = [0.55] * n
+        target_spots = [0.0] * n
+    else:
+        target_opacities = [1.0 if i == active_row else 0.45 for i in range(n)]
+        target_spots = [1.0 if i == active_row else 0.0 for i in range(n)]
+
+    opacities = [p + (tgt - p) * u for p, tgt in zip(prev_opacities, target_opacities)]
+    spot_weights = [p + (tgt - p) * u for p, tgt in zip(prev_spots, target_spots)]
+    return {
+        'active_row': active_row,
+        'delta_active': delta_active,
+        'delta_start_t': delta_start_t,
+        'delta_u': delta_u,
+        'spot_weights': spot_weights,
+        'opacities': opacities,
+        'any_spoken': True,
+        'first_mention': first_mention,
+    }
+
+
+def _composite_rgba_onto(target_draw_or_img, layer: Image.Image, dest: tuple[int, int] = (0, 0)) -> None:
+    """Alpha-composite an RGBA layer onto either an RGBA/RGB PIL Image or ImageDraw target."""
+    target = target_draw_or_img._image if isinstance(target_draw_or_img, ImageDraw.ImageDraw) else target_draw_or_img
+    if target.mode == 'RGBA':
+        if dest == (0, 0) and layer.size == target.size:
+            target.alpha_composite(layer)
+        else:
+            target.alpha_composite(layer, dest)
+    else:
+        target.paste(layer, dest, layer)
+
+
+def _draw_editorial_card_shell(
+    card_img: Image.Image,
+    box: tuple[int, int, int, int],
+    theme_cfg: dict,
+    *,
+    surface: str = 'light',
+    radius: int = 24,
+    border_color: str | None = '#D8D3C8',
+    border_width: int = 2,
+    accent_bar: str | None = None,
+) -> dict[str, str]:
+    """Draw a high-craft editorial card plate with soft ambient shadow (rgba(26,26,26,0.07)) and 2px border."""
+    draw = ImageDraw.Draw(card_img, 'RGBA')
+    return draw_editorial_plate(
+        draw,
+        box,
+        surface=surface,
+        radius=radius,
+        accent_bar=accent_bar,
+        theme_cfg=theme_cfg,
+        border_color=border_color,
+        border_width=border_width,
+        ambient_shadow=True,
+    )
+
+
+def _draw_row_spotlight_layer(
+    row_w: int,
+    row_h: int,
+    *,
+    spot_weight: float,
+    opacity: float,
+    draw_fn,
+) -> Image.Image:
+    """Render an isolated row sub-card, apply 1.02x active lift and smooth opacity (0.45/0.55/1.0)."""
+    pad = 20
+    canvas = Image.new('RGBA', (row_w + pad * 2, row_h + pad * 2), (0, 0, 0, 0))
+    draw_fn(ImageDraw.Draw(canvas, 'RGBA'), pad, pad, pad + row_w, pad + row_h)
+    scale = 1.0 + 0.02 * max(0.0, min(1.0, spot_weight))
+    if scale > 1.001:
+        nw = max(1, round(canvas.width * scale))
+        nh = max(1, round(canvas.height * scale))
+        scaled = canvas.resize((nw, nh), Image.Resampling.LANCZOS)
+        left = (nw - canvas.width) // 2
+        top = (nh - canvas.height) // 2
+        canvas = scaled.crop((left, top, left + canvas.width, top + canvas.height))
+    op = max(0.0, min(1.0, float(opacity)))
+    if op < 0.999:
+        canvas.putalpha(canvas.getchannel('A').point(lambda v: round(v * op)))
+    return canvas
+
+
 def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=None,
                      *, speech_word_timings=None, current_t=0.0, shot_role=None):
     col_left, col_top, col_right, col_bot = col_box
     col_mid = (col_left + col_right) // 2
     col_w = col_right - col_left
+    col_h = col_bot - col_top
     pal = get_palette(theme_cfg)
     callout_surface = 'dark' if pal.get('callout_surface') == 'dark' else 'light'
     card_tok = surface_tokens(callout_surface, theme_cfg)
@@ -531,6 +684,11 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         and any(isinstance(w, dict) and 'start' in w and 'end' in w for w in speech_word_timings)
     )
     delta_callout = _derive_payoff_delta_callout(chart) if shot_role == 'payoff' else str(chart.get('delta_callout') or '').strip()
+
+    teal_editorial = '#1B6B63' if callout_surface == 'light' else card_tok['gain']
+    terra_editorial = '#C84B31' if callout_surface == 'light' else card_tok['loss']
+    card_border = '#D8D3C8' if callout_surface == 'light' else card_tok['border']
+    card_bg = '#FAF9F5' if callout_surface == 'light' else card_tok['bg']
 
     receipt = chart.get('receipt')
     if not receipt and visual_recipe == 'receipt_breakdown' and not chart.get('comparison_cards') and chart.get('rows'):
@@ -546,16 +704,21 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             ]
 
     if receipt:
-        y = col_top + 18
-        inner_left, inner_right = col_left + 24, col_right - 24
-        bottom = min(col_bot - 10, y + 104 + 74 * len(receipt))
-        light = draw_editorial_plate(draw, (col_left, y, col_right, bottom), surface='light',
-                                     radius=16, accent_bar=pal['teal_on_light'], theme_cfg=theme_cfg)
+        margin = 18
+        layer = Image.new('RGBA', (col_w + margin * 2, col_h + margin * 2), (0, 0, 0, 0))
+        ldraw = ImageDraw.Draw(layer, 'RGBA')
+        pad = 36
+        inner_left, inner_right = margin + pad, margin + col_w - pad
+        bottom = min(margin + col_h - 10, margin + 128 + 86 * len(receipt))
+        light = _draw_editorial_card_shell(
+            layer, (margin, margin, margin + col_w, bottom), theme_cfg,
+            surface='light', radius=24, border_color='#D8D3C8', border_width=2, accent_bar=teal_editorial,
+        )
         title = strip_banned_meta_labels(chart.get('title', 'Receipt breakdown')).upper()
-        draw_tracked_text(draw, (inner_left, y + 42), title,
-                          fit_font(draw, theme_cfg, title, 24, col_w - 56),
+        draw_tracked_text(ldraw, (inner_left, margin + 54), title,
+                          fit_font(ldraw, theme_cfg, title, 24, col_w - pad * 2),
                           light['text'], tracking=0.05, anchor='lm', uppercase=True)
-        draw.line((inner_left, y + 72, inner_right, y + 72), fill=light['border'], width=1)
+        ldraw.line((inner_left, margin + 86, inner_right, margin + 86), fill='#D8D3C8', width=1)
         row_texts = [f"{r.get('label', '')} {r.get('value', '')}" for r in receipt]
         synced_row, delta_active, _ = resolve_spoken_row_sync(
             row_texts, speech_word_timings, current_t, shot_role=shot_role, delta_callout=delta_callout,
@@ -574,45 +737,43 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         else:
             strike_rows = set()
 
+        tick_p = min(1.0, max(0.0, elapsed_t / 0.50))
         for index, row in enumerate(receipt):
-            age = elapsed_t - index * 0.14
+            age = elapsed_t - index * 0.12
             if age < 0:
                 continue
             u = cubic_bezier_ease(age / 0.28)
-            row_y = y + 98 + index * 70 + round(14 * (1.0 - u))
+            row_y = margin + 114 + index * 82 + round(14 * (1.0 - u))
             if index == 2:
                 for dash in range(inner_left, inner_right - 7, 15):
-                    draw.line((dash, row_y - 16, dash + 7, row_y - 16), fill=light['border'], width=1)
+                    ldraw.line((dash, row_y - 16, dash + 7, row_y - 16), fill=light['border'], width=1)
             is_active = (active_row == index) and not (shot_role == 'payoff' and delta_active)
             if is_active:
-                draw.rounded_rectangle(
-                    (inner_left - 10, row_y - 12, inner_right + 10, row_y + 36),
-                    radius=8, fill='#F3ECD9', outline=pal['gold_on_light'], width=2,
+                ldraw.rounded_rectangle(
+                    (inner_left - 12, row_y - 14, inner_right + 12, row_y + 42),
+                    radius=12, fill='#F3ECD9', outline=pal['gold_on_light'], width=3,
                 )
-                draw.rounded_rectangle(
-                    (inner_left - 10, row_y - 6, inner_left - 5, row_y + 30),
-                    radius=2, fill=pal['gold_on_light'],
-                )
-            label_font = fit_font(draw, theme_cfg, row['label'], 25, col_w * 0.54)
-            val_color = light['teal'] if index >= 2 else (pal['loss_on_light'] if index in strike_rows else light['number'])
-            val_text = _tick_money_text(row['value'], min(1.0, elapsed_t / 0.55))
+            label_font = fit_font(ldraw, theme_cfg, row['label'], 25, (inner_right - inner_left) * 0.54)
+            val_color = teal_editorial if index >= 2 else (pal['loss_on_light'] if index in strike_rows else light['number'])
+            val_text = _tick_money_text(row['value'], tick_p)
             if interrupt_phase >= 1 and is_active:
                 pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
                 under_w = round((inner_right - inner_left) * (0.45 + 0.55 * pulse_u))
-                draw.rounded_rectangle(
-                    (inner_left, row_y + 32, inner_left + under_w, row_y + 35),
+                ldraw.rounded_rectangle(
+                    (inner_left, row_y + 38, inner_left + under_w, row_y + 41),
                     radius=1, fill=pal['gold_on_light'],
                 )
-            draw.text((inner_left, row_y + 12), row['label'], font=label_font,
-                      fill=light['text'] if is_active else light['muted'], anchor='lm')
-            draw_tabular_text(draw, (inner_right, row_y + 12), val_text,
-                              fit_font(draw, theme_cfg, row['value'], 36, col_w * 0.38, mono=True),
+            ldraw.text((inner_left, row_y + 14), row['label'], font=label_font,
+                       fill=light['text'] if is_active else light['muted'], anchor='lm')
+            draw_tabular_text(ldraw, (inner_right, row_y + 14), val_text,
+                              fit_font(ldraw, theme_cfg, row['value'], 40, (inner_right - inner_left) * 0.38, mono=True),
                               val_color, anchor='rm')
             if index in strike_rows and elapsed_t >= 1.2:
                 strike_u = cubic_bezier_ease(min(1.0, (elapsed_t - 1.2) / 0.35))
                 strike_x1 = round(inner_left + (inner_right - inner_left) * strike_u)
                 if strike_x1 > inner_left + 8:
-                    draw.line((inner_left, row_y + 12, strike_x1, row_y + 12), fill=pal['loss_on_light'], width=3)
+                    ldraw.line((inner_left, row_y + 14, strike_x1, row_y + 14), fill=pal['loss_on_light'], width=3)
+        _composite_rgba_onto(draw, layer, (col_left - margin, col_top - margin))
         return
 
     # Side-by-side / stacked A-vs-B comparison cards in right editorial column
@@ -621,12 +782,12 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         if top_badge := chart.get('top_badge'):
             _draw_top_comparison_badge(draw, theme_cfg, top_badge, col_mid, y_cursor, col_left, col_right)
             y_cursor += 46
-        cards_bottom = min(col_bot - 240, y_cursor + 506)
+        cards_bottom = min(col_bot - 190, y_cursor + 460)
         gap = 20
-        card_h = max(180, (cards_bottom - y_cursor - gap) // 2)
+        card_h = max(172, (cards_bottom - y_cursor - gap) // 2)
         u_card = cubic_bezier_ease(elapsed_t / 0.35)
-        dy = round(18 * (1.0 - u_card))
-        tick_p = min(1.0, max(0.0, elapsed_t / 0.55))
+        dy = round(16 * (1.0 - u_card))
+        tick_p = min(1.0, max(0.0, elapsed_t / 0.50))
         card_vals = [_numeric_value(c.get('result', '')) for c in cards[:2]]
         max_card_val = max((abs(v) for v in card_vals if v is not None), default=1.0) or 1.0
         card_texts = [
@@ -634,218 +795,189 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             + ' '.join(f"{st.get('label', '')} {st.get('value', '')}" for st in (c.get('steps') or []))
             for c in cards[:2]
         ]
-        synced_card, delta_active, _ = resolve_spoken_row_sync(
+        rw_info = resolve_spoken_row_weights(
             card_texts, speech_word_timings, current_t, shot_role=shot_role, delta_callout=delta_callout,
         )
+        delta_active = rw_info['delta_active']
         fallback_card = (interrupt_phase % min(2, len(cards))) if (interrupt_phase >= 1 or elapsed_t >= 1.4) else None
-        active_card = synced_card if has_timings else fallback_card
         for i, card in enumerate(cards[:2]):
-            is_active = (active_card == i) and not (shot_role == 'payoff' and delta_active)
-            lift_y = -4 if is_active else 0
-            cy0 = y_cursor + i * (card_h + gap) + dy + lift_y
-            cy1 = cy0 + card_h
+            if has_timings:
+                spot_w = rw_info['spot_weights'][i]
+                row_op = rw_info['opacities'][i]
+            else:
+                is_act_fb = (fallback_card == i) and not (shot_role == 'payoff' and delta_active)
+                spot_w = 1.0 if is_act_fb else 0.0
+                row_op = 1.0 if (is_act_fb or fallback_card is None) else 0.55
             tone = card.get('tone', 'gain' if i == 0 else 'loss')
-            accent_c = card_tok['gain'] if tone == 'gain' else card_tok['loss']
-            draw_editorial_plate(draw, (col_left, cy0, col_right, cy1),
-                                 surface=callout_surface, radius=16, accent_bar=accent_c, theme_cfg=theme_cfg)
-            if is_active:
-                draw.rounded_rectangle((col_left, cy0, col_right, cy1), radius=16, outline=pal['gold'], width=3)
-            tag = strip_banned_meta_labels(card.get('tag', f'OPTION {chr(65 + i)}')).upper()
-            draw_tracked_text(draw, (col_left + 24, cy0 + 30), tag,
-                              fit_font(draw, theme_cfg, tag, 20, col_w * 0.45),
-                              pal['gold'] if is_active else accent_c, tracking=0.05, anchor='lm', uppercase=True)
-            title = card.get('title', '')
-            if title:
-                draw.text((col_right - 24, cy0 + 30), title,
-                          font=fit_font(draw, theme_cfg, title, 24, col_w * 0.48),
-                          fill=card_tok['text'], anchor='rm')
-            draw.line((col_left + 22, cy0 + 54, col_right - 22, cy0 + 54), fill=card_tok['border'], width=1)
-            for j, step in enumerate(card.get('steps', [])[:2]):
-                sy = cy0 + 82 + j * 36
-                step_val = _tick_money_text(step.get('value', ''), tick_p)
-                draw.text((col_left + 24, sy), step.get('label', ''),
-                          font=fit_font(draw, theme_cfg, step.get('label', ''), 22, col_w * 0.48),
-                          fill=card_tok['muted'], anchor='lm')
-                draw_tabular_text(draw, (col_right - 24, sy), step_val,
-                                  fit_font(draw, theme_cfg, step.get('value', ''), 24, col_w * 0.40, mono=True),
-                                  card_tok['text'], anchor='rm')
-            if result := card.get('result'):
-                res_y = cy1 - 38
-                draw.line((col_left + 22, res_y - 28, col_right - 22, res_y - 28), fill=card_tok['border'], width=1)
-                if is_active:
-                    draw.rounded_rectangle(
-                        (col_left + 22, res_y - 29, col_right - 22, res_y - 26),
-                        radius=1, fill=pal['gold'],
-                    )
-                live_res = _tick_money_text(result, tick_p)
-                draw_tabular_text(draw, (col_left + 24, res_y), live_res,
-                                  fit_font(draw, theme_cfg, result, 40, col_w - 110, mono=True),
-                                  accent_c, anchor='lm')
-                if card_vals[i] is not None:
-                    coins = max(1, round(5 * cubic_bezier_ease(tick_p) * abs(card_vals[i]) / max_card_val))
-                    _draw_coin_stack(draw, col_right - 40, res_y + 10, coins, accent_c, pal)
+            accent_c = teal_editorial if tone == 'gain' else terra_editorial
+            outline_c = accent_c if spot_w > 0.35 else card_border
+            outline_w = 3 if spot_w > 0.35 else 2
+
+            def _render_comp_subcard(cdraw, rx0, ry0, rx1, ry1, _card=card, _accent=accent_c, _out=outline_c, _ow=outline_w, _spot=spot_w):
+                draw_editorial_plate(
+                    cdraw, (rx0, ry0, rx1, ry1), surface=callout_surface, radius=20,
+                    accent_bar=_accent, theme_cfg=theme_cfg, border_color=_out, border_width=_ow, ambient_shadow=True,
+                )
+                tag = strip_banned_meta_labels(_card.get('tag', f'OPTION {chr(65 + i)}')).upper()
+                draw_tracked_text(cdraw, (rx0 + 28, ry0 + 30), tag,
+                                  fit_font(cdraw, theme_cfg, tag, 20, (rx1 - rx0) * 0.45),
+                                  _accent if _spot > 0.35 else card_tok['muted'], tracking=0.05, anchor='lm', uppercase=True)
+                title = _card.get('title', '')
+                if title:
+                    cdraw.text((rx1 - 28, ry0 + 30), title,
+                               font=fit_font(cdraw, theme_cfg, title, 23, (rx1 - rx0) * 0.48),
+                               fill=card_tok['text'], anchor='rm')
+                cdraw.line((rx0 + 24, ry0 + 52, rx1 - 24, ry0 + 52), fill=card_tok['border'], width=1)
+                for j, step in enumerate(_card.get('steps', [])[:2]):
+                    sy = ry0 + 76 + j * 32
+                    step_val = _tick_money_text(step.get('value', ''), tick_p)
+                    cdraw.text((rx0 + 28, sy), step.get('label', ''),
+                               font=fit_font(cdraw, theme_cfg, step.get('label', ''), 21, (rx1 - rx0) * 0.48),
+                               fill=card_tok['muted'], anchor='lm')
+                    draw_tabular_text(cdraw, (rx1 - 28, sy), step_val,
+                                      fit_font(cdraw, theme_cfg, step.get('value', ''), 23, (rx1 - rx0) * 0.40, mono=True),
+                                      card_tok['text'], anchor='rm')
+                if result := _card.get('result'):
+                    res_y = ry1 - 36
+                    cdraw.line((rx0 + 24, res_y - 26, rx1 - 24, res_y - 26), fill=card_tok['border'], width=1)
+                    live_res = _tick_money_text(result, tick_p)
+                    draw_tabular_text(cdraw, (rx0 + 28, res_y), live_res,
+                                      fit_font(cdraw, theme_cfg, result, 44, (rx1 - rx0) - 120, mono=True),
+                                      _accent, anchor='lm')
+                    if card_vals[i] is not None:
+                        coins = max(1, round(5 * cubic_bezier_ease(tick_p) * abs(card_vals[i]) / max_card_val))
+                        _draw_coin_stack(cdraw, rx1 - 44, res_y + 10, coins, _accent, pal)
+
+            sub_layer = _draw_row_spotlight_layer(
+                col_w, card_h, spot_weight=spot_w, opacity=row_op, draw_fn=_render_comp_subcard,
+            )
+            cy0 = y_cursor + i * (card_h + gap) + dy
+            _composite_rgba_onto(draw, sub_layer, (col_left - 20, cy0 - 20))
+
         if delta_callout:
             pill_y0 = y_cursor + 2 * (card_h + gap) + dy
-            if pill_y0 + 48 <= col_bot:
-                pill_bg = '#2A2723' if delta_active else card_tok['bg_alt']
-                pill_out = pal['gold'] if delta_active else card_tok['border']
-                draw.rounded_rectangle((col_left, pill_y0, col_right, pill_y0 + 48), radius=12, fill=pill_bg, outline=pill_out, width=3 if delta_active else 1)
-                draw_tabular_text(draw, (col_mid, pill_y0 + 24), delta_callout,
-                                  fit_font(draw, theme_cfg, delta_callout, 26, col_w - 32, mono=True),
-                                  pal['gold'] if delta_active else card_tok['muted'], anchor='mm')
+            if pill_y0 + 56 <= col_bot:
+                d_u = rw_info['delta_u'] if has_timings else (1.0 if elapsed_t >= 0.6 else 0.0)
+                if d_u > 0.01 or not has_timings:
+                    p_layer = Image.new('RGBA', (col_w, 56), (0, 0, 0, 0))
+                    pdraw = ImageDraw.Draw(p_layer, 'RGBA')
+                    pdraw.rounded_rectangle((0, 0, col_w - 1, 55), radius=28, fill='#1F1E1D', outline=pal['gold'], width=2)
+                    draw_tabular_text(pdraw, (col_w // 2, 28), delta_callout,
+                                      fit_font(pdraw, theme_cfg, delta_callout, 24, col_w - 40, mono=True),
+                                      pal['gold'], anchor='mm')
+                    if has_timings and d_u < 0.999:
+                        p_layer.putalpha(p_layer.getchannel('A').point(lambda v: round(v * d_u)))
+                    _composite_rgba_onto(draw, p_layer, (col_left, pill_y0 + round(12 * (1.0 - d_u))))
         return
 
-    if steps := chart.get('equations'):
-        y_cursor = col_top
-        if top_badge := chart.get('top_badge'):
-            _draw_top_comparison_badge(draw, theme_cfg, top_badge, col_mid, y_cursor, col_left, col_right)
-            y_cursor += 46
-        u_card = cubic_bezier_ease(elapsed_t / 0.35)
-        card_y = y_cursor + round(18 * (1.0 - u_card))
-        card_h = min(500, col_bot - card_y - (64 if delta_callout else 16))
-        draw_editorial_plate(draw, (col_left, card_y, col_right, card_y + card_h), surface=callout_surface,
-                             radius=16, accent_bar=pal['accent'], theme_cfg=theme_cfg)
-        inner_left, inner_right = col_left + 26, col_right - 26
-        title = strip_banned_meta_labels(chart['title']).upper()
-        draw_tracked_text(draw, (inner_left, card_y + 38), title,
-                          fit_font(draw, theme_cfg, title, 24, col_w - 60),
-                          card_tok['number'], tracking=0.05, anchor='lm', uppercase=True)
-        draw.line((inner_left, card_y + 68, inner_right, card_y + 68), fill=card_tok['border'], width=1)
-
-        nums = [_numeric_value(r['value']) for r in chart['rows']]
-        max_num = max((abs(n) for n in nums if n is not None), default=1.0) or 1.0
-        row_span = (card_h - 86) // 2
-        row_texts = [f"{r.get('label', '')} {eq} {r.get('value', '')}" for r, eq in zip(chart['rows'], steps)]
-        synced_row, delta_active, _ = resolve_spoken_row_sync(
-            row_texts, speech_word_timings, current_t, shot_role=shot_role, delta_callout=delta_callout,
-        )
-        fallback_row = (interrupt_phase % max(1, len(chart['rows']))) if (interrupt_phase >= 1 or elapsed_t >= 0.75) else None
-        active_row = synced_row if has_timings else fallback_row
-        for i, (row, equation) in enumerate(zip(chart['rows'], steps)):
-            is_active = (active_row == i) and not (shot_role == 'payoff' and delta_active)
-            lift_y = -4 if is_active else 0
-            ry = card_y + 82 + i * row_span + lift_y
-            if i > 0:
-                draw.line((inner_left, ry - 10, inner_right, ry - 10), fill=card_tok['border'], width=1)
-            if is_active:
-                draw.rounded_rectangle((inner_left - 12, ry - 4, inner_right + 12, ry + row_span - 16),
-                                       radius=12, fill=card_tok['bg_alt'], outline=pal['gold'], width=3)
-                draw.rounded_rectangle((inner_left - 12, ry + 8, inner_left - 6, ry + row_span - 28),
-                                       radius=2, fill=pal['gold'])
-            row_u = cubic_bezier_ease((elapsed_t - 0.08 * i) / 0.28)
-            dy = round(10 * (1.0 - row_u))
-            lbl_col = card_tok['text'] if is_active else card_tok['muted']
-            draw_tracked_text(draw, (inner_left, ry + 20 + dy), row['label'].upper(),
-                              fit_font(draw, theme_cfg, row['label'].upper(), 22, col_w - 60),
-                              lbl_col, tracking=0.05, anchor='lm', uppercase=True)
-            draw_tabular_text(draw, (inner_left, ry + 72 + dy), equation,
-                              fit_font(draw, theme_cfg, equation, 28, col_w * 0.56, mono=True),
-                              card_tok['text'] if is_active else card_tok['muted'], anchor='lm')
-            row_delay = 0.08 * i
-            tick_p = min(1.0, max(0.0, (elapsed_t - row_delay) / (0.55 - row_delay)))
-            is_higher = len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1] and nums[i] > nums[1 - i]
-            val_col = card_tok['loss'] if is_higher else card_tok['gain'] if (len(nums) == 2 and nums[0] != nums[1]) else card_tok['number']
-            live_val = _tick_money_text(row['value'], tick_p)
-            bar_scale = cubic_bezier_ease(tick_p)
-            # Bright value badge when row is actively spoken; calm secondary state otherwise.
-            if is_active:
-                val_font = fit_font(draw, theme_cfg, row['value'], 44, col_w * 0.36, mono=True)
-                vw = tabular_text_length(draw, row['value'], val_font)
-                draw.rounded_rectangle((inner_right - vw - 18, ry + 48, inner_right + 6, ry + 96),
-                                       radius=10, fill=card_tok['bg'], outline=val_col, width=2)
-            draw_tabular_text(draw, (inner_right - (4 if is_active else 0), ry + 72), live_val,
-                              fit_font(draw, theme_cfg, row['value'], 44, col_w * 0.36, mono=True),
-                              val_col if (is_active or not has_timings) else card_tok['muted'], anchor='rm')
-            bar_w = inner_right - inner_left
-            draw.rounded_rectangle((inner_left, ry + 118, inner_right, ry + 128),
-                                   radius=5, fill=card_tok['bg_alt'])
-            if nums[i] is not None:
-                bar_col = val_col if (is_active or not has_timings) else card_tok['border']
-                fill_w = max(16, round(bar_w * bar_scale * min(1.0, abs(nums[i]) / max_num)))
-                draw.rounded_rectangle((inner_left, ry + 118, inner_left + fill_w, ry + 128),
-                                       radius=5, fill=bar_col)
-            if is_active and interrupt_phase >= 1:
-                pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
-                draw.rounded_rectangle(
-                    (inner_left, ry + 102, inner_left + round(bar_w * (0.35 + 0.65 * pulse_u)), ry + 105),
-                    radius=1, fill=pal['gold'],
-                )
-        if delta_callout:
-            pill_y0 = card_y + card_h + 12
-            if pill_y0 + 50 <= col_bot:
-                pill_bg = '#2A2723' if delta_active else card_tok['bg_alt']
-                pill_out = pal['gold'] if delta_active else card_tok['border']
-                draw.rounded_rectangle((col_left, pill_y0, col_right, pill_y0 + 50),
-                                       radius=12, fill=pill_bg, outline=pill_out, width=3 if delta_active else 1)
-                draw_tracked_text(draw, (col_left + 22, pill_y0 + 25), 'EXTRA COST',
-                                  load_sans_font(theme_cfg, 18),
-                                  pal['gold'] if delta_active else card_tok['muted'], tracking=0.06, anchor='lm', uppercase=True)
-                draw_tabular_text(draw, (col_right - 22, pill_y0 + 25), delta_callout,
-                                  fit_font(draw, theme_cfg, delta_callout, 28, col_w * 0.45, mono=True),
-                                  pal['gold'] if delta_active else card_tok['muted'], anchor='rm')
-        return
-
+    # Unified high-craft editorial card (640x660, 24px radius, 36px padding, 2px #D8D3C8 border, 24px pill bars)
+    margin = 20
+    pad = 36
+    card_layer = Image.new('RGBA', (col_w + margin * 2, col_h + margin * 2), (0, 0, 0, 0))
+    cdraw = ImageDraw.Draw(card_layer, 'RGBA')
     u_card = cubic_bezier_ease(elapsed_t / 0.35)
-    card_y = col_top + 24 + round(18 * (1.0 - u_card))
-    card_h = min(400, col_bot - card_y - (64 if delta_callout else 12))
-    draw_editorial_plate(draw, (col_left, card_y, col_right, card_y + card_h), surface=callout_surface,
-                         radius=16, accent_bar=pal['teal'], theme_cfg=theme_cfg)
-    inner_left, inner_right = col_left + 24, col_right - 24
+    card_dy = round(16 * (1.0 - u_card)) if elapsed_t < 0.35 else 0
+    _draw_editorial_card_shell(
+        card_layer, (margin, margin, margin + col_w, margin + col_h), theme_cfg,
+        surface=callout_surface, radius=24, border_color=card_border, border_width=2,
+        accent_bar=None,
+    )
+    inner_left = margin + pad
+    inner_right = margin + col_w - pad
+    inner_w = inner_right - inner_left
     title = strip_banned_meta_labels(chart['title']).upper()
-    draw_tracked_text(draw, (inner_left, card_y + 42), title,
-                      fit_font(draw, theme_cfg, title, 24, inner_right - inner_left - 16),
-                      card_tok['number'], tracking=0.05, anchor='lm', uppercase=True)
-    nums = [_numeric_value(r['value']) for r in chart['rows']]
+    draw_tracked_text(cdraw, (inner_left, margin + pad + 18), title,
+                      fit_font(cdraw, theme_cfg, title, 24, inner_w - 16),
+                      card_tok['text'], tracking=0.06, anchor='lm', uppercase=True)
+    cdraw.line((inner_left, margin + pad + 52, inner_right, margin + pad + 52), fill=card_border, width=1)
+
+    steps = chart.get('equations')
+    rows = chart['rows']
+    nums = [_numeric_value(r['value']) for r in rows]
     max_num = max((abs(n) for n in nums if n is not None), default=1.0) or 1.0
-    row_texts = [f"{r.get('label', '')} {r.get('value', '')}" for r in chart['rows']]
-    synced_row, delta_active, _ = resolve_spoken_row_sync(
+    row_texts = [
+        f"{r.get('label', '')} {eq} {r.get('value', '')}" if steps else f"{r.get('label', '')} {r.get('value', '')}"
+        for r, eq in (zip(rows, steps) if steps else [(r, '') for r in rows])
+    ]
+    rw_info = resolve_spoken_row_weights(
         row_texts, speech_word_timings, current_t, shot_role=shot_role, delta_callout=delta_callout,
     )
-    fallback_row = (interrupt_phase % max(1, len(chart['rows']))) if (interrupt_phase >= 1 or elapsed_t >= 0.75) else None
-    active_row = synced_row if has_timings else fallback_row
-    for index, row in enumerate(chart['rows']):
-        age = elapsed_t - index * 0.14
-        if age < 0:
-            continue
-        is_active = (active_row == index) and not (shot_role == 'payoff' and delta_active)
-        lift_y = -4 if is_active else 0
-        row_u = cubic_bezier_ease(age / 0.26)
-        row_y = card_y + 84 + index * 124 + round(10 * (1.0 - row_u)) + lift_y
-        draw.line((inner_left, row_y, inner_right, row_y), fill=card_tok['border'], width=1)
-        if is_active:
-            draw.rounded_rectangle((inner_left - 8, row_y + 6, inner_right + 8, row_y + 110),
-                                   radius=10, fill=card_tok['bg_alt'], outline=pal['gold'], width=3)
-            draw.rounded_rectangle((inner_left - 8, row_y + 16, inner_left - 3, row_y + 100),
-                                   radius=2, fill=pal['gold'])
-        label, value = row['label'], row['value']
-        val_col = card_tok['number']
+    delta_active = rw_info['delta_active']
+    fallback_row = (interrupt_phase % max(1, len(rows))) if (interrupt_phase >= 1 or elapsed_t >= 0.75) else None
+
+    rows_top = margin + pad + 68
+    delta_reserve = 82 if (delta_callout or shot_role == 'payoff') else 12
+    avail_h = (margin + col_h - pad) - rows_top - delta_reserve
+    row_gap = 18
+    row_h = max(168, (avail_h - row_gap * max(0, len(rows) - 1)) // max(1, len(rows)))
+    tick_p = min(1.0, max(0.0, elapsed_t / 0.50))
+    bar_scale = cubic_bezier_ease(tick_p)
+
+    for i, row in enumerate(rows[:2]):
+        equation = steps[i] if (steps and i < len(steps)) else ''
+        if has_timings:
+            spot_w = rw_info['spot_weights'][i]
+            row_op = rw_info['opacities'][i]
+        else:
+            is_act_fb = (fallback_row == i) and not (shot_role == 'payoff' and delta_active)
+            spot_w = 1.0 if is_act_fb else 0.0
+            row_op = 1.0 if (is_act_fb or fallback_row is None) else 0.55
+
+        is_higher = len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1] and nums[i] > nums[1 - i]
         if len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1]:
-            val_col = card_tok['loss'] if nums[index] > nums[1 - index] else card_tok['gain']
-        draw.text((inner_left, row_y + 42), label,
-                  font=fit_font(draw, theme_cfg, label, 25, col_w * 0.48 - 20),
-                  fill=card_tok['text'] if is_active else card_tok['muted'], anchor='lm')
-        tick_p = min(1.0, max(0.0, elapsed_t / 0.55))
-        live_val = _tick_money_text(value, tick_p)
-        bar_scale = cubic_bezier_ease(tick_p)
-        draw_tabular_text(draw, (inner_right, row_y + 42), live_val,
-                          fit_font(draw, theme_cfg, value, 44, col_w * 0.46 - 24, mono=True),
-                          val_col if (is_active or not has_timings) else card_tok['muted'], anchor='rm')
-        if nums[index] is not None:
-            bar_w = inner_right - inner_left
-            bar_col = val_col if (is_active or not has_timings) else card_tok['border']
-            fill_w = max(18, round(bar_w * bar_scale * min(1.0, abs(nums[index]) / max_num)))
-            draw.rounded_rectangle((inner_left, row_y + 84, inner_right, row_y + 94), radius=5, fill=card_tok['bg_alt'])
-            draw.rounded_rectangle((inner_left, row_y + 84, inner_left + fill_w, row_y + 94), radius=5, fill=bar_col)
+            row_col = terra_editorial if is_higher else teal_editorial
+        else:
+            row_col = teal_editorial if i == 0 else terra_editorial
+
+        border_c = row_col if spot_w > 0.35 else card_border
+        border_w = 3 if spot_w > 0.35 else 2
+        live_val = _tick_money_text(row['value'], tick_p)
+
+        def _render_row_box(rdraw, rx0, ry0, rx1, ry1, _row=row, _eq=equation, _col=row_col,
+                            _bc=border_c, _bw=border_w, _lv=live_val, _num=nums[i]):
+            rdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=18, fill=card_bg, outline=_bc, width=_bw)
+            pad_x = 26
+            rdraw.text((rx0 + pad_x, ry0 + 36), _row['label'].upper(),
+                       font=fit_font(rdraw, theme_cfg, _row['label'].upper(), 22, (rx1 - rx0) * 0.52),
+                       fill=card_tok['text'], anchor='lm')
+            if _eq:
+                draw_tabular_text(rdraw, (rx0 + pad_x, ry0 + 82), _eq,
+                                  fit_font(rdraw, theme_cfg, _eq, 25, (rx1 - rx0) * 0.54, mono=True),
+                                  card_tok['muted'], anchor='lm')
+            draw_tabular_text(rdraw, (rx1 - pad_x, ry0 + 58), _lv,
+                              fit_font(rdraw, theme_cfg, _row['value'], 44, (rx1 - rx0) * 0.42, mono=True),
+                              _col, anchor='rm')
+            bar_x0 = rx0 + pad_x
+            bar_x1 = rx1 - pad_x
+            bar_y0 = ry1 - 46
+            bar_y1 = bar_y0 + 24
+            bar_w = bar_x1 - bar_x0
+            rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y1), radius=12, fill='#E6E2D5')
+            if _num is not None:
+                fill_w = max(24, round(bar_w * bar_scale * min(1.0, abs(_num) / max_num)))
+                rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y1), radius=12, fill=_col)
+
+        row_layer = _draw_row_spotlight_layer(
+            inner_w, row_h, spot_weight=spot_w, opacity=row_op, draw_fn=_render_row_box,
+        )
+        ry = rows_top + i * (row_h + row_gap)
+        card_layer.alpha_composite(row_layer, (inner_left - 20, ry - 20))
+
     if delta_callout:
-        pill_y0 = card_y + card_h + 12
-        if pill_y0 + 48 <= col_bot:
-            pill_bg = '#2A2723' if delta_active else card_tok['bg_alt']
-            pill_out = pal['gold'] if delta_active else card_tok['border']
-            draw.rounded_rectangle((col_left, pill_y0, col_right, pill_y0 + 48),
-                                   radius=12, fill=pill_bg, outline=pill_out, width=3 if delta_active else 1)
-            draw_tabular_text(draw, (col_mid, pill_y0 + 24), delta_callout,
-                              fit_font(draw, theme_cfg, delta_callout, 26, col_w - 32, mono=True),
-                              pal['gold'] if delta_active else card_tok['muted'], anchor='mm')
+        pill_y0 = margin + col_h - pad - 62
+        d_u = rw_info['delta_u'] if has_timings else (1.0 if elapsed_t >= 0.4 else 0.0)
+        if d_u > 0.01 or not has_timings:
+            pill_layer = Image.new('RGBA', (inner_w, 60), (0, 0, 0, 0))
+            pdraw = ImageDraw.Draw(pill_layer, 'RGBA')
+            pdraw.rounded_rectangle((0, 0, inner_w - 1, 59), radius=30, fill='#1F1E1D', outline=pal['gold'], width=2)
+            draw_tabular_text(pdraw, (inner_w // 2, 30), delta_callout,
+                              fit_font(pdraw, theme_cfg, delta_callout, 25, inner_w - 36, mono=True),
+                              pal['gold'], anchor='mm')
+            if has_timings and d_u < 0.999:
+                pill_layer.putalpha(pill_layer.getchannel('A').point(lambda v: round(v * d_u)))
+            card_layer.alpha_composite(pill_layer, (inner_left, pill_y0 + round(12 * (1.0 - d_u))))
+
+    _composite_rgba_onto(draw, card_layer, (col_left - margin, col_top - margin + card_dy))
 
 
 _SCRIPT_STAGE_LABELS = frozenset({
@@ -1054,19 +1186,27 @@ def build_ffmpeg_camera_vf(
     duration_sec: float = 10.0,
     max_zoom: float = 1.05,
     punch_times: list[float] | None = None,
+    loop_return_sec: float = 0.45,
 ) -> str:
-    """Return a deterministic FFmpeg crop+scale push-in (1.00x -> max_zoom) with snap punch-ins on math reveals."""
+    """Return a deterministic FFmpeg crop+scale push-in (1.00x -> max_zoom) returning smoothly to 1.00x for loop match."""
     dur = max(0.5, float(duration_sec))
     z_max = max(1.0, min(1.06, float(max_zoom)))
     base_span = max(0.0, min(0.035, z_max - 1.0))
     punch_amp = max(0.0, z_max - 1.0 - base_span)
-    terms = [f'1+{base_span:.4f}*min(1\\,t/{dur:.2f})']
+    ret_sec = min(dur * 0.4, max(0.1, float(loop_return_sec)))
+    ret_end = max(0.2, dur - 0.04)
+    ret_start = max(0.1, ret_end - ret_sec)
+    # Smoothly ease push-in back to exact 1.000x by Frame N-1 (ret_end) so Frame N-1 == Frame 0.
+    loop_env = f"if(lt(t\\,{ret_start:.2f})\\,1\\,max(0\\,({ret_end:.2f}-t)/{max(0.05, ret_end - ret_start):.2f}))"
+    terms = [f'1+{base_span:.4f}*min(1\\,t/{ret_start:.2f})*{loop_env}']
     if punch_times and punch_amp > 0.001:
         # Capped snap punch-ins at key reveal timestamps (e.g. +0.025 ease over 0.35s, decaying smoothly).
         for pt in list(punch_times)[:6]:
             t0 = max(0.0, float(pt))
+            if t0 >= ret_start:
+                continue
             terms.append(
-                f"{punch_amp:.4f}*between(t\\,{t0:.2f}\\,{t0 + 2.40:.2f})*min(1\\,(t-{t0:.2f})/0.25)*max(0\\,1-(t-{t0:.2f})/2.40)"
+                f"{punch_amp:.4f}*between(t\\,{t0:.2f}\\,{min(ret_start, t0 + 2.40):.2f})*min(1\\,(t-{t0:.2f})/0.25)*max(0\\,1-(t-{t0:.2f})/2.40)*{loop_env}"
             )
     z_expr = '+'.join(terms)
     iw, ih = int(w), int(h)
@@ -1089,35 +1229,33 @@ def ease_in_out_cosine(t: float) -> float:
 
 
 def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot_role, is_hook, shot_time,
-                             prev_placement=None, move_duration: float = 0.40):
-    """Center Finley on hook, cubic ease-out glide to left lane for comparison, and glide back to center on outro."""
+                             prev_placement=None, move_duration: float = 0.42):
+    """Center Finley at (540, 1260) on hook/outro, and cubic ease-out glide to x~215 on left during card beats."""
     left, right = bounds
     center = (left + right) // 2
     stage_top, stage_bot = stage_box[1], stage_box[3]
-    beat_ease = ease_out_cubic(min(1.0, shot_time / 0.40))
+    beat_ease = ease_out_cubic(min(1.0, shot_time / max(0.05, float(move_duration))))
     has_right_cards = bool(bag_offers or choices or chart)
 
-    if shot_role == 'outro':
-        size = round(656 + 16 * beat_ease)
+    if shot_role == 'outro' or (is_hook and not bag_offers and not chart):
+        # Exact centered placement (x=540, feet baseline y=1260) for invisible Frame N-1 == Frame 0 loop.
+        avail_h = stage_bot - stage_top
+        size = 648 if avail_h >= 960 else min(610, max(500, round(avail_h * 0.62)))
         finley_x = center
-        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 14
-    elif is_hook and not bag_offers and not chart:
-        size = 668
-        finley_x = center
-        finley_y = stage_bot - round(size * FEET_BOT_NORM) - 14
+        feet_y = min(stage_bot - 14, 1260) if stage_top <= 320 else min(stage_bot - 14, stage_top + round(avail_h * 0.94))
+        finley_y = feet_y - round(size * FEET_BOT_NORM)
     elif has_right_cards:
-        has_top_badge = bool(chart and chart.get('top_badge'))
-        size = 520 if has_top_badge else 540
-        finley_x = left + 156
-        rise = round(8 * (1.0 - beat_ease))
+        size = 516
+        finley_x = 215 if left <= 120 else left + 125
+        rise = round(6 * (1.0 - beat_ease))
         finley_y = stage_bot - round(size * FEET_BOT_NORM) - 10 + rise
     elif shot_role == 'payoff':
-        size = round(610 + 18 * beat_ease)
-        finley_x = left + 195
+        size = 540
+        finley_x = 215 if left <= 120 else left + 125
         finley_y = stage_bot - round(size * FEET_BOT_NORM) - 10
     else:
-        size = 610
-        finley_x = left + 195
+        size = 540
+        finley_x = 215 if left <= 120 else left + 125
         finley_y = stage_bot - round(size * FEET_BOT_NORM) - 10
 
     if prev_placement is not None and move_duration > 0.0 and shot_time < move_duration:
@@ -1284,30 +1422,82 @@ def _draw_choices_cards(
     draw, theme_cfg, choices, choice_tones, col_box, bounds, stage_top, shot_time, current_t, is_hook,
     prev_finley_placement, move_duration, speech_word_timings=None, shot_role=None, slide_dy=0,
 ):
+    del bounds
     pal = get_palette(theme_cfg)
     dark = surface_tokens('dark', theme_cfg)
-    col_left, col_top, col_right, _ = col_box
-    hook_card_w = (bounds[1] - bounds[0] - 28) // 2
+    col_left, col_top, col_right, col_bot = col_box
+    col_w = col_right - col_left
+    col_h = col_bot - col_top
+    hero_x0, hero_y0, hero_x1, hero_y1 = 80, stage_top, 1000, stage_top + 340
+    hero_pad = 36
+    hero_sub_gap = 28
+    hero_sub_w = (920 - hero_pad * 2 - hero_sub_gap) // 2
     hook_boxes = [
-        (bounds[0], stage_top + 16, bounds[0] + hook_card_w, stage_top + 236),
-        (bounds[1] - hook_card_w, stage_top + 16, bounds[1], stage_top + 236),
+        (hero_x0 + hero_pad, hero_y0 + hero_pad, hero_x0 + hero_pad + hero_sub_w, hero_y1 - hero_pad),
+        (hero_x1 - hero_pad - hero_sub_w, hero_y0 + hero_pad, hero_x1 - hero_pad, hero_y1 - hero_pad),
     ]
-    card_h = 186
-    gap = 24
     tones = _infer_hook_choice_tones(choices, choice_tones=choice_tones)
     choice_t = max(0.0, float(shot_time or current_t or 0.0))
     choice_phase = int(choice_t // VISUAL_INTERRUPT_INTERVAL_SEC)
-    choice_phase_age = choice_t - choice_phase * VISUAL_INTERRUPT_INTERVAL_SEC
     has_timings = bool(
         speech_word_timings
         and any(isinstance(w, dict) and 'start' in w and 'end' in w for w in speech_word_timings)
     )
     choice_texts = [str(c.get('label', c) if isinstance(c, dict) else c) for c in choices[:2]]
-    synced_choice, _, _ = resolve_spoken_row_sync(
+    rw_info = resolve_spoken_row_weights(
         choice_texts, speech_word_timings, current_t, shot_role=shot_role,
     )
     fallback_choice = (choice_phase % max(1, min(2, len(choices)))) if ((not is_hook) and choice_phase >= 1) else None
-    active_choice = synced_choice if (has_timings and not is_hook) else fallback_choice
+
+    margin = 20
+    glide_u = 1.0
+    if is_hook:
+        shell_x0, shell_y0, shell_x1, shell_y1 = hero_x0, hero_y0 + slide_dy, hero_x1, hero_y1 + slide_dy
+        layer_w = (shell_x1 - shell_x0) + margin * 2
+        layer_h = (shell_y1 - shell_y0) + margin * 2
+        layer = Image.new('RGBA', (layer_w, layer_h), (0, 0, 0, 0))
+        _draw_editorial_card_shell(
+            layer, (margin, margin, margin + (shell_x1 - shell_x0), margin + (shell_y1 - shell_y0)),
+            theme_cfg, surface='light', radius=24, border_color='#D8D3C8', border_width=2,
+        )
+        ldraw = ImageDraw.Draw(layer, 'RGBA')
+        ox, oy = shell_x0 - margin, shell_y0 - margin
+    else:
+        is_gliding = prev_finley_placement is not None and move_duration > 0.0 and shot_time < move_duration
+        glide_u = ease_out_cubic(shot_time / move_duration) if is_gliding else 1.0
+        sx0 = round(hero_x0 + (col_left - hero_x0) * glide_u)
+        sy0 = round(hero_y0 + (col_top - hero_y0) * glide_u) + slide_dy
+        sx1 = round(hero_x1 + (col_right - hero_x1) * glide_u)
+        sy1 = round(hero_y1 + (col_bot - hero_y1) * glide_u) + slide_dy
+        sw, sh = sx1 - sx0, sy1 - sy0
+        layer = Image.new('RGBA', (sw + margin * 2, sh + margin * 2), (0, 0, 0, 0))
+        _draw_editorial_card_shell(
+            layer, (margin, margin, margin + sw, margin + sh),
+            theme_cfg, surface='light', radius=24, border_color='#D8D3C8', border_width=2,
+        )
+        ldraw = ImageDraw.Draw(layer, 'RGBA')
+        pad = 36
+        if glide_u > 0.45:
+            hdr_alpha = min(1.0, (glide_u - 0.45) / 0.55)
+            hdr_layer = Image.new('RGBA', (sw + margin * 2, sh + margin * 2), (0, 0, 0, 0))
+            hdraw = ImageDraw.Draw(hdr_layer, 'RGBA')
+            draw_tracked_text(hdraw, (margin + pad, margin + pad + 16), 'COMPARE OPTIONS',
+                              load_sans_font(theme_cfg, 22), pal['muted'], tracking=0.06, anchor='lm', uppercase=True)
+            hdraw.line((margin + pad, margin + pad + 44, margin + sw - pad, margin + pad + 44),
+                       fill='#D8D3C8', width=1)
+            if hdr_alpha < 0.999:
+                hdr_layer.putalpha(hdr_layer.getchannel('A').point(lambda v: round(v * hdr_alpha)))
+            layer.alpha_composite(hdr_layer)
+        ox, oy = sx0 - margin, sy0 - margin
+
+    # Compute relative numeric bar ratios for chunky 24px pill bars inside choice cards.
+    parsed_vals = []
+    for raw_c in choices[:2]:
+        lbl = str(raw_c.get('label', '') if isinstance(raw_c, dict) else raw_c)
+        _, anc = _split_clash_anchor(lbl)
+        parsed_vals.append(_numeric_value(anc) or 1.0)
+    max_choice_val = max(parsed_vals, default=1.0) or 1.0
+
     for i, raw_choice in enumerate(choices[:2]):
         if isinstance(raw_choice, dict):
             label = str(raw_choice.get('label', ''))
@@ -1315,116 +1505,173 @@ def _draw_choices_cards(
         else:
             label = str(raw_choice)
             tag_label = f'OPTION {chr(65 + i)}'
-        is_spotlight = (not is_hook) and active_choice == i
+
         if is_hook:
-            x0, y0, x1, y1 = hook_boxes[i]
-            y0 += slide_dy
-            y1 += slide_dy
+            spot_w, row_op = 0.0, 1.0
+            sx0, sy0, sx1, sy1 = hook_boxes[i]
+            x0, y0, x1, y1 = sx0 - ox, sy0 + slide_dy - oy, sx1 - ox, sy1 + slide_dy - oy
         else:
-            lift_c = -4 if is_spotlight else 0
-            ty0 = col_top + 48 + i * (card_h + gap) + lift_c + slide_dy
-            tx0, ty0, tx1, ty1 = col_left, ty0, col_right, ty0 + card_h
+            if has_timings:
+                spot_w = rw_info['spot_weights'][i]
+                target_op = rw_info['opacities'][i]
+            else:
+                is_sp = fallback_choice == i
+                spot_w = 1.0 if is_sp else 0.0
+                target_op = 1.0 if (is_sp or fallback_choice is None) else 0.58
+            # Smoothly blend from Hero Card full opacity (1.0) into calm preview/spotlight opacity across glide.
+            row_op = 1.0 + (target_op - 1.0) * glide_u
+            pad = 36
+            stack_top = col_top + pad + 62
+            stack_h = (col_h - pad * 2 - 62 - 22) // 2
+            ty0 = stack_top + i * (stack_h + 22) + slide_dy
+            tx0, ty0, tx1, ty1 = col_left + pad, ty0, col_right - pad, ty0 + stack_h
             if prev_finley_placement is not None and move_duration > 0.0 and shot_time < move_duration:
                 u = ease_out_cubic(shot_time / move_duration)
                 hx0, hy0, hx1, hy1 = hook_boxes[i]
-                x0 = round(hx0 + (tx0 - hx0) * u)
-                y0 = round(hy0 + (ty0 - hy0) * u)
-                x1 = round(hx1 + (tx1 - hx1) * u)
-                y1 = round(hy1 + (ty1 - hy1) * u)
+                x0 = round(hx0 + (tx0 - hx0) * u) - ox
+                y0 = round(hy0 + (ty0 - hy0) * u) - oy
+                x1 = round(hx1 + (tx1 - hx1) * u) - ox
+                y1 = round(hy1 + (ty1 - hy1) * u) - oy
             else:
-                x0, y0, x1, y1 = tx0, ty0, tx1, ty1
+                x0, y0, x1, y1 = tx0 - ox, ty0 - oy, tx1 - ox, ty1 - oy
 
         tone = tones[i]
         accent_c = pal['loss'] if tone == 'loss' else pal['teal']
-        outline_c = pal['gold'] if is_spotlight else accent_c
-        outline_w = 3 if is_spotlight else 2
-        draw_editorial_plate(draw, (x0, y0, x1, y1),
-                             surface='dark', radius=18, accent_bar=outline_c, theme_cfg=theme_cfg)
-        draw.rounded_rectangle((x0, y0, x1, y1), radius=18, outline=outline_c, width=outline_w)
-        draw.rounded_rectangle((x0 + 18, y0 + 1, x1 - 18, y0 + 7), radius=3, fill=outline_c)
-        draw_tracked_text(draw, (x0 + 24, y0 + 34), tag_label,
-                          load_sans_font(theme_cfg, 20), accent_c, tracking=0.06, anchor='lm', uppercase=True)
-        draw.line((x0 + 24, y0 + 58, x1 - 24, y0 + 58), fill=dark['border'], width=1)
-
+        outline_c = pal['gold'] if spot_w > 0.35 else accent_c
+        outline_w = 3 if spot_w > 0.35 else 2
         ctx_text, anchor_text = _split_clash_anchor(label)
-        if is_spotlight:
-            pulse_u = cubic_bezier_ease(min(1.0, choice_phase_age / 0.35))
-            u_span = round((x1 - x0 - 48) * (0.40 + 0.60 * pulse_u))
-            draw.rounded_rectangle((x0 + 24, y1 - 12, x0 + 24 + u_span, y1 - 8), radius=2, fill=pal['gold'])
-        inner_w = (x1 - x0) - 64
-        cx = (x0 + x1) // 2
-        if ctx_text:
-            ctx_y = y0 + round((y1 - y0 - 58) * 0.29) + 58
-            num_y = y0 + round((y1 - y0 - 58) * 0.68) + 58
-            draw.text((cx, ctx_y), ctx_text,
-                      font=fit_font(draw, theme_cfg, ctx_text, 26, inner_w),
-                      fill=pal['light_ink'], anchor='mm')
-            draw_tabular_text(draw, (cx, num_y), anchor_text,
-                              fit_font(draw, theme_cfg, anchor_text, 56, inner_w, mono=True),
-                              accent_c, anchor='mm')
+        fill_ratio = max(0.20, min(1.0, abs(parsed_vals[i]) / max_choice_val))
+
+        def _render_choice_plate(cdraw, rx0, ry0, rx1, ry1, _tag=tag_label, _ctx=ctx_text, _anc=anchor_text,
+                                 _ac=accent_c, _oc=outline_c, _ow=outline_w, _ratio=fill_ratio):
+            draw_editorial_plate(cdraw, (rx0, ry0, rx1, ry1),
+                                 surface='dark', radius=18, accent_bar=_oc, theme_cfg=theme_cfg)
+            cdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=18, outline=_oc, width=_ow)
+            cdraw.rounded_rectangle((rx0 + 18, ry0 + 1, rx1 - 18, ry0 + 7), radius=3, fill=_oc)
+            draw_tracked_text(cdraw, (rx0 + 24, ry0 + 30), _tag,
+                              load_sans_font(theme_cfg, 19), _ac, tracking=0.06, anchor='lm', uppercase=True)
+            cdraw.line((rx0 + 24, ry0 + 50, rx1 - 24, ry0 + 50), fill=dark['border'], width=1)
+            inner_w = (rx1 - rx0) - 56
+            cx = (rx0 + rx1) // 2
+            if _ctx:
+                cdraw.text((cx, ry0 + 82), _ctx,
+                           font=fit_font(cdraw, theme_cfg, _ctx, 25, inner_w),
+                           fill=pal['light_ink'], anchor='mm')
+                draw_tabular_text(cdraw, (cx, ry0 + 136), _anc,
+                                  fit_font(cdraw, theme_cfg, _anc, 52, inner_w, mono=True),
+                                  _ac, anchor='mm')
+            else:
+                draw_tabular_text(cdraw, (cx, ry0 + 112), _anc,
+                                  fit_font(cdraw, theme_cfg, _anc, 46, inner_w, mono=True),
+                                  _ac, anchor='mm')
+            bar_y0 = ry1 - 40
+            bar_x0, bar_x1 = rx0 + 26, rx1 - 26
+            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + 22), radius=11, fill=dark['bg_alt'])
+            fill_w = max(24, round((bar_x1 - bar_x0) * _ratio))
+            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y0 + 22), radius=11, fill=_ac)
+
+        if is_hook:
+            _render_choice_plate(ldraw, x0, y0, x1, y1)
         else:
-            draw_tabular_text(draw, (cx, (y0 + 58 + y1) // 2), anchor_text,
-                              fit_font(draw, theme_cfg, anchor_text, 48, inner_w, mono=True),
-                              accent_c, anchor='mm')
+            sub_w, sub_h = max(40, x1 - x0), max(40, y1 - y0)
+            sub_layer = _draw_row_spotlight_layer(
+                sub_w, sub_h, spot_weight=spot_w, opacity=row_op, draw_fn=_render_choice_plate,
+            )
+            layer.alpha_composite(sub_layer, (x0 - 20, y0 - 20))
 
-    if is_hook and len(choices) >= 2:
-        vs_cx = (bounds[0] + bounds[1]) // 2
-        vs_cy = (hook_boxes[0][1] + hook_boxes[0][3]) // 2 + slide_dy
-        draw.rounded_rectangle((vs_cx - 28, vs_cy - 22, vs_cx + 28, vs_cy + 22),
-                               radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
-        draw.text((vs_cx, vs_cy), 'VS', font=load_sans_font(theme_cfg, 22),
-                  fill=pal['gold'], anchor='mm')
+    if (is_hook or glide_u < 0.85) and len(choices) >= 2:
+        vs_alpha = 1.0 if is_hook else max(0.0, 1.0 - glide_u / 0.85)
+        vs_cx = ((hero_x0 + hero_x1) // 2) - ox
+        vs_cy = ((hook_boxes[0][1] + hook_boxes[0][3]) // 2 + slide_dy) - oy
+        if is_hook:
+            ldraw.rounded_rectangle((vs_cx - 30, vs_cy - 22, vs_cx + 30, vs_cy + 22),
+                                    radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
+            ldraw.text((vs_cx, vs_cy), 'VS', font=load_sans_font(theme_cfg, 22),
+                       fill=pal['gold'], anchor='mm')
+        elif vs_alpha > 0.02:
+            vs_layer = Image.new('RGBA', (72, 56), (0, 0, 0, 0))
+            vdraw = ImageDraw.Draw(vs_layer, 'RGBA')
+            vdraw.rounded_rectangle((6, 6, 66, 50), radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
+            vdraw.text((36, 28), 'VS', font=load_sans_font(theme_cfg, 22), fill=pal['gold'], anchor='mm')
+            vs_layer.putalpha(vs_layer.getchannel('A').point(lambda v: round(v * vs_alpha)))
+            layer.alpha_composite(vs_layer, (vs_cx - 36, vs_cy - 28))
+
+    _composite_rgba_onto(draw, layer, (ox, oy))
 
 
-def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
-                 camera_motion='steady', beat_progress=0.0, prev_pose=None, pose_blend=1.0,
-                 word_timings=None, current_t=0.0, is_hook=False, chart=None, pose_elapsed=0.0,
-                 previous_pose_elapsed=0.0, speech_energy=None, bag_offers=None, worked_bags=0,
-                 choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
-                 timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
-                 manim_frame_path=None, prev_finley_placement=None, move_duration=0.40,
-                 chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None,
-                 speech_word_timings=None, mouth_tracker=None, clip_end_t=None,
-                 outgoing_chart=None, outgoing_chart_elapsed=0.0, outgoing_choices=None,
-                 outgoing_choice_tones=None, outgoing_card_alpha=0.0, outgoing_visual_recipe=None):
-    visuals = theme_cfg['visuals']
-    w, h = visuals['resolution']
-    pal = get_palette(theme_cfg)
-    act_top, act_bot = act_backdrop_colors(shot_role, pal)
-    act_pal = {**pal, 'bg_top': act_top, 'bg_bot': act_bot}
-    boxes = shorts_safe_boxes(theme_cfg)
-    bounds = (boxes['header'][0], boxes['header'][2])
-    col_box = stage_card_bounds(boxes['stage'], bounds, chart, bag_offers, choices, is_hook=is_hook)
-    recipe = resolve_shot_recipe(shot_role, shot_recipe)
-    interrupt_t = max(float(current_t or 0.0), float(shot_time or 0.0))
-    effective_chart_t = (
-        interrupt_t
-        if (chart_elapsed is None and not shot_time and current_t)
-        else (shot_time if chart_elapsed is None else chart_elapsed)
+def _resolve_card_aim_and_gaze(
+    col_box: tuple[int, int, int, int] | None,
+    finley_x: int,
+    finley_y: int,
+    size: int,
+    center_x: int,
+    *,
+    chart: dict | None,
+    bag_offers: list | None,
+    choices: list | None,
+    is_hook: bool,
+    shot_role: str | None,
+    eff_pose: str,
+    caption_text: str,
+    speech_word_timings: list[dict] | None,
+    current_t: float,
+) -> tuple[int, tuple[float, float] | None, float]:
+    """Compute inward pointing direction, rig-space target (card_cx, active_row_cy), and pupil gaze offset."""
+    if is_hook or shot_role == 'outro' or abs(finley_x - center_x) <= 8 or not col_box or not (chart or bag_offers or choices):
+        return 0, None, 0.0
+
+    inward_side = 1 if finley_x < center_x else -1
+    card_cx = (col_box[0] + col_box[2]) / 2.0
+    active_cy = (col_box[1] + col_box[3]) / 2.0
+    if isinstance(chart, dict) and chart.get('rows'):
+        rows = chart['rows']
+        steps = chart.get('equations')
+        delta_callout = _derive_payoff_delta_callout(chart) if shot_role == 'payoff' else str(chart.get('delta_callout') or '').strip()
+        row_texts = [
+            f"{r.get('label', '')} {eq} {r.get('value', '')}" if steps else f"{r.get('label', '')} {r.get('value', '')}"
+            for r, eq in (zip(rows, steps) if steps else [(r, '') for r in rows])
+        ]
+        rw = resolve_spoken_row_weights(
+            row_texts, speech_word_timings, current_t, shot_role=shot_role, delta_callout=delta_callout,
+        )
+        row0_cy = col_box[1] + 205.0
+        row1_cy = col_box[1] + 415.0
+        delta_cy = col_box[1] + 580.0
+        w0 = rw['spot_weights'][0] if len(rw['spot_weights']) > 0 else 0.0
+        w1 = rw['spot_weights'][1] if len(rw['spot_weights']) > 1 else 0.0
+        if rw['delta_active']:
+            active_cy = row1_cy + (delta_cy - row1_cy) * rw['delta_u']
+        elif w0 + w1 > 1e-4:
+            active_cy = (row0_cy * w0 + row1_cy * w1) / (w0 + w1)
+        else:
+            active_cy = (row0_cy + row1_cy) * 0.5
+    elif choices:
+        rw = resolve_spoken_row_weights(
+            [str(c.get('label', c) if isinstance(c, dict) else c) for c in choices[:2]],
+            speech_word_timings, current_t, shot_role=shot_role,
+        )
+        c0_cy = col_box[1] + 220.0
+        c1_cy = col_box[1] + 455.0
+        w0 = rw['spot_weights'][0] if len(rw['spot_weights']) > 0 else 0.0
+        w1 = rw['spot_weights'][1] if len(rw['spot_weights']) > 1 else 0.0
+        if w0 + w1 > 1e-4:
+            active_cy = (c0_cy * w0 + c1_cy * w1) / (w0 + w1)
+
+    scale_rig = max(0.2, float(size) / RIG_HEIGHT)
+    aim_rig = (
+        RIG_CENTER + (card_cx - finley_x) / scale_rig,
+        (active_cy - finley_y) / scale_rig,
     )
-    interrupt_state = resolve_visual_interrupt_state(
-        interrupt_t,
-        pose_name=pose_name,
-        shot_role=shot_role,
-        chart=chart,
-    )
-    eff_pose = pose_name
-    eff_prev_pose = prev_pose
-    eff_blend = pose_blend
-    eff_pose_elapsed = pose_elapsed
-    if (pose_elapsed <= 0.0 or pose_elapsed >= VISUAL_INTERRUPT_INTERVAL_SEC - 0.2) and interrupt_state['phase_idx'] > 0:
-        eff_pose = interrupt_state['pose']
-        if interrupt_state['phase_elapsed'] < 0.16 and interrupt_state['prev_pose'] != eff_pose:
-            eff_prev_pose = interrupt_state['prev_pose']
-            eff_blend = cubic_bezier_ease(interrupt_state['phase_elapsed'] / 0.16)
-            eff_pose_elapsed = interrupt_state['phase_elapsed']
-        elif eff_pose != pose_name:
-            eff_prev_pose = pose_name
-            eff_blend = 1.0
-            eff_pose_elapsed = interrupt_state['phase_elapsed']
-    canvas = Image.new('RGBA', (w, h), pal['bg'])
+    is_question = '?' in (caption_text or '')
+    non_chart_pose = eff_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
+    gaze_px = 0.0 if (is_question or non_chart_pose) else (3.5 * inward_side)
+    return inward_side, aim_rig, gaze_px
+
+
+def _render_scene_backdrop(canvas: Image.Image, scene_name: str, w: int, h: int, frame_idx: int,
+                           act_pal: dict, pal: dict, theme_cfg: dict) -> None:
     draw = ImageDraw.Draw(canvas, 'RGBA')
-
+    act_top, act_bot = act_pal['bg_top'], act_pal['bg_bot']
     if scene_name == 'cafe':
         _draw_cafe_scene(draw, w, h, act_pal, theme_cfg)
     elif scene_name == 'checkout_counter':
@@ -1447,6 +1694,67 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     else:
         _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
 
+
+def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
+                 camera_motion='steady', beat_progress=0.0, prev_pose=None, pose_blend=1.0,
+                 word_timings=None, current_t=0.0, is_hook=False, chart=None, pose_elapsed=0.0,
+                 previous_pose_elapsed=0.0, speech_energy=None, bag_offers=None, worked_bags=0,
+                 choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
+                 timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
+                 manim_frame_path=None, prev_finley_placement=None, move_duration=0.42,
+                 chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None,
+                 speech_word_timings=None, mouth_tracker=None, clip_end_t=None,
+                 outgoing_chart=None, outgoing_chart_elapsed=0.0, outgoing_choices=None,
+                 outgoing_choice_tones=None, outgoing_card_alpha=0.0, outgoing_visual_recipe=None,
+                 outgoing_badge_text='', outgoing_badge_alpha=0.0, outgoing_is_hook=False,
+                 badge_alpha=1.0, caption_alpha=1.0, loop_settle_progress=0.0, loop_target_scene=None,
+                 outgoing_shot_role=None):
+    visuals = theme_cfg['visuals']
+    w, h = visuals['resolution']
+    pal = get_palette(theme_cfg)
+    act_top, act_bot = act_backdrop_colors(shot_role, pal)
+    act_pal = {**pal, 'bg_top': act_top, 'bg_bot': act_bot}
+    boxes = shorts_safe_boxes(theme_cfg)
+    bounds = (boxes['header'][0], boxes['header'][2])
+    center_x = (bounds[0] + bounds[1]) // 2
+    col_box = stage_card_bounds(boxes['stage'], bounds, chart, bag_offers, choices, is_hook=is_hook)
+    recipe = resolve_shot_recipe(shot_role, shot_recipe)
+    interrupt_t = max(float(current_t or 0.0), float(shot_time or 0.0))
+    effective_chart_t = (
+        interrupt_t
+        if (chart_elapsed is None and not shot_time and current_t)
+        else (shot_time if chart_elapsed is None else chart_elapsed)
+    )
+    interrupt_state = resolve_visual_interrupt_state(
+        interrupt_t,
+        pose_name=pose_name,
+        shot_role=shot_role,
+        chart=chart,
+    )
+    eff_pose = pose_name
+    eff_prev_pose = prev_pose
+    eff_blend = pose_blend
+    eff_pose_elapsed = pose_elapsed
+    if pose_elapsed <= 0.0 and interrupt_state['phase_idx'] > 0:
+        eff_pose = interrupt_state['pose']
+        if interrupt_state['phase_elapsed'] < 0.18 and interrupt_state['prev_pose'] != eff_pose:
+            eff_prev_pose = interrupt_state['prev_pose']
+            eff_blend = cubic_bezier_ease(interrupt_state['phase_elapsed'] / 0.18)
+            eff_pose_elapsed = interrupt_state['phase_elapsed']
+        elif eff_pose != pose_name:
+            eff_prev_pose = pose_name
+            eff_blend = 1.0
+            eff_pose_elapsed = interrupt_state['phase_elapsed']
+    canvas = Image.new('RGBA', (w, h), pal['bg'])
+    _render_scene_backdrop(canvas, scene_name, w, h, frame_idx, act_pal, pal, theme_cfg)
+    settle_u = max(0.0, min(1.0, float(loop_settle_progress)))
+    if settle_u > 0.01 and (loop_target_scene or shot_role == 'outro'):
+        hook_top, hook_bot = act_backdrop_colors('hook', pal)
+        hook_pal = {**pal, 'bg_top': hook_top, 'bg_bot': hook_bot}
+        target_canvas = Image.new('RGBA', (w, h), pal['bg'])
+        _render_scene_backdrop(target_canvas, loop_target_scene or scene_name, w, h, 0, hook_pal, pal, theme_cfg)
+        canvas = Image.blend(canvas, target_canvas, settle_u)
+
     canvas = _apply_camera_motion(canvas, camera_motion, beat_progress, w, h)
     motion = visuals.get('mascot_motion', {})
     prop_color = (
@@ -1454,7 +1762,8 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         if (
             shot_role == 'escalation'
             and bag_offers
-            and eff_pose not in ('stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing_loop')
+            and eff_pose not in ('stressed', 'thinking', 'thinking_chin', 'confident', 'confident_rule',
+                                 'welcoming_open_hands', 'pointing_a', 'pointing_b', 'pointing_loop')
         )
         else None
     )
@@ -1467,6 +1776,24 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         tracker=mouth_tracker,
         clip_end_t=clip_end_t,
     )
+    has_any_outgoing_cards = bool(outgoing_card_alpha > 0.01 and (outgoing_chart or outgoing_choices))
+    finley_x, finley_y, size = compute_finley_placement(
+        boxes['stage'], bounds, chart or (outgoing_chart if has_any_outgoing_cards else None),
+        bag_offers, choices or (outgoing_choices if has_any_outgoing_cards else None),
+        shot_role, is_hook, shot_time,
+        prev_placement=prev_finley_placement, move_duration=move_duration,
+    )
+    sync_words = speech_word_timings if speech_word_timings is not None else word_timings
+    inward_side, aim_rig_target, gaze_px = _resolve_card_aim_and_gaze(
+        col_box, finley_x, finley_y, size, center_x,
+        chart=chart, bag_offers=bag_offers, choices=choices,
+        is_hook=is_hook, shot_role=shot_role, eff_pose=eff_pose,
+        caption_text=caption_text, speech_word_timings=sync_words, current_t=current_t,
+    )
+    prev_inward_side = (
+        0 if prev_finley_placement is None
+        else (0 if abs(prev_finley_placement[0] - center_x) <= 8 else (1 if prev_finley_placement[0] < center_x else -1))
+    )
     rig = render_finley_rig(
         eff_prev_pose or eff_pose, eff_pose, eff_blend, active_speaking, frame_idx,
         fps=visuals.get('fps', 30), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
@@ -1474,13 +1801,11 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         speech_energy=active_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
         prop_color=prop_color,
         prop_progress=shot_time,
-    )
-    has_any_outgoing_cards = bool(outgoing_card_alpha > 0.01 and (outgoing_chart or outgoing_choices))
-    finley_x, finley_y, size = compute_finley_placement(
-        boxes['stage'], bounds, chart or (outgoing_chart if has_any_outgoing_cards else None),
-        bag_offers, choices or (outgoing_choices if has_any_outgoing_cards else None),
-        shot_role, is_hook, shot_time,
-        prev_placement=prev_finley_placement, move_duration=move_duration,
+        inward_side=inward_side,
+        prev_inward_side=prev_inward_side if eff_blend < 0.999 else inward_side,
+        aim_rig_target=aim_rig_target,
+        gaze_px=gaze_px,
+        loop_settle_progress=settle_u,
     )
 
     glow_layer = Image.new('RGBA', (w, h))
@@ -1495,8 +1820,6 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     canvas.alpha_composite(shadow, (finley_x - shadow.width // 2,
                                     finley_y + round(size * FEET_BOT_NORM) - shadow.height // 2))
     canvas.alpha_composite(resized, (finley_x - target_w // 2, finley_y))
-
-    sync_words = speech_word_timings if speech_word_timings is not None else word_timings
 
     # Optional Manim transparent math curve overlay (or deterministic Pillow curve fallback) in lower-right column
     card_opacity = max(0.0, min(1.0, float(chart_alpha)))
@@ -1516,10 +1839,11 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
     frame = canvas.convert('RGB')
 
-    # Seamless 0.35s outgoing card crossfade + 18px ease-out vertical slide (prevents 1s blank-card stage gaps).
+    # Seamless 0.35s outgoing card crossfade (alpha: 1.0 -> 0.0, dy: 0 -> -14px) overlapping incoming card.
     out_alpha = max(0.0, min(1.0, float(outgoing_card_alpha)))
+    out_role = outgoing_shot_role or shot_role
     if out_alpha > 0.01:
-        out_slide_y = -round(18 * (1.0 - out_alpha))
+        out_slide_y = -round(14 * (1.0 - out_alpha))
         if outgoing_chart:
             out_box = stage_card_bounds(boxes['stage'], bounds, outgoing_chart, None, None, is_hook=False)
             if out_box:
@@ -1527,7 +1851,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 out_layer = Image.new('RGBA', (w, h))
                 _draw_comparison(
                     ImageDraw.Draw(out_layer), theme_cfg, outgoing_chart, shifted_out, outgoing_chart_elapsed,
-                    visual_recipe=outgoing_visual_recipe, speech_word_timings=sync_words, current_t=current_t, shot_role=shot_role,
+                    visual_recipe=outgoing_visual_recipe, speech_word_timings=sync_words, current_t=current_t, shot_role=out_role,
                 )
                 out_layer.putalpha(out_layer.getchannel('A').point(lambda value: round(value * out_alpha)))
                 frame.paste(out_layer, (0, 0), out_layer)
@@ -1547,7 +1871,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         fade_in = 1.0 if is_hook else ease_out_cubic(min(1.0, effective_chart_t / 0.35))
         alpha = fade_in * card_opacity
         if alpha < 0.99:
-            slide_dy = round(18 * (1.0 - alpha)) if fade_in < 0.99 else -round(18 * (1.0 - card_opacity))
+            slide_dy = round(16 * (1.0 - alpha)) if fade_in < 0.99 else -round(14 * (1.0 - card_opacity))
             shifted_box = (col_box[0], col_box[1] + slide_dy, col_box[2], col_box[3] + slide_dy)
             card_layer = Image.new('RGBA', (w, h))
             _draw_comparison(
@@ -1569,7 +1893,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     elif col_box and choices:
         if card_opacity < 0.99:
             c_layer = Image.new('RGBA', (w, h))
-            c_slide = round(18 * (1.0 - card_opacity))
+            c_slide = round(16 * (1.0 - card_opacity))
             _draw_choices_cards(
                 ImageDraw.Draw(c_layer), theme_cfg, choices, choice_tones,
                 col_box, bounds, boxes['stage'][1], shot_time, current_t, is_hook,
@@ -1587,9 +1911,46 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 shot_role=shot_role,
             )
 
-    _draw_headline(overlay, theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
+    # Overlapping 0.35s header crossfade (outgoing dy: 0 -> -14px, incoming dy: +16px -> 0)
+    out_b_alpha = max(0.0, min(1.0, float(outgoing_badge_alpha)))
+    if outgoing_badge_text and out_b_alpha > 0.01:
+        ob_dy = -round(14 * (1.0 - out_b_alpha))
+        hb = boxes['header']
+        ob_box = (hb[0], hb[1] + ob_dy, hb[2], hb[3] + ob_dy)
+        ob_layer = Image.new('RGBA', (w, h))
+        _draw_headline(ImageDraw.Draw(ob_layer), theme_cfg, outgoing_badge_text, ob_box, outgoing_is_hook, micro_tag=micro_tag, canvas_w=w)
+        ob_layer.putalpha(ob_layer.getchannel('A').point(lambda v: round(v * out_b_alpha)))
+        frame.paste(ob_layer, (0, 0), ob_layer)
+
+    in_b_alpha = max(0.0, min(1.0, float(badge_alpha)))
+    if badge_text and in_b_alpha > 0.01:
+        if in_b_alpha < 0.99:
+            ib_dy = round(16 * (1.0 - in_b_alpha))
+            hb = boxes['header']
+            ib_box = (hb[0], hb[1] + ib_dy, hb[2], hb[3] + ib_dy)
+            ib_layer = Image.new('RGBA', (w, h))
+            _draw_headline(ImageDraw.Draw(ib_layer), theme_cfg, badge_text, ib_box, is_hook, micro_tag=micro_tag, canvas_w=w)
+            ib_layer.putalpha(ib_layer.getchannel('A').point(lambda v: round(v * in_b_alpha)))
+            frame.paste(ib_layer, (0, 0), ib_layer)
+        else:
+            _draw_headline(ImageDraw.Draw(frame), theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
+
+    overlay = ImageDraw.Draw(frame)
     if timeline_progress is not None:
         tl_milestones = milestones or (chart.get('milestones') if isinstance(chart, dict) else None)
         _draw_editorial_timeline(overlay, theme_cfg, boxes['timeline'], timeline_progress, tl_milestones)
-    _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, boxes['caption'], canvas_w=w)
+
+    cap_a = max(0.0, min(1.0, float(caption_alpha)))
+    if caption_text and cap_a > 0.01:
+        # Gentle 3-frame (0.09s) entrance soften on new caption chunks after a silent pause.
+        chunk_start_t = word_timings[0]['start'] if (word_timings and isinstance(word_timings[0], dict) and 'start' in word_timings[0]) else None
+        if chunk_start_t is not None and 0.0 <= current_t - chunk_start_t < 0.09:
+            cap_a *= ease_out_cubic(max(0.20, (current_t - chunk_start_t) / 0.09))
+        if cap_a < 0.99:
+            cap_layer = Image.new('RGBA', (w, h))
+            _draw_karaoke_caption(ImageDraw.Draw(cap_layer), theme_cfg, caption_text, word_timings, current_t, boxes['caption'], canvas_w=w)
+            cap_layer.putalpha(cap_layer.getchannel('A').point(lambda v: round(v * cap_a)))
+            frame.paste(cap_layer, (0, 0), cap_layer)
+        else:
+            _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, boxes['caption'], canvas_w=w)
     return frame

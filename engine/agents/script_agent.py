@@ -21,7 +21,7 @@ from engine.agents.strategy_store import (
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
-from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line
+from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line, ensure_margin_rule_colon
 
 
 def write_script(
@@ -207,6 +207,7 @@ def write_script(
             cleaned_rule = strip_banned_meta_labels(raw_obj['margin_rule'])
             if not cleaned_rule.casefold().startswith('margin rule'):
                 cleaned_rule = f'Margin Rule: {cleaned_rule}'
+            cleaned_rule = ensure_margin_rule_colon(cleaned_rule)
             raw_obj['margin_rule'] = bridge_margin_rule_to_hook(cleaned_rule, hook_spoken) or cleaned_rule
         elif not experiment:
             full_spoken = ' '.join(

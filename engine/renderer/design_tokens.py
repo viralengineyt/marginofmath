@@ -296,15 +296,26 @@ def draw_tracked_text(draw, xy: tuple[float, float], text: str, font, fill, *,
 
 def draw_editorial_plate(draw, box: tuple[int, int, int, int], *, surface: str = 'light',
                          radius: int = 16, accent_bar: str | None = None,
-                         accent_side: str = 'top', theme_cfg: dict | None = None) -> dict[str, str]:
-    """Draw a Pure Editorial Magazine plate with subtle paper shadow, 1px hairline border, and surface-adaptive tokens."""
+                         accent_side: str = 'top', theme_cfg: dict | None = None,
+                         border_color: str | None = None, border_width: int = 1,
+                         ambient_shadow: bool = False) -> dict[str, str]:
+    """Draw a Pure Editorial Magazine plate with subtle paper shadow, crisp border, and surface-adaptive tokens."""
     x0, y0, x1, y1 = box
     tokens = surface_tokens(surface, theme_cfg)
-    for spread, offset_y, shade in ((4, 6, tokens['shadow_soft']), (2, 3, tokens['shadow'])):
-        draw.rounded_rectangle((x0 - spread // 2, y0 + offset_y, x1 + spread // 2, y1 + offset_y),
-                               radius=radius + 1, fill=shade)
+    if ambient_shadow:
+        # Soft ambient drop-shadow (~rgba(26, 26, 26, 0.07)) layered cleanly across alpha-capable draw targets.
+        for spread, offset_y, alpha in ((14, 12, 6), (8, 7, 10), (3, 4, 18)):
+            draw.rounded_rectangle(
+                (x0 - spread, y0 + offset_y - spread // 2, x1 + spread, y1 + offset_y + spread // 2),
+                radius=radius + spread // 2,
+                fill=(26, 26, 26, alpha),
+            )
+    else:
+        for spread, offset_y, shade in ((4, 6, tokens['shadow_soft']), (2, 3, tokens['shadow'])):
+            draw.rounded_rectangle((x0 - spread // 2, y0 + offset_y, x1 + spread // 2, y1 + offset_y),
+                                   radius=radius + 1, fill=shade)
     draw.rounded_rectangle((x0, y0, x1, y1), radius=radius,
-                           fill=tokens['bg'], outline=tokens['border'], width=1)
+                           fill=tokens['bg'], outline=border_color or tokens['border'], width=border_width)
     if accent_bar:
         if accent_side == 'left':
             draw.rounded_rectangle((x0 + 1, y0 + 14, x0 + 5, y1 - 14), radius=2, fill=accent_bar)
@@ -343,8 +354,8 @@ def shorts_safe_boxes(
         y_min = max(y_min, 256)
         caption_y = min(caption_y, 1520)
     return {
-        'header': (x_min, y_min, x_max, y_min + 150),
-        'stage': (x_min, y_min + 166, x_max, caption_y - 115),
+        'header': (x_min, y_min, x_max, y_min + 100),
+        'stage': (x_min, y_min + 110, x_max, caption_y - 115),
         'timeline': (x_min + 16, caption_y - 98, x_max - 16, caption_y - 34),
         'caption': (x_min, caption_y - 20, x_max, caption_y + 110),
     }
