@@ -850,7 +850,8 @@ def render_finley_rig(
         right=prior.right.blend(to_pose.right, reach),
     )
 
-    breath = energy * 0.6 if active_speech else 0.35 * (0.5 - 0.5 * cos(tau * ((t % 1.4) / 1.4)))
+    idle_breath = 0.28 * (0.5 - 0.5 * cos(tau * ((t % 1.8) / 1.8)))
+    breath = max(idle_breath, energy * 0.55)
     sway = abs(to_pose.lean - prior.lean) * (reach - blend) * 5.0
     if active_speech:
         syllable = 0.50 + 0.50 * sin(t * 21.0 + 0.75 * sin(t * 8.2))
@@ -860,8 +861,7 @@ def render_finley_rig(
     blink_wave = ((t + 1.45 + 0.23 * sin(t * 0.7)) % 4.1) - 2.05
     blink = ease_in_out_cubic(1.0 - abs(blink_wave) / 0.092)
     thought = pose.look_up * (1.0 - ease_in_out_cubic(pose_elapsed / 0.65))
-    pause_nod = 0.0 if active_speech else 2.2 * (0.5 - 0.5 * cos(tau * ((t % 0.85) / 0.85)))
-    nod = energy * 3.0 + breath * 1.8 - pose.look_up * 6.0 + thought * 2.8 + pause_nod
+    nod = energy * 2.8 + breath * 1.8 - pose.look_up * 6.0 + thought * 2.8
 
     shift = pose.lean * 22.0 + sway * 3.0
     hip_y = 448.0 + pose.crouch + breath * 1.8

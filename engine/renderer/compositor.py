@@ -892,6 +892,88 @@ def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot
     return finley_x, finley_y, size
 
 
+MIN_MOUTH_HOLD_SEC = 0.150
+MIN_PAUSE_GAP_SEC = 0.220
+
+
+def build_debounced_speech_windows(
+    word_timings: list[dict] | list[tuple[float, float]] | tuple[tuple[float, float], ...] | None,
+    *,
+    min_pause_gap_sec: float = MIN_PAUSE_GAP_SEC,
+    min_hold_sec: float = MIN_MOUTH_HOLD_SEC,
+) -> list[tuple[float, float]]:
+    """Group consecutive word timings into continuous speech bouts, opening closed-mouth pauses only on gaps >= 220ms."""
+    if not word_timings:
+        return []
+    raw: list[tuple[float, float]] = []
+    for item in word_timings:
+        if isinstance(item, dict):
+            if 'start' not in item or 'end' not in item:
+                continue
+            s, e = float(item['start']), float(item['end'])
+        else:
+            s, e = float(item[0]), float(item[1])
+        if e > s:
+            raw.append((s, e))
+    if not raw:
+        return []
+    raw.sort(key=lambda pair: (pair[0], pair[1]))
+
+    gap_thresh = max(0.0, float(min_pause_gap_sec))
+    hold = max(0.0, float(min_hold_sec))
+    merged: list[list[float]] = [[raw[0][0], raw[0][1]]]
+    for s, e in raw[1:]:
+        if s - merged[-1][1] < gap_thresh - 1e-6:
+            merged[-1][1] = max(merged[-1][1], e)
+        else:
+            merged.append([s, e])
+
+    # Enforce minimum speaking hold per bout and avoid sub-hold closed-mouth flickers.
+    held: list[list[float]] = []
+    for s, e in merged:
+        eff_e = max(e, s + hold)
+        if held and (s - held[-1][1] < hold - 1e-6):
+            held[-1][1] = max(held[-1][1], eff_e)
+        else:
+            held.append([s, eff_e])
+    return [(round(s, 6), round(e, 6)) for s, e in held]
+
+
+class MouthStateHysteresis:
+    """Temporal hysteresis gate enforcing >= 150ms state hold so Finley's mouth never flickers mid-word."""
+
+    def __init__(
+        self,
+        *,
+        min_hold_sec: float = MIN_MOUTH_HOLD_SEC,
+        min_pause_gap_sec: float = MIN_PAUSE_GAP_SEC,
+    ):
+        self.min_hold_sec = float(min_hold_sec)
+        self.min_pause_gap_sec = float(min_pause_gap_sec)
+        self._active: bool = False
+        self._last_switch_t: float | None = None
+
+    def update(
+        self,
+        desired_active: bool,
+        speech_energy: float,
+        current_t: float,
+        *,
+        force: bool = False,
+    ) -> tuple[bool, float]:
+        t = float(current_t or 0.0)
+        desired = bool(desired_active)
+        if force or self._last_switch_t is None or t < self._last_switch_t - 1e-6:
+            self._active = desired
+            self._last_switch_t = t
+        elif desired != self._active and (t - self._last_switch_t) + 1e-6 >= self.min_hold_sec:
+            self._active = desired
+            self._last_switch_t = t
+        if not self._active:
+            return False, 0.0
+        return True, max(0.24, float(speech_energy))
+
+
 def resolve_active_speech_state(
     is_speaking: bool,
     speech_energy: float | None,
@@ -899,26 +981,39 @@ def resolve_active_speech_state(
     *,
     word_timings: list[dict] | None = None,
     speech_windows: list[tuple[float, float]] | tuple[tuple[float, float], ...] | None = None,
+    min_pause_gap_sec: float = MIN_PAUSE_GAP_SEC,
+    min_hold_sec: float = MIN_MOUTH_HOLD_SEC,
     energy_threshold: float = 0.05,
+    tracker: MouthStateHysteresis | None = None,
+    _precomputed_windows: list[tuple[float, float]] | tuple[tuple[float, float], ...] | None = None,
 ) -> tuple[bool, float]:
-    """Drive Finley's mouth strictly from active speech-phoneme windows so pauses hold closed lips."""
-    if not is_speaking:
-        return False, 0.0
+    """Drive Finley's mouth from TTS word_timings with >=150ms hysteresis; hold closed lips only on >=220ms pauses."""
     t = float(current_t or 0.0)
-    if speech_windows:
-        in_window = any((float(s) - 0.015) <= t <= (float(e) + 0.020) for s, e in speech_windows if float(e) > float(s))
-        if not in_window:
-            return False, 0.0
-    elif word_timings:
-        valid_words = [w for w in word_timings if isinstance(w, dict) and 'start' in w and 'end' in w]
-        if valid_words:
-            in_word = any(
-                (float(w['start']) - 0.015) <= t <= (float(w['end']) + 0.020)
-                for w in valid_words
-            )
-            if not in_word:
-                return False, 0.0
+    debounced = (
+        list(_precomputed_windows)
+        if _precomputed_windows is not None
+        else build_debounced_speech_windows(
+            word_timings if word_timings else speech_windows,
+            min_pause_gap_sec=min_pause_gap_sec,
+            min_hold_sec=min_hold_sec,
+        )
+    )
+    if not is_speaking:
+        desired_active = False
+    elif debounced:
+        desired_active = any(s <= t <= e for s, e in debounced)
+    else:
+        desired_active = True if speech_energy is None else (max(0.0, float(speech_energy)) > energy_threshold)
+
+    if tracker is not None:
+        eff_e = 0.65 if speech_energy is None else max(0.0, float(speech_energy))
+        return tracker.update(desired_active, eff_e, t)
+
+    if not desired_active:
+        return False, 0.0
     eff_energy = 1.0 if speech_energy is None else max(0.0, float(speech_energy))
+    if debounced:
+        return True, max(0.24, eff_energy)
     if eff_energy <= energy_threshold:
         return False, 0.0
     return True, eff_energy
@@ -931,7 +1026,8 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  choices=None, shot_role=None, shot_time=0., shot_span=1., micro_tag=None,
                  timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
                  manim_frame_path=None, prev_finley_placement=None, move_duration=0.50,
-                 chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None):
+                 chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None,
+                 speech_word_timings=None, mouth_tracker=None):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
@@ -1007,8 +1103,9 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         bool(is_speaking),
         speech_energy,
         current_t,
-        word_timings=word_timings,
+        word_timings=speech_word_timings if speech_word_timings is not None else word_timings,
         speech_windows=speech_windows,
+        tracker=mouth_tracker,
     )
     rig = render_finley_rig(
         eff_prev_pose or eff_pose, eff_pose, eff_blend, active_speaking, frame_idx,

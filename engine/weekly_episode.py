@@ -43,7 +43,17 @@ from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import _caption_chunks, _synth_tts, mix_soundtrack, PacingError, trim_and_pace_segment
 from engine.renderer.closing import closing_line
-from engine.renderer.compositor import build_ffmpeg_camera_vf, _chunk_caption_pairs, _numeric_value, _tick_money_text
+from engine.renderer.compositor import (
+    MIN_MOUTH_HOLD_SEC,
+    MIN_PAUSE_GAP_SEC,
+    MouthStateHysteresis,
+    build_debounced_speech_windows,
+    build_ffmpeg_camera_vf,
+    _chunk_caption_pairs,
+    _numeric_value,
+    _tick_money_text,
+    resolve_active_speech_state,
+)
 from engine.renderer.design_tokens import (
     PALETTE,
     cubic_bezier_ease,
@@ -968,7 +978,7 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
     ff = ffmpeg_bin()
     tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.05))
     breath = float(cfg['audio'].get('inter_sentence_breath_sec', 0.11))
-    breath_frames = max(2, round(0.40 * FPS)) if not pilot else FPS
+    breath_frames = max(2, round(0.12 * FPS)) if not pilot else FPS
     for i, s in enumerate(shots):
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
@@ -985,16 +995,7 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                 max_breath_sec=breath,
                 tempo=tempo,
                 sample_rate='24000',
-                spoken_text=s['spoken_text'],
-                clause_pauses=True,
-                comma_pause_sec=float(cfg['audio'].get('comma_pause_sec', 0.28)),
-                sentence_pause_sec=float(cfg['audio'].get('sentence_pause_sec', 0.41)),
-                reveal_pause_sec=float(cfg['audio'].get('reveal_pause_sec', 0.40)),
-                landing_pause_before_last_sentence_sec=(
-                    float(cfg['audio'].get('margin_rule_landing_pause_sec', 0.50))
-                    if i == len(shots) - 1
-                    else None
-                ),
+                preserve_natural_pauses=True,
             )
             source = paced_wav
             marks = [
@@ -1097,6 +1098,12 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             prev_pose = shots[max(0, i - 1)]['pose']
             last_sub = -1
             pose_start_t = 0.0
+            scene_phrases = build_debounced_speech_windows(
+                marks, min_pause_gap_sec=MIN_PAUSE_GAP_SEC, min_hold_sec=MIN_MOUTH_HOLD_SEC,
+            )
+            mouth_tracker = MouthStateHysteresis(
+                min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
+            )
             base_mark_t = marks[0]['start'] if marks else 0.0
             slice_texts = [
                 ' '.join(m['word'] for m in marks if s0 <= (m['start'] - base_mark_t) < s1)
@@ -1133,15 +1140,19 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
                 _draw_landscape_caption(draw, cfg, active_chunk, t)
 
                 chunk = pcm[n * SAMPLES:(n + 1) * SAMPLES]
-                amp = min(1, math.sqrt(sum(x * x for x in chunk) / SAMPLES) / 2700)
-                if marks:
-                    in_phoneme = any((m['start'] - 0.015) <= t <= (m['end'] + 0.020) for m in marks)
-                    if not in_phoneme:
-                        amp = 0.0
+                amp = min(1.0, math.sqrt(sum(x * x for x in chunk) / SAMPLES) / 2700)
+                active_speaking, active_energy = resolve_active_speech_state(
+                    True if marks else (amp > 0.05),
+                    amp,
+                    t,
+                    word_timings=marks or None,
+                    _precomputed_windows=scene_phrases,
+                    tracker=mouth_tracker,
+                )
                 blend = min(1.0, (t - pose_start_t) / 0.34)
                 rig = render_finley_rig(
-                    prev_pose, target_pose, blend, amp > .05, clock,
-                    fps=FPS, pose_elapsed=t - pose_start_t, speech_energy=amp, tie_hex=tie_hex,
+                    prev_pose, target_pose, blend, active_speaking, clock,
+                    fps=FPS, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
                 )
                 move = cubic_bezier_ease(t / 0.9)
                 motion = s.get('camera_motion')
