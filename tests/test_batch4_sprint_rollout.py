@@ -194,6 +194,8 @@ class TestBatch4SprintRollout(unittest.TestCase):
                 'spoken_text': f'{base} {pad}',
             })
         scenes[0]['spoken_text'] = 'Paying off $30 debt or keeping $20 cash buffer changes the whole year. ' + scenes[0]['spoken_text']
+        scenes[5]['spoken_text'] += ' Wait—does that 45 dollar gap jump to 48 dollars next?'
+        scenes[11]['spoken_text'] += ' Next, does 63 dollars jump to 66 dollars in the edge-case test?'
         scenes[-1]['spoken_text'] += ' Keep your emergency buffer first.'
         episode = {
             'title': 'Pay Off a $30 Debt or Keep $20 Cash Buffer?',

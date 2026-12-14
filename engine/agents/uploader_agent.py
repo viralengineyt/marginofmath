@@ -24,6 +24,7 @@ from engine.agents.strategy_store import (
     infer_hook_pattern,
     infer_topic_pillar,
     infer_visual_recipe,
+    load_analytics_state,
     normalize_video_format,
     record_video_upload,
 )
@@ -71,6 +72,58 @@ _COMPANION_TEMPLATES: tuple[str, ...] = (
     'Next watch ({duration_label} deep dive) — {title}: {url}',
     'See the complete {duration_label} receipt math — {title}: {url}',
 )
+_PINNED_COMMENT_HOOKS: tuple[str, ...] = (
+    'Curious where this math flips once real edge cases hit? Full {duration_label} breakdown in "{title}": {url}',
+    'Want the full 3-act numbers and break-even point behind this trade-off? Watch "{title}" ({duration_label}): {url}',
+    'See the exact numbers where the opposite side wins in the {duration_label} deep dive "{title}": {url}',
+)
+
+
+def _is_8_9m_episode(entry: dict) -> bool:
+    tier = str(entry.get('duration_tier') or '').strip()
+    if tier in ('pilot_8_9m', 'extended_7_9m'):
+        return True
+    dur = float(entry.get('duration_sec') or entry.get('target_duration_sec') or 0.0)
+    return dur >= 420.0
+
+
+def _retention_lookup(
+    analytics_state: dict | None,
+    analytics_state_path: Path | None,
+) -> dict[str, tuple[float, float]]:
+    state = analytics_state
+    if state is None and analytics_state_path is not None and analytics_state_path.exists():
+        state = load_analytics_state(analytics_state_path)
+    out: dict[str, tuple[float, float]] = {}
+    for row in (state or {}).get('videos', []) if isinstance(state, dict) else []:
+        if not isinstance(row, dict) or not row.get('video_id'):
+            continue
+        metrics = row.get('metrics') if isinstance(row.get('metrics'), dict) else {}
+        pct = float(metrics.get('averageViewPercentage') or 0.0)
+        avd = float(metrics.get('averageViewDuration') or 0.0)
+        if pct > 0.0 or avd > 0.0:
+            out[str(row['video_id']).strip()] = (pct, avd)
+    return out
+
+
+def build_pinned_comment_hook(
+    script_data: dict,
+    companion: dict,
+    *,
+    topic: dict | None = None,
+) -> str:
+    """Build a clean, non-spammy pinned-comment curiosity hook linking a Short to its companion 8-9m deep-dive."""
+    if not isinstance(companion, dict) or not companion.get('video_id'):
+        return ''
+    comp_title = strip_banned_meta_labels(_clean_text(str(companion.get('title') or 'Full Breakdown')))
+    comp_url = str(companion.get('url') or f"https://youtu.be/{companion['video_id']}")
+    duration_label = str(companion.get('duration_label') or '8–9 min')
+    short_title = strip_channel_suffix(_clean_text(str((script_data or {}).get('title') or '')))
+    topic_id = str((topic or {}).get('id') or (script_data or {}).get('topic_id') or '')
+    seed = zlib.crc32(f"{short_title}|{topic_id}|{companion['video_id']}".encode('utf-8'))
+    tpl = _PINNED_COMMENT_HOOKS[seed % len(_PINNED_COMMENT_HOOKS)]
+    comment = tpl.format(title=comp_title, url=comp_url, duration_label=duration_label)
+    return strip_banned_meta_labels(_clean_text(comment))
 
 
 def _format_companion_duration_label(entry: dict) -> str:
@@ -119,12 +172,15 @@ def select_companion_explainer(
     *,
     topic: dict | None = None,
     longform_path: Path = DEFAULT_LONGFORM_PATH,
+    analytics_state_path: Path | None = DEFAULT_ANALYTICS_STATE_PATH,
+    analytics_state: dict | None = None,
 ) -> dict | None:
-    """Pair a Short with the most relevant uploaded 3-4 minute long-form explainer."""
+    """Pair a Short with the highest-retention 8-9m episode in its pillar (falling back to latest 8-9m)."""
     del theme_cfg
     explainers = _load_longform_entries(longform_path)
     if not explainers:
         return None
+    retention_map = _retention_lookup(analytics_state, analytics_state_path)
 
     short_title = strip_channel_suffix(_clean_text(str(script_data.get('title', ''))))
     short_desc = _clean_text(str(script_data.get('description', '')))
@@ -149,10 +205,7 @@ def select_companion_explainer(
         str((topic or {}).get('scenario', '')),
     )
 
-    best_entry: dict | None = None
-    best_score = -1.0
-    best_reason = 'latest_explainer'
-
+    candidates: list[dict] = []
     for idx, entry in enumerate(explainers):
         vid = str(entry.get('video_id', '')).strip()
         exp_title = strip_channel_suffix(_clean_text(str(entry.get('title', ''))))
@@ -169,39 +222,93 @@ def select_companion_explainer(
             ' '.join(str(t) for t in (entry.get('tags') or [])),
         )
         overlap = len(short_tokens & exp_tokens)
-
-        score = idx * 0.01
-        reasons: list[str] = []
-        if short_topic_id and exp_topic_id and short_topic_id == exp_topic_id:
-            score += 100.0
-            reasons.append('exact_topic')
-        if short_pillar and exp_pillar == short_pillar:
-            score += 40.0
-            reasons.append('same_pillar')
-        if overlap:
-            score += overlap * 6.0
-            reasons.append('keyword_overlap')
+        entry_metrics = entry.get('metrics') if isinstance(entry.get('metrics'), dict) else {}
+        state_pct, state_avd = retention_map.get(vid, (0.0, 0.0))
+        ret_pct = float(entry.get('averageViewPercentage') or entry.get('retention_pct') or entry_metrics.get('averageViewPercentage') or state_pct or 0.0)
+        avd_sec = float(entry.get('averageViewDuration') or entry_metrics.get('averageViewDuration') or state_avd or 0.0)
+        retention_score = ret_pct * 100.0 + avd_sec
+        is_8_9m = _is_8_9m_episode(entry)
         tier = str(entry.get('duration_tier') or '').strip()
-        if tier in ('extended_7_9m', 'pilot_8_9m') or float(entry.get('duration_sec') or 0.0) >= 420.0:
-            score += 4.0
-            reasons.append('watch_hour_depth')
+        publish_sort = str(entry.get('publish_at') or entry.get('publish_timestamp') or '')
+        candidates.append({
+            'idx': idx,
+            'entry': entry,
+            'vid': vid,
+            'title': exp_title,
+            'pillar': exp_pillar,
+            'exact_topic': bool(short_topic_id and exp_topic_id and short_topic_id == exp_topic_id),
+            'same_pillar': bool(short_pillar and exp_pillar == short_pillar),
+            'overlap': overlap,
+            'ret_pct': ret_pct,
+            'avd_sec': avd_sec,
+            'retention_score': retention_score,
+            'is_8_9m': is_8_9m,
+            'tier': tier,
+            'publish_sort': publish_sort,
+        })
+
+    if not candidates:
+        return None
+
+    eight_nine = [c for c in candidates if c['is_8_9m']]
+    if eight_nine:
+        same_pillar_8_9m = [c for c in eight_nine if c['same_pillar']]
+        if same_pillar_8_9m:
+            chosen = max(
+                same_pillar_8_9m,
+                key=lambda c: (
+                    c['retention_score'] > 0.0,
+                    c['retention_score'],
+                    c['exact_topic'],
+                    c['overlap'],
+                    c['idx'],
+                ),
+            )
+            reason = 'highest_retention_8_9m_same_pillar' if chosen['retention_score'] > 0.0 else 'same_pillar_8_9m'
+        else:
+            chosen = max(eight_nine, key=lambda c: (c['publish_sort'], c['idx']))
+            reason = 'latest_8_9m_fallback'
+        score = round(100.0 * chosen['same_pillar'] + 50.0 + chosen['retention_score'] * 0.01 + chosen['overlap'] * 6.0, 2)
+    else:
+        chosen = max(
+            candidates,
+            key=lambda c: (
+                (100.0 if c['exact_topic'] else 0.0)
+                + (40.0 if c['same_pillar'] else 0.0)
+                + c['overlap'] * 6.0
+                + c['retention_score'] * 0.001
+                + c['idx'] * 0.01
+            ),
+        )
+        reasons = []
+        if chosen['exact_topic']:
+            reasons.append('exact_topic')
+        if chosen['same_pillar']:
+            reasons.append('same_pillar')
+        if chosen['overlap']:
+            reasons.append('keyword_overlap')
         reason = '+'.join(reasons) if reasons else 'latest_explainer'
+        score = round(
+            (100.0 if chosen['exact_topic'] else 0.0)
+            + (40.0 if chosen['same_pillar'] else 0.0)
+            + chosen['overlap'] * 6.0
+            + chosen['idx'] * 0.01,
+            2,
+        )
 
-        if score > best_score:
-            best_score = score
-            best_reason = reason
-            best_entry = {
-                'video_id': vid,
-                'title': exp_title,
-                'url': f'https://youtu.be/{vid}',
-                'topic_pillar': exp_pillar,
-                'duration_tier': tier,
-                'duration_label': _format_companion_duration_label(entry),
-                'match_score': round(score, 2),
-                'match_reason': reason,
-            }
-
-    return best_entry
+    return {
+        'video_id': chosen['vid'],
+        'title': chosen['title'],
+        'url': f"https://youtu.be/{chosen['vid']}",
+        'topic_pillar': chosen['pillar'],
+        'duration_tier': chosen['tier'],
+        'duration_label': _format_companion_duration_label(chosen['entry']),
+        'is_8_9m': chosen['is_8_9m'],
+        'average_view_percentage': round(chosen['ret_pct'], 2),
+        'average_view_duration': round(chosen['avd_sec'], 2),
+        'match_score': score,
+        'match_reason': reason,
+    }
 
 
 def _build_reach_metadata(
@@ -440,7 +547,13 @@ def upload_video(
     cfg = theme_cfg['publishing']
     fmt = normalize_video_format(video_format, script_data)
     companion = (
-        select_companion_explainer(script_data, theme_cfg, topic=topic, longform_path=longform_path)
+        select_companion_explainer(
+            script_data,
+            theme_cfg,
+            topic=topic,
+            longform_path=longform_path,
+            analytics_state_path=analytics_state_path,
+        )
         if fmt == 'short'
         else None
     )
@@ -501,15 +614,35 @@ def upload_video(
             result['thumbnail_uploaded'] = False
             print(f"Custom thumbnail upload skipped for {response['id']}: {exc}", flush=True)
     if companion:
+        pinned_comment = build_pinned_comment_hook(script_data, companion, topic=topic)
         handoff = {
             'video_id': companion['video_id'],
+            'related_video': companion['video_id'],
             'title': companion['title'],
             'url': companion['url'],
             'duration_label': companion.get('duration_label', 'full'),
+            'pinned_comment': pinned_comment,
             'studio_action': 'Set as Related Video in YouTube Studio Shorts editor',
         }
+        result['related_video'] = companion['video_id']
+        result['pinned_comment'] = pinned_comment
         result['companion_explainer'] = companion
         result['related_video_handoff'] = handoff
+        if hasattr(youtube, 'commentThreads') and pinned_comment:
+            try:
+                youtube.commentThreads().insert(
+                    part='snippet',
+                    body={
+                        'snippet': {
+                            'videoId': response['id'],
+                            'topLevelComment': {'snippet': {'textOriginal': pinned_comment}},
+                        }
+                    },
+                ).execute()
+                result['pinned_comment_posted'] = True
+            except Exception as exc:
+                result['pinned_comment_posted'] = False
+                print(f"Pinned comment skipped for {response['id']}: {exc}", flush=True)
         print(
             f"Companion explainer for YouTube Studio Related Video: "
             f"\"{companion['title']}\" ({companion['video_id']}) -> {companion['url']}",

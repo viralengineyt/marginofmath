@@ -18,6 +18,8 @@ from engine.agents.analytics_ingestion import ingest_youtube_analytics
 from engine.agents.director_agent import direct
 from engine.agents.script_memory import load_recent_scripts, record_recent_script
 from engine.agents.script_packaging_rules import (
+    _has_concrete_number,
+    _normalize_numeric_tokens,
     classify_opening_structure,
     classify_title_pattern,
     has_banned_display_stamp,
@@ -393,6 +395,66 @@ def _normalize_stage_name(raw: str | None) -> str:
     return _STAGE_ALIASES.get(key, key)
 
 
+_WRAP_UP_SUMMARY_RE = re.compile(
+    r'\b(?:'
+    r'in\s+summary|to\s+sum\s+up|to\s+summarize|in\s+conclusion|overall|'
+    r'bottom\s+line|that\s+(?:is|was)\s+(?:why|the\s+story)|all\s+in\s+all|looking\s+back'
+    r')\b',
+    re.IGNORECASE,
+)
+_FORWARD_CURIOSITY_TEASER_RE = re.compile(
+    r'\b(?:'
+    r'next|upcoming|wait(?:\s+until)?|what\s+(?:if|happens)|how\s+(?:much|many|fast|long)|'
+    r'why\s+(?:does|do|did)|whether|does\s+(?:that|it|keeping|paying)|can\s+(?:that|it)|'
+    r'until\s+(?:we|you)\s+(?:check|test|see|plug|run)|let(?:\x27s|\s+us)\s+(?:check|test|see|find|run)|'
+    r'before\s+(?:assuming|deciding)|flips?\s+next|reveal|turns?\s+on|changes?\s+everything|'
+    r'in\s+(?:act|seconds?|the\s+next)'
+    r')\b',
+    re.IGNORECASE,
+)
+
+
+def _last_sentence(text: str) -> str:
+    parts = [p.strip() for p in re.split(r'(?<=[.!?])\s+', (text or '').strip()) if p.strip()]
+    return parts[-1] if parts else ''
+
+
+def validate_act_transition_bridges(scenes: list[dict]) -> str:
+    """Ensure Act I and Act II close with a forward numerical curiosity gap resolved early in the next act."""
+    act1_idx = [i for i, s in enumerate(scenes) if _normalize_stage_name(s.get('stage')) == 'setup_and_trap']
+    act2_idx = [i for i, s in enumerate(scenes) if _normalize_stage_name(s.get('stage')) == 'math_simulation']
+    act3_idx = [i for i, s in enumerate(scenes) if _normalize_stage_name(s.get('stage')) == 'edge_cases_and_rule']
+    if not (act1_idx and act2_idx and act3_idx):
+        return ''
+
+    transitions = (
+        ('Act I', scenes[act1_idx[-1]], scenes[act2_idx[0]], 'Act II'),
+        ('Act II', scenes[act2_idx[-1]], scenes[act3_idx[0]], 'Act III'),
+    )
+    for act_name, outgoing, incoming, next_act in transitions:
+        final_sent = _last_sentence(str(outgoing.get('spoken_text') or ''))
+        if not final_sent:
+            return f'{act_name} final scene needs spoken text with a forward numerical teaser.'
+        if _WRAP_UP_SUMMARY_RE.search(final_sent):
+            return f'{act_name} ends with a wrap-up summary ({final_sent!r}) instead of a forward numerical curiosity gap.'
+        if not _has_concrete_number(final_sent):
+            return f'{act_name} final sentence must open a concrete numerical curiosity gap for {next_act}, not a wrap-up summary.'
+        if not (final_sent.endswith('?') or _FORWARD_CURIOSITY_TEASER_RE.search(final_sent) or '—' in final_sent):
+            return f'{act_name} final sentence must contain a forward numerical teaser for {next_act} rather than a static wrap-up.'
+
+        opening_window = ' '.join(str(incoming.get('spoken_text') or '').split()[:30])
+        if not _has_concrete_number(opening_window):
+            return f'{next_act} opening 10 seconds must resolve {act_name}\'s numerical curiosity gap with concrete numbers.'
+        teaser_nums = _normalize_numeric_tokens(final_sent)
+        opening_nums = _normalize_numeric_tokens(opening_window)
+        if teaser_nums and opening_nums and not (teaser_nums & opening_nums):
+            return (
+                f'{next_act} opening 10 seconds must address the concrete numerical gap opened at the end of '
+                f'{act_name} ({sorted(teaser_nums)} vs {sorted(opening_nums)}).'
+            )
+    return ''
+
+
 def _content_tokens(text: str) -> set[str]:
     return {w for w in re.findall(r'[a-z0-9]+', (text or '').casefold()) if len(w) >= 4}
 
@@ -469,6 +531,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         stage_counts = {st: stage_seq.count(st) for st in distinct_stages}
         if min(stage_counts.values()) < 2:
             return 'Each of the 3 stages in extended/pilot mode needs at least 2 worked scenes.'
+        if bridge_err := validate_act_transition_bridges(scenes):
+            return bridge_err
 
     if episode.get('thumbnail_text') is not None:
         t_text = episode.get('thumbnail_text')
@@ -494,6 +558,9 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
     if packaging_error:
         return packaging_error
     return ''
+
+
+validate_longform = validate_longform_episode
 
 
 def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_state=None):
@@ -539,6 +606,12 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"(NO 'X vs Y: The Truth!' or colon-heavy SEO templates); write Finley for the ear with natural contractions, "
         f"varied sentence rhythm, subtle dry wit, and grounded US/UK everyday details; zero AI clichés "
         f"('Let\\'s dive in', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Moreover', 'Crucially', 'Delve', 'Game-changer', 'Unlock', 'Picture this').\n"
+        + (
+            "Anti-drop chapter bridges (MANDATORY): the final sentence of Act I and Act II MUST open a concrete "
+            "numerical curiosity gap (not a wrap-up summary) resolved directly in the first 10 seconds of the next act.\n"
+            if resolved_plan['min_stages'] >= 3
+            else ''
+        )
         + (f"Variety lock: avoid repeating title pattern '{last_title_sig}' or opening structure '{last_open_struct}'.\n" if (last_title_sig or last_open_struct) else '')
         + f"Assigned topic: {json.dumps(resolved_plan['topic'], ensure_ascii=False)}"
     )
@@ -579,7 +652,7 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
                 '(no clunky "hook" framing or slide-deck recaps), '
                 'conversational curiosity title under 58 chars matching script currency and numbers (never call +50% "doubles"), '
                 'clean 2-3 sentence plain-English description, '
-                'no repeated middle arithmetic recaps, no verbal subscribe outros, and one clean takeaway '
+                'no repeated middle arithmetic recaps, no verbal subscribe outros, anti-drop numerical curiosity bridges at the end of Act I and Act II (resolved in the first 10 seconds of the next act, never wrap-up summaries), and one clean takeaway '
                 'or single binary-choice ending without stacked CTAs or third-person phrasing. '
                 'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
             ),
@@ -1161,7 +1234,8 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                     'Real households rarely cruise through twelve consecutive months without a single unexpected cash shock. '
                     'Suppose in month four a dead alternator, timing sensor, or urgent home plumbing leak demands two '
                     'thousand dollars up front before Monday morning commuting begins. Household Alpha now holds zero cash '
-                    'and must put two thousand dollars onto a twenty-four percent credit card at painful compounding monthly interest. That single card balance reverses months of hard-earned progress.'
+                    'and must put two thousand dollars onto a twenty-four percent credit card at painful monthly interest. '
+                    'Wait—does dodging one hundred sixty dollars of loan interest actually leave Alpha three hundred twenty dollars behind next?'
                 ),
             },
             {
@@ -1169,10 +1243,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Step One: Alpha Savings',
                 'evidence': '4% avoided = +$160/yr',
                 'spoken_text': (
-                    "Now walk through Household Alpha's twelve-month receipt first, line by line. By paying off four "
-                    "thousand dollars on day one, Alpha dodges roughly one hundred sixty dollars of scheduled car interest "
-                    "for the year. On paper, before any mechanic enters the story, Alpha sits one hundred sixty dollars "
-                    "ahead of zero-interest checking. Everything looks spotless until real life shows up."
+                    "Let's settle that three-hundred-twenty-dollar swing right away by walking through Household Alpha's "
+                    "twelve-month receipt line by line. By clearing four thousand dollars on day one, Alpha dodges roughly "
+                    "one hundred sixty dollars of scheduled car interest for the year. On paper, before any mechanic enters "
+                    "the story, Alpha sits one hundred sixty dollars ahead of checking. Everything looks spotless until repair month hits."
                 ),
             },
             {
@@ -1250,7 +1324,8 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                     'Look closely at the quiet recovery timeline after emptying your savings account all at once to clear '
                     'that four percent car loan balance. If a working household saves two hundred fifty dollars each month '
                     'after paying rent, commuting passes, and groceries, rebuilding a four thousand dollar reserve takes '
-                    'sixteen uninterrupted months. During every week of that rebuild, unexpected shocks hit expensive credit. Keeping liquidity prevents a multi-month vulnerability window right after clearing cheap debt.'
+                    'sixteen uninterrupted months. Yet what happens when that exact four thousand dollar balance sits on a '
+                    'twenty-two percent credit card costing eight hundred eighty dollars a year—does keeping cash still win next?'
                 ),
             },
             {
@@ -1258,10 +1333,10 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
                 'heading': 'Edge Case: High APR Debt',
                 'evidence': '22% card > 4% savings',
                 'spoken_text': (
-                    'Now stress-test the opposite edge case honestly so our household decision rule works under real-world '
-                    'pressure. What if the balance is not a four percent car note, but a twenty-two percent retail credit '
-                    'card debt? At twenty-two percent, four thousand dollars burns eight hundred eighty dollars every year, '
-                    'crushing any savings yield. Holding a starter one-thousand-dollar floor and attacking high APR wins fast. High-rate consumer debt demands aggressive payoff priority once core essentials stay covered.'
+                    'Here is the exact flip on that eight-hundred-eighty-dollar twenty-two percent balance so our household '
+                    'decision rule works under real pressure. Unlike a four percent car note, four thousand dollars at '
+                    'twenty-two percent burns eight hundred eighty dollars every year, crushing any savings yield. Holding '
+                    'a starter one-thousand-dollar floor and attacking high APR wins fast once core bills stay covered.'
                 ),
             },
             {

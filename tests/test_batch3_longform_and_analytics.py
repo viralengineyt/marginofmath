@@ -162,6 +162,8 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
         # Valid 3-stage, 18-scene, ~1240-word pilot episode passes.
         good_scenes = _make_scenes(18, stages=['setup_and_trap', 'math_simulation', 'edge_cases_and_rule'], words_per_scene=68)
         good_scenes[0]['spoken_text'] = 'Paying off $20 vs keeping $12 cash buffer changes everything. ' + good_scenes[0]['spoken_text']
+        good_scenes[5]['spoken_text'] += ' Wait—does that 55 dollar gap flip into 62 dollars next?'
+        good_scenes[11]['spoken_text'] += ' Next, does 97 dollars climb to 104 dollars in the edge cases?'
         good_scenes[-1]['spoken_text'] += ' Check your cash buffer before prepaying low-rate debt.'
         good_ep = {
             'title': 'Pay Off a $20 Debt or Keep $12 Cash Buffer?',
