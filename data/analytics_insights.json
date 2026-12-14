@@ -1,6 +1,6 @@
 {
-  "status": "ok",
-  "updated_at": "2026-12-13T11:43:04+00:00",
+  "status": "fallback_error: RefreshError",
+  "updated_at": "2026-12-14T12:13:41+00:00",
   "window": {
     "start_date": "2026-11-15",
     "end_date": "2026-12-13"

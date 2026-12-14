@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-14T03:22:15+00:00",
+  "updated_at": "2026-12-14T17:41:30+00:00",
   "last_sync_status": "fallback_error:RefreshError",
   "videos": [
     {
@@ -383,6 +383,20 @@
       "duration_sec": 45.0,
       "title": "Why Maya’s $5,000 Buffer Isn’t Keeping Pace",
       "topic_id": "money-24",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "p2CsAFe_anE",
+      "publish_timestamp": "2026-12-14T17:48:50Z",
+      "format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 45.0,
+      "title": "Why $14 Shipping Feels Like a Deal",
+      "topic_id": "money-16",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"

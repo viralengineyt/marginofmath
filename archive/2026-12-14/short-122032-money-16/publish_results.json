@@ -1,0 +1,54 @@
+{
+  "youtube": {
+    "platform": "youtube",
+    "status": "published",
+    "video_id": "p2CsAFe_anE",
+    "title": "Why $14 Shipping Feels Like a Deal",
+    "related_video": "8rx-tYq4nOo",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Would You Spend $14 to Save $6 on Shipping?\" (full): https://youtu.be/8rx-tYq4nOo",
+    "companion_explainer": {
+      "video_id": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "",
+      "duration_label": "full",
+      "is_8_9m": false,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 6.0,
+      "match_reason": "keyword_overlap"
+    },
+    "related_video_handoff": {
+      "video_id": "8rx-tYq4nOo",
+      "related_video": "8rx-tYq4nOo",
+      "title": "Would You Spend $14 to Save $6 on Shipping?",
+      "url": "https://youtu.be/8rx-tYq4nOo",
+      "duration_label": "full",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Would You Spend $14 to Save $6 on Shipping?\" (full): https://youtu.be/8rx-tYq4nOo",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-14T17:48:50Z",
+    "topic_pillar": "unit_price_math",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 45.0,
+    "analytics_tags": {
+      "video_id": "p2CsAFe_anE",
+      "publish_timestamp": "2026-12-14T17:48:50Z",
+      "video_format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 45.0,
+      "title": "Why $14 Shipping Feels Like a Deal",
+      "topic_id": "money-16",
+      "companion_video_id": "8rx-tYq4nOo",
+      "duration_tier": "",
+      "pilot_id": "",
+      "thumbnail_archetype": "",
+      "thumbnail_variant": ""
+    }
+  }
+}
