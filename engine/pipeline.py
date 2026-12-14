@@ -35,7 +35,7 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
     'title': 'Why the Bigger Bag Actually Costs More Per Gram',
     'description': 'A 400 g coffee bag looks cheaper per scoop until you divide the shelf tag by weight. The smaller 300 g bag beats it by fifty cents every hundred grams.',
     'tags': ['Margin of Math', 'unit price', 'grocery math'],
-    'margin_rule': 'Margin Rule: price the unit weight, never the size of the bag.',
+    'margin_rule': 'Margin Rule: price the unit weight, never the bag—which explains why',
     'story_arc': 'everyday_45_55s',
     'beats': [
         {

@@ -23,6 +23,60 @@ class ShortRuntime(PacingError):
         self.rate_factor = rate_factor
 
 
+def _read_pcm_mono_samples(media_path: Path, sample_rate: int = 16000) -> tuple[array, int]:
+    """Load mono 16-bit PCM samples from WAV directly or from MP4/M4A/MP3 via FFmpeg."""
+    if media_path.suffix.lower() == '.wav':
+        with wave.open(str(media_path), 'rb') as wf:
+            ch = max(1, wf.getnchannels())
+            sr = max(1, wf.getframerate())
+            raw = array('h', wf.readframes(wf.getnframes()))
+        if ch == 1:
+            return raw, sr
+        mono = array('h', (
+            max(-32768, min(32767, sum(raw[i:i + ch]) // ch))
+            for i in range(0, len(raw) - ch + 1, ch)
+        ))
+        return mono, sr
+
+    proc = subprocess.run(
+        [
+            ffmpeg_bin(), '-hide_banner', '-loglevel', 'error',
+            '-i', str(media_path),
+            '-vn', '-ac', '1', '-ar', str(sample_rate), '-f', 's16le', 'pipe:1',
+        ],
+        capture_output=True, check=False,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        return array('h'), sample_rate
+    usable = len(proc.stdout) - (len(proc.stdout) % 2)
+    samples = array('h')
+    samples.frombytes(proc.stdout[:usable])
+    return samples, sample_rate
+
+
+def measure_trailing_silence_sec(media_path: Path, *, threshold_db: float = -38.0) -> float:
+    """Measure trailing low-energy silence (seconds) at the end of a WAV, M4A, or MP4 audio track."""
+    if not media_path.exists():
+        return 0.0
+    samples, sr = _read_pcm_mono_samples(media_path)
+    if not samples or sr <= 0:
+        return 0.0
+    win = max(1, sr // 100)  # 10 ms windows
+    amp_thresh = 32768.0 * (10.0 ** (float(threshold_db) / 20.0))
+    last_active_idx = -1
+    for start in range(0, len(samples), win):
+        seg = samples[start:start + win]
+        if not seg:
+            continue
+        rms = math.sqrt(sum(x * x for x in seg) / len(seg))
+        if rms >= amp_thresh:
+            last_active_idx = min(len(samples), start + len(seg))
+    if last_active_idx < 0:
+        return round(len(samples) / sr, 4)
+    trailing_samples = max(0, len(samples) - last_active_idx)
+    return round(trailing_samples / sr, 4)
+
+
 def _ffprobe_duration(media_path: Path) -> float:
     return float(probe_media(media_path)['format']['duration'])
 
@@ -326,8 +380,8 @@ def mix_soundtrack(concat_txt, out_aac, sr, beats, duration, sound_design, rhyth
 
 
 def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
-    card_sec = float(cfg.get('min_duration_sec', 3.4))
-    if not 0 < cfg['transition_sec'] <= card_sec:
+    max_dur = float(cfg.get('max_duration_sec', 7.0))
+    if not 0 < cfg['transition_sec'] <= max_dur:
         raise ValueError('Outro transition must fit inside the outro duration.')
 
     raw = work_dir / 'outro_raw.mp3'
@@ -342,34 +396,45 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
         raise PacingError('The speech provider returned no timings for the outro.')
     tempo = float(audio_cfg.get('pacing_tempo', 1.06))
     breath = float(audio_cfg.get('inter_sentence_breath_sec', 0.11))
+    paced_wav = work_dir / 'outro_paced.wav'
     adj_marks, first_word = trim_and_pace_segment(
         raw,
-        work_dir / 'outro_paced.wav',
+        paced_wav,
         marks,
         lead_pad=0.0,
-        tail_pad=0.10,
+        tail_pad=0.05,
         max_breath_sec=breath,
         tempo=tempo,
         sample_rate=str(audio_cfg['sample_rate']),
     )
-    last_word = adj_marks[-1]['end']
-    hold_sec = max(card_sec, last_word - first_word + 0.24)
-    outro_frames = math.ceil(hold_sec * fps - 1e-8)
+    wav_dur = _ffprobe_duration(paced_wav)
+    raw_tail = measure_trailing_silence_sec(paced_wav, threshold_db=-40.0)
+    last_word = max(0.15, adj_marks[-1]['end'] - first_word)
+    sound_end = max(0.15, wav_dur - raw_tail) if wav_dur > raw_tail + 0.05 else last_word
+    # Trim trailing silence strictly under 80 ms (target ~45 ms, quantized to video frame).
+    target_end = sound_end + 0.045
+    min_card = float(cfg.get('min_duration_sec', 0.0))
+    if min_card > 0.0:
+        target_end = max(min_card, target_end)
+    outro_frames = max(1, round(target_end * fps))
     outro_sec = outro_frames / fps
-    if outro_sec > cfg['max_duration_sec']:
+    if outro_sec > max_dur:
         raise ValueError('Outro narration is too long for the configured outro maximum.')
 
     # The crossfade starts on a frame boundary. Add at most one frame of silence
-    # before the CTA, then start the first word on that same boundary.
+    # before the outro, then trim/pad tail under 80 ms for a seamless loop into Beat 1.
     outro_start = math.ceil(body_duration * fps - 1e-8) / fps
     sr = int(audio_cfg['sample_rate'])
     pad_samples = max(0, round((outro_start - body_duration) * sr))
+    whole_len = pad_samples + round(outro_sec * sr)
     outro = work_dir / 'outro.wav'
     filters = (
+        f'atrim=end={outro_sec:.6f},'
         f'adelay={pad_samples}S:all=1,'
-        f'apad=whole_len={pad_samples + round(outro_sec * sr)}'
+        f'apad=whole_len={whole_len},'
+        f'atrim=end_sample={whole_len}'
     )
-    _run_ffmpeg('-i', str(work_dir / 'outro_paced.wav'), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
+    _run_ffmpeg('-i', str(paced_wav), '-af', filters, '-ar', str(sr), '-ac', '1', str(outro))
     rel_marks = [
         {'word': m['word'], 'start': round(m['start'] - first_word, 4), 'end': round(m['end'] - first_word, 4)}
         for m in adj_marks
@@ -377,6 +442,11 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     (work_dir / 'outro_marks.json').write_text(json.dumps(rel_marks), encoding='utf-8')
     outro_levels = [round(v, 3) for v in speech_levels(outro, fps)]
     (work_dir / 'outro_levels.json').write_text(json.dumps(outro_levels), encoding='utf-8')
+    tail_ms = round(measure_trailing_silence_sec(outro, threshold_db=-38.0) * 1000.0, 1)
+    (work_dir / 'outro_tail_silence_ms.json').write_text(
+        json.dumps({'trailing_silence_ms': tail_ms}),
+        encoding='utf-8',
+    )
     return outro, outro_start, outro_start + outro_sec
 
 

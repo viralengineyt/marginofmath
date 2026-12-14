@@ -107,6 +107,16 @@ _PASSIVE_SHORT_ENDING_RE = re.compile(
     r')\b',
     re.IGNORECASE,
 )
+ABRUPT_DEAD_STOP_RE = re.compile(
+    r'\b(?:'
+    r'that(?:\x27s|\s+is)\s+(?:it|all)(?:\s*[.!?]|\s*$)|'
+    r'the\s+end(?:\s*[.!?]|\s*$)|full\s+stop(?:\s*[.!?]|\s*$)|'
+    r'case\s+closed(?:\s*[.!?]|\s*$)|end\s+of\s+story(?:\s*[.!?]|\s*$)|'
+    r'thanks?\s+(?:you\s+)?for\s+watching|see\s+you\s+(?:next\s+time|soon)|'
+    r'until\s+next\s+time|catch\s+you\s+next\s+time|we(?:\x27re|\s+are)\s+done(?:\s*[.!?]|\s*$)'
+    r')',
+    re.IGNORECASE,
+)
 
 _CURRENCY_RE = re.compile(r'[$£€]')
 _BANNED_DISPLAY_STAMP_RE = re.compile(
@@ -326,6 +336,8 @@ def validate_ending_and_ctas(
 
     if video_format == 'short' and (tail.endswith('?') or _PASSIVE_SHORT_ENDING_RE.search(tail)):
         return 'End Shorts on a crisp single-takeaway financial insight or "Margin Rule" payoff rather than a passive question.'
+    if video_format == 'short' and ABRUPT_DEAD_STOP_RE.search(tail):
+        return 'Reject abrupt dead-stop sign-offs on Shorts; bridge the Margin Rule back into Beat 1.'
 
     return ''
 

@@ -194,7 +194,10 @@ def _numeric_value(text: str) -> float | None:
         return None
 
 
-def _tick_money_text(target_text: str, progress: float) -> str:
+VISUAL_INTERRUPT_INTERVAL_SEC = 5.0
+
+
+def _tick_money_range(target_text: str, progress: float, start_ratio: float = 0.0) -> str:
     """Interpolate a currency/numeric figure smoothly with cubic-bezier easing for live-ticking counters."""
     p = max(0.0, min(1.0, float(progress)))
     if p >= 0.999:
@@ -204,7 +207,8 @@ def _tick_money_text(target_text: str, progress: float) -> str:
         return target_text
     prefix, num_str, suffix = m.group(1), m.group(2), m.group(3)
     raw = float(num_str.replace(',', ''))
-    cur = raw * cubic_bezier_ease(p)
+    ratio = max(0.0, min(1.0, float(start_ratio)))
+    cur = raw * (ratio + (1.0 - ratio) * cubic_bezier_ease(p))
     decimals = len(num_str.split('.')[1]) if '.' in num_str else 0
     has_comma = ',' in num_str
     if decimals > 0:
@@ -212,6 +216,52 @@ def _tick_money_text(target_text: str, progress: float) -> str:
     else:
         formatted = f'{round(cur):,}' if has_comma else f'{round(cur)}'
     return f'{prefix}{formatted}{suffix}'
+
+
+def _tick_money_text(target_text: str, progress: float) -> str:
+    """Interpolate a currency/numeric figure from zero with cubic-bezier easing."""
+    return _tick_money_range(target_text, progress, start_ratio=0.0)
+
+
+def resolve_visual_interrupt_state(
+    t_sec: float,
+    *,
+    pose_name: str = 'explaining',
+    shot_role: str | None = None,
+    chart: dict | None = None,
+    interval_sec: float = VISUAL_INTERRUPT_INTERVAL_SEC,
+) -> dict:
+    """Return deterministic 6s-cadence pattern-interrupt phase and Finley pose shift."""
+    t = max(0.0, float(t_sec or 0.0))
+    interval = min(6.0, max(1.0, float(interval_sec)))
+    phase_idx = int(t // interval)
+    phase_elapsed = t - phase_idx * interval
+
+    if isinstance(chart, dict) or str(pose_name).startswith('explaining_chart_'):
+        side = chart.get('side', 'right') if isinstance(chart, dict) else ('left' if 'left' in str(pose_name) else 'right')
+        chart_pose = f'explaining_chart_{side}'
+        candidates = [pose_name, chart_pose, 'pointing_b', 'explaining']
+    elif shot_role == 'escalation':
+        candidates = [pose_name, 'explaining', 'looking_right', 'stressed', 'pointing_right']
+    elif shot_role in ('payoff', 'outro'):
+        candidates = [pose_name, 'explaining', 'pointing_right', 'confident']
+    elif shot_role == 'hook':
+        candidates = [pose_name, 'explaining', 'confident']
+    else:
+        candidates = [pose_name, 'explaining', 'looking_right']
+
+    pose_cycle: list[str] = []
+    for cand in candidates:
+        if cand and cand not in pose_cycle:
+            pose_cycle.append(cand)
+    target_pose = pose_cycle[phase_idx % len(pose_cycle)]
+    prev_phase_pose = pose_cycle[(phase_idx - 1) % len(pose_cycle)] if phase_idx > 0 else pose_name
+    return {
+        'phase_idx': phase_idx,
+        'phase_elapsed': phase_elapsed,
+        'pose': target_pose,
+        'prev_pose': prev_phase_pose,
+    }
 
 
 def _draw_coin_stack(draw, cx: int, base_y: int, count: int, fill_hex: str, pal: dict) -> None:
@@ -337,6 +387,9 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
     pal = get_palette(theme_cfg)
     callout_surface = 'dark' if pal.get('callout_surface') == 'dark' else 'light'
     card_tok = surface_tokens(callout_surface, theme_cfg)
+    elapsed_t = max(0.0, float(elapsed or 0.0))
+    interrupt_phase = int(elapsed_t // VISUAL_INTERRUPT_INTERVAL_SEC)
+    phase_age = elapsed_t - interrupt_phase * VISUAL_INTERRUPT_INTERVAL_SEC
 
     receipt = chart.get('receipt')
     if not receipt and visual_recipe == 'receipt_breakdown' and not chart.get('comparison_cards') and chart.get('rows'):
@@ -362,8 +415,21 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                           fit_font(draw, theme_cfg, title, 24, col_w - 56),
                           light['text'], tracking=0.05, anchor='lm', uppercase=True)
         draw.line((inner_left, y + 72, inner_right, y + 72), fill=light['border'], width=1)
+        active_row = interrupt_phase % len(receipt)
+        explicit_strikes = [idx for idx, r in enumerate(receipt) if isinstance(r, dict) and r.get('strike')]
+        if explicit_strikes:
+            strike_rows = set(explicit_strikes)
+        elif len(receipt) >= 2:
+            r_vals = [_numeric_value(r.get('value', '')) for r in receipt[:2]]
+            if all(v is not None for v in r_vals) and r_vals[0] != r_vals[1]:
+                strike_rows = {0 if r_vals[0] > r_vals[1] else 1}
+            else:
+                strike_rows = {0}
+        else:
+            strike_rows = set()
+
         for index, row in enumerate(receipt):
-            age = elapsed - index * 0.22
+            age = elapsed_t - index * 0.22
             if age < 0:
                 continue
             u = cubic_bezier_ease(age / 0.28)
@@ -371,12 +437,31 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             if index == 2:
                 for dash in range(inner_left, inner_right - 7, 15):
                     draw.line((dash, row_y - 16, dash + 7, row_y - 16), fill=light['border'], width=1)
+            is_active = (elapsed_t >= 0.45 or interrupt_phase >= 1) and index == active_row
+            if is_active:
+                draw.rounded_rectangle(
+                    (inner_left - 10, row_y - 12, inner_right + 10, row_y + 36),
+                    radius=8, fill='#F3ECD9',
+                )
+                draw.rounded_rectangle(
+                    (inner_left - 10, row_y - 6, inner_left - 5, row_y + 30),
+                    radius=2, fill=pal['gold_on_light'],
+                )
             label_font = fit_font(draw, theme_cfg, row['label'], 25, col_w * 0.54)
-            val_color = light['teal'] if index >= 2 else light['number']
+            val_color = light['teal'] if index >= 2 else (pal['loss_on_light'] if index in strike_rows else light['number'])
+            if interrupt_phase >= 1 and is_active:
+                val_text = _tick_money_range(row['value'], min(1.0, phase_age / 0.45), start_ratio=0.84)
+            else:
+                val_text = _tick_money_range(row['value'], min(1.0, age / 0.75), start_ratio=0.0)
             draw.text((inner_left, row_y + 12), row['label'], font=label_font, fill=light['muted'], anchor='lm')
-            draw_tabular_text(draw, (inner_right, row_y + 12), row['value'],
+            draw_tabular_text(draw, (inner_right, row_y + 12), val_text,
                               fit_font(draw, theme_cfg, row['value'], 36, col_w * 0.38, mono=True),
                               val_color, anchor='rm')
+            if index in strike_rows and elapsed_t >= 1.2:
+                strike_u = cubic_bezier_ease(min(1.0, (elapsed_t - 1.2) / 0.35))
+                strike_x1 = round(inner_left + (inner_right - inner_left) * strike_u)
+                if strike_x1 > inner_left + 8:
+                    draw.line((inner_left, row_y + 12, strike_x1, row_y + 12), fill=pal['loss_on_light'], width=3)
         return
 
     # Side-by-side / stacked A-vs-B comparison cards in right editorial column
@@ -388,18 +473,23 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         cards_bottom = min(col_bot - 240, y_cursor + 506)
         gap = 20
         card_h = max(180, (cards_bottom - y_cursor - gap) // 2)
-        u_card = cubic_bezier_ease(elapsed / 0.30)
+        u_card = cubic_bezier_ease(elapsed_t / 0.30)
         dy = round(12 * (1.0 - u_card))
-        tick_p = min(1.0, max(0.0, (elapsed - 0.15) / 1.25))
+        tick_p = min(1.0, max(0.0, (elapsed_t - 0.15) / 1.25))
         card_vals = [_numeric_value(c.get('result', '')) for c in cards[:2]]
         max_card_val = max((abs(v) for v in card_vals if v is not None), default=1.0) or 1.0
+        active_card = interrupt_phase % min(2, len(cards))
         for i, card in enumerate(cards[:2]):
-            cy0 = y_cursor + i * (card_h + gap) + dy
+            is_active = (interrupt_phase >= 1 or elapsed_t >= 1.4) and i == active_card
+            lift_y = -round(4 * cubic_bezier_ease(phase_age / 0.28)) if (interrupt_phase >= 1 and is_active) else 0
+            cy0 = y_cursor + i * (card_h + gap) + dy + lift_y
             cy1 = cy0 + card_h
             tone = card.get('tone', 'gain' if i == 0 else 'loss')
             accent_c = card_tok['gain'] if tone == 'gain' else card_tok['loss']
             draw_editorial_plate(draw, (col_left, cy0, col_right, cy1),
                                  surface=callout_surface, radius=16, accent_bar=accent_c, theme_cfg=theme_cfg)
+            if is_active:
+                draw.rounded_rectangle((col_left, cy0, col_right, cy1), radius=16, outline=accent_c, width=2)
             tag = strip_banned_meta_labels(card.get('tag', f'OPTION {chr(65 + i)}')).upper()
             draw_tracked_text(draw, (col_left + 24, cy0 + 30), tag,
                               fit_font(draw, theme_cfg, tag, 20, col_w * 0.45),
@@ -412,7 +502,7 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             draw.line((col_left + 22, cy0 + 54, col_right - 22, cy0 + 54), fill=card_tok['border'], width=1)
             for j, step in enumerate(card.get('steps', [])[:2]):
                 sy = cy0 + 82 + j * 36
-                step_p = min(1.0, max(0.0, (elapsed - 0.10 * j) / 0.85))
+                step_p = min(1.0, max(0.0, (elapsed_t - 0.10 * j) / 0.85))
                 step_val = _tick_money_text(step.get('value', ''), step_p)
                 draw.text((col_left + 24, sy), step.get('label', ''),
                           font=fit_font(draw, theme_cfg, step.get('label', ''), 22, col_w * 0.48),
@@ -423,7 +513,10 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             if result := card.get('result'):
                 res_y = cy1 - 38
                 draw.line((col_left + 22, res_y - 28, col_right - 22, res_y - 28), fill=card_tok['border'], width=1)
-                live_res = _tick_money_text(result, tick_p)
+                if interrupt_phase >= 1 and is_active:
+                    live_res = _tick_money_range(result, min(1.0, phase_age / 0.45), start_ratio=0.84)
+                else:
+                    live_res = _tick_money_text(result, tick_p)
                 draw_tabular_text(draw, (col_left + 24, res_y), live_res,
                                   fit_font(draw, theme_cfg, result, 40, col_w - 110, mono=True),
                                   accent_c, anchor='lm')
@@ -437,7 +530,7 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         if top_badge := chart.get('top_badge'):
             _draw_top_comparison_badge(draw, theme_cfg, top_badge, col_mid, y_cursor, col_left, col_right)
             y_cursor += 46
-        u_card = cubic_bezier_ease(elapsed / 0.30)
+        u_card = cubic_bezier_ease(elapsed_t / 0.30)
         card_y = y_cursor + round(12 * (1.0 - u_card))
         card_h = min(500, col_bot - card_y - 16)
         draw_editorial_plate(draw, (col_left, card_y, col_right, card_y + card_h), surface=callout_surface,
@@ -452,24 +545,37 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         nums = [_numeric_value(r['value']) for r in chart['rows']]
         max_num = max((abs(n) for n in nums if n is not None), default=1.0) or 1.0
         row_span = (card_h - 86) // 2
+        active_row = interrupt_phase % max(1, len(chart['rows']))
         for i, (row, equation) in enumerate(zip(chart['rows'], steps)):
             ry = card_y + 82 + i * row_span
             if i > 0:
                 draw.line((inner_left, ry - 10, inner_right, ry - 10), fill=card_tok['border'], width=1)
-            row_u = cubic_bezier_ease((elapsed - 0.10 * i) / 0.28)
+            is_active = (interrupt_phase >= 1 or elapsed_t >= 0.75) and i == active_row
+            if is_active:
+                draw.rounded_rectangle((inner_left - 10, ry - 2, inner_right + 10, ry + row_span - 18),
+                                       radius=10, fill=card_tok['bg_alt'])
+                draw.rounded_rectangle((inner_left - 10, ry + 8, inner_left - 5, ry + row_span - 28),
+                                       radius=2, fill=pal['gold'])
+            row_u = cubic_bezier_ease((elapsed_t - 0.10 * i) / 0.28)
             dy = round(10 * (1.0 - row_u))
             draw_tracked_text(draw, (inner_left, ry + 20 + dy), row['label'].upper(),
                               fit_font(draw, theme_cfg, row['label'].upper(), 22, col_w - 60),
                               card_tok['text'], tracking=0.05, anchor='lm', uppercase=True)
-            if elapsed >= 0.16 * i:
+            if elapsed_t >= 0.16 * i:
                 draw_tabular_text(draw, (inner_left, ry + 72 + dy), equation,
                                   fit_font(draw, theme_cfg, equation, 28, col_w * 0.56, mono=True),
                                   card_tok['muted'], anchor='lm')
-            if elapsed >= 0.32 + 0.16 * i:
-                tick_p = min(1.0, max(0.0, (elapsed - (0.32 + 0.16 * i)) / 0.95))
+            if elapsed_t >= 0.32 + 0.16 * i:
+                tick_p = min(1.0, max(0.0, (elapsed_t - (0.32 + 0.16 * i)) / 0.95))
                 is_higher = len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1] and nums[i] > nums[1 - i]
                 val_col = card_tok['loss'] if is_higher else card_tok['gain'] if (len(nums) == 2 and nums[0] != nums[1]) else card_tok['number']
-                live_val = _tick_money_text(row['value'], tick_p)
+                if interrupt_phase >= 1 and is_active:
+                    re_p = min(1.0, phase_age / 0.45)
+                    live_val = _tick_money_range(row['value'], re_p, start_ratio=0.84)
+                    bar_scale = 0.84 + 0.16 * cubic_bezier_ease(re_p)
+                else:
+                    live_val = _tick_money_text(row['value'], tick_p)
+                    bar_scale = cubic_bezier_ease(tick_p)
                 draw_tabular_text(draw, (inner_right, ry + 72), live_val,
                                   fit_font(draw, theme_cfg, row['value'], 44, col_w * 0.36, mono=True),
                                   val_col, anchor='rm')
@@ -477,12 +583,12 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                 draw.rounded_rectangle((inner_left, ry + 118, inner_right, ry + 128),
                                        radius=5, fill=card_tok['bg_alt'])
                 if nums[i] is not None:
-                    fill_w = max(16, round(bar_w * cubic_bezier_ease(tick_p) * min(1.0, abs(nums[i]) / max_num)))
+                    fill_w = max(16, round(bar_w * bar_scale * min(1.0, abs(nums[i]) / max_num)))
                     draw.rounded_rectangle((inner_left, ry + 118, inner_left + fill_w, ry + 128),
                                            radius=5, fill=val_col)
         return
 
-    u_card = cubic_bezier_ease(elapsed / 0.28)
+    u_card = cubic_bezier_ease(elapsed_t / 0.28)
     card_y = col_top + 24 + round(12 * (1.0 - u_card))
     card_h = min(400, col_bot - card_y - 12)
     draw_editorial_plate(draw, (col_left, card_y, col_right, card_y + card_h), surface=callout_surface,
@@ -494,13 +600,20 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                       card_tok['number'], tracking=0.05, anchor='lm', uppercase=True)
     nums = [_numeric_value(r['value']) for r in chart['rows']]
     max_num = max((abs(n) for n in nums if n is not None), default=1.0) or 1.0
+    active_row = interrupt_phase % max(1, len(chart['rows']))
     for index, row in enumerate(chart['rows']):
-        age = elapsed - index * 0.20
+        age = elapsed_t - index * 0.20
         if age < 0:
             continue
         row_u = cubic_bezier_ease(age / 0.26)
         row_y = card_y + 84 + index * 124 + round(10 * (1.0 - row_u))
         draw.line((inner_left, row_y, inner_right, row_y), fill=card_tok['border'], width=1)
+        is_active = (interrupt_phase >= 1 or elapsed_t >= 0.75) and index == active_row
+        if is_active:
+            draw.rounded_rectangle((inner_left - 8, row_y + 6, inner_right + 8, row_y + 110),
+                                   radius=10, fill=card_tok['bg_alt'])
+            draw.rounded_rectangle((inner_left - 8, row_y + 16, inner_left - 3, row_y + 100),
+                                   radius=2, fill=pal['gold'])
         label, value = row['label'], row['value']
         val_col = card_tok['number']
         if len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1]:
@@ -508,13 +621,20 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         draw.text((inner_left, row_y + 42), label,
                   font=fit_font(draw, theme_cfg, label, 25, col_w * 0.48 - 20),
                   fill=card_tok['muted'], anchor='lm')
-        tick_p = min(1.0, max(0.0, (elapsed - 0.18 * index) / 0.85))
-        draw_tabular_text(draw, (inner_right, row_y + 42), _tick_money_text(value, tick_p),
+        tick_p = min(1.0, max(0.0, (elapsed_t - 0.18 * index) / 0.85))
+        if interrupt_phase >= 1 and is_active:
+            re_p = min(1.0, phase_age / 0.45)
+            live_val = _tick_money_range(value, re_p, start_ratio=0.84)
+            bar_scale = 0.84 + 0.16 * cubic_bezier_ease(re_p)
+        else:
+            live_val = _tick_money_text(value, tick_p)
+            bar_scale = cubic_bezier_ease(tick_p)
+        draw_tabular_text(draw, (inner_right, row_y + 42), live_val,
                           fit_font(draw, theme_cfg, value, 44, col_w * 0.46 - 24, mono=True),
                           val_col, anchor='rm')
         if nums[index] is not None:
             bar_w = inner_right - inner_left
-            fill_w = max(18, round(bar_w * cubic_bezier_ease(tick_p) * min(1.0, abs(nums[index]) / max_num)))
+            fill_w = max(18, round(bar_w * bar_scale * min(1.0, abs(nums[index]) / max_num)))
             draw.rounded_rectangle((inner_left, row_y + 84, inner_right, row_y + 94), radius=5, fill=card_tok['bg_alt'])
             draw.rounded_rectangle((inner_left, row_y + 84, inner_left + fill_w, row_y + 94), radius=5, fill=val_col)
 
@@ -789,7 +909,32 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     bounds = (boxes['header'][0], boxes['header'][2])
     col_box = stage_card_bounds(boxes['stage'], bounds, chart, bag_offers, choices, is_hook=is_hook)
     recipe = resolve_shot_recipe(shot_role, shot_recipe)
-    effective_chart_t = shot_time if chart_elapsed is None else chart_elapsed
+    interrupt_t = max(float(current_t or 0.0), float(shot_time or 0.0))
+    effective_chart_t = (
+        interrupt_t
+        if (chart_elapsed is None and not shot_time and current_t)
+        else (shot_time if chart_elapsed is None else chart_elapsed)
+    )
+    interrupt_state = resolve_visual_interrupt_state(
+        interrupt_t,
+        pose_name=pose_name,
+        shot_role=shot_role,
+        chart=chart,
+    )
+    eff_pose = pose_name
+    eff_prev_pose = prev_pose
+    eff_blend = pose_blend
+    eff_pose_elapsed = pose_elapsed
+    if (pose_elapsed <= 0.0 or pose_elapsed >= VISUAL_INTERRUPT_INTERVAL_SEC - 0.2) and interrupt_state['phase_idx'] > 0:
+        eff_pose = interrupt_state['pose']
+        if interrupt_state['phase_elapsed'] < 0.34 and interrupt_state['prev_pose'] != eff_pose:
+            eff_prev_pose = interrupt_state['prev_pose']
+            eff_blend = cubic_bezier_ease(interrupt_state['phase_elapsed'] / 0.34)
+            eff_pose_elapsed = interrupt_state['phase_elapsed']
+        elif eff_pose != pose_name:
+            eff_prev_pose = pose_name
+            eff_blend = 1.0
+            eff_pose_elapsed = interrupt_state['phase_elapsed']
     canvas = Image.new('RGBA', (w, h), pal['bg'])
     draw = ImageDraw.Draw(canvas, 'RGBA')
 
@@ -822,13 +967,13 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         if (
             shot_role == 'escalation'
             and bag_offers
-            and pose_name not in ('stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing_loop')
+            and eff_pose not in ('stressed', 'thinking', 'confident', 'pointing_a', 'pointing_b', 'pointing_loop')
         )
         else None
     )
     rig = render_finley_rig(
-        prev_pose or pose_name, pose_name, pose_blend, is_speaking, frame_idx,
-        fps=visuals.get('fps', 30), pose_elapsed=pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
+        eff_prev_pose or eff_pose, eff_pose, eff_blend, is_speaking, frame_idx,
+        fps=visuals.get('fps', 30), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
         pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
         speech_energy=speech_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
         prop_color=prop_color,
@@ -896,6 +1041,10 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         card_h = 186
         gap = 24
         tones = _infer_hook_choice_tones(choices, choice_tones=choice_tones)
+        choice_t = max(0.0, float(shot_time or current_t or 0.0))
+        choice_phase = int(choice_t // VISUAL_INTERRUPT_INTERVAL_SEC)
+        choice_phase_age = choice_t - choice_phase * VISUAL_INTERRUPT_INTERVAL_SEC
+        active_choice = choice_phase % max(1, min(2, len(choices)))
         for i, raw_choice in enumerate(choices[:2]):
             if isinstance(raw_choice, dict):
                 label = str(raw_choice.get('label', ''))
@@ -903,11 +1052,13 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
             else:
                 label = str(raw_choice)
                 tag_label = f'OPTION {chr(65 + i)}'
+            is_spotlight = (not is_hook) and choice_phase >= 1 and i == active_choice
             if is_hook:
                 # Frame-1 snap: zero slow fade-in or off-canvas fly-in delay at t=0.0s.
                 x0, y0, x1, y1 = hook_boxes[i]
             else:
-                ty0 = col_top + 48 + i * (card_h + gap)
+                lift_c = -round(4 * cubic_bezier_ease(choice_phase_age / 0.25)) if is_spotlight else 0
+                ty0 = col_top + 48 + i * (card_h + gap) + lift_c
                 tx0, ty0, tx1, ty1 = col_left, ty0, col_right, ty0 + card_h
                 if prev_finley_placement is not None and move_duration > 0.0 and shot_time < move_duration:
                     u = ease_in_out_cosine(shot_time / move_duration)
@@ -921,15 +1072,19 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
             tone = tones[i]
             accent_c = pal['loss'] if tone == 'loss' else pal['teal']
+            outline_c = pal['gold'] if is_spotlight else accent_c
+            outline_w = 3 if is_spotlight else 2
             draw_editorial_plate(overlay, (x0, y0, x1, y1),
-                                 surface='dark', radius=18, accent_bar=accent_c, theme_cfg=theme_cfg)
-            overlay.rounded_rectangle((x0, y0, x1, y1), radius=18, outline=accent_c, width=2)
-            overlay.rounded_rectangle((x0 + 18, y0 + 1, x1 - 18, y0 + 7), radius=3, fill=accent_c)
+                                 surface='dark', radius=18, accent_bar=outline_c, theme_cfg=theme_cfg)
+            overlay.rounded_rectangle((x0, y0, x1, y1), radius=18, outline=outline_c, width=outline_w)
+            overlay.rounded_rectangle((x0 + 18, y0 + 1, x1 - 18, y0 + 7), radius=3, fill=outline_c)
             draw_tracked_text(overlay, (x0 + 24, y0 + 34), tag_label,
                               load_sans_font(theme_cfg, 20), accent_c, tracking=0.06, anchor='lm', uppercase=True)
             overlay.line((x0 + 24, y0 + 58, x1 - 24, y0 + 58), fill=dark['border'], width=1)
 
             ctx_text, anchor_text = _split_clash_anchor(label)
+            if is_spotlight:
+                anchor_text = _tick_money_range(anchor_text, min(1.0, choice_phase_age / 0.45), start_ratio=0.80)
             inner_w = (x1 - x0) - 64
             cx = (x0 + x1) // 2
             if ctx_text:

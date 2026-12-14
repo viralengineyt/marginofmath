@@ -70,7 +70,7 @@ def _speech_energy(beat, t, fps):
     return energy
 
 
-def _sub_beat_stage(beat, sub_idx, n_subs, slice_text: str = ''):
+def _sub_beat_stage(beat, sub_idx, n_subs, slice_text: str = '', *, prev_pose: str | None = None):
     role = beat.get('story_role')
     pose = beat['pose']
     if role == 'escalation' and n_subs > 1:
@@ -84,6 +84,9 @@ def _sub_beat_stage(beat, sub_idx, n_subs, slice_text: str = ''):
             pose = 'explaining'
         elif sub_idx == 1 and n_subs >= 3:
             pose = 'looking_right'
+        if prev_pose and pose == prev_pose and sub_idx > 0:
+            esc_cycle = ['explaining', 'looking_right', 'stressed', 'pointing_right']
+            pose = next((p for p in esc_cycle if p != prev_pose), 'explaining')
     elif role == 'revelation' and n_subs > 1:
         chart = beat.get('chart')
         if chart:
@@ -148,6 +151,16 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         ]
         for b, sls in zip(beats, beat_slices)
     ]
+    beat_slice_poses: list[list[tuple[str, str | None]]] = []
+    for b, sls, txts in zip(beats, beat_slices, beat_slice_texts):
+        poses_for_beat: list[tuple[str, str | None]] = []
+        prev_p: str | None = None
+        for si in range(len(sls)):
+            stxt = txts[si] if si < len(txts) else ''
+            p, tag = _sub_beat_stage(b, si, len(sls), stxt, prev_pose=prev_p)
+            poses_for_beat.append((p, tag))
+            prev_p = p
+        beat_slice_poses.append(poses_for_beat)
     manim_frames = []
     story_milestones = next(
         (b['chart'].get('milestones') for b in beats if isinstance(b.get('chart'), dict) and b['chart'].get('milestones')),
@@ -160,9 +173,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         t = idx / fps
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
             prev_beat = beats[active_idx]
-            prev_slices = beat_slices[active_idx]
-            prev_slice_txt = beat_slice_texts[active_idx][last_sub_idx] if last_sub_idx < len(beat_slice_texts[active_idx]) else ''
-            prev_pose, _ = _sub_beat_stage(prev_beat, last_sub_idx, len(prev_slices), prev_slice_txt)
+            prev_pose, _ = beat_slice_poses[active_idx][last_sub_idx]
             prev_chart = prev_beat.get('chart') or (active_chart if prev_beat.get('story_role') == 'payoff' else None)
             prev_finley_placement = compute_finley_placement(
                 boxes['stage'], bounds, prev_chart, prev_beat.get('bag_offers'),
@@ -179,8 +190,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             move_duration = max(0.40, min(0.60, snapped_end - next_start))
             if beats[active_idx].get("story_role") == "revelation":
                 proof_count += 1
-            next_slice_txt = beat_slice_texts[active_idx][0] if beat_slice_texts[active_idx] else ''
-            next_pose, _ = _sub_beat_stage(beats[active_idx], 0, len(beat_slices[active_idx]), next_slice_txt)
+            next_pose, _ = beat_slice_poses[active_idx][0]
             if next_pose != prior_pose:
                 pose_start = beats[active_idx]['start']
         beat = beats[active_idx]
@@ -189,10 +199,8 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         slices = beat_slices[active_idx]
         sub_idx = next((si for si, (s0, s1) in enumerate(slices) if elapsed < s1 or si == len(slices) - 1), 0)
         if sub_idx != last_sub_idx:
-            old_txt = beat_slice_texts[active_idx][last_sub_idx] if last_sub_idx < len(beat_slice_texts[active_idx]) else ''
-            new_txt = beat_slice_texts[active_idx][sub_idx] if sub_idx < len(beat_slice_texts[active_idx]) else ''
-            old_pose, _ = _sub_beat_stage(beat, last_sub_idx, len(slices), old_txt)
-            new_pose, _ = _sub_beat_stage(beat, sub_idx, len(slices), new_txt)
+            old_pose, _ = beat_slice_poses[active_idx][last_sub_idx]
+            new_pose, _ = beat_slice_poses[active_idx][sub_idx]
             if new_pose != old_pose:
                 prior_pose = old_pose
                 prior_elapsed = t - pose_start
@@ -200,8 +208,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             last_sub_idx = sub_idx
 
         first = active_idx == 0
-        cur_slice_txt = beat_slice_texts[active_idx][sub_idx] if sub_idx < len(beat_slice_texts[active_idx]) else ''
-        target_pose, micro_tag = _sub_beat_stage(beat, sub_idx, len(slices), cur_slice_txt)
+        target_pose, micro_tag = beat_slice_poses[active_idx][sub_idx]
         pose_age = max(0.0, t - pose_start)
         blend_sec = min(beat.get("transition_sec", transition_sec), max(0.04, span * 0.64))
         blend = 1.0 if (first and sub_idx == 0) or target_pose == prior_pose else min(1.0, pose_age / blend_sec)
@@ -358,6 +365,14 @@ def render_short(theme_cfg, script_data, work_dir):
         print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
         duration, beats = build_timed_audio_and_timeline(
             script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio)
+    tail_file = work_dir / 'outro_tail_silence_ms.json'
+    if tail_file.exists():
+        try:
+            script_data['trailing_silence_ms'] = float(
+                json.loads(tail_file.read_text(encoding='utf-8')).get('trailing_silence_ms', 0.0)
+            )
+        except (ValueError, TypeError, json.JSONDecodeError):
+            pass
     body_duration = beats[-1]['end']
     w, h = theme_cfg['visuals']['resolution']
     fps = int(theme_cfg['visuals']['fps'])

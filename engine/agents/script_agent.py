@@ -21,6 +21,7 @@ from engine.agents.strategy_store import (
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
+from engine.renderer.closing import bridge_margin_rule_to_hook
 
 
 def write_script(
@@ -113,7 +114,7 @@ def write_script(
         '  * description: 2–3 short, natural, human sentences summarizing the everyday dilemma and math takeaway in plain English (zero keyword stuffing, zero hashtags, zero boilerplate)\n'
         '  * instagram_caption: optional 1–2 tight, save-worthy human reflection/rule sentences tailored to Instagram (zero YouTube wording or subscribe CTAs)\n'
         '  * tags: 3–5 specific US/UK personal finance search strings\n'
-        '  * margin_rule: 7–13 words starting with "Margin Rule:", landing one memorable single-takeaway financial insight with numbers spelled naturally and ending in a period—never a passive question, subscribe plea, or meta-stamp\n'
+        '  * margin_rule: 7–15 words (~2.5s) starting with "Margin Rule:", landing one memorable single-takeaway financial insight with numbers spelled naturally and ending on an open forward-leading loop bridge (e.g., "—which explains why", "—before deciding whether to", or ", because") with NO terminal dead-stop period, passive question, subscribe plea, or meta-stamp so it grammatically and rhythmically leads directly back into Beat 1\'s opening contradiction at t=0.0s\n'
         '  * beats: 5–6 objects. Each beat has:\n'
         '- story_role, spoken_text, badge_text (max 34 chars; optional / empty "" if unused)\n'
         '- optional hook choices (beat 0 only): ["Option A", "Option B"] (two distinct strings up to 28 chars each; '
@@ -197,15 +198,17 @@ def write_script(
                     beat.pop('chart', None)
                 if str(beat.get('pose') or '').startswith('explaining_chart_'):
                     beat['pose'] = 'explaining'
-        if isinstance(raw_obj.get('margin_rule'), str):
-            raw_obj['margin_rule'] = strip_banned_meta_labels(raw_obj['margin_rule'])
+        beats_list = raw_obj.get('beats') or []
+        hook_b = beats_list[0] if beats_list and isinstance(beats_list[0], dict) else {}
+        hook_spoken = str(hook_b.get('spoken_text', ''))
+        if isinstance(raw_obj.get('margin_rule'), str) and raw_obj['margin_rule'].strip():
+            cleaned_rule = strip_banned_meta_labels(raw_obj['margin_rule'])
+            raw_obj['margin_rule'] = bridge_margin_rule_to_hook(cleaned_rule, hook_spoken) or cleaned_rule
         raw_obj['topic_pillar'] = topic.get('topic_pillar') or infer_topic_pillar(
             topic.get('id', ''), topic.get('bucket', ''), str(raw_obj.get('title', ''))
         )
-        beats_list = raw_obj.get('beats') or []
-        hook_b = beats_list[0] if beats_list and isinstance(beats_list[0], dict) else {}
         raw_obj['hook_pattern'] = infer_hook_pattern(
-            str(hook_b.get('spoken_text', '')),
+            hook_spoken,
             choices=hook_b.get('choices') if isinstance(hook_b.get('choices'), list) else None,
             title=str(raw_obj.get('title', '')),
         )

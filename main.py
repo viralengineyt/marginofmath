@@ -12,7 +12,7 @@ SAMPLE_SCRIPT = {
     'title': 'Why the Bigger Bag Actually Costs More Per Gram',
     'description': 'A 400 g coffee bag looks cheaper per scoop until you divide the shelf tag by weight. The smaller 300 g bag beats it by fifty cents every hundred grams.',
     'tags': ['Margin of Math', 'unit price', 'grocery math'],
-    'margin_rule': 'Margin Rule: price the unit weight, never the size of the bag.',
+    'margin_rule': 'Margin Rule: price the unit weight, never the bag—which explains why',
     'story_arc': 'everyday_45_55s',
     'beats': [
         {
@@ -87,9 +87,10 @@ SAMPLE_SCRIPT = {
 
 def render_sample_preview(theme_cfg: dict, preview_path: Path) -> None:
     """Render a zero-API-cost local Short preview without touching YouTube or memory."""
+    sample = dict(SAMPLE_SCRIPT)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
-        video_path = render_short(theme_cfg, dict(SAMPLE_SCRIPT), Path(temp))
-        gate = evaluate_director_gate(theme_cfg, dict(SAMPLE_SCRIPT), video_path=video_path, check_media=True)
+        video_path = render_short(theme_cfg, sample, Path(temp))
+        gate = evaluate_director_gate(theme_cfg, sample, video_path=video_path, check_media=True)
         if not gate.passed:
             raise RuntimeError(f'Sample preview failed Director gate ({gate.failing_stage}): {"; ".join(gate.reasons)}')
         ok, reason = inspect_video(video_path, theme_cfg)

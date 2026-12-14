@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
 
-from engine.agents.critic_agent import validate_script
+from engine.agents.critic_agent import MAX_SHORT_TRAILING_SILENCE_MS, validate_script
 from engine.agents.qa_agent import inspect_video
 from engine.agents.script_packaging_rules import has_banned_display_stamp, has_banned_meta_label, validate_ending_and_ctas
 from engine.renderer.compositor import compute_finley_placement, stage_card_bounds
@@ -262,6 +262,15 @@ def evaluate_director_gate(
             return GateResult(passed=False, failing_stage=stage, reasons=[reason], scope='Shorts')
         if bleed_err := check_full_bleed_ivory_video(video_path, theme_cfg):
             return GateResult(passed=False, failing_stage='renderer', reasons=[bleed_err], scope='Shorts')
+        if script_data.get('trailing_silence_ms') is not None:
+            tail_ms = float(script_data['trailing_silence_ms'])
+            if tail_ms > MAX_SHORT_TRAILING_SILENCE_MS:
+                return GateResult(
+                    passed=False,
+                    failing_stage='renderer',
+                    reasons=[f'Short trailing audio silence {tail_ms:.0f}ms exceeds {MAX_SHORT_TRAILING_SILENCE_MS:.0f}ms limit.'],
+                    scope='Audio/Captions',
+                )
 
     return GateResult(passed=True)
 

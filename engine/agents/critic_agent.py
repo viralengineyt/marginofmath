@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 
 from engine.agents.script_packaging_rules import (
+    ABRUPT_DEAD_STOP_RE,
     has_banned_display_stamp,
     has_banned_meta_label,
     validate_description_clean,
@@ -11,6 +12,56 @@ from engine.agents.script_packaging_rules import (
     validate_packaging,
 )
 from engine.llm_client import generate_json
+from engine.renderer.audio_mixer import measure_trailing_silence_sec
+from engine.renderer.closing import is_loop_bridge_ending
+
+MAX_SHORT_TRAILING_SILENCE_MS = 120.0
+
+
+def validate_short_loop_ending(
+    script_data: dict,
+    *,
+    trailing_silence_ms: float | None = None,
+    audio_path: Path | None = None,
+    require_loop_bridge: bool = True,
+) -> str:
+    """Reject abrupt dead-stop Short endings or trailing audio silence > 120 ms."""
+    silence_ms = trailing_silence_ms
+    if silence_ms is None and isinstance(script_data, dict) and script_data.get('trailing_silence_ms') is not None:
+        try:
+            silence_ms = float(script_data['trailing_silence_ms'])
+        except (TypeError, ValueError):
+            silence_ms = None
+    if silence_ms is None and audio_path is not None:
+        silence_ms = measure_trailing_silence_sec(Path(audio_path)) * 1000.0
+    if silence_ms is not None and silence_ms > MAX_SHORT_TRAILING_SILENCE_MS:
+        return (
+            f'Short trailing audio silence {silence_ms:.0f}ms exceeds '
+            f'{MAX_SHORT_TRAILING_SILENCE_MS:.0f}ms limit; trim tail under 80ms for a seamless loop.'
+        )
+
+    beats = script_data.get('beats') if isinstance(script_data, dict) else None
+    last_spoken = ''
+    if isinstance(beats, list) and beats and isinstance(beats[-1], dict):
+        last_spoken = str(beats[-1].get('spoken_text') or '').strip()
+    closing_text = str(
+        (script_data or {}).get('closing_line')
+        or (script_data or {}).get('margin_rule')
+        or last_spoken
+    ).strip()
+    if not closing_text:
+        return 'Short ending is empty; provide a Margin Rule loop bridge leading back into Beat 1.'
+
+    if ABRUPT_DEAD_STOP_RE.search(closing_text) or (last_spoken and ABRUPT_DEAD_STOP_RE.search(last_spoken)):
+        return 'Abrupt dead-stop ending on Short; bridge the final Margin Rule directly back into Beat 1.'
+    if end_err := validate_ending_and_ctas(closing_text, closing_text, video_format='short'):
+        return end_err
+    if require_loop_bridge and not is_loop_bridge_ending(closing_text):
+        return (
+            'Abrupt dead-stop ending on Short: final Margin Rule / outro must grammatically and rhythmically '
+            'lead directly back into Beat 1 without a terminal stop.'
+        )
+    return ''
 
 
 def _hook_has_clear_stake(hook: dict, choices: object) -> bool:
@@ -49,10 +100,12 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
         return 'Provide three to five nonempty, relevant tags.'
     margin_rule = script_data.get('margin_rule')
     if margin_rule is not None:
-        if not isinstance(margin_rule, str) or not 1 <= len(margin_rule.strip()) <= 120:
-            return 'Provide a nonempty margin_rule of at most 120 characters.'
+        if not isinstance(margin_rule, str) or not 1 <= len(margin_rule.strip()) <= 140:
+            return 'Provide a nonempty margin_rule of at most 140 characters.'
         if has_banned_meta_label(margin_rule):
             return 'Remove banned meta-labels from margin_rule.'
+        if ABRUPT_DEAD_STOP_RE.search(margin_rule):
+            return 'Reject abrupt dead-stop phrasing in margin_rule; bridge back into Beat 1.'
         if rule_err := validate_ending_and_ctas(margin_rule, margin_rule, video_format='short'):
             return rule_err
 
@@ -210,13 +263,23 @@ def validate_experiment(script_data: dict, experiment: dict) -> str:
 
 def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
-    story_mode: bool | None = None,
+    story_mode: bool | None = None, trailing_silence_ms: float | None = None,
+    audio_path: Path | None = None,
 ) -> tuple[bool, str]:
     cfg = theme_cfg['script']
     is_story_mode = (experiment is None) if story_mode is None else bool(story_mode and experiment is None)
     reason = validate_script(cfg, script_data, experiment, story_mode=is_story_mode)
     if reason:
         return False, reason
+
+    loop_err = validate_short_loop_ending(
+        script_data,
+        trailing_silence_ms=trailing_silence_ms,
+        audio_path=audio_path,
+        require_loop_bridge=(experiment is None and bool(script_data.get('closing_line') or script_data.get('margin_rule'))),
+    )
+    if loop_err:
+        return False, loop_err
 
     if experiment:
         reason = validate_experiment(script_data, experiment)
@@ -236,7 +299,8 @@ def critique_script(
     elif is_story_mode:
         prompt += (
             '\nStory-mode guidance: do NOT reject a 45–55s everyday story Short solely for omitting `choices` or a '
-            '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake.'
+            '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake. '
+            'DO reject abrupt dead-stop endings and require `margin_rule` to bridge grammatically and rhythmically back into Beat 1.'
         )
     try:
         verdict = generate_json(

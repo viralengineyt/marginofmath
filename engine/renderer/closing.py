@@ -1,6 +1,10 @@
 import re
 
-from engine.agents.script_packaging_rules import has_banned_meta_label, strip_banned_meta_labels
+from engine.agents.script_packaging_rules import (
+    ABRUPT_DEAD_STOP_RE,
+    has_banned_meta_label,
+    strip_banned_meta_labels,
+)
 
 _DEFAULT_MARGIN_RULES: tuple[tuple[str, str], ...] = (
     (r'bulk|bundles?|packs?|bags?|grams?|ounces?|shrinkflation', 'Margin Rule: price the unit weight, never the size of the bag.'),
@@ -19,19 +23,71 @@ _SUBSCRIBE_OR_THIRD_PERSON_RE = re.compile(
     r'\b(?:subscribe|follow\s+for\s+more|share\s+this\s+with\s+(?:a\s+friend|someone)|comment\s+below)\b',
     re.IGNORECASE,
 )
+_LOOP_BRIDGE_TAIL_RE = re.compile(
+    r'(?:'
+    r'\b(?:because|since|unless|until|before|whether\s+to|instead\s+of|'
+    r'explains?\s+why|shows?\s+why|wonder\s+why|remember\s+why|that\x27s\s+why|which\s+is\s+why|'
+    r'ask\s+yourself|look\s+closer\s+at|assuming|guessing|why|how)\s*'
+    r'|(?:—|\.\.\.)\s*$'
+    r')$',
+    re.IGNORECASE,
+)
+_IMPERATIVE_HOOK_RE = re.compile(
+    r'^(?:pay|spend|save|keep|take|buy|pick|choose|skip|grab|check|cancel|wait|split|clear|drain|put|add|cut)\b',
+    re.IGNORECASE,
+)
+_AUX_HOOK_RE = re.compile(r'^(?:is|are|do|does|did|can|could|will|would|should|have|has)\b', re.IGNORECASE)
+
+
+def is_loop_bridge_ending(text: str) -> bool:
+    """Return True when a Short closing/Margin Rule ends with an open forward-leading loop bridge."""
+    cleaned = (text or '').strip()
+    if not cleaned:
+        return False
+    if ABRUPT_DEAD_STOP_RE.search(cleaned) or _SUBSCRIBE_OR_THIRD_PERSON_RE.search(cleaned):
+        return False
+    if cleaned[-1] in '.!?':
+        return False
+    return bool(_LOOP_BRIDGE_TAIL_RE.search(cleaned))
+
+
+def bridge_margin_rule_to_hook(rule: str, hook_text: str = '') -> str:
+    """Ensure a Short Margin Rule grammatically and rhythmically bridges back into Beat 1's opening hook."""
+    cleaned = strip_banned_meta_labels(rule or '').strip()
+    if not cleaned:
+        return ''
+    if is_loop_bridge_ending(cleaned):
+        return cleaned
+
+    stem = re.sub(r'[.!?;:\s]+$', '', cleaned).strip()
+    if not stem:
+        return ''
+    hook = (hook_text or '').strip()
+    hook_low = hook.casefold()
+    stem_low = stem.casefold()
+
+    if _IMPERATIVE_HOOK_RE.match(hook_low):
+        connector = '—so next time ask whether to' if 'before ' in stem_low else '—before deciding whether to'
+    elif _AUX_HOOK_RE.match(hook_low):
+        connector = '—so ask yourself'
+    elif hook_low.startswith(('why ', 'how ', 'what ')):
+        connector = '—so look closer at'
+    elif hook.endswith('?'):
+        connector = '—which explains why'
+    else:
+        connector = ', because'
+    return f'{stem}{connector}'
 
 
 def _clean_margin_rule(candidate: str) -> str:
     text = strip_banned_meta_labels(candidate or '').strip()
     if not text or text.endswith('?'):
         return ''
-    if has_banned_meta_label(text) or _SUBSCRIBE_OR_THIRD_PERSON_RE.search(text):
+    if has_banned_meta_label(text) or _SUBSCRIBE_OR_THIRD_PERSON_RE.search(text) or ABRUPT_DEAD_STOP_RE.search(text):
         return ''
     words = text.split()
-    if not 4 <= len(words) <= 16:
+    if not 4 <= len(words) <= 20:
         return ''
-    if text[-1] not in '.!':
-        text += '.'
     return text
 
 
@@ -42,12 +98,16 @@ def closing_line(
     video_format: str = 'long',
     script_data: dict | None = None,
 ) -> str:
-    """Select the closing narration: a crisp Margin Rule takeaway for Shorts, or binary question for long-form."""
+    """Select the closing narration: a seamless loop-bridged Margin Rule for Shorts, or binary question for long-form."""
     if video_format == 'short':
+        hook_text = ''
         if isinstance(script_data, dict):
+            beats = script_data.get('beats') or []
+            if beats and isinstance(beats[0], dict):
+                hook_text = str(beats[0].get('spoken_text') or '').strip()
             explicit = _clean_margin_rule(str(script_data.get('margin_rule', '')))
             if explicit:
-                return explicit
+                return bridge_margin_rule_to_hook(explicit, hook_text)
         search_blob = narration or ''
         if isinstance(script_data, dict) and script_data.get('title'):
             search_blob = f"{script_data['title']} {search_blob}".strip()
@@ -55,9 +115,9 @@ def closing_line(
             if re.search(r'\b(?:' + terms + r')\b', search_blob, re.IGNORECASE):
                 cleaned = _clean_margin_rule(line)
                 if cleaned:
-                    return cleaned
+                    return bridge_margin_rule_to_hook(cleaned, hook_text)
         fallback = _clean_margin_rule(config.get('short_takeaway_default', _DEFAULT_SHORT_RULE))
-        return fallback or _DEFAULT_SHORT_RULE
+        return bridge_margin_rule_to_hook(fallback or _DEFAULT_SHORT_RULE, hook_text)
 
     if (narration or '').rstrip().endswith('?'):
         return config.get('takeaway_fallback', 'Compare the full total before the next trade-off.')
