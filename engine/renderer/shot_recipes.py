@@ -79,23 +79,21 @@ def deck_deal_offset(index: int, elapsed: float, duration: float = 0.34) -> tupl
 def draw_paper_cutout_prop(draw: ImageDraw.ImageDraw, theme_cfg: dict, recipe: str,
                            shot_role: str | None, stage_box: tuple[int, int, int, int],
                            elapsed: float, span: float) -> None:
-    """Draw subtle ShotCraft paper-cutout editorial transitions with zero decorative meta-stamps or rings."""
+    """Draw subtle ShotCraft editorial transitions with zero width-collapsing slivers or decorative stamps."""
+    del shot_role, span
     tok = surface_tokens('light', theme_cfg)
-    sx0, sy0, sx1, sy1 = stage_box
+    sx0, sy0, sx1, _ = stage_box
 
-    if recipe == 'directional-paper-wipe' and elapsed < 0.45:
-        u = cubic_bezier_ease(elapsed / 0.45)
-        wipe_w = round((sx1 - sx0) * (1.0 - u) * 0.24)
-        if wipe_w > 8:
-            draw.polygon(
-                [(sx1 - wipe_w, sy0), (sx1, sy0), (sx1, sy1), (sx1 - wipe_w + 22, sy1)],
-                fill=tok['bg_alt'], outline=tok['border'],
-            )
-    elif recipe == 'math-focus' and elapsed < 0.40:
+    if recipe == 'math-focus' and elapsed < 0.40:
         u = cubic_bezier_ease(elapsed / 0.40)
         rule_w = round(120 * u)
         if rule_w > 6:
             draw.line((sx1 - rule_w, sy0 + 6, sx1, sy0 + 6), fill=tok['border'], width=1)
+    elif recipe == 'directional-paper-wipe' and elapsed < 0.36:
+        # Clean 16px horizontal slide accent rule instead of any width-collapsing vertical sliver.
+        u = cubic_bezier_ease(elapsed / 0.36)
+        slide_x = round(16 * (1.0 - u))
+        draw.line((sx0 + slide_x, sy0 + 4, sx1 - 16 + slide_x, sy0 + 4), fill=tok['border'], width=1)
 
 
 def select_visual_recipe(

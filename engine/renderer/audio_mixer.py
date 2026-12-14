@@ -408,6 +408,8 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
 
     raw = work_dir / 'outro_raw.mp3'
     spoken = cfg['spoken_text'].strip()
+    if re.match(r'^margin\s+rule\b', spoken, re.IGNORECASE):
+        spoken = re.sub(r'^margin\s+rule\b(?:\s*[:\-–—])?\s*', 'Margin Rule: ', spoken, count=1, flags=re.IGNORECASE)
     if not spoken:
         raise ValueError('Outro narration text is empty.')
     marks = asyncio.run(_synth_tts(
@@ -473,6 +475,105 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps):
     return outro, outro_start, outro_start + outro_sec
 
 
+def split_spoken_sentences(text: str) -> list[str]:
+    """Split narration ONLY at full sentence boundaries ([.!?]) so mid-clause prosody stays continuous."""
+    cleaned = re.sub(r'\s+', ' ', (text or '').strip())
+    if not cleaned:
+        return []
+    parts = [p.strip() for p in re.split(r'(?<=(?<!\.)[.!?])\s+', cleaned) if p.strip()]
+    return parts or [cleaned]
+
+
+def synth_sentence_paced_audio(
+    text: str,
+    out_wav: Path,
+    *,
+    voice: str,
+    rate: str,
+    pitch: str,
+    work_dir: Path,
+    prefix: str,
+    lead_pad: float = 0.04,
+    tail_pad: float = 0.10,
+    tempo: float = 1.06,
+    sample_rate: str = '44100',
+    extra_filters: list[str] | None = None,
+    inter_sentence_pause_sec: float = 0.360,
+    margin_rule_pause_sec: float = 0.460,
+) -> tuple[list[dict], float]:
+    """Synthesize continuous per-sentence TTS passes and insert clean PCM silence only at full sentence boundaries."""
+    sentences = split_spoken_sentences(text)
+    if not sentences:
+        raise PacingError('Spoken text is empty.')
+    if len(sentences) == 1:
+        raw_mp3 = work_dir / f'{prefix}_raw.mp3'
+        raw_marks = asyncio.run(_synth_tts(sentences[0], voice, rate, pitch, raw_mp3))
+        if not raw_marks:
+            raise PacingError('The speech provider returned no word timings; retry narration.')
+        return trim_and_pace_segment(
+            raw_mp3,
+            out_wav,
+            raw_marks,
+            lead_pad=lead_pad,
+            tail_pad=tail_pad,
+            tempo=tempo,
+            sample_rate=sample_rate,
+            extra_filters=extra_filters,
+            preserve_natural_pauses=True,
+        )
+
+    sr_int = int(sample_rate)
+    combined_pcm = array('h')
+    combined_marks: list[dict] = []
+    for s_idx, sentence in enumerate(sentences):
+        sent_mp3 = work_dir / f'{prefix}_s{s_idx:02d}_raw.mp3'
+        sent_wav = work_dir / f'{prefix}_s{s_idx:02d}_paced.wav'
+        raw_s_marks = asyncio.run(_synth_tts(sentence, voice, rate, pitch, sent_mp3))
+        if not raw_s_marks:
+            raise PacingError('The speech provider returned no word timings; retry narration.')
+        s_lead = lead_pad if s_idx == 0 else 0.010
+        s_tail = tail_pad if s_idx == len(sentences) - 1 else 0.015
+        adj_s_marks, adj_s_trim = trim_and_pace_segment(
+            sent_mp3,
+            sent_wav,
+            raw_s_marks,
+            lead_pad=s_lead,
+            tail_pad=s_tail,
+            tempo=tempo,
+            sample_rate=sample_rate,
+            extra_filters=extra_filters,
+            preserve_natural_pauses=True,
+        )
+        with wave.open(str(sent_wav), 'rb') as wf:
+            sent_pcm = array('h', wf.readframes(wf.getnframes()))
+        offset_sec = len(combined_pcm) / sr_int
+        for mark in adj_s_marks:
+            rel_s = max(0.0, float(mark['start']) - adj_s_trim)
+            rel_e = max(rel_s + 0.01, float(mark['end']) - adj_s_trim)
+            combined_marks.append({
+                **mark,
+                'start': round(offset_sec + rel_s, 4),
+                'end': round(offset_sec + rel_e, 4),
+            })
+        combined_pcm.extend(sent_pcm)
+        if s_idx < len(sentences) - 1:
+            next_sent = sentences[s_idx + 1].lstrip()
+            gap_sec = (
+                float(margin_rule_pause_sec)
+                if re.match(r'^margin\s+rule\s*:?', next_sent, re.IGNORECASE)
+                else float(inter_sentence_pause_sec)
+            )
+            silence_samples = max(0, round(gap_sec * sr_int))
+            combined_pcm.extend([0] * silence_samples)
+
+    with wave.open(str(out_wav), 'wb') as out_wf:
+        out_wf.setnchannels(1)
+        out_wf.setsampwidth(2)
+        out_wf.setframerate(sr_int)
+        out_wf.writeframes(combined_pcm.tobytes())
+    return combined_marks, 0.0
+
+
 def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir: Path, out_aac: Path) -> tuple[float, list[dict]]:
     audio_cfg = theme_cfg['audio']
     voice = audio_cfg['tts_voice']
@@ -487,6 +588,12 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
     for idx, beat in enumerate(beats):
         spoken = beat['spoken_text'].strip()
         pause_after = beat['pause_after_sec']
+        outro_cfg_peek = theme_cfg.get('outro') or {}
+        is_last_before_margin_rule = (
+            bool(outro_cfg_peek)
+            and idx == len(beats) - 1
+            and 'margin rule' in str(outro_cfg_peek.get('spoken_text', '')).casefold()
+        )
         beat_start = cursor
         boundaries = []
         trim_start = 0.0
@@ -494,29 +601,30 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
         voice_end = beat_start
 
         if spoken:
-            raw_mp3 = work_dir / f'beat_{idx:02d}_raw.mp3'
             wav_path = work_dir / f'beat_{idx:02d}_speech.wav'
             segment_rate = audio_cfg.get('hook_rate', rate) if idx == 0 else rate
-            raw_boundaries = asyncio.run(_synth_tts(spoken, voice, segment_rate, pitch, raw_mp3))
-            if not raw_boundaries:
-                raise PacingError('The speech provider returned no word timings; retry narration.')
             lead_pad = 0.015 if idx == 0 else 0.04
             extra_filters: list[str] = []
             if idx == 0:
                 extra_filters = [f"volume={audio_cfg.get('hook_gain_db', 1.0)}dB", 'alimiter=limit=0.89:level=0:latency=1']
             tempo = float(audio_cfg.get('pacing_tempo', 1.06))
-            breath = float(audio_cfg.get('inter_sentence_breath_sec', 0.11))
-            boundaries, trim_start = trim_and_pace_segment(
-                raw_mp3,
+            inter_sent_sec = float(audio_cfg.get('inter_sentence_pcm_pause_sec', 0.360))
+            margin_pause_sec = float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.460))
+            boundaries, trim_start = synth_sentence_paced_audio(
+                spoken,
                 wav_path,
-                raw_boundaries,
+                voice=voice,
+                rate=segment_rate,
+                pitch=pitch,
+                work_dir=work_dir,
+                prefix=f'beat_{idx:02d}',
                 lead_pad=lead_pad,
                 tail_pad=0.10,
-                max_breath_sec=breath,
                 tempo=tempo,
                 sample_rate=sr,
                 extra_filters=extra_filters,
-                preserve_natural_pauses=True,
+                inter_sentence_pause_sec=inter_sent_sec,
+                margin_rule_pause_sec=margin_pause_sec,
             )
             if idx == 0:
                 max_hook = audio_cfg.get('hook_max_sec', 2.0)
@@ -529,6 +637,10 @@ def build_timed_audio_and_timeline(beats: list[dict], theme_cfg: dict, work_dir:
             voice_end = min(cursor, beat_start + boundaries[-1]['end'] - trim_start)
 
         speech_end = cursor
+        if is_last_before_margin_rule and spoken:
+            target_margin_pause = float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.460))
+            tail_already = max(0.0, cursor - voice_end)
+            pause_after = max(0.0, target_margin_pause - tail_already)
         if pause_after > 0:
             silence = work_dir / f'beat_{idx:02d}_pause.wav'
             _run_ffmpeg('-f', 'lavfi', '-i', f'anullsrc=r={sr}:cl=mono', '-t', f'{pause_after:.3f}', str(silence))

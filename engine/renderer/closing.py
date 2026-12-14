@@ -51,9 +51,19 @@ def is_loop_bridge_ending(text: str) -> bool:
     return bool(_LOOP_BRIDGE_TAIL_RE.search(cleaned))
 
 
+def ensure_margin_rule_colon(text: str) -> str:
+    """Ensure every Margin Rule string starts with 'Margin Rule: ' so TTS always pauses cleanly on the colon."""
+    cleaned = (text or '').strip()
+    if not cleaned:
+        return ''
+    if re.match(r'^margin\s+rule\b', cleaned, re.IGNORECASE):
+        return re.sub(r'^margin\s+rule\b(?:\s*[:\-–—])?\s*', 'Margin Rule: ', cleaned, count=1, flags=re.IGNORECASE)
+    return cleaned
+
+
 def bridge_margin_rule_to_hook(rule: str, hook_text: str = '') -> str:
     """Ensure a Short Margin Rule grammatically and rhythmically bridges back into Beat 1's opening hook."""
-    cleaned = strip_banned_meta_labels(rule or '').strip()
+    cleaned = ensure_margin_rule_colon(strip_banned_meta_labels(rule or '').strip())
     if not cleaned:
         return ''
     if is_loop_bridge_ending(cleaned):
@@ -80,7 +90,7 @@ def bridge_margin_rule_to_hook(rule: str, hook_text: str = '') -> str:
 
 
 def _clean_margin_rule(candidate: str) -> str:
-    text = strip_banned_meta_labels(candidate or '').strip()
+    text = ensure_margin_rule_colon(strip_banned_meta_labels(candidate or '').strip())
     if not text or text.endswith('?'):
         return ''
     if has_banned_meta_label(text) or _SUBSCRIBE_OR_THIRD_PERSON_RE.search(text) or ABRUPT_DEAD_STOP_RE.search(text):

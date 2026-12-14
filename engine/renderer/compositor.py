@@ -449,10 +449,15 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                 )
             label_font = fit_font(draw, theme_cfg, row['label'], 25, col_w * 0.54)
             val_color = light['teal'] if index >= 2 else (pal['loss_on_light'] if index in strike_rows else light['number'])
+            # Count up monotonically within 0.60s on entrance; lock permanently afterwards (never rewind).
+            val_text = _tick_money_text(row['value'], min(1.0, age / 0.60))
             if interrupt_phase >= 1 and is_active:
-                val_text = _tick_money_range(row['value'], min(1.0, phase_age / 0.45), start_ratio=0.84)
-            else:
-                val_text = _tick_money_range(row['value'], min(1.0, age / 0.75), start_ratio=0.0)
+                pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
+                under_w = round((inner_right - inner_left) * (0.45 + 0.55 * pulse_u))
+                draw.rounded_rectangle(
+                    (inner_left, row_y + 32, inner_left + under_w, row_y + 35),
+                    radius=1, fill=pal['gold_on_light'],
+                )
             draw.text((inner_left, row_y + 12), row['label'], font=label_font, fill=light['muted'], anchor='lm')
             draw_tabular_text(draw, (inner_right, row_y + 12), val_text,
                               fit_font(draw, theme_cfg, row['value'], 36, col_w * 0.38, mono=True),
@@ -474,8 +479,8 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         gap = 20
         card_h = max(180, (cards_bottom - y_cursor - gap) // 2)
         u_card = cubic_bezier_ease(elapsed_t / 0.30)
-        dy = round(12 * (1.0 - u_card))
-        tick_p = min(1.0, max(0.0, (elapsed_t - 0.15) / 1.25))
+        dy = round(16 * (1.0 - u_card))
+        tick_p = min(1.0, max(0.0, elapsed_t / 0.60))
         card_vals = [_numeric_value(c.get('result', '')) for c in cards[:2]]
         max_card_val = max((abs(v) for v in card_vals if v is not None), default=1.0) or 1.0
         active_card = interrupt_phase % min(2, len(cards))
@@ -489,7 +494,7 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             draw_editorial_plate(draw, (col_left, cy0, col_right, cy1),
                                  surface=callout_surface, radius=16, accent_bar=accent_c, theme_cfg=theme_cfg)
             if is_active:
-                draw.rounded_rectangle((col_left, cy0, col_right, cy1), radius=16, outline=accent_c, width=2)
+                draw.rounded_rectangle((col_left, cy0, col_right, cy1), radius=16, outline=accent_c, width=3 if interrupt_phase >= 1 else 2)
             tag = strip_banned_meta_labels(card.get('tag', f'OPTION {chr(65 + i)}')).upper()
             draw_tracked_text(draw, (col_left + 24, cy0 + 30), tag,
                               fit_font(draw, theme_cfg, tag, 20, col_w * 0.45),
@@ -502,7 +507,7 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             draw.line((col_left + 22, cy0 + 54, col_right - 22, cy0 + 54), fill=card_tok['border'], width=1)
             for j, step in enumerate(card.get('steps', [])[:2]):
                 sy = cy0 + 82 + j * 36
-                step_p = min(1.0, max(0.0, (elapsed_t - 0.10 * j) / 0.85))
+                step_p = min(1.0, max(0.0, elapsed_t / 0.60))
                 step_val = _tick_money_text(step.get('value', ''), step_p)
                 draw.text((col_left + 24, sy), step.get('label', ''),
                           font=fit_font(draw, theme_cfg, step.get('label', ''), 22, col_w * 0.48),
@@ -514,9 +519,12 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                 res_y = cy1 - 38
                 draw.line((col_left + 22, res_y - 28, col_right - 22, res_y - 28), fill=card_tok['border'], width=1)
                 if interrupt_phase >= 1 and is_active:
-                    live_res = _tick_money_range(result, min(1.0, phase_age / 0.45), start_ratio=0.84)
-                else:
-                    live_res = _tick_money_text(result, tick_p)
+                    pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
+                    draw.rounded_rectangle(
+                        (col_left + 22, res_y - 29, col_left + 22 + round((col_w - 44) * pulse_u), res_y - 26),
+                        radius=1, fill=pal['gold'],
+                    )
+                live_res = _tick_money_text(result, tick_p)
                 draw_tabular_text(draw, (col_left + 24, res_y), live_res,
                                   fit_font(draw, theme_cfg, result, 40, col_w - 110, mono=True),
                                   accent_c, anchor='lm')
@@ -561,21 +569,17 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             draw_tracked_text(draw, (inner_left, ry + 20 + dy), row['label'].upper(),
                               fit_font(draw, theme_cfg, row['label'].upper(), 22, col_w - 60),
                               card_tok['text'], tracking=0.05, anchor='lm', uppercase=True)
-            if elapsed_t >= 0.16 * i:
+            if elapsed_t >= 0.08 * i:
                 draw_tabular_text(draw, (inner_left, ry + 72 + dy), equation,
                                   fit_font(draw, theme_cfg, equation, 28, col_w * 0.56, mono=True),
                                   card_tok['muted'], anchor='lm')
-            if elapsed_t >= 0.32 + 0.16 * i:
-                tick_p = min(1.0, max(0.0, (elapsed_t - (0.32 + 0.16 * i)) / 0.95))
+            if elapsed_t >= 0.12 * i:
+                row_delay = 0.12 * i
+                tick_p = min(1.0, max(0.0, (elapsed_t - row_delay) / (0.60 - row_delay)))
                 is_higher = len(nums) == 2 and all(n is not None for n in nums) and nums[0] != nums[1] and nums[i] > nums[1 - i]
                 val_col = card_tok['loss'] if is_higher else card_tok['gain'] if (len(nums) == 2 and nums[0] != nums[1]) else card_tok['number']
-                if interrupt_phase >= 1 and is_active:
-                    re_p = min(1.0, phase_age / 0.45)
-                    live_val = _tick_money_range(row['value'], re_p, start_ratio=0.84)
-                    bar_scale = 0.84 + 0.16 * cubic_bezier_ease(re_p)
-                else:
-                    live_val = _tick_money_text(row['value'], tick_p)
-                    bar_scale = cubic_bezier_ease(tick_p)
+                live_val = _tick_money_text(row['value'], tick_p)
+                bar_scale = cubic_bezier_ease(tick_p)
                 draw_tabular_text(draw, (inner_right, ry + 72), live_val,
                                   fit_font(draw, theme_cfg, row['value'], 44, col_w * 0.36, mono=True),
                                   val_col, anchor='rm')
@@ -586,6 +590,12 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                     fill_w = max(16, round(bar_w * bar_scale * min(1.0, abs(nums[i]) / max_num)))
                     draw.rounded_rectangle((inner_left, ry + 118, inner_left + fill_w, ry + 128),
                                            radius=5, fill=val_col)
+                if interrupt_phase >= 1 and is_active:
+                    pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
+                    draw.rounded_rectangle(
+                        (inner_left, ry + 102, inner_left + round(bar_w * (0.35 + 0.65 * pulse_u)), ry + 105),
+                        radius=1, fill=pal['gold'],
+                    )
         return
 
     u_card = cubic_bezier_ease(elapsed_t / 0.28)
@@ -621,14 +631,13 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         draw.text((inner_left, row_y + 42), label,
                   font=fit_font(draw, theme_cfg, label, 25, col_w * 0.48 - 20),
                   fill=card_tok['muted'], anchor='lm')
-        tick_p = min(1.0, max(0.0, (elapsed_t - 0.18 * index) / 0.85))
+        tick_p = min(1.0, max(0.0, elapsed_t / 0.60))
+        live_val = _tick_money_text(value, tick_p)
+        bar_scale = cubic_bezier_ease(tick_p)
         if interrupt_phase >= 1 and is_active:
-            re_p = min(1.0, phase_age / 0.45)
-            live_val = _tick_money_range(value, re_p, start_ratio=0.84)
-            bar_scale = 0.84 + 0.16 * cubic_bezier_ease(re_p)
-        else:
-            live_val = _tick_money_text(value, tick_p)
-            bar_scale = cubic_bezier_ease(tick_p)
+            pulse_u = cubic_bezier_ease(min(1.0, phase_age / 0.35))
+            under_w = round((inner_right - inner_left) * (0.35 + 0.65 * pulse_u))
+            draw.rounded_rectangle((inner_left, row_y + 72, inner_left + under_w, row_y + 75), radius=1, fill=pal['gold'])
         draw_tabular_text(draw, (inner_right, row_y + 42), live_val,
                           fit_font(draw, theme_cfg, value, 44, col_w * 0.46 - 24, mono=True),
                           val_col, anchor='rm')
@@ -892,17 +901,20 @@ def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot
     return finley_x, finley_y, size
 
 
+MIN_WORD_BRIDGE_GAP_SEC = 0.140
 MIN_MOUTH_HOLD_SEC = 0.150
 MIN_PAUSE_GAP_SEC = 0.220
+LOOP_TAIL_CLOSE_SEC = 0.150
 
 
 def build_debounced_speech_windows(
     word_timings: list[dict] | list[tuple[float, float]] | tuple[tuple[float, float], ...] | None,
     *,
-    min_pause_gap_sec: float = MIN_PAUSE_GAP_SEC,
-    min_hold_sec: float = MIN_MOUTH_HOLD_SEC,
+    max_bridge_gap_sec: float = MIN_WORD_BRIDGE_GAP_SEC,
+    min_pause_gap_sec: float | None = None,
+    min_hold_sec: float = 0.0,
 ) -> list[tuple[float, float]]:
-    """Group consecutive word timings into continuous speech bouts, opening closed-mouth pauses only on gaps >= 220ms."""
+    """Bridge intra-sentence word gaps < 140ms while preserving >= 220ms inter-sentence closed-mouth pauses."""
     if not word_timings:
         return []
     raw: list[tuple[float, float]] = []
@@ -919,7 +931,7 @@ def build_debounced_speech_windows(
         return []
     raw.sort(key=lambda pair: (pair[0], pair[1]))
 
-    gap_thresh = max(0.0, float(min_pause_gap_sec))
+    gap_thresh = max(0.0, float(min_pause_gap_sec if min_pause_gap_sec is not None else max_bridge_gap_sec))
     hold = max(0.0, float(min_hold_sec))
     merged: list[list[float]] = [[raw[0][0], raw[0][1]]]
     for s, e in raw[1:]:
@@ -928,11 +940,16 @@ def build_debounced_speech_windows(
         else:
             merged.append([s, e])
 
-    # Enforce minimum speaking hold per bout and avoid sub-hold closed-mouth flickers.
+    if hold <= 0.0:
+        return [(round(s, 6), round(e, 6)) for s, e in merged]
+
     held: list[list[float]] = []
-    for s, e in merged:
-        eff_e = max(e, s + hold)
-        if held and (s - held[-1][1] < hold - 1e-6):
+    for idx_m, (s, e) in enumerate(merged):
+        next_s = merged[idx_m + 1][0] if idx_m + 1 < len(merged) else None
+        # Never allow minimum-hold extension to bleed into a >= 220ms inter-sentence pause.
+        max_allowed_e = (next_s - MIN_PAUSE_GAP_SEC) if (next_s is not None and next_s - e >= MIN_PAUSE_GAP_SEC - 1e-6) else e
+        eff_e = max(e, min(s + hold, max_allowed_e)) if max_allowed_e >= e else e
+        if held and (s - held[-1][1] < gap_thresh - 1e-6):
             held[-1][1] = max(held[-1][1], eff_e)
         else:
             held.append([s, eff_e])
@@ -981,19 +998,28 @@ def resolve_active_speech_state(
     *,
     word_timings: list[dict] | None = None,
     speech_windows: list[tuple[float, float]] | tuple[tuple[float, float], ...] | None = None,
-    min_pause_gap_sec: float = MIN_PAUSE_GAP_SEC,
-    min_hold_sec: float = MIN_MOUTH_HOLD_SEC,
+    max_bridge_gap_sec: float = MIN_WORD_BRIDGE_GAP_SEC,
+    min_pause_gap_sec: float | None = None,
+    min_hold_sec: float = 0.0,
     energy_threshold: float = 0.05,
     tracker: MouthStateHysteresis | None = None,
+    clip_end_t: float | None = None,
+    tail_close_sec: float = LOOP_TAIL_CLOSE_SEC,
     _precomputed_windows: list[tuple[float, float]] | tuple[tuple[float, float], ...] | None = None,
 ) -> tuple[bool, float]:
-    """Drive Finley's mouth from TTS word_timings with >=150ms hysteresis; hold closed lips only on >=220ms pauses."""
+    """Drive mouth_open from word_timings (<140ms bridged, >=220ms closed) and force closed during final 150ms tail."""
     t = float(current_t or 0.0)
+    if clip_end_t is not None and float(tail_close_sec) > 0.0 and t >= float(clip_end_t) - float(tail_close_sec) - 1e-6:
+        if tracker is not None:
+            tracker.update(False, 0.0, t, force=True)
+        return False, 0.0
+
     debounced = (
         list(_precomputed_windows)
         if _precomputed_windows is not None
         else build_debounced_speech_windows(
             word_timings if word_timings else speech_windows,
+            max_bridge_gap_sec=max_bridge_gap_sec,
             min_pause_gap_sec=min_pause_gap_sec,
             min_hold_sec=min_hold_sec,
         )
@@ -1007,7 +1033,9 @@ def resolve_active_speech_state(
 
     if tracker is not None:
         eff_e = 0.65 if speech_energy is None else max(0.0, float(speech_energy))
-        return tracker.update(desired_active, eff_e, t)
+        # When word_timings explicitly enter a pause outside debounced windows, close promptly (no open overhang).
+        force_switch = bool(debounced and not desired_active)
+        return tracker.update(desired_active, eff_e, t, force=force_switch)
 
     if not desired_active:
         return False, 0.0
@@ -1027,7 +1055,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  timeline_progress=None, milestones=None, shot_recipe=None, chart_elapsed=None,
                  manim_frame_path=None, prev_finley_placement=None, move_duration=0.50,
                  chart_alpha=1.0, visual_recipe=None, choice_tones=None, speech_windows=None,
-                 speech_word_timings=None, mouth_tracker=None):
+                 speech_word_timings=None, mouth_tracker=None, clip_end_t=None):
     visuals = theme_cfg['visuals']
     w, h = visuals['resolution']
     pal = get_palette(theme_cfg)
@@ -1106,6 +1134,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         word_timings=speech_word_timings if speech_word_timings is not None else word_timings,
         speech_windows=speech_windows,
         tracker=mouth_tracker,
+        clip_end_t=clip_end_t,
     )
     rig = render_finley_rig(
         eff_prev_pose or eff_pose, eff_pose, eff_blend, active_speaking, frame_idx,
@@ -1154,8 +1183,11 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         fade_in = 1.0 if is_hook else cubic_bezier_ease(min(1.0, effective_chart_t / 0.30))
         alpha = fade_in * card_opacity
         if alpha < 0.99:
+            slide_dx = round(16 * (1.0 - alpha)) if card_opacity < 0.99 else 0
+            slide_dy = round(16 * (1.0 - alpha)) if fade_in < 0.99 else 0
+            shifted_box = (col_box[0] + slide_dx, col_box[1] + slide_dy, col_box[2] + slide_dx, col_box[3] + slide_dy)
             card_layer = Image.new('RGBA', (w, h))
-            _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, col_box, effective_chart_t, visual_recipe=visual_recipe)
+            _draw_comparison(ImageDraw.Draw(card_layer), theme_cfg, chart, shifted_box, effective_chart_t, visual_recipe=visual_recipe)
             card_layer.putalpha(card_layer.getchannel('A').point(lambda value: round(value * alpha)))
             frame.paste(card_layer, (0, 0), card_layer)
         else:
@@ -1220,7 +1252,10 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
             ctx_text, anchor_text = _split_clash_anchor(label)
             if is_spotlight:
-                anchor_text = _tick_money_range(anchor_text, min(1.0, choice_phase_age / 0.45), start_ratio=0.80)
+                # Non-destructive gold accent underline pulse without ever rewinding displayed numbers.
+                pulse_u = cubic_bezier_ease(min(1.0, choice_phase_age / 0.35))
+                u_span = round((x1 - x0 - 48) * (0.40 + 0.60 * pulse_u))
+                overlay.rounded_rectangle((x0 + 24, y1 - 12, x0 + 24 + u_span, y1 - 8), radius=2, fill=pal['gold'])
             inner_w = (x1 - x0) - 64
             cx = (x0 + x1) // 2
             if ctx_text:

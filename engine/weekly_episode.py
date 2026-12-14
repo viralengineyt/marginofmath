@@ -46,6 +46,7 @@ from engine.renderer.closing import closing_line
 from engine.renderer.compositor import (
     MIN_MOUTH_HOLD_SEC,
     MIN_PAUSE_GAP_SEC,
+    MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
@@ -1099,7 +1100,7 @@ def render(episode, cfg, models, work, output, pilot, *, duration_range=None, ta
             last_sub = -1
             pose_start_t = 0.0
             scene_phrases = build_debounced_speech_windows(
-                marks, min_pause_gap_sec=MIN_PAUSE_GAP_SEC, min_hold_sec=MIN_MOUTH_HOLD_SEC,
+                marks, max_bridge_gap_sec=MIN_WORD_BRIDGE_GAP_SEC,
             )
             mouth_tracker = MouthStateHysteresis(
                 min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,

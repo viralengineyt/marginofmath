@@ -9,8 +9,10 @@ from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_time
 from engine.renderer.closing import closing_line
 from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
 from engine.renderer.compositor import (
+    LOOP_TAIL_CLOSE_SEC,
     MIN_MOUTH_HOLD_SEC,
     MIN_PAUSE_GAP_SEC,
+    MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
@@ -70,8 +72,7 @@ def _speech_energy(beat, t, fps):
         return levels[index] if 0 <= index < len(levels) else 0.
     windows = build_debounced_speech_windows(
         beat.get('word_timings') or beat.get('speech_windows'),
-        min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
-        min_hold_sec=MIN_MOUTH_HOLD_SEC,
+        max_bridge_gap_sec=MIN_WORD_BRIDGE_GAP_SEC,
     ) or ((beat['voice_start'], beat['voice_end']),)
     energy = 0.0
     for start, end in windows:
@@ -186,8 +187,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
     beat_phrases = [
         build_debounced_speech_windows(
             b.get('word_timings') or b.get('speech_windows'),
-            min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
-            min_hold_sec=MIN_MOUTH_HOLD_SEC,
+            max_bridge_gap_sec=MIN_WORD_BRIDGE_GAP_SEC,
         )
         for b in beats
     ]
@@ -322,19 +322,25 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
     move_duration = outro_beats[0] if outro_beats else max(0.45, min(0.58, float(transition_sec) + 0.16))
     card_fade_sec = 0.28
     outro_phrases = build_debounced_speech_windows(
-        marks, min_pause_gap_sec=MIN_PAUSE_GAP_SEC, min_hold_sec=MIN_MOUTH_HOLD_SEC,
+        marks, max_bridge_gap_sec=MIN_WORD_BRIDGE_GAP_SEC,
     )
     tracker = mouth_tracker or MouthStateHysteresis(
         min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
     )
+    tail_cutoff_t = max(0.0, span - LOOP_TAIL_CLOSE_SEC)
     for index in range(frame_count):
         t = index / fps
         blend = min(1.0, (index + 1) / transition_frames)
-        in_outro_phrase = any(s <= t <= e for s, e in outro_phrases) if outro_phrases else (t < end_word)
+        in_tail_close = t >= tail_cutoff_t - 1e-6
+        in_outro_phrase = False if in_tail_close else (
+            any(s <= t <= e for s, e in outro_phrases) if outro_phrases else (t < end_word)
+        )
         raw_energy = (
-            speech_levels_seq[index]
-            if speech_levels_seq and index < len(speech_levels_seq)
-            else (0.72 if in_outro_phrase else 0.0)
+            0.0 if in_tail_close else (
+                speech_levels_seq[index]
+                if speech_levels_seq and index < len(speech_levels_seq)
+                else (0.72 if in_outro_phrase else 0.0)
+            )
         )
         chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
         show_fading_card = outgoing_chart is not None and t < card_fade_sec
@@ -369,6 +375,7 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             speech_windows=outro_phrases or None,
             speech_word_timings=marks or None,
             mouth_tracker=tracker,
+            clip_end_t=span,
         )
         yield outro_frame
 

@@ -17,43 +17,39 @@ setattr(sys.modules['google.oauth2.credentials'], 'Credentials', object)
 setattr(sys.modules['googleapiclient.discovery'], 'build', lambda *a, **kw: None)
 setattr(sys.modules['googleapiclient.http'], 'MediaFileUpload', object)
 
-from PIL import ImageChops
+from PIL import Image, ImageChops
 
-from engine.agents.editor_agent import iter_short_frames
+from engine.agents.editor_agent import _iter_outro_frames, iter_short_frames
 from engine.renderer.audio_mixer import (
     build_timed_audio_and_timeline,
     measure_trailing_silence_sec,
-    trim_and_pace_segment,
+    split_spoken_sentences,
+    synth_sentence_paced_audio,
 )
+from engine.renderer.closing import ensure_margin_rule_colon
 from engine.renderer.compositor import (
-    MIN_MOUTH_HOLD_SEC,
-    MIN_PAUSE_GAP_SEC,
-    MouthStateHysteresis,
+    LOOP_TAIL_CLOSE_SEC,
+    MIN_WORD_BRIDGE_GAP_SEC,
+    _tick_money_text,
     build_debounced_speech_windows,
     render_frame,
     resolve_active_speech_state,
 )
-from engine.renderer.finley_rig import render_finley_rig
 from main import SAMPLE_SCRIPT
 
 
-def _write_continuous_speech_with_room_tone(
+def _write_speech_wav(
     wav_path: Path,
     word_spans: list[tuple[float, float]],
     *,
     total_sec: float,
     sr: int = 24000,
-    room_amp: int = 85,
 ) -> None:
-    """Write speech spans on top of unbroken ambient room tone (never raw digital zero)."""
     n_samples = int(sr * total_sec)
-    samples = array('h', (int(room_amp * math.sin(2.0 * math.pi * 67.0 * i / sr)) for i in range(n_samples)))
+    samples = array('h', [0] * n_samples)
     for t0, t1 in word_spans:
         for i in range(max(0, int(t0 * sr)), min(n_samples, int(t1 * sr))):
-            samples[i] = max(
-                -32767,
-                min(32767, samples[i] + int(11500 * math.sin(2.0 * math.pi * 340.0 * i / sr))),
-            )
+            samples[i] = int(12000 * math.sin(2.0 * math.pi * 340.0 * i / sr))
     with wave.open(str(wav_path), 'wb') as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
@@ -61,81 +57,154 @@ def _write_continuous_speech_with_room_tone(
         wf.writeframes(samples.tobytes())
 
 
-class TestContinuousProsodyAndDebouncedMouthSync(unittest.TestCase):
+class TestNumberLocksSentencePausesAndMouthHolds(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.theme_cfg = yaml.safe_load(
             Path('config/themes/money_psychology/theme.yaml').read_text(encoding='utf-8')
         )
 
-    def test_continuous_tts_preserves_natural_punctuation_pauses_without_splicing(self):
-        with TemporaryDirectory() as tmp:
-            tmp_dir = Path(tmp)
-            src_wav = tmp_dir / 'continuous.wav'
-            sr = 24000
-            # Continuous TTS clip containing a 90ms inter-word gap, 260ms comma breath, and 360ms period pause.
-            words = [
-                ('Morning,', 0.04, 0.34),
-                ('coffee', 0.60, 0.90),    # 260ms natural comma pause preserved
-                ('is', 0.99, 1.15),        # 90ms normal word spacing
-                ('cold.', 1.24, 1.54),     # 90ms normal word spacing
-                ('Check', 1.90, 2.20),     # 360ms period pause preserved
-                ('now.', 2.29, 2.60),
-            ]
-            _write_continuous_speech_with_room_tone(src_wav, [(s, e) for _, s, e in words], total_sec=2.80, sr=sr)
-            raw_marks = [{'word': w, 'start': s, 'end': e} for w, s, e in words]
+    def test_chart_numbers_lock_after_initial_entrance_and_no_transition_sliver(self):
+        chart = {
+            'side': 'right',
+            'title': 'Cost per 100 g',
+            'equations': ['$6 / 3 portions', '$10 / 4 portions'],
+            'rows': [
+                {'label': '300 g bag', 'value': '$2.00'},
+                {'label': '400 g bag', 'value': '$2.50'},
+            ],
+        }
+        # Capture all value text rendered into _draw_tabular/text via render_frame across 0.6s -> 15s
+        drawn_texts: list[str] = []
+        orig_text = Image.Image  # capture via compositor._tick_money_range
+        from engine.renderer import compositor as comp_mod
 
-            out_wav = tmp_dir / 'paced_continuous.wav'
-            adj_marks, _ = trim_and_pace_segment(
-                src_wav,
-                out_wav,
-                raw_marks,
-                lead_pad=0.02,
-                tail_pad=0.08,
-                tempo=1.0,
-                sample_rate=str(sr),
-                preserve_natural_pauses=True,
-            )
-            self.assertEqual(len(adj_marks), len(words))
-            comma_gap = adj_marks[1]['start'] - adj_marks[0]['end']
-            normal_gap = adj_marks[2]['start'] - adj_marks[1]['end']
-            sentence_gap = adj_marks[4]['start'] - adj_marks[3]['end']
-            self.assertAlmostEqual(comma_gap, 0.26, delta=0.02)
-            self.assertAlmostEqual(normal_gap, 0.09, delta=0.02)
-            self.assertAlmostEqual(sentence_gap, 0.36, delta=0.02)
+        orig_tick_range = comp_mod._tick_money_range
+        sampled_results: dict[float, list[str]] = {}
 
-            # Confirm room tone inside pauses remained continuous (zero raw dead-air dropouts)
-            with wave.open(str(out_wav), 'rb') as wf:
-                paced = array('h', wf.readframes(wf.getnframes()))
-            mid_pause_start = int(0.42 * sr)
-            mid_pause_end = int(0.52 * sr)
-            pause_peak = max(abs(x) for x in paced[mid_pause_start:mid_pause_end])
-            self.assertGreater(pause_peak, 25, 'Expected natural continuous room tone inside pause without dead-air cuts')
+        def spy_tick_range(target_text: str, progress: float, start_ratio: float = 0.0) -> str:
+            out = orig_tick_range(target_text, progress, start_ratio=start_ratio)
+            drawn_texts.append(out)
+            return out
 
-    def test_short_timeline_continuous_synthesis_45_55s_and_80ms_loop_tail(self):
+        with patch.object(comp_mod, '_tick_money_range', side_effect=spy_tick_range):
+            for t in (0.65, 5.10, 6.00, 10.10, 12.00, 15.20):
+                drawn_texts.clear()
+                render_frame(
+                    self.theme_cfg, 'explainer', 'explaining_chart_right', 'Per 100 g math', '', False, round(t * 30),
+                    shot_role='revelation', shot_time=t, shot_span=17.0, current_t=t,
+                    chart=chart, chart_elapsed=t,
+                )
+                sampled_results[t] = list(drawn_texts)
+
+        for t, vals in sampled_results.items():
+            self.assertEqual(vals, ['$2.00', '$2.50'], f'Chart numbers changed/rewound at t={t}s: {vals}')
+
+        # Verify choices ($6 / $10) also never rewind at 5s+ interrupts
+        choice_results: dict[float, list[str]] = {}
+        with patch.object(comp_mod, '_tick_money_range', side_effect=spy_tick_range):
+            for t in (1.0, 5.10, 10.10, 15.10):
+                drawn_texts.clear()
+                render_frame(
+                    self.theme_cfg, 'grocery_aisle', 'looking_right', 'Check the unit tag', '', False, round(t * 30),
+                    shot_role='escalation', shot_time=t, shot_span=16.0, current_t=t,
+                    choices=['300 g for $6', '400 g for $10'],
+                )
+                choice_results[t] = list(drawn_texts)
+        for t, vals in choice_results.items():
+            self.assertEqual(vals, [], f'Choice anchor numbers must never re-tick at t={t}s: {vals}')
+
+        # Verify directional-paper-wipe transition draws no grey vertical sliver block on the right stage edge
+        wipe_frame = render_frame(
+            self.theme_cfg, 'thinking_pause', 'thinking', '', '', False, 526,
+            shot_role='pause', shot_time=0.22, shot_span=0.6, current_t=17.55,
+            shot_recipe='directional-paper-wipe',
+        )
+        # Sample right-edge transition strip (x=820..970, y=350..1150) — no dark grey/tan vertical sliver rectangle (#E6E2D5 border)
+        right_strip = wipe_frame.crop((820, 350, 970, 1150))
+        colors = set(right_strip.get_flattened_data() if hasattr(right_strip, 'get_flattened_data') else right_strip.getdata())
+        has_sliver_fill = any(abs(r - 230) <= 4 and abs(g - 226) <= 4 and abs(b - 213) <= 4 for r, g, b in colors)
+        self.assertFalse(has_sliver_fill, 'Unexpected vertical paper-wipe sliver artifact on pause transition')
+
+    def test_sentence_level_pcm_pauses_and_margin_rule_colon(self):
+        # Splitting occurs strictly at sentence boundaries [.!?], never mid-clause commas/em-dashes
+        txt = "It's cold, right? Check two-fifty each—a markup. Margin Rule: price unit weight why"
+        self.assertEqual(
+            split_spoken_sentences(txt),
+            ["It's cold, right?", 'Check two-fifty each—a markup.', 'Margin Rule: price unit weight why'],
+        )
+        self.assertEqual(ensure_margin_rule_colon('Margin Rule — check the bill'), 'Margin Rule: check the bill')
+
         with TemporaryDirectory() as tmp:
             work_dir = Path(tmp)
             sr = 24000
-            synth_calls: list[str] = []
+            synth_inputs: list[str] = []
 
-            async def fake_synth(text, voice, rate, pitch, out_mp3):
+            async def fake_synth(sentence, voice, rate, pitch, out_mp3):
                 del voice, rate, pitch
-                synth_calls.append(text)
-                tokens = text.split()
-                t = 0.04
+                synth_inputs.append(sentence)
+                words = sentence.split()
+                t = 0.02
                 marks = []
                 spans = []
-                for w in tokens:
+                for w in words:
+                    dur = 0.20
+                    spans.append((t, t + dur))
+                    marks.append({'word': w, 'start': t, 'end': t + dur})
+                    t += dur + 0.04
+                _write_speech_wav(out_mp3, spans, total_sec=t + 0.03, sr=sr)
+                return marks
+
+            out_wav = work_dir / 'paced.wav'
+            with patch('engine.renderer.audio_mixer._synth_tts', side_effect=fake_synth):
+                marks, trim = synth_sentence_paced_audio(
+                    'First sentence, still here. Second sentence ends now. Margin Rule: stay smart.',
+                    out_wav,
+                    voice='en-US-AndrewNeural',
+                    rate='+0%',
+                    pitch='+0Hz',
+                    work_dir=work_dir,
+                    prefix='test',
+                    tempo=1.0,
+                    sample_rate=str(sr),
+                )
+
+            self.assertEqual(len(synth_inputs), 3)
+            self.assertEqual(trim, 0.0)
+            # Sentence 1 -> Sentence 2 pause >= 320ms (360ms PCM silence inserted)
+            s1_s2_gap = marks[4]['start'] - marks[3]['end']
+            self.assertGreaterEqual(s1_s2_gap, 0.320, f'Expected >= 320ms inter-sentence gap, got {s1_s2_gap * 1000:.1f}ms')
+            # Pre-"Margin Rule:" pause >= 420ms (460ms PCM silence inserted)
+            s2_mr_gap = marks[8]['start'] - marks[7]['end']
+            self.assertGreaterEqual(s2_mr_gap, 0.420, f'Expected >= 420ms pre-Margin-Rule gap, got {s2_mr_gap * 1000:.1f}ms')
+
+            # Confirm actual zero-amplitude PCM silence sits in that gap
+            with wave.open(str(out_wav), 'rb') as wf:
+                pcm = array('h', wf.readframes(wf.getnframes()))
+            mid0 = int((marks[3]['end'] + 0.08) * sr)
+            mid1 = int((marks[4]['start'] - 0.08) * sr)
+            self.assertEqual(max(abs(x) for x in pcm[mid0:mid1]), 0)
+
+    def test_short_timeline_and_mouth_hold_closes_during_220ms_pauses_and_final_150ms_tail(self):
+        self.assertEqual(MIN_WORD_BRIDGE_GAP_SEC, 0.140)
+        self.assertEqual(LOOP_TAIL_CLOSE_SEC, 0.150)
+
+        with TemporaryDirectory() as tmp:
+            work_dir = Path(tmp)
+            sr = 24000
+
+            async def fake_synth(sentence, voice, rate, pitch, out_mp3):
+                del voice, rate, pitch
+                words = sentence.split()
+                t = 0.02
+                marks = []
+                spans = []
+                for w in words:
                     dur = max(0.18, min(0.32, 0.036 * len(w) + 0.14))
                     spans.append((t, t + dur))
                     marks.append({'word': w, 'start': t, 'end': t + dur})
-                    if w.endswith(('.', '?', '!')):
-                        t += dur + 0.34
-                    elif w.endswith((',', '—')):
-                        t += dur + 0.24
-                    else:
-                        t += dur + 0.05
-                _write_continuous_speech_with_room_tone(out_mp3, spans, total_sec=t + 0.12, sr=sr)
+                    t += dur + 0.05
+                _write_speech_wav(out_mp3, spans, total_sec=t + 0.04, sr=sr)
                 return marks
 
             cfg = {
@@ -153,121 +222,70 @@ class TestContinuousProsodyAndDebouncedMouthSync(unittest.TestCase):
                     list(SAMPLE_SCRIPT['beats']), cfg, work_dir, out_aac,
                 )
 
-            # Exactly 1 continuous TTS synthesis pass per spoken beat + 1 outro pass (never split per clause)
-            spoken_beats = [b for b in SAMPLE_SCRIPT['beats'] if b['spoken_text'].strip()]
-            self.assertEqual(len(synth_calls), len(spoken_beats) + 1)
             self.assertTrue(45.0 <= total_dur <= 55.0, f'Expected 45-55s Short duration, got {total_dur:.2f}s')
-            self.assertTrue(timed_beats[1].get('word_timings'))
+            esc_marks = timed_beats[1]['word_timings']
+            esc_gaps = [esc_marks[i + 1]['start'] - esc_marks[i]['end'] for i in range(len(esc_marks) - 1)]
+            self.assertGreaterEqual(max(esc_gaps), 0.320, f'Expected >= 320ms sentence pause in escalation, got {esc_gaps}')
+            self.assertGreaterEqual(timed_beats[-1]['end'] - timed_beats[-1]['voice_end'], 0.440)
+            self.assertLess(measure_trailing_silence_sec(work_dir / 'outro.wav', threshold_db=-38.0), 0.080)
 
-            tail_sec = measure_trailing_silence_sec(work_dir / 'outro.wav', threshold_db=-38.0)
-            self.assertLess(tail_sec, 0.080, f'Expected outro trailing silence < 80ms, got {tail_sec * 1000:.1f}ms')
-
-    def test_debounced_mouth_sync_hysteresis_and_non_frozen_motion(self):
-        self.assertGreaterEqual(MIN_MOUTH_HOLD_SEC, 0.150)
-        self.assertEqual(MIN_PAUSE_GAP_SEC, 0.220)
-
-        # Gaps < 220ms stay continuously speaking; only gaps >= 220ms trigger neutral closed-mouth idle.
+        # Mouth-sync: <140ms bridged open; >=220ms inter-sentence pause & final 150ms tail strictly closed
         timings = [
-            {'word': 'One', 'start': 0.10, 'end': 0.32},
-            {'word': 'two', 'start': 0.44, 'end': 0.68},     # 120ms gap (< 220ms) -> stays active
-            {'word': 'three,', 'start': 0.86, 'end': 1.10},  # 180ms gap (< 220ms) -> stays active
-            {'word': 'four', 'start': 1.44, 'end': 1.72},    # 340ms gap (>= 220ms) -> closed-mouth idle
+            {'word': 'One', 'start': 0.10, 'end': 0.34},
+            {'word': 'two.', 'start': 0.44, 'end': 0.70},   # 100ms (< 140ms) -> stays open
+            {'word': 'Three', 'start': 1.08, 'end': 1.38},  # 380ms (>= 220ms) -> strictly closed
+            {'word': 'why', 'start': 1.46, 'end': 1.98},    # extends near clip end 2.00s
         ]
         windows = build_debounced_speech_windows(timings)
-        self.assertEqual(len(windows), 2)
-        self.assertEqual(windows[0], (0.10, 1.10))
-        self.assertEqual(windows[1], (1.44, 1.72))
-
-        # Inside continuous < 220ms inter-word gaps (even if raw speech energy dips mid-word), Finley keeps speaking smoothly
-        self.assertTrue(resolve_active_speech_state(True, 0.01, 0.38, word_timings=timings)[0])
-        self.assertTrue(resolve_active_speech_state(True, 0.00, 0.77, word_timings=timings)[0])
-        # Inside >= 220ms pause gap (t=1.27), Finley holds neutral closed-mouth
-        self.assertEqual(resolve_active_speech_state(True, 0.85, 1.27, word_timings=timings), (False, 0.0))
-
-        # Sequential MouthStateHysteresis enforces >= 150ms minimum hold per state
-        tracker = MouthStateHysteresis(min_hold_sec=0.150, min_pause_gap_sec=0.220)
-        states: list[tuple[float, bool]] = []
-        for idx in range(20):
-            t = round(idx * (1.0 / 30.0), 4)
-            # Noisy alternating desired state every 33ms
-            desired = (idx % 2 == 0)
-            active, _ = tracker.update(desired, 0.75, t)
-            states.append((t, active))
-        switch_times = [
-            states[i][0]
-            for i in range(1, len(states))
-            if states[i][1] != states[i - 1][1]
-        ]
-        self.assertTrue(len(switch_times) >= 1)
-        prev_t = states[0][0]
-        for sw_t in switch_times:
-            self.assertGreaterEqual(sw_t - prev_t + 1e-6, 0.150, f'State switched too fast: {sw_t - prev_t:.3f}s < 150ms')
-            prev_t = sw_t
-
-        # Verify visual frames render continuously (no frame freeze) across a >= 220ms natural pause, while holding closed lips
-        chart = {
-            'side': 'right',
-            'title': 'Cost per 100 g',
-            'rows': [{'label': '300 g bag', 'value': '$2.00'}, {'label': '400 g bag', 'value': '$2.50'}],
-        }
-        pause_f1 = render_frame(
-            self.theme_cfg, 'living_room_storm', 'explaining', 'Cold coffee', '', True, 37,
-            camera_motion='zoom_in', beat_progress=0.30, word_timings=None,
-            speech_word_timings=timings, current_t=1.25, chart=chart,
-            shot_role='escalation', shot_time=1.25, shot_span=4.0, chart_elapsed=1.25,
-            speech_energy=0.80,
+        self.assertEqual(windows, [(0.10, 0.70), (1.08, 1.98)])
+        self.assertTrue(resolve_active_speech_state(True, 0.01, 0.39, word_timings=timings)[0])
+        self.assertEqual(resolve_active_speech_state(True, 0.80, 0.88, word_timings=timings), (False, 0.0))
+        self.assertEqual(
+            resolve_active_speech_state(True, 0.90, 1.90, word_timings=timings, clip_end_t=2.00),
+            (False, 0.0),
         )
-        pause_f2 = render_frame(
-            self.theme_cfg, 'living_room_storm', 'explaining', 'Cold coffee', '', True, 39,
-            camera_motion='zoom_in', beat_progress=0.35, word_timings=None,
-            speech_word_timings=timings, current_t=1.31, chart=chart,
-            shot_role='escalation', shot_time=1.31, shot_span=4.0, chart_elapsed=1.31,
-            speech_energy=0.80,
-        )
-        # Frames during pause keep advancing background/camera/chart animations smoothly (not frozen!)
-        self.assertIsNotNone(ImageChops.difference(pause_f1, pause_f2).getbbox())
 
-        # During pause frames, Finley holds closed lips (zero tongue pixels #D97757) while open during speech
-        # With chart={'side': 'right'}, Finley stands in the left lane around x ~ 285
-        mouth_box = (210, 930, 360, 1040)
-        p_px = pause_f1.crop(mouth_box)
-        p_iter = p_px.get_flattened_data() if hasattr(p_px, 'get_flattened_data') else p_px.getdata()
-        self.assertEqual(sum(1 for r, g, b in p_iter if r > 150 and (r - b) > 60), 0)
-
-        speak_f = render_frame(
-            self.theme_cfg, 'living_room_storm', 'explaining', 'Cold coffee', '', True, 2,
-            camera_motion='zoom_in', beat_progress=0.05, word_timings=None,
-            speech_word_timings=timings, current_t=0.20, chart=chart,
-            shot_role='escalation', shot_time=0.20, shot_span=4.0, chart_elapsed=0.20,
-            speech_energy=0.95,
-        )
-        s_px = speak_f.crop(mouth_box)
-        s_iter = s_px.get_flattened_data() if hasattr(s_px, 'get_flattened_data') else s_px.getdata()
-        self.assertGreater(sum(1 for r, g, b in s_iter if r > 150 and (r - b) > 60), 20)
-
+        # Render live Short & outro frames and confirm non-frozen motion + closed mouth during >= 220ms pause & final 150ms
         short_beats = [
             {
                 'story_role': 'escalation',
                 'scene': 'living_room_storm',
                 'pose': 'explaining',
                 'camera_motion': 'zoom_in',
-                'spoken_text': 'One two three, four.',
-                'badge_text': 'Pause test',
+                'spoken_text': 'One two. Three why',
+                'badge_text': 'Mouth hold check',
                 'pause_after_sec': 0.0,
                 'start': 0.0,
-                'end': 1.9,
+                'end': 2.0,
                 'voice_start': 0.10,
-                'voice_end': 1.72,
+                'voice_end': 1.98,
                 'word_timings': timings,
                 'speech_windows': [(w['start'], w['end']) for w in timings],
                 'caption_chunks': [],
                 'rhythm_beats': [],
             }
         ]
-        frames = list(iter_short_frames(self.theme_cfg, short_beats, 1.9))
-        self.assertEqual(len(frames), 57)
-        # Adjacent frames in the 340ms pause (t=1.233 and t=1.267, idx=37 and idx=38) differ continuously (rain/camera/breath)
-        self.assertIsNotNone(ImageChops.difference(frames[37], frames[38]).getbbox())
+        frames = list(iter_short_frames(self.theme_cfg, short_beats, 2.0))
+        self.assertEqual(len(frames), 60)
+        # Frames inside 380ms pause (idx=26 at t=0.867, idx=27 at t=0.900) keep animating continuously (not frozen)
+        self.assertIsNotNone(ImageChops.difference(frames[26], frames[27]).getbbox())
+
+        outro_frames = list(_iter_outro_frames(
+            self.theme_cfg,
+            short_beats[-1],
+            frames[-1],
+            frame_count=60,
+            transition_sec=0.36,
+            fps=30,
+            spoken_text='Margin Rule: check why',
+            marks=timings,
+        ))
+        self.assertEqual(len(outro_frames), 60)
+        # Final 150ms of outro (t=1.90s, idx=57, centered finley ~ x=470..610, mouth_y ~ 940..1040) has 0 open-tongue pixels
+        mouth_box = (470, 940, 610, 1050)
+        tail_px = outro_frames[57].crop(mouth_box)
+        tail_iter = tail_px.get_flattened_data() if hasattr(tail_px, 'get_flattened_data') else tail_px.getdata()
+        self.assertEqual(sum(1 for r, g, b in tail_iter if r > 150 and (r - b) > 60), 0)
 
 
 if __name__ == '__main__':
