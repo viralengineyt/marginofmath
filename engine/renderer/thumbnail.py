@@ -16,7 +16,7 @@ from engine.agents.script_packaging_rules import (
     strip_banned_meta_labels,
 )
 from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, load_json_safe, normalize_thumbnail_archetype
-from engine.llm_client import generate_json, generate_vision_json
+from engine.llm_client import GEMINI_MULTIMODAL_CHAIN, generate_json, generate_vision_json
 from engine.renderer.design_tokens import (
     PALETTE,
     boxes_overlap,
@@ -534,7 +534,7 @@ def art_direct_thumbnail(
     recent_archetypes: list[str] | None = None,
     sample: bool = False,
     target_audience: str = 'US and UK adults',
-    model: str = 'gemini-2.5-flash',
+    model: str = GEMINI_MULTIMODAL_CHAIN[0],
     history_path: Path = Path('memory/longform.json'),
 ) -> dict[str, Any]:
     """Call Gemini Packaging Art Director (>6% CTR) with offline deterministic fallback when sample/no key."""
@@ -579,7 +579,13 @@ def art_direct_thumbnail(
         '- "accent_theme": one of ["ivory_terracotta", "deep_navy_gold"]'
     )
     try:
-        raw = generate_json(prompt=prompt, model=model, thinking_level='low', timeout_sec=45, fallback_model='gemini-2.5-flash-lite')
+        raw = generate_json(
+            prompt=prompt,
+            model=model,
+            thinking_level='low',
+            timeout_sec=45,
+            fallback_model=GEMINI_MULTIMODAL_CHAIN[1:],
+        )
     except Exception:
         return fallback_plan
 
@@ -667,7 +673,7 @@ def render_thumbnail_archetype(
                 f"Evaluate this YouTube thumbnail at mobile scale for CTR legibility on title {episode.get('title', '')!r}. "
                 'Return JSON {"ctr_score_1_to_10": number, "mobile_legible": boolean, "note": string}.',
                 out_path,
-                model='gemini-2.5-flash',
+                model=GEMINI_MULTIMODAL_CHAIN[0],
                 thinking_level='low',
                 timeout_sec=35,
             )

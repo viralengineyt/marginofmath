@@ -66,6 +66,7 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
         cls.models_cfg = yaml.safe_load(Path('config/models.yaml').read_text(encoding='utf-8'))
 
     def test_503_exponential_backoff_jitter_and_automatic_fallback(self):
+        llm_client.reset_gemini_pacing()
         model_calls: list[str] = []
         sleeps: list[float] = []
 
@@ -95,31 +96,69 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
         self.assertEqual(sleeps, [2.5, 4.5])
 
     def test_429_transient_retry_and_distinct_model_fallbacks_in_config(self):
+        llm_client.reset_gemini_pacing()
         model_calls: list[str] = []
         sleeps: list[float] = []
-        attempts_429 = {'count': 0}
 
         def fake_handler(model: str):
-            if model == 'gemini-3.5-flash-lite' and attempts_429['count'] < 2:
-                attempts_429['count'] += 1
+            if model in ('gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite'):
                 raise RuntimeError('429 RESOURCE_EXHAUSTED: rate limit exceeded')
             return types.SimpleNamespace(text='{"ok": true}')
 
         with (
             patch('engine.llm_client._build_client', side_effect=lambda timeout_sec: _FakeClient(fake_handler, model_calls)),
             patch('engine.llm_client.time.sleep', side_effect=lambda s: sleeps.append(s)),
-            patch('engine.llm_client.random.uniform', return_value=1.0),
+            patch('engine.llm_client.random.uniform', return_value=0.25),
         ):
             out = llm_client.generate_json(
                 prompt='pick',
-                model='gemini-3.5-flash-lite',
-                fallback_model='gemini-3.5-flash-lite',  # identical fallback deduplicated; still keeps distinct default
+                model='gemini:text',
                 max_retries_per_model=3,
             )
+            # Immediate rotation on HTTP 429 walks the full High-Throughput Text chain with 0 retry sleeps.
+            self.assertEqual(out, {'ok': True})
+            self.assertEqual(
+                model_calls,
+                ['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+            )
+            self.assertEqual(sleeps, [])
 
-        self.assertEqual(out, {'ok': True})
-        self.assertEqual(len(model_calls), 3)
-        self.assertEqual(sleeps, [3.0, 5.0])
+            # Second consecutive Gemini call within the same run enforces >= 2.5s spacing jitter.
+            out2 = llm_client.generate_json(prompt='pick again', model='gemini:text')
+            self.assertEqual(out2, {'ok': True})
+            self.assertEqual(len(sleeps), 1)
+            self.assertGreaterEqual(sleeps[0], 2.5)
+
+        # Verify High-IQ Multimodal and High-Throughput Text chains in models.yaml & zero deprecated models.
+        g_chains = self.models_cfg['gemini_chains']
+        self.assertEqual(
+            [g_chains['multimodal']['primary'], *g_chains['multimodal']['fallbacks']],
+            ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
+        )
+        self.assertEqual(
+            [g_chains['text']['primary'], *g_chains['text']['fallbacks']],
+            ['gemma-4-31b-it', 'gemma-4-26b-a4b-it', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+        )
+
+        # Verify multimodal chain immediate 429 rotation via generate_vision_json.
+        llm_client.reset_gemini_pacing()
+        vision_calls: list[str] = []
+        with TemporaryDirectory() as tmp:
+            img_path = Path(tmp) / 'strip.png'
+            img_path.write_bytes(b'PNG')
+            with (
+                patch('engine.llm_client._build_client', side_effect=lambda timeout_sec: _FakeClient(
+                    lambda m: (_ for _ in ()).throw(RuntimeError('429 RESOURCE_EXHAUSTED')) if m != 'gemini-3-flash' else types.SimpleNamespace(text='{"new_rules": []}'),
+                    vision_calls,
+                )),
+                patch('engine.llm_client.time.sleep'),
+            ):
+                vis_out = llm_client.generate_vision_json('audit', img_path)
+            self.assertEqual(vis_out, {'new_rules': []})
+            self.assertEqual(
+                vision_calls,
+                ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
+            )
 
         for agent_name, agent_cfg in self.models_cfg['agents'].items():
             self.assertNotEqual(

@@ -19,7 +19,7 @@ from engine.agents.strategy_store import (
     append_auto_learned_qa_rules,
     load_learned_edit_rules,
 )
-from engine.llm_client import generate_vision_json
+from engine.llm_client import GEMINI_MULTIMODAL_CHAIN, generate_vision_json
 from engine.renderer.design_tokens import ffmpeg_bin, load_mono_font, load_sans_font
 
 
@@ -485,7 +485,7 @@ def run_gemini_vision_rule_learner(
     telemetry: dict[str, Any] | None = None,
     rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
     sample: bool = False,
-    model: str = 'gemini-2.5-flash',
+    model: str = GEMINI_MULTIMODAL_CHAIN[0],
     max_rules: int = AUTO_QA_RULES_CAP,
 ) -> tuple[bool, list[str]]:
     """Send qa_filmstrip.png + telemetry to Gemini Multimodal Vision and persist 2-3 deduped QA rules."""

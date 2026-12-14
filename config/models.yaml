@@ -1,3 +1,25 @@
+# Google AI Studio (GEMINI_API_KEY) free-tier model chains & spacing budgets.
+gemini_chains:
+  # High-IQ Multimodal Chain (Vision QA Filmstrip & Thumbnail Art Director — 20 RPM / 80 RPD combined free pool)
+  multimodal:
+    rpm_limit: 20
+    rpd_limit: 80
+    min_spacing_sec: 2.5
+    primary: gemini-4-hydrogen
+    fallbacks:
+      - gemini-3.8-flash
+      - gemini-3.6-flash
+      - gemini-3-flash
+  # High-Throughput Text & Critique Chain (Scripts, Research, Hook Scoring — 90 RPM combined free pool)
+  text:
+    rpm_limit: 90
+    min_spacing_sec: 2.5
+    primary: gemma-4-31b-it
+    fallbacks:
+      - gemma-4-26b-a4b-it
+      - gemini-3.5-flash-lite
+      - gemini-3.1-flash-lite
+
 # Open-weight model pool aligned with dataaimentor/guides (config/pipeline.json).
 # Skips any provider whose secret is missing; `auto` / `auto-free` dynamically
 # discovers live open-weight chat models when a provider adds or retires IDs.

@@ -2,6 +2,7 @@ from collections.abc import Sequence
 import json
 import os
 import random
+import threading
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -10,10 +11,65 @@ from urllib.request import Request, urlopen
 from engine.open_llm import ENDPOINTS as OPEN_ENDPOINTS, generate_open_text, parse_json_object
 
 _TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
-_DEFAULT_MODEL_FALLBACKS: dict[str, tuple[str, str | None]] = {
-    "gemini-3.8-flash": ("gemini-3.5-flash-lite", "low"),
-    "gemini-3.5-flash-lite": ("gemini-3.8-flash", "low"),
-}
+
+# High-IQ Multimodal Chain (Vision QA Filmstrip & Thumbnail Art Director — 20 RPM / 80 RPD combined free pool)
+GEMINI_MULTIMODAL_CHAIN: tuple[str, ...] = (
+    "gemini-4-hydrogen",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3-flash",
+)
+# High-Throughput Text & Critique Chain (Scripts, Research, Hook Scoring — 90 RPM combined free pool)
+GEMINI_TEXT_CHAIN: tuple[str, ...] = (
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+)
+GEMINI_MIN_SPACING_SEC = 2.5
+
+_SPACING_LOCK = threading.Lock()
+_LAST_GEMINI_CALL_TS: float | None = None
+
+
+def reset_gemini_pacing() -> None:
+    """Reset in-process Gemini call spacing state (primarily for isolated unit tests)."""
+    global _LAST_GEMINI_CALL_TS
+    with _SPACING_LOCK:
+        _LAST_GEMINI_CALL_TS = None
+
+
+def _enforce_gemini_pacing(min_spacing_sec: float = GEMINI_MIN_SPACING_SEC) -> float:
+    """Enforce >= 2.5s spacing with jitter between consecutive Gemini API calls in a run."""
+    global _LAST_GEMINI_CALL_TS
+    slept = 0.0
+    now = time.monotonic()
+    with _SPACING_LOCK:
+        last_ts = _LAST_GEMINI_CALL_TS
+        if last_ts is not None:
+            elapsed = now - last_ts
+            if elapsed < min_spacing_sec:
+                jitter = random.uniform(0.05, 0.45)
+                slept = (min_spacing_sec - elapsed) + jitter
+        _LAST_GEMINI_CALL_TS = now + slept
+    if slept > 0.0:
+        time.sleep(slept)
+    return slept
+
+
+def _is_rate_limit_429(exc: Exception) -> bool:
+    """Return True when exc is an HTTP 429 / quota / rate-limit error requiring immediate model rotation."""
+    for attr in ("code", "status_code"):
+        if getattr(exc, attr, None) == 429:
+            return True
+    resp = getattr(exc, "response", None)
+    if resp is not None and getattr(resp, "status_code", None) == 429:
+        return True
+    cls_name = type(exc).__name__.lower()
+    if "resourceexhausted" in cls_name or "toomanyrequests" in cls_name:
+        return True
+    msg = str(exc).lower()
+    return any(m in msg for m in ("429", "resource_exhausted", "rate limit", "too many requests"))
 
 
 def _build_client(timeout_sec: int):
@@ -167,14 +223,31 @@ def _call_openweights(
     raise RuntimeError(f"Open-weights fallback failed: {last_err}")
 
 
+def _resolve_chain_models(model: str) -> tuple[str, list[str]]:
+    raw = (model or "").strip()
+    low = raw.lower()
+    if low in ("gemini:multimodal", "gemini:vision"):
+        return GEMINI_MULTIMODAL_CHAIN[0], list(GEMINI_MULTIMODAL_CHAIN[1:])
+    if low in ("gemini:text", "gemini:critique", "gemini:fast"):
+        return GEMINI_TEXT_CHAIN[0], list(GEMINI_TEXT_CHAIN[1:])
+    if raw in GEMINI_MULTIMODAL_CHAIN:
+        idx = GEMINI_MULTIMODAL_CHAIN.index(raw)
+        return raw, list(GEMINI_MULTIMODAL_CHAIN[idx + 1 :])
+    if raw in GEMINI_TEXT_CHAIN:
+        idx = GEMINI_TEXT_CHAIN.index(raw)
+        return raw, list(GEMINI_TEXT_CHAIN[idx + 1 :])
+    return raw, []
+
+
 def _build_attempts_plan(
     model: str,
     thinking_level: str | None,
     fallback_model: str | Sequence[str] | None,
     fallback_thinking_level: str | None,
 ) -> list[tuple[str, str | None]]:
-    plan: list[tuple[str, str | None]] = [(model, thinking_level)]
-    seen_models: set[str] = {model}
+    primary_model, chain_tail = _resolve_chain_models(model)
+    plan: list[tuple[str, str | None]] = [(primary_model, thinking_level)]
+    seen_models: set[str] = {primary_model}
 
     fallbacks: list[str] = []
     if isinstance(fallback_model, str) and fallback_model.strip():
@@ -183,15 +256,15 @@ def _build_attempts_plan(
         fallbacks.extend(str(m).strip() for m in fallback_model if str(m).strip())
 
     for fb in fallbacks:
-        if fb not in seen_models:
-            plan.append((fb, fallback_thinking_level))
-            seen_models.add(fb)
+        fb_primary, _ = _resolve_chain_models(fb)
+        if fb_primary not in seen_models:
+            plan.append((fb_primary, fallback_thinking_level))
+            seen_models.add(fb_primary)
 
-    if model in _DEFAULT_MODEL_FALLBACKS:
-        default_fb, default_think = _DEFAULT_MODEL_FALLBACKS[model]
-        if default_fb not in seen_models:
-            plan.append((default_fb, fallback_thinking_level or default_think))
-            seen_models.add(default_fb)
+    for chain_fb in chain_tail:
+        if chain_fb not in seen_models:
+            plan.append((chain_fb, fallback_thinking_level or thinking_level))
+            seen_models.add(chain_fb)
 
     return plan
 
@@ -252,6 +325,7 @@ def generate_text(
         )
 
     attempts_plan = _build_attempts_plan(model, thinking_level, fallback_model, fallback_thinking_level)
+    _enforce_gemini_pacing()
 
     last_err: Exception | None = None
     for idx, (target_model, target_thinking) in enumerate(attempts_plan):
@@ -285,9 +359,9 @@ def generate_text(
                 config_kwargs: dict[str, Any] = {}
                 if system_instruction:
                     config_kwargs["system_instruction"] = system_instruction
-                if response_json:
+                if response_json and not target_model.startswith("gemma-"):
                     config_kwargs["response_mime_type"] = "application/json"
-                if target_thinking:
+                if target_thinking and not target_model.startswith("gemma-"):
                     from google.genai import types
                     normalized = target_thinking.upper()
                     if target_model.startswith("gemini-4") and normalized == "MINIMAL":
@@ -311,6 +385,14 @@ def generate_text(
                 raise RuntimeError("Empty response text from Gemini.")
             except Exception as exc:
                 last_err = exc
+                if _is_rate_limit_429(exc):
+                    if idx + 1 < len(attempts_plan):
+                        next_model = attempts_plan[idx + 1][0]
+                        print(
+                            f"Gemini {target_model} hit HTTP 429; immediately rotating to {next_model}.",
+                            flush=True,
+                        )
+                    break
                 transient = _is_transient_error(exc)
                 if not transient:
                     break
@@ -380,42 +462,54 @@ def generate_json(
 def generate_vision_json(
     prompt: str,
     image_paths: str | os.PathLike[str] | Sequence[str | os.PathLike[str]],
-    model: str = "gemini-2.5-flash",
+    model: str = GEMINI_MULTIMODAL_CHAIN[0],
     thinking_level: str | None = "low",
     timeout_sec: int = 75,
-    fallback_model: str | Sequence[str] | None = ("gemini-2.5-flash", "gemini-2.5-flash-lite"),
+    fallback_model: str | Sequence[str] | None = GEMINI_MULTIMODAL_CHAIN[1:],
     system_instruction: str | None = None,
     max_retries_per_model: int = 2,
 ) -> dict[str, Any]:
-    """Call Gemini Multimodal Vision with retries/fallback on one or more local PNG/JPEG images and parse JSON."""
+    """Call Gemini Multimodal Vision with 2.5s pacing and immediate 429 rotation across the multimodal chain."""
     from pathlib import Path
     from google.genai import types
 
     paths = [Path(image_paths)] if isinstance(image_paths, (str, os.PathLike)) else [Path(p) for p in image_paths]
     parts: list[Any] = [prompt]
+    part_cls = getattr(types, "Part", None)
     for p in paths:
         mime = "image/jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "image/png"
-        parts.append(types.Part.from_bytes(data=p.read_bytes(), mime_type=mime))
+        if part_cls is not None and hasattr(part_cls, "from_bytes"):
+            parts.append(part_cls.from_bytes(data=p.read_bytes(), mime_type=mime))
+        else:
+            parts.append({"mime_type": mime, "data": p.read_bytes()})
 
-    plan: list[tuple[str, str | None]] = [(model, thinking_level)]
-    seen: set[str] = {model}
+    primary_model, chain_tail = _resolve_chain_models(model)
+    plan: list[tuple[str, str | None]] = [(primary_model, thinking_level)]
+    seen: set[str] = {primary_model}
     fb_list = [fallback_model] if isinstance(fallback_model, str) else list(fallback_model or ())
-    for fb in fb_list:
-        if fb and fb not in seen and not _is_open_spec(fb) and not _is_openweights_explicit(fb):
-            plan.append((fb, thinking_level))
-            seen.add(fb)
+    for fb in [*fb_list, *chain_tail]:
+        fb_m, _ = _resolve_chain_models(fb)
+        if fb_m and fb_m not in seen and not _is_open_spec(fb_m) and not _is_openweights_explicit(fb_m):
+            plan.append((fb_m, thinking_level))
+            seen.add(fb_m)
 
+    _enforce_gemini_pacing()
     last_err: Exception | None = None
-    for target_model, target_thinking in plan:
+    for idx, (target_model, target_thinking) in enumerate(plan):
         for attempt in range(1, max_retries_per_model + 1):
             try:
                 client = _build_client(timeout_sec=timeout_sec)
-                cfg_kwargs: dict[str, Any] = {"response_mime_type": "application/json"}
+                cfg_kwargs: dict[str, Any] = {}
+                if not target_model.startswith("gemma-"):
+                    cfg_kwargs["response_mime_type"] = "application/json"
                 if system_instruction:
                     cfg_kwargs["system_instruction"] = system_instruction
-                if target_thinking:
-                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=target_thinking.upper())
-                cfg = types.GenerateContentConfig(**cfg_kwargs)
+                if target_thinking and not target_model.startswith("gemma-"):
+                    normalized = target_thinking.upper()
+                    if target_model.startswith("gemini-4") and normalized == "MINIMAL":
+                        normalized = "LOW"
+                    cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=normalized)
+                cfg = types.GenerateContentConfig(**cfg_kwargs) if cfg_kwargs else None
                 with client as active_client:
                     resp = active_client.models.generate_content(
                         model=target_model,
@@ -427,6 +521,13 @@ def generate_vision_json(
                 raise RuntimeError("Empty multimodal response text from Gemini.")
             except Exception as exc:
                 last_err = exc
+                if _is_rate_limit_429(exc):
+                    if idx + 1 < len(plan):
+                        print(
+                            f"Gemini Vision {target_model} hit HTTP 429; immediately rotating to {plan[idx + 1][0]}.",
+                            flush=True,
+                        )
+                    break
                 if _is_transient_error(exc) and attempt < max_retries_per_model:
                     time.sleep(_retry_sleep_seconds(attempt))
                     continue
