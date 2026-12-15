@@ -153,15 +153,17 @@ class TestRenderPolishAudioAndSync(unittest.TestCase):
                 'rhythm_beats': [],
             },
         ]
+        fps = int(self.theme_cfg['visuals']['fps'])
         frames = list(iter_short_frames(self.theme_cfg, beats, 2.6))
-        self.assertEqual(len(frames), 78)
-        # During the middle of Beat 2 pause (t=1.30s -> idx=39), right-hand card column must NOT be pure uniform ivory!
-        card_col_mid = frames[39].crop((440, 320, 990, 960))
+        self.assertEqual(len(frames), round(2.6 * fps))
+        # During the middle of Beat 2 pause (t=1.30s), right-hand card column must NOT be pure uniform ivory!
+        card_col_mid = frames[round(1.30 * fps)].crop((440, 320, 990, 960))
         lo, hi = card_col_mid.convert('L').getextrema()
         self.assertGreater(hi - lo, 25, f'Expected active card crossfade during pause transition, got blank canvas extrema={(lo, hi)}')
 
         # Adjacent frames in Beat 2 crossfade animate continuously rather than hard-snapping
-        self.assertIsNotNone(ImageChops.difference(frames[31], frames[32]).getbbox())
+        tx_idx = round(1.05 * fps)
+        self.assertIsNotNone(ImageChops.difference(frames[tx_idx], frames[tx_idx + 1]).getbbox())
 
     def test_chart_numbers_lock_after_initial_entrance_and_speech_synced_rows(self):
         chart = {

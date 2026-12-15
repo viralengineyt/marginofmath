@@ -681,13 +681,24 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
 
     telemetry_frames: list[dict] = []
     outro_chunks_list: list[dict] = []
+    enc_v_args = (
+        [
+            '-r', str(fps), '-fps_mode', 'cfr',
+            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+            '-g', '30', '-keyint_min', '30', '-sc_threshold', '0',
+            '-b:v', '12M', '-maxrate', '16M', '-bufsize', '24M', '-preset', 'veryfast',
+        ]
+        if fps >= 48
+        else ['-r', str(fps), '-fps_mode', 'cfr', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast']
+    )
     with subprocess.Popen(
         [
             ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
-            '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', '-', '-i', str(mixed_audio),
+            '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-framerate', str(fps), '-i', '-', '-i', str(mixed_audio),
             '-vf', camera_vf,
-            '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast',
-            '-c:a', 'copy', '-movflags', '+faststart', '-shortest', str(out_mp4),
+            *enc_v_args,
+            '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
+            '-movflags', '+faststart', '-shortest', str(out_mp4),
         ],
         stdin=subprocess.PIPE,
     ) as proc:

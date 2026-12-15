@@ -76,15 +76,16 @@ def _draw_cafe_scene(draw, w, h, pal, theme_cfg):
     draw.text((cup_x + 41, cup_y + 58), 'CAFE', font=load_sans_font(theme_cfg, 16), fill='#FAF9F5', anchor='mm')
 
 
-def _draw_living_room_storm_scene(draw, w, h, frame_idx, pal, theme_cfg):
+def _draw_living_room_storm_scene(draw, w, h, frame_idx, pal, theme_cfg, fps: float = 60.0):
     _draw_ivory_backdrop(draw, w, h, pal['bg_top'], pal['bg_bot'])
     wx = 640
     draw.rectangle([(wx, 390), (wx + 340, 780)], fill='#E7EDF0', outline=pal['border'], width=2)
     draw.line([(wx + 170, 390), (wx + 170, 780)], fill=pal['border'], width=1)
     rng = random.Random(wx)
+    drop_shift = round((frame_idx * 300.0) / max(1.0, float(fps)))
     for _ in range(14):
         rx = rng.randint(wx + 24, wx + 310)
-        ry = 410 + (rng.randrange(330) + frame_idx * 10) % 330
+        ry = 410 + (rng.randrange(330) + drop_shift) % 330
         draw.line([(rx, ry), (rx - 10, ry + 24)], fill=pal['teal'], width=2)
     draw.rectangle([(0, 1110), (w, h)], fill='#F2EFE6')
     draw.line([(0, 1110), (w, 1110)], fill=pal['border'], width=1)
@@ -1742,7 +1743,7 @@ def extract_frame_kinematics_telemetry(
     prev_pose: str | None = None,
     pose_blend: float = 1.0,
     is_speaking: bool = False,
-    fps: float = 30.0,
+    fps: float = 60.0,
     speech_energy: float | None = None,
     previous_pose_elapsed: float = 0.0,
     prev_inward_side: int | None = None,
@@ -1950,6 +1951,9 @@ def render_top_act_progress_bar(
     _composite_rgba_onto(canvas, layer)
 
 
+_KINETIC_HEADER_CACHE: dict[tuple, tuple[Image.Image, list[tuple[int, int, int, int]]]] = {}
+
+
 def render_center_stage_kinetic_backdrop(
     canvas: Image.Image,
     theme_cfg: dict,
@@ -1966,6 +1970,17 @@ def render_center_stage_kinetic_backdrop(
     u = cubic_bezier_ease(min(1.0, max(0.0, float(progress))))
     if u <= 0.01:
         return
+    clean_sub = strip_banned_meta_labels(str(subtitle or '')).strip()
+    if u >= 0.999:
+        ckey = (canvas.size, clean, clean_sub)
+        hit = _KINETIC_HEADER_CACHE.get(ckey)
+        if hit is not None:
+            cached_layer, cached_boxes = hit
+            if return_boxes is not None:
+                return_boxes.extend(cached_boxes)
+            _composite_rgba_onto(canvas, cached_layer)
+            return
+    boxes_out: list[tuple[int, int, int, int]] = []
     layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer, 'RGBA')
     cx = canvas.width // 2
@@ -1980,20 +1995,23 @@ def render_center_stage_kinetic_backdrop(
     h_y = 198 + dy
     ld.text((cx, h_y), clean, font=h_font, fill=(26, 26, 26, round(255 * u)), anchor='mm')
     hb = ld.textbbox((cx, h_y), clean, font=h_font, anchor='mm')
-    if return_boxes is not None:
-        return_boxes.append((int(hb[0]), int(hb[1]), int(hb[2]), int(hb[3])))
+    boxes_out.append((int(hb[0]), int(hb[1]), int(hb[2]), int(hb[3])))
 
-    clean_sub = strip_banned_meta_labels(str(subtitle or '')).strip()
     if clean_sub and clean_sub.casefold() != clean.casefold():
         sub_font = fit_font(ld, theme_cfg, clean_sub, 30, canvas.width - 420, mono=True)
         s_y = 268 + dy
         draw_tabular_text(ld, (cx, s_y), clean_sub, sub_font, (27, 107, 99, round(255 * u)), anchor='mm')
         sb = ld.textbbox((cx, s_y), clean_sub, font=sub_font, anchor='mm')
-        if return_boxes is not None:
-            return_boxes.append((int(sb[0]), int(sb[1]), int(sb[2]), int(sb[3])))
+        boxes_out.append((int(sb[0]), int(sb[1]), int(sb[2]), int(sb[3])))
     else:
         ld.line((cx - 180, 250 + dy, cx + 180, 250 + dy), fill=(216, 211, 200, round(255 * u)), width=2)
 
+    if u >= 0.999:
+        if len(_KINETIC_HEADER_CACHE) >= 32:
+            _KINETIC_HEADER_CACHE.clear()
+        _KINETIC_HEADER_CACHE[(canvas.size, clean, clean_sub)] = (layer, boxes_out)
+    if return_boxes is not None:
+        return_boxes.extend(boxes_out)
     _composite_rgba_onto(canvas, layer)
 
 
@@ -2033,31 +2051,48 @@ def render_pip_reaction_badge(
     _composite_rgba_onto(canvas, badge, (cx - radius, cy - radius))
 
 
+_BACKDROP_LAYER_CACHE: dict[tuple, Image.Image] = {}
+
+
 def _render_scene_backdrop(canvas: Image.Image, scene_name: str, w: int, h: int, frame_idx: int,
-                           act_pal: dict, pal: dict, theme_cfg: dict) -> None:
-    draw = ImageDraw.Draw(canvas, 'RGBA')
-    act_top, act_bot = act_pal['bg_top'], act_pal['bg_bot']
-    if scene_name == 'cafe':
-        _draw_cafe_scene(draw, w, h, act_pal, theme_cfg)
-    elif scene_name == 'checkout_counter':
-        _draw_checkout_scene(draw, w, h, act_pal, theme_cfg)
-    elif scene_name == 'apartment_tour':
-        _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
-        draw.rectangle((610, 310, 980, 900), fill='#ECE8DC', outline=pal['border'], width=2)
-        draw.line((795, 310, 795, 900), fill=pal['border'], width=1)
-        draw.polygon([(610, 900), (980, 900), (480, 1190), (80, 1190)], fill=(224, 169, 56, 18))
-    elif scene_name == 'office_desk':
-        _draw_office_scene(draw, w, h, act_pal, theme_cfg)
-    elif scene_name == 'grocery_aisle':
-        _draw_grocery_scene(draw, w, h, act_pal, theme_cfg)
-    elif scene_name == 'living_room_storm':
-        _draw_living_room_storm_scene(draw, w, h, frame_idx, act_pal, theme_cfg)
-    elif scene_name == 'explainer':
-        _draw_explainer_scene(draw, w, h, act_pal)
-    elif scene_name != 'thinking_pause':
-        _draw_custom_scene(draw, w, h, scene_name, act_pal)
-    else:
-        _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
+                           act_pal: dict, pal: dict, theme_cfg: dict, *, fps: float = 60.0) -> None:
+    if scene_name == 'living_room_storm':
+        draw = ImageDraw.Draw(canvas, 'RGBA')
+        _draw_living_room_storm_scene(draw, w, h, frame_idx, act_pal, theme_cfg, fps=fps)
+        return
+    cache_key = (
+        scene_name, w, h,
+        str(act_pal.get('bg_top', '')), str(act_pal.get('bg_bot', '')),
+        str(pal.get('bg', '')), str(theme_cfg.get('visuals', {}).get('palette_variant', 'warm_ivory')),
+    )
+    cached = _BACKDROP_LAYER_CACHE.get(cache_key)
+    if cached is None:
+        cached = Image.new('RGBA', (w, h), pal['bg'])
+        draw = ImageDraw.Draw(cached, 'RGBA')
+        act_top, act_bot = act_pal['bg_top'], act_pal['bg_bot']
+        if scene_name == 'cafe':
+            _draw_cafe_scene(draw, w, h, act_pal, theme_cfg)
+        elif scene_name == 'checkout_counter':
+            _draw_checkout_scene(draw, w, h, act_pal, theme_cfg)
+        elif scene_name == 'apartment_tour':
+            _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
+            draw.rectangle((610, 310, 980, 900), fill='#ECE8DC', outline=pal['border'], width=2)
+            draw.line((795, 310, 795, 900), fill=pal['border'], width=1)
+            draw.polygon([(610, 900), (980, 900), (480, 1190), (80, 1190)], fill=(224, 169, 56, 18))
+        elif scene_name == 'office_desk':
+            _draw_office_scene(draw, w, h, act_pal, theme_cfg)
+        elif scene_name == 'grocery_aisle':
+            _draw_grocery_scene(draw, w, h, act_pal, theme_cfg)
+        elif scene_name == 'explainer':
+            _draw_explainer_scene(draw, w, h, act_pal)
+        elif scene_name != 'thinking_pause':
+            _draw_custom_scene(draw, w, h, scene_name, act_pal)
+        else:
+            _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
+        if len(_BACKDROP_LAYER_CACHE) >= 32:
+            _BACKDROP_LAYER_CACHE.clear()
+        _BACKDROP_LAYER_CACHE[cache_key] = cached
+    canvas.paste(cached, (0, 0))
 
 
 def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_speaking, frame_idx,
@@ -2112,8 +2147,9 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
             eff_prev_pose = pose_name
             eff_blend = 1.0
             eff_pose_elapsed = interrupt_state['phase_elapsed']
+    fps_val = float(visuals.get('fps', 60))
     canvas = Image.new('RGBA', (w, h), pal['bg'])
-    _render_scene_backdrop(canvas, scene_name, w, h, frame_idx, act_pal, pal, theme_cfg)
+    _render_scene_backdrop(canvas, scene_name, w, h, frame_idx, act_pal, pal, theme_cfg, fps=fps_val)
     sc_alpha = max(0.0, min(1.0, float(scene_tx_alpha)))
     if sc_alpha < 0.99 and (outgoing_scene_name or outgoing_shot_role):
         out_sc_name = outgoing_scene_name or scene_name
@@ -2121,14 +2157,14 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         out_top, out_bot = act_backdrop_colors(out_sc_role, pal)
         out_pal = {**pal, 'bg_top': out_top, 'bg_bot': out_bot}
         out_bg = Image.new('RGBA', (w, h), pal['bg'])
-        _render_scene_backdrop(out_bg, out_sc_name, w, h, frame_idx, out_pal, pal, theme_cfg)
+        _render_scene_backdrop(out_bg, out_sc_name, w, h, frame_idx, out_pal, pal, theme_cfg, fps=fps_val)
         canvas = Image.blend(out_bg, canvas, sc_alpha)
     settle_u = max(0.0, min(1.0, float(loop_settle_progress)))
     if settle_u > 0.01 and (loop_target_scene or shot_role == 'outro'):
         hook_top, hook_bot = act_backdrop_colors('hook', pal)
         hook_pal = {**pal, 'bg_top': hook_top, 'bg_bot': hook_bot}
         target_canvas = Image.new('RGBA', (w, h), pal['bg'])
-        _render_scene_backdrop(target_canvas, loop_target_scene or scene_name, w, h, 0, hook_pal, pal, theme_cfg)
+        _render_scene_backdrop(target_canvas, loop_target_scene or scene_name, w, h, 0, hook_pal, pal, theme_cfg, fps=fps_val)
         canvas = Image.blend(canvas, target_canvas, settle_u)
 
     canvas = _apply_camera_motion(canvas, camera_motion, beat_progress, w, h)
@@ -2173,18 +2209,19 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         if (not is_beat_entry_swap)
         else (0 if abs(prev_finley_placement[0] - center_x) <= 8 else (1 if prev_finley_placement[0] < center_x else -1))
     )
-    glide_lean_deg, glide_bounce_y, arm_lag_sec = compute_finley_glide_motion(
+    glide_lean_deg, glide_bounce_y, raw_arm_lag_sec = compute_finley_glide_motion(
         finley_x, prev_finley_placement, shot_time, move_duration=move_duration,
     )
+    arm_lag_sec = raw_arm_lag_sec if abs(float(eff_pose_elapsed) - float(shot_time)) <= 0.04 else 0.0
     rec_tx_sec = recommended_transition_sec(
         eff_prev_pose or eff_pose,
         eff_pose,
-        fps=float(visuals.get('fps', 30)),
+        fps=float(visuals.get('fps', 60)),
         inward_side_a=(prev_inward_side if eff_blend < 0.999 else inward_side),
         inward_side_b=inward_side,
         aim_rig_target=aim_rig_target,
         base_sec=0.32,
-        max_deg_per_frame=19.5,
+        max_deg_per_frame=None,
     )
     if eff_prev_pose and eff_prev_pose != eff_pose and eff_pose_elapsed > 0.0 and (rec_tx_sec > 0.325 or (arm_lag_sec > 0.0 and eff_blend < 0.999)):
         arm_blend_t = max(0.0, min(1.0, max(0.0, eff_pose_elapsed - arm_lag_sec) / rec_tx_sec))
@@ -2192,7 +2229,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         arm_blend_t = max(0.0, min(1.0, eff_blend))
     rig = render_finley_rig(
         eff_prev_pose or eff_pose, eff_pose, arm_blend_t, active_speaking, frame_idx,
-        fps=visuals.get('fps', 30), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
+        fps=visuals.get('fps', 60), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
         pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
         speech_energy=active_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
         prop_color=prop_color,
@@ -2234,7 +2271,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 prev_pose=eff_prev_pose or eff_pose,
                 pose_blend=arm_blend_t,
                 is_speaking=active_speaking,
-                fps=visuals.get('fps', 30),
+                fps=visuals.get('fps', 60),
                 speech_energy=active_energy,
                 previous_pose_elapsed=previous_pose_elapsed,
                 prev_inward_side=prev_inward_side if eff_blend < 0.999 else inward_side,

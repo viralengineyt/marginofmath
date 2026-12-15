@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -33,13 +34,66 @@ class QAGateResult:
     filmstrip_path: str = ''
 
 
+def _parse_rate_frac(val: str) -> float:
+    txt = str(val or '').strip()
+    if '/' in txt:
+        num, den = txt.split('/', 1)
+        try:
+            d = float(den)
+            return float(num) / d if d > 0 else 0.0
+        except ValueError:
+            return 0.0
+    try:
+        return float(txt)
+    except ValueError:
+        return 0.0
+
+
 def probe_video_stream(video_path: Path) -> dict[str, Any]:
-    """Read width, height, fps, and duration directly from FFmpeg stream headers."""
+    """Read width, height, fps, r_frame_rate, avg_frame_rate, and A/V durations from ffprobe/ffmpeg."""
     ff = ffmpeg_bin()
+    ffprobe = shutil.which('ffprobe') or (
+        str(Path(ff).with_name('ffprobe.exe' if os.name == 'nt' else 'ffprobe'))
+        if Path(ff).with_name('ffprobe.exe' if os.name == 'nt' else 'ffprobe').exists()
+        else None
+    )
+    if ffprobe:
+        fp_proc = subprocess.run(
+            [
+                ffprobe, '-v', 'error',
+                '-show_entries', 'stream=codec_type,width,height,r_frame_rate,avg_frame_rate,duration',
+                '-of', 'json', str(video_path),
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        if fp_proc.returncode == 0 and fp_proc.stdout.strip():
+            try:
+                data = json.loads(fp_proc.stdout)
+                v_st = next((s for s in (data.get('streams') or []) if s.get('codec_type') == 'video'), None)
+                a_st = next((s for s in (data.get('streams') or []) if s.get('codec_type') == 'audio'), None)
+                if v_st:
+                    r_str = str(v_st.get('r_frame_rate') or '60/1')
+                    avg_str = str(v_st.get('avg_frame_rate') or r_str)
+                    avg_fps = _parse_rate_frac(avg_str) or _parse_rate_frac(r_str) or 60.0
+                    v_dur = float(v_st.get('duration') or 0.0)
+                    a_dur = float(a_st.get('duration') or 0.0) if a_st else 0.0
+                    return {
+                        'width': int(v_st.get('width') or 0),
+                        'height': int(v_st.get('height') or 0),
+                        'fps': round(avg_fps, 4),
+                        'r_frame_rate': r_str,
+                        'avg_frame_rate': avg_str,
+                        'duration_sec': v_dur or a_dur,
+                        'video_duration_sec': v_dur,
+                        'audio_duration_sec': a_dur,
+                    }
+            except (ValueError, KeyError, TypeError):
+                pass
+
     proc = subprocess.run([ff, '-i', str(video_path)], capture_output=True, text=True, check=False)
     info = proc.stderr or ''
     width, height = 0, 0
-    fps = 30.0
+    fps = 60.0
     duration_sec = 0.0
     for line in info.splitlines():
         if 'Video:' in line:
@@ -52,7 +106,17 @@ def probe_video_stream(video_path: Path) -> dict[str, Any]:
         dur_m = re.search(r'Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)', line)
         if dur_m:
             duration_sec = int(dur_m.group(1)) * 3600 + int(dur_m.group(2)) * 60 + float(dur_m.group(3))
-    return {'width': width, 'height': height, 'fps': fps, 'duration_sec': duration_sec}
+    r_frac = f'{round(fps)}/1' if abs(fps - round(fps)) < 1e-3 else f'{fps:.3f}/1'
+    return {
+        'width': width,
+        'height': height,
+        'fps': round(fps, 4),
+        'r_frame_rate': r_frac,
+        'avg_frame_rate': r_frac,
+        'duration_sec': duration_sec,
+        'video_duration_sec': duration_sec,
+        'audio_duration_sec': 0.0,
+    }
 
 
 def _decode_first_and_last_full_frames(video_path: Path, width: int, height: int, duration_sec: float) -> tuple[Image.Image | None, Image.Image | None]:
@@ -248,9 +312,12 @@ def run_mp4_qa_gate(
     loop_diff_limit: float = 0.025,
     min_thumb_std: float = 28.0,
     strict_resolution: bool = True,
+    strict_fps: bool = True,
+    expected_fps: float = 60.0,
+    max_av_sync_drift_sec: float = 0.15,
     min_pauses_override: int | None = None,
     min_diff_spike_abs: float = 6.0,
-    max_joint_jump_deg: float = 22.0,
+    max_joint_jump_deg: float | None = None,
     min_pause_dbfs: float = -45.0,
     max_pause_dbfs: float = -26.0,
 ) -> QAGateResult:
@@ -275,13 +342,27 @@ def run_mp4_qa_gate(
 
     stream = probe_video_stream(video_path)
     w, h = int(stream['width']), int(stream['height'])
-    fps = float(stream['fps'] or (30.0 if content_mode == 'short' else 24.0))
-    metrics.update({'width': w, 'height': h, 'fps': fps, 'duration_sec': round(stream['duration_sec'], 3)})
+    fps = float(stream['fps'] or 60.0)
+    r_fps_val = _parse_rate_frac(str(stream.get('r_frame_rate') or '')) or fps
+    metrics.update({
+        'width': w,
+        'height': h,
+        'fps': fps,
+        'r_frame_rate': stream.get('r_frame_rate', f'{round(fps)}/1'),
+        'avg_frame_rate': stream.get('avg_frame_rate', f'{round(fps)}/1'),
+        'duration_sec': round(stream['duration_sec'], 3),
+    })
 
     expected_w, expected_h = (1080, 1920) if content_mode == 'short' else (1920, 1080)
     if strict_resolution and (w != expected_w or h != expected_h):
         failed_gates.append('gate6_resolution')
         reasons.append(f'Expected {expected_w}x{expected_h} for {content_mode}, got {w}x{h}.')
+    if strict_fps and (not (expected_fps - 0.5 <= fps <= expected_fps + 0.5) or abs(r_fps_val - expected_fps) > 0.5):
+        failed_gates.append('gate6_fps')
+        reasons.append(
+            f"Gate 6 FPS failed: expected {expected_fps:.0f}fps (59.5..60.5), got fps={fps:.2f} "
+            f"(r_frame_rate={stream.get('r_frame_rate')})."
+        )
 
     # Load telemetry dict/path early so upper-body anti-statue crop tracks Finley accurately.
     tele: dict[str, Any] = {}
@@ -406,7 +487,8 @@ def run_mp4_qa_gate(
     sorted_diffs = sorted(d for _, d in frame_diffs)
     p95_diff = sorted_diffs[int(0.95 * (len(sorted_diffs) - 1))] if sorted_diffs else 0.0
     max_frame_idx, max_diff = max(frame_diffs, key=lambda x: x[1], default=(0, 0.0))
-    spike_limit = max(min_diff_spike_abs, spike_ratio_limit * p95_diff)
+    eff_spike_ratio = spike_ratio_limit * (2.0 if fps >= 48.0 else 1.0)
+    spike_limit = max(min_diff_spike_abs, eff_spike_ratio * p95_diff)
     metrics['p95_frame_diff_rms'] = round(p95_diff, 3)
     metrics['max_frame_diff_rms'] = round(max_diff, 3)
     metrics['max_frame_diff_idx'] = max_frame_idx
@@ -458,7 +540,13 @@ def run_mp4_qa_gate(
                 f"(finley_cx={bad_point.get('finley_cx')}, wrist_x={bad_point.get('wrist_x')})."
             )
 
-        # Finley Joint Smoothness Gate (max <= 22 deg/frame)
+        # Finley Joint Smoothness Gate (660 deg/sec -> 11.0 deg/frame at 60fps, 22.0 deg/frame at 30fps)
+        eff_max_joint_jump = (
+            float(max_joint_jump_deg)
+            if max_joint_jump_deg is not None
+            else round(660.0 / max(1.0, fps), 3)
+        )
+        metrics['max_joint_jump_limit_deg'] = eff_max_joint_jump
         joint_keys = (
             'left_shoulder_deg', 'left_elbow_deg', 'left_wrist_deg',
             'right_shoulder_deg', 'right_elbow_deg', 'right_wrist_deg',
@@ -482,14 +570,14 @@ def run_mp4_qa_gate(
                     dj = abs(float(jb[jk]) - float(ja[jk]))
                     if dj > max_j_delta:
                         max_j_delta = dj
-                    if dj > max_joint_jump_deg and bad_j_info is None:
+                    if dj > eff_max_joint_jump and bad_j_info is None:
                         bad_j_info = (int(cur_f['frame_idx']), jk, round(dj, 2))
         metrics['max_joint_jump_deg'] = round(max_j_delta, 2)
         if bad_j_info is not None:
             failed_gates.append('gate_joint_smoothness')
             reasons.append(
                 f'Joint Smoothness Gate failed: {bad_j_info[1]} jumped {bad_j_info[2]} deg/frame '
-                f'at frame {bad_j_info[0]} (> {max_joint_jump_deg:.1f} deg/frame).'
+                f'at frame {bad_j_info[0]} (> {eff_max_joint_jump:.1f} deg/frame).'
             )
 
         # Center-Stage Symmetry & Zero-Occlusion Gate
@@ -605,6 +693,18 @@ def run_mp4_qa_gate(
             reasons.append(
                 f"Gate 5 failed: trailing silence {audio_stats['trailing_ms']:.0f}ms exceeds "
                 f"{max_trailing_silence_ms:.0f}ms limit."
+            )
+        video_dur_s = float(stream.get('video_duration_sec') or 0.0) or (frame_count / max(1.0, fps))
+        audio_dur_s = float(stream.get('audio_duration_sec') or 0.0) or (float(audio_stats['total_ms']) / 1000.0)
+        av_drift = abs(video_dur_s - audio_dur_s)
+        metrics['video_duration_sec'] = round(video_dur_s, 3)
+        metrics['audio_duration_sec'] = round(audio_dur_s, 3)
+        metrics['av_sync_diff_sec'] = round(av_drift, 4)
+        if audio_dur_s > 0.0 and av_drift > max_av_sync_drift_sec:
+            failed_gates.append('gate6_av_sync')
+            reasons.append(
+                f'Gate 6 A/V Sync failed: video={video_dur_s:.3f}s vs audio={audio_dur_s:.3f}s '
+                f'(drift {av_drift:.3f}s > {max_av_sync_drift_sec:.2f}s).'
             )
 
     # Gate 6: Format-Specific Geometry (Short exact loop seam vs Long-Form 3-act chapter transitions + thumbnail).

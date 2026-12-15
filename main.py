@@ -140,6 +140,8 @@ def main() -> None:
                         help='Optional 1280x720 thumbnail archetype override when --longform is set.')
     parser.add_argument('--palette', choices=['warm_ivory', 'cobalt_ivory'], default=None,
                         help='Override palette variant (warm_ivory or cobalt_ivory).')
+    parser.add_argument('--fps', type=int, default=None,
+                        help='Override target render frame rate (default: 60).')
     args = parser.parse_args()
     active_cfg = yaml.safe_load(Path('config/active_theme.yaml').read_text(encoding='utf-8'))
     theme_name = active_cfg['active_theme']
@@ -148,6 +150,8 @@ def main() -> None:
     )
     if args.palette:
         theme_cfg.setdefault('visuals', {})['palette_variant'] = args.palette
+    if args.fps is not None:
+        theme_cfg.setdefault('visuals', {})['fps'] = int(args.fps)
 
     if args.publish_only:
         from engine.pipeline import finalize_bundle_state, publish_bundle_parallel

@@ -79,9 +79,10 @@ def _synth_mp4(
     ff = ffmpeg_bin()
     cmd = [
         ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
-        '-s', f'{width}x{height}', '-r', str(fps), '-i', '-', '-i', str(wav_path),
+        '-s', f'{width}x{height}', '-framerate', str(fps), '-i', '-', '-i', str(wav_path),
+        '-r', str(fps), '-fps_mode', 'cfr',
         '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
-        '-c:a', 'aac', '-shortest', str(out_mp4),
+        '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k', '-shortest', str(out_mp4),
     ]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
         assert proc.stdin is not None
@@ -155,6 +156,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             ok_res = run_mp4_qa_gate(
                 clean_mp4, telemetry_path=tele_path, content_mode='short',
                 filmstrip_path=tmp_dir / 'clean_strip.png',
+                strict_fps=False,
             )
             self.assertTrue(ok_res.passed, f'Expected clean render to pass: {ok_res.reasons}')
             self.assertTrue((tmp_dir / 'clean_strip.png').exists())
@@ -165,7 +167,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, blank_idx=35),
                 pause_intervals_ms=clean_pauses, tail_silence_ms=120,
             )
-            r_blank = run_mp4_qa_gate(blank_mp4, telemetry_path=tele_path, content_mode='short')
+            r_blank = run_mp4_qa_gate(blank_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
             self.assertFalse(r_blank.passed)
             self.assertIn('gate1_blank_frame', r_blank.failed_gates)
 
@@ -175,7 +177,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, spike_idx=40),
                 pause_intervals_ms=clean_pauses, tail_silence_ms=120,
             )
-            r_spike = run_mp4_qa_gate(spike_mp4, telemetry_path=tele_path, content_mode='short')
+            r_spike = run_mp4_qa_gate(spike_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
             self.assertFalse(r_spike.passed)
             self.assertIn('gate2_motion_spike', r_spike.failed_gates)
 
@@ -184,13 +186,13 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 clean_tele,
                 frames=[{'frame_idx': 20, 'finley_cx': 215, 'wrist_x': 190, 'has_chart': True, 'card_side': 'right'}],
             )
-            r_point = run_mp4_qa_gate(clean_mp4, telemetry_path=bad_point_tele, content_mode='short')
+            r_point = run_mp4_qa_gate(clean_mp4, telemetry_path=bad_point_tele, content_mode='short', strict_fps=False)
             self.assertFalse(r_point.passed)
             self.assertIn('gate3_outward_pointing', r_point.failed_gates)
 
             # Gate 4: Merged "Margin Rule:" caption
             merged_mr_tele = dict(clean_tele, caption_chunks=['Margin Rule: price the', 'unit weight.'])
-            r_mr = run_mp4_qa_gate(clean_mp4, telemetry_path=merged_mr_tele, content_mode='short')
+            r_mr = run_mp4_qa_gate(clean_mp4, telemetry_path=merged_mr_tele, content_mode='short', strict_fps=False)
             self.assertFalse(r_mr.passed)
             self.assertIn('gate4_margin_rule_pill', r_mr.failed_gates)
 
@@ -200,7 +202,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
                 pause_intervals_ms=[], tail_silence_ms=520,
             )
-            r_audio = run_mp4_qa_gate(no_breath_mp4, telemetry_path=tele_path, content_mode='short')
+            r_audio = run_mp4_qa_gate(no_breath_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
             self.assertFalse(r_audio.passed)
             self.assertIn('gate5_breath_pauses', r_audio.failed_gates)
             self.assertIn('gate5_trailing_silence', r_audio.failed_gates)
@@ -210,7 +212,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
                 pause_intervals_ms=clean_pauses, tail_silence_ms=120, ambient_floor_db=None,
             )
-            r_drop = run_mp4_qa_gate(dropout_mp4, telemetry_path=tele_path, content_mode='short')
+            r_drop = run_mp4_qa_gate(dropout_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
             self.assertFalse(r_drop.passed)
             self.assertIn('gate5_continuous_audio_floor', r_drop.failed_gates)
 
@@ -222,7 +224,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                     {'frame_idx': 1, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 62.0}},
                 ],
             )
-            r_joint = run_mp4_qa_gate(clean_mp4, telemetry_path=joint_jump_tele, content_mode='short')
+            r_joint = run_mp4_qa_gate(clean_mp4, telemetry_path=joint_jump_tele, content_mode='short', strict_fps=False)
             self.assertIn('gate_joint_smoothness', r_joint.failed_gates)
 
             center_bad_tele = dict(
@@ -238,7 +240,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                     },
                 ],
             )
-            r_cs = run_mp4_qa_gate(clean_mp4, telemetry_path=center_bad_tele, content_mode='short')
+            r_cs = run_mp4_qa_gate(clean_mp4, telemetry_path=center_bad_tele, content_mode='short', strict_fps=False)
             self.assertIn('gate_center_stage_symmetry', r_cs.failed_gates)
             self.assertIn('gate_center_stage_occlusion', r_cs.failed_gates)
             self.assertIn('gate_caption_centering', r_cs.failed_gates)
@@ -247,7 +249,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 clean_tele,
                 chart_sync_checks=[{'scene_idx': 2, 'spoken_hero_metric': '64%', 'chart_hero_metric': '36%'}],
             )
-            r_sync = run_mp4_qa_gate(clean_mp4, telemetry_path=mismatch_tele, content_mode='short')
+            r_sync = run_mp4_qa_gate(clean_mp4, telemetry_path=mismatch_tele, content_mode='short', strict_fps=False)
             self.assertIn('gate_spoken_chart_consistency', r_sync.failed_gates)
 
             static_mp4 = _synth_mp4(
@@ -262,7 +264,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                     for i in range(45)
                 ],
             )
-            r_statue = run_mp4_qa_gate(static_mp4, telemetry_path=static_tele, content_mode='short', min_pauses_override=1)
+            r_statue = run_mp4_qa_gate(static_mp4, telemetry_path=static_tele, content_mode='short', min_pauses_override=1, strict_fps=False)
             self.assertIn('gate_anti_statue', r_statue.failed_gates)
 
             # Gate 6: Broken Short loop seam & low-contrast Longform thumbnail
@@ -271,7 +273,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, broken_loop=True),
                 pause_intervals_ms=clean_pauses, tail_silence_ms=120,
             )
-            r_loop = run_mp4_qa_gate(loop_bad_mp4, telemetry_path=tele_path, content_mode='short')
+            r_loop = run_mp4_qa_gate(loop_bad_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
             self.assertFalse(r_loop.passed)
             self.assertIn('gate6_loop_seam', r_loop.failed_gates)
 
@@ -302,9 +304,69 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 ],
                 'frames': [{'frame_idx': 0, 'finley_cx': 360, 'wrist_x': 460, 'has_chart': True, 'card_side': 'right'}],
             }
-            r_lf_bad = run_mp4_qa_gate(lf_mp4, telemetry_path=lf_tele, content_mode='longform', thumb_path=blank_thumb)
+            r_lf_bad = run_mp4_qa_gate(lf_mp4, telemetry_path=lf_tele, content_mode='longform', thumb_path=blank_thumb, strict_fps=False)
             self.assertFalse(r_lf_bad.passed)
             self.assertIn('gate6_thumbnail_contrast', r_lf_bad.failed_gates)
+
+    def test_60fps_metadata_av_sync_and_fps_scaled_joint_gate(self):
+        from engine.agents.video_qa_gate import probe_video_stream
+
+        with TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            pauses_2s = [(300, 620), (1100, 1450)]
+            mp4_60 = _synth_mp4(
+                tmp_dir / 'clean60.mp4',
+                width=1080,
+                height=1920,
+                fps=60,
+                num_frames=120,
+                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
+                pause_intervals_ms=pauses_2s,
+                tail_silence_ms=80,
+            )
+            stream = probe_video_stream(mp4_60)
+            self.assertEqual(stream['r_frame_rate'], '60/1')
+            self.assertGreaterEqual(stream['fps'], 59.5)
+            self.assertLessEqual(stream['fps'], 60.5)
+
+            tele_60 = {
+                'width': 1080,
+                'height': 1920,
+                'caption_chunks': ['Margin Rule:', 'check totals.'],
+                'frames': [
+                    {'frame_idx': 0, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 20.0}},
+                    {'frame_idx': 1, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 28.5}},
+                ],
+            }
+            res_60 = run_mp4_qa_gate(
+                mp4_60, telemetry_path=tele_60, content_mode='short',
+                min_pauses_override=2,
+            )
+            self.assertTrue(res_60.passed, f'Expected 60fps clean render to pass: {res_60.reasons}')
+            self.assertEqual(res_60.metrics['r_frame_rate'], '60/1')
+            self.assertEqual(res_60.metrics['max_joint_jump_limit_deg'], 11.0)
+            self.assertLessEqual(res_60.metrics['av_sync_diff_sec'], 0.15)
+
+            # 14 deg/frame jump passes 30fps (<=22) but fails 60fps (>11.0 deg/frame)
+            bad_60_tele = dict(
+                tele_60,
+                frames=[
+                    {'frame_idx': 0, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 20.0}},
+                    {'frame_idx': 1, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 34.0}},
+                ],
+            )
+            res_bad_j = run_mp4_qa_gate(mp4_60, telemetry_path=bad_60_tele, content_mode='short', min_pauses_override=2)
+            self.assertIn('gate_joint_smoothness', res_bad_j.failed_gates)
+
+            # 25fps MP4 fails strict 60fps check
+            mp4_25 = _synth_mp4(
+                tmp_dir / 'bad25.mp4',
+                width=1080, height=1920, fps=25, num_frames=50,
+                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
+                pause_intervals_ms=pauses_2s, tail_silence_ms=80,
+            )
+            res_25 = run_mp4_qa_gate(mp4_25, telemetry_path=tele_60, content_mode='short', min_pauses_override=2)
+            self.assertIn('gate6_fps', res_25.failed_gates)
 
     def test_self_upgrading_rule_persistence_dedup_cap_and_gemini_md_untouched(self):
         gemini_before = Path('GEMINI.md').read_text(encoding='utf-8')

@@ -470,14 +470,14 @@ def recommended_transition_sec(
     pose_a: str,
     pose_b: str,
     *,
-    fps: float = 30.0,
+    fps: float = 60.0,
     inward_side_a: int = 0,
     inward_side_b: int = 0,
     aim_rig_target: Point | None = None,
     base_sec: float = 0.32,
-    max_deg_per_frame: float = 19.5,
+    max_deg_per_frame: float | None = None,
 ) -> float:
-    """Return 0.32s for normal swaps and safely stretch >115deg elbow flips to stay <=22deg/frame."""
+    """Return 0.32s for normal swaps and safely stretch >115deg elbow flips to stay <=585deg/sec."""
     ra = resolve_inward_pose_name(pose_a, inward_side_a)
     rb = resolve_inward_pose_name(pose_b, inward_side_b)
     if ra == rb and inward_side_a == inward_side_b:
@@ -492,8 +492,9 @@ def recommended_transition_sec(
         abs(pb.left_wrist_deg - pa.left_wrist_deg),
         abs(pb.right_wrist_deg - pa.right_wrist_deg),
     )
-    # Hermite curve max derivative is ~1.56; require peak delta/frame <= max_deg_per_frame.
-    need_sec = (max_delta * 1.56) / max(1.0, float(max_deg_per_frame) * max(1.0, float(fps)))
+    eff_max_per_frame = float(max_deg_per_frame) if max_deg_per_frame is not None else (585.0 / max(1.0, float(fps)))
+    # Hermite curve max derivative is ~1.56; require peak delta/frame <= eff_max_per_frame.
+    need_sec = (max_delta * 1.56) / max(1.0, eff_max_per_frame * max(1.0, float(fps)))
     return max(float(base_sec), need_sec)
 
 
@@ -504,7 +505,7 @@ def _resolve_active_joint_pose(
     is_speaking: bool,
     frame_idx: int,
     *,
-    fps: float = 30.0,
+    fps: float = 60.0,
     pose_elapsed: float = 0.0,
     previous_pose_elapsed: float = 0.0,
     pointing_period: float = 2.4,
@@ -557,8 +558,8 @@ def _resolve_active_joint_pose(
     env_damp = settle_damp * start_damp
 
     breath_bob = 2.2 * sin(tau * t / 3.2) * env_damp
-    # 3.6s natural 4-frame eye blink, suppressed during stressed wide-eye beats and loop endpoints
-    blink_dur = max(0.10, 4.0 / max(1.0, float(fps)))
+    # 3.6s natural 0.14s eye blink, suppressed during stressed wide-eye beats and loop endpoints
+    blink_dur = 0.14
     blink_phase = (t + 1.35) % 3.6
     if pose.sweat > 0.30 or pose.eye_openness > 1.08 or env_damp < 0.5:
         blink = 0.0
@@ -620,7 +621,7 @@ def get_finley_joint_state(
     is_speaking: bool = False,
     frame_idx: int = 0,
     *,
-    fps: float = 30.0,
+    fps: float = 60.0,
     pose_elapsed: float = 0.0,
     previous_pose_elapsed: float = 0.0,
     pointing_period: float = 2.4,
@@ -1290,7 +1291,7 @@ def render_finley_rig(
     is_speaking: bool,
     frame_idx: int,
     *,
-    fps: float = 30,
+    fps: float = 60,
     pose_elapsed: float = 0.0,
     previous_pose_elapsed: float = 0.0,
     pointing_period: float = 2.4,

@@ -111,7 +111,7 @@ from engine.renderer.thumbnail import THUMBNAIL_ARCHETYPES, render_thumbnail_arc
 
 THEME = Path('config/themes/money_psychology')
 HISTORY = Path('memory/longform.json')
-FPS = 24
+FPS = 60
 SAMPLES = 24000 // FPS
 
 _DEFAULT_LONGFORM_TIERS = {
@@ -1405,8 +1405,11 @@ def render(
     target_mid_sec=None,
     offline_director=False,
     telemetry_path: Path | None = None,
+    fps: int | None = None,
 ):
     apply_learned_rules_to_cfg(cfg)
+    eff_fps = int(fps or (cfg.get('visuals') or {}).get('fps') or FPS or 60)
+    samples_per_frame = max(1, 24000 // eff_fps)
     raw_scenes = assign_diverse_chart_types(episode['scenes']) if not pilot else episode['scenes']
     beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in raw_scenes]
     if offline_director:
@@ -1419,7 +1422,7 @@ def render(
     ff = ffmpeg_bin()
     tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.07))
     inter_sent_pause = float(cfg['audio'].get('inter_sentence_pcm_pause_sec', 0.360))
-    breath_frames = max(2, round(inter_sent_pause * FPS)) if not pilot else FPS
+    breath_frames = max(2, round(inter_sent_pause * eff_fps)) if not pilot else eff_fps
     for i, s in enumerate(shots):
         source = THEME / 'shipping_pilot' / f'{i}.flac'
         marks = []
@@ -1453,10 +1456,10 @@ def render(
             ]
         raw = subprocess.check_output([ff, '-v', 'error', '-i', str(source), '-ar', '24000', '-ac', '1', '-f', 's16le', '-'])
         pcm = array('h', raw)
-        extra_pause_frames = round(scene_pause_after * FPS) if (not pilot and scene_pause_after > 0.0 and not is_last) else 0
+        extra_pause_frames = round(scene_pause_after * eff_fps) if (not pilot and scene_pause_after > 0.0 and not is_last) else 0
         pad_frames = 0 if is_last else max(breath_frames, extra_pause_frames)
-        frames = math.ceil(len(pcm) / SAMPLES) + pad_frames
-        pcm.extend([0] * (frames * SAMPLES - len(pcm)))
+        frames = math.ceil(len(pcm) / samples_per_frame) + pad_frames
+        pcm.extend([0] * (frames * samples_per_frame - len(pcm)))
         clips.append(pcm)
         timings.append(marks)
     low_sec, high_sec = duration_range or ((180, 240) if pilot else (240, 300))
@@ -1523,10 +1526,20 @@ def render(
             reveal_times.append(round(t_run, 2))
         t_run += len(pcm_c) / 24000
     cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.03, punch_times=None)
+    lf_v_args = (
+        [
+            '-r', str(eff_fps), '-fps_mode', 'cfr',
+            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+            '-g', '30', '-keyint_min', '30', '-sc_threshold', '0',
+            '-b:v', '12M', '-maxrate', '16M', '-bufsize', '24M', '-preset', 'veryfast',
+        ]
+        if eff_fps >= 48
+        else ['-r', str(eff_fps), '-fps_mode', 'cfr', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p']
+    )
     args = [ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080',
-            '-r', str(FPS), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
-            '-c:v', 'libx264', '-preset', 'veryfast',
-            '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', str(output)]
+            '-framerate', str(eff_fps), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
+            *lf_v_args, '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
+            '-movflags', '+faststart', '-shortest', str(output)]
     clock = 0
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
     pal = get_palette(cfg)
@@ -1608,7 +1621,8 @@ def render(
             pose_start_t = 0.0
             if stage_key != cur_act_stage:
                 cur_act_stage = stage_key
-                cur_act_start_t = clock / FPS
+                cur_act_start_t = clock / eff_fps
+            steady_header_layer = _draw_landscape_header_layer(heading, 1.0, 0) if not pilot else None
             if not pilot and (shots[i].get('chart_type') in CHART_TYPES or isinstance(shots[i].get('chart'), dict)):
                 sc_spec = _scene_to_chart_spec(shots[i])
                 chart_hero = extract_chart_hero_metric(sc_spec)
@@ -1651,9 +1665,9 @@ def render(
             finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
             inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
 
-            for n in range(len(pcm) // SAMPLES):
-                t = n / FPS
-                global_t = clock / FPS
+            for n in range(len(pcm) // samples_per_frame):
+                t = n / eff_fps
+                global_t = clock / eff_fps
                 sub_idx = next((si for si, (s0, s1) in enumerate(slices) if t < s1 or si == len(slices) - 1), 0)
                 if sub_idx != last_sub:
                     if last_sub >= 0:
@@ -1745,7 +1759,7 @@ def render(
                             )
                     else:
                         if cur_sbox is not None:
-                            _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, 1.0, 0))
+                            _composite_rgba_onto(frame, steady_header_layer)
                             _draw_dynamic_stage(
                                 draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
                                 scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target, stage_box=cur_sbox,
@@ -1758,8 +1772,8 @@ def render(
                             )
 
                 active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
-                chunk = pcm[n * SAMPLES:(n + 1) * SAMPLES]
-                amp = min(1.0, math.sqrt(sum(x * x for x in chunk) / SAMPLES) / 2700)
+                chunk = pcm[n * samples_per_frame:(n + 1) * samples_per_frame]
+                amp = min(1.0, math.sqrt(sum(x * x for x in chunk) / samples_per_frame) / 2700)
                 active_speaking, active_energy = resolve_active_speech_state(
                     True if marks else (amp > 0.05),
                     amp,
@@ -1798,18 +1812,18 @@ def render(
                 eff_tx_sec = max(
                     pose_crossfade_sec,
                     recommended_transition_sec(
-                        prev_pose, target_pose, fps=FPS,
+                        prev_pose, target_pose, fps=eff_fps,
                         inward_side_a=prev_scene_inward if t < 0.8 else inward_side,
                         inward_side_b=inward_side,
                         aim_rig_target=aim_rig_target,
-                        base_sec=pose_crossfade_sec, max_deg_per_frame=19.5,
+                        base_sec=pose_crossfade_sec, max_deg_per_frame=None,
                     ),
                 )
                 blend = min(1.0, (t - pose_start_t) / eff_tx_sec)
 
                 rig = render_finley_rig(
                     prev_pose, target_pose, blend, active_speaking, clock,
-                    fps=FPS, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
+                    fps=eff_fps, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
                     inward_side=inward_side,
                     prev_inward_side=(prev_scene_inward if blend < 0.999 and pose_start_t == 0.0 else inward_side),
                     aim_rig_target=aim_rig_target,
@@ -1885,7 +1899,7 @@ def render(
                         prev_pose=prev_pose,
                         pose_blend=blend,
                         is_speaking=active_speaking,
-                        fps=FPS,
+                        fps=eff_fps,
                         speech_energy=active_energy,
                         prev_inward_side=(prev_scene_inward if blend < 0.999 and pose_start_t == 0.0 else inward_side),
                         word_timings=marks,
@@ -1920,7 +1934,7 @@ def render(
         'content_mode': 'longform',
         'width': 1920,
         'height': 1080,
-        'fps': FPS,
+        'fps': eff_fps,
         'duration_sec': round(cursor, 4),
         'title': str(episode.get('title') or ''),
         'chapters': chapters,

@@ -4,7 +4,7 @@ target_audience: "US and UK adults interested in everyday money math"
 
 visuals:
   resolution: [1080, 1920]
-  fps: 30
+  fps: 60
   mascot_motion:
     transition_sec: 0.32
     pointing_period_sec: 2.4

@@ -178,12 +178,15 @@ def generate_bundle(
     archive_dir: Path | None = None,
     archive_retention_days: int = DEFAULT_RETENTION_DAYS,
     max_video_qa_rerenders: int = 2,
+    fps: int | None = None,
 ) -> dict:
     """Generate a single verified video bundle (MP4 + metadata.json + optional thumbnail) with full MP4 QA gate."""
     if content_mode not in VALID_MODES:
         raise ValueError(f'Unsupported content_mode={content_mode!r}; expected one of {VALID_MODES}.')
     bundle_dir = Path(bundle_dir)
     theme_name, theme_cfg, models_cfg = load_theme_and_models(palette=palette)
+    if fps is not None:
+        theme_cfg.setdefault('visuals', {})['fps'] = int(fps)
 
     last_qa_res = None
     metadata: dict[str, Any] = {}
@@ -650,6 +653,7 @@ def main() -> None:
     p_gen.add_argument('--respect-slot-dedup', action='store_true')
     p_gen.add_argument('--archive-dir', type=Path, default=DEFAULT_ARCHIVE_DIR)
     p_gen.add_argument('--archive-retention-days', type=int, default=DEFAULT_RETENTION_DAYS)
+    p_gen.add_argument('--fps', type=int, default=None, help='Override target render frame rate (default: 60).')
 
     p_pub = sub.add_parser('publish', help='Publish an existing bundle to a single platform.')
     p_pub.add_argument('--platform', choices=['youtube', 'instagram'], required=True)
@@ -673,6 +677,7 @@ def main() -> None:
     p_run.add_argument('--sample', action='store_true')
     p_run.add_argument('--archive-dir', type=Path, default=DEFAULT_ARCHIVE_DIR)
     p_run.add_argument('--archive-retention-days', type=int, default=DEFAULT_RETENTION_DAYS)
+    p_run.add_argument('--fps', type=int, default=None, help='Override target render frame rate (default: 60).')
 
     args = parser.parse_args()
     if args.command == 'generate':
@@ -689,6 +694,7 @@ def main() -> None:
             respect_slot_dedup=args.respect_slot_dedup,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
+            fps=args.fps,
         )
         print(json.dumps({'generated': not bool(meta.get('skipped_reason')), 'mode': args.mode, 'bundle_dir': str(args.bundle_dir)}))
         return
@@ -717,6 +723,7 @@ def main() -> None:
             results,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
+            fps=args.fps,
         )
         print(json.dumps(summary, indent=2))
         return
@@ -733,6 +740,7 @@ def main() -> None:
                 persist_learning=(args.platforms != 'none' and not args.sample),
                 archive_dir=args.archive_dir,
                 archive_retention_days=args.archive_retention_days,
+                fps=args.fps,
             )
         results = publish_bundle_parallel(
             args.bundle_dir,
@@ -744,6 +752,7 @@ def main() -> None:
             results,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
+            fps=args.fps,
         )
         print(json.dumps({'bundle_dir': str(args.bundle_dir), 'results': results}, indent=2))
 
