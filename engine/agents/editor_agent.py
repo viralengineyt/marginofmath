@@ -25,7 +25,7 @@ from engine.renderer.compositor import (
 from engine.renderer.manim_layer import try_prepare_manim_cache
 from engine.renderer.shot_recipes import resolve_shot_recipe
 
-POSE_CROSSFADE_SEC = 0.18
+POSE_CROSSFADE_SEC = 0.32
 CARD_CROSSFADE_SEC = 0.35
 FINLEY_MOVE_DURATION_SEC = 0.42
 LOOP_SETTLE_SEC = 0.45
@@ -130,7 +130,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
     transition_sec = max(0.04, float(motion.get('transition_sec', 0.34)))
     active_idx = 0
     pose_start = beats[0]['start']
-    prior_pose = beats[0]['pose']
+    prior_pose = 'neutral'
     prior_elapsed = 0.0
 
     all_rhythm_beats = sorted(rb for b in beats for rb in b.get('rhythm_beats', []))
@@ -214,6 +214,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
     tracker = mouth_tracker or MouthStateHysteresis(
         min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
     )
+    pre_chart_pose_start_t: float | None = None
     for idx in range(math.ceil(duration * fps - 1e-8)):
         t = idx / fps
         while active_idx + 1 < len(beats) and t >= beats[active_idx]['end']:
@@ -236,8 +237,14 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             if next_beat.get("story_role") == "revelation":
                 proof_count += 1
             next_pose, _ = beat_slice_poses[active_idx][0]
-            if next_pose != prior_pose:
+            if next_beat.get('story_role') == 'revelation' and pre_chart_pose_start_t is not None:
+                pose_start = pre_chart_pose_start_t
+                pre_chart_pose_start_t = None
+            elif next_pose != prior_pose:
                 pose_start = next_beat['start']
+                pre_chart_pose_start_t = None
+            else:
+                pre_chart_pose_start_t = None
             # Track outgoing cards & headers so beat/pause transitions crossfade smoothly with zero blank frames.
             next_chart = next_beat.get('chart') or (active_chart if next_beat.get('story_role') == 'payoff' else None)
             next_choices = frame1_choices if active_idx < 2 else None
@@ -290,7 +297,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         first = active_idx == 0
         target_pose, micro_tag = beat_slice_poses[active_idx][sub_idx]
         pose_age = max(0.0, t - pose_start)
-        blend = 1.0 if (first and sub_idx == 0) or target_pose == prior_pose else min(1.0, pose_age / POSE_CROSSFADE_SEC)
+        blend = 1.0 if target_pose == prior_pose else min(1.0, pose_age / POSE_CROSSFADE_SEC)
 
         next_beat_peek = beats[active_idx + 1] if active_idx + 1 < len(beats) else None
         pre_chart_alpha = 1.0
@@ -309,16 +316,16 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
                     chart_start_t = pre_start
                 active_chart = chart
                 pre_chart_alpha = ease_out_cubic(min(1.0, (t - pre_start) / max(0.10, beat['end'] - pre_start)))
-                # Begin smooth 0.18s pre-blend into explaining_chart_right so wrist is already aimed at Beat 3 start.
+                # Begin smooth 0.32s pre-blend into explaining_chart_right so wrist aims smoothly by Beat 3 start.
                 pre_pose_start = max(pre_start, beat['end'] - POSE_CROSSFADE_SEC)
                 if t >= pre_pose_start:
+                    if pre_chart_pose_start_t is None:
+                        pre_chart_pose_start_t = pre_pose_start
                     pre_chart_pose_override = (
                         'explaining_chart_right',
-                        min(1.0, (t - pre_pose_start) / max(0.05, beat['end'] - pre_pose_start)),
-                        t - pre_pose_start,
+                        min(1.0, (t - pre_chart_pose_start_t) / POSE_CROSSFADE_SEC),
+                        max(0.0, t - pre_chart_pose_start_t),
                     )
-                    if prior_pose == 'explaining_chart_right' or pose_start < beat['start']:
-                        pass
 
         chart_elapsed = max(0.0, t - chart_start_t) if (chart and chart_start_t is not None) else elapsed
         tx_elapsed = max(0.0, t - card_tx_start_t)
@@ -358,16 +365,14 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
         )
         cam_motion = 'punch_in' if (chart and beat.get('story_role') == 'revelation') else beat['camera_motion']
         eff_target_pose = pre_chart_pose_override[0] if pre_chart_pose_override else target_pose
-        eff_prev_pose_arg = target_pose if pre_chart_pose_override else (
-            'explaining_chart_right'
-            if (beat.get('story_role') == 'revelation' and sub_idx == 0 and prior_pose == 'thinking')
-            else prior_pose
-        )
-        eff_blend_arg = pre_chart_pose_override[1] if pre_chart_pose_override else (
-            1.0
-            if (beat.get('story_role') == 'revelation' and sub_idx == 0 and prior_pose == 'thinking')
-            else blend
-        )
+        if pre_chart_pose_override:
+            eff_prev_pose_arg = target_pose
+            eff_blend_arg = pre_chart_pose_override[1]
+            eff_pose_elapsed_arg = pre_chart_pose_override[2]
+        else:
+            eff_prev_pose_arg = prior_pose
+            eff_blend_arg = blend
+            eff_pose_elapsed_arg = t - pose_start
         frame_tele: dict = {} if telemetry_out is not None else None
         frame = render_frame(
             theme_cfg=theme_cfg, scene_name=beat['scene'], pose_name=eff_target_pose,
@@ -375,7 +380,7 @@ def iter_short_frames(theme_cfg, beats, duration, *, script_data: dict | None = 
             is_speaking=in_phrase, frame_idx=idx,
             camera_motion=cam_motion,
             beat_progress=elapsed / (0.8 if first else max(0.05, span)),
-            prev_pose=eff_prev_pose_arg, pose_blend=eff_blend_arg, pose_elapsed=t - pose_start,
+            prev_pose=eff_prev_pose_arg, pose_blend=eff_blend_arg, pose_elapsed=eff_pose_elapsed_arg,
             choices=frame1_choices if active_idx < 2 else None,
             choice_tones=beats[0].get('choice_tones') if active_idx < 2 else None,
             shot_role=beat.get('story_role'), shot_time=elapsed, shot_span=span,
@@ -481,9 +486,8 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
     tail_cutoff_t = min(settle_start, max(0.0, span - LOOP_TAIL_CLOSE_SEC))
     hook_badge = (hook_beat or {}).get('badge_text', '')
     hook_scene = (hook_beat or {}).get('scene') or last_beat['scene']
-    hook_pose = (hook_beat or {}).get('pose', 'welcoming_open_hands')
-    if hook_pose in ('explaining', 'neutral'):
-        hook_pose = 'welcoming_open_hands'
+    # Frame 0 opens in canonical 'neutral' pose, so final 0.45s settles smoothly back to 'neutral'.
+    hook_pose = 'neutral'
     handle_badge = theme_cfg.get('channel_handle', '@marginofmath')
     last_badge = last_beat.get('badge_text', '')
 
@@ -563,11 +567,11 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
         if in_settle:
             eff_prev_pose = 'confident_rule'
             eff_pose = hook_pose
-            pose_blend_val = cubic_bezier_ease(min(1.0, (t - settle_start) / min(0.28, settle_den)))
+            pose_blend_val = min(1.0, (t - settle_start) / max(0.1, settle_den))
         else:
             eff_prev_pose = last_beat.get('pose', 'confident')
             eff_pose = 'confident_rule'
-            pose_blend_val = cubic_bezier_ease(min(1.0, (index + 1) / transition_frames))
+            pose_blend_val = min(1.0, (index + 1) / transition_frames)
 
         frame_tele: dict | None = {} if telemetry_out is not None else None
         outro_frame = render_frame(
@@ -647,7 +651,7 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
     try:
         duration, beats = build_timed_audio_and_timeline(
             script_data['beats'], theme_cfg, work_dir, mixed_audio,
-            tail_breath_sec=0.28, loop_settle_sec=0.28,
+            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
         )
     except ShortRuntime as exc:
         audio = theme_cfg['audio']
@@ -659,7 +663,7 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
         duration, beats = build_timed_audio_and_timeline(
             script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio,
-            tail_breath_sec=0.28, loop_settle_sec=0.28,
+            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
         )
     tail_file = work_dir / 'outro_tail_silence_ms.json'
     if tail_file.exists():

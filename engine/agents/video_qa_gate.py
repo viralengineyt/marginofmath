@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
 from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
@@ -20,7 +21,7 @@ from engine.agents.strategy_store import (
     load_learned_edit_rules,
 )
 from engine.llm_client import GEMINI_MULTIMODAL_CHAIN, generate_vision_json
-from engine.renderer.design_tokens import ffmpeg_bin, load_mono_font, load_sans_font
+from engine.renderer.design_tokens import boxes_overlap, ffmpeg_bin, load_mono_font, load_sans_font
 
 
 @dataclass
@@ -96,11 +97,12 @@ def _decode_first_and_last_full_frames(video_path: Path, width: int, height: int
 def _analyze_audio_pauses(
     video_path: Path,
     *,
-    rms_threshold: float = 0.005,
+    rms_threshold: float = 0.048,
+    silence_threshold: float = 0.005,
     min_pause_ms: int = 280,
     max_pause_ms: int = 650,
 ) -> dict[str, Any]:
-    """Extract 16kHz mono PCM from rendered MP4 and locate breath-pause runs + trailing silence."""
+    """Extract 16kHz mono PCM, detect breath pauses + RMS floor (dBFS), and trailing silence."""
     ff = ffmpeg_bin()
     proc = subprocess.run(
         [ff, '-v', 'error', '-i', str(video_path), '-vn', '-ac', '1', '-ar', '16000', '-f', 's16le', '-'],
@@ -121,7 +123,7 @@ def _analyze_audio_pauses(
         return {'ok': False, 'error': 'Empty RMS audio envelope.', 'pause_count': 0, 'trailing_ms': 0.0}
 
     total_ms = len(rms_vals) * 10
-    pauses: list[tuple[int, int, int]] = []
+    pauses: list[tuple[int, int, int, float]] = []
     run_start_idx: int | None = None
     for idx, val in enumerate(rms_vals):
         if val < rms_threshold:
@@ -131,19 +133,31 @@ def _analyze_audio_pauses(
             start_ms = run_start_idx * 10
             end_ms = idx * 10
             dur_ms = end_ms - start_ms
-            if start_ms > 50 and min_pause_ms <= dur_ms <= max_pause_ms:
-                pauses.append((start_ms, end_ms, dur_ms))
+            if start_ms > 50 and end_ms < total_ms - 150 and min_pause_ms <= dur_ms <= max_pause_ms:
+                seg_vals = rms_vals[run_start_idx:idx]
+                seg_rms = math.sqrt(sum(v * v for v in seg_vals) / max(1, len(seg_vals)))
+                seg_db = round(20.0 * math.log10(max(1e-9, seg_rms)), 2)
+                pauses.append((start_ms, end_ms, dur_ms, seg_db))
             run_start_idx = None
 
-    trailing_ms = 0.0
-    if run_start_idx is not None:
-        trailing_ms = float(total_ms - run_start_idx * 10)
+    # Measure trailing digital silence (< silence_threshold, i.e., -46 dBFS)
+    trailing_sil_wins = 0
+    for val in reversed(rms_vals):
+        if val < silence_threshold:
+            trailing_sil_wins += 1
+        else:
+            break
+    trailing_ms = float(trailing_sil_wins * 10)
 
+    pause_dbs = [p[3] for p in pauses]
     return {
         'ok': True,
         'total_ms': float(total_ms),
         'pause_count': len(pauses),
-        'pauses_ms': pauses[:32],
+        'pauses_ms': [(p[0], p[1], p[2]) for p in pauses[:32]],
+        'pause_rms_dbfs': pause_dbs[:32],
+        'min_pause_dbfs': min(pause_dbs) if pause_dbs else None,
+        'max_pause_dbfs': max(pause_dbs) if pause_dbs else None,
         'trailing_ms': trailing_ms,
         'min_rms': round(min(rms_vals), 5),
         'median_rms': round(sorted(rms_vals)[len(rms_vals) // 2], 5),
@@ -214,6 +228,11 @@ def generate_qa_filmstrip(
     return out_path
 
 
+def _normalize_metric_str(val: str) -> str:
+    s = re.sub(r'\s+', '', str(val or '').strip()).replace(',', '')
+    return s.casefold()
+
+
 def run_mp4_qa_gate(
     video_path: Path,
     telemetry_path: Path | dict[str, Any] | None = None,
@@ -221,21 +240,30 @@ def run_mp4_qa_gate(
     thumb_path: Path | None = None,
     *,
     filmstrip_path: Path | None = None,
+    rules_path: Path = DEFAULT_LEARNED_RULES_PATH,
     min_stage_std: float = 8.0,
     spike_ratio_limit: float = 3.5,
-    pause_rms_threshold: float = 0.005,
+    pause_rms_threshold: float = 0.048,
     max_trailing_silence_ms: float = 320.0,
     loop_diff_limit: float = 0.025,
     min_thumb_std: float = 28.0,
     strict_resolution: bool = True,
     min_pauses_override: int | None = None,
     min_diff_spike_abs: float = 6.0,
+    max_joint_jump_deg: float = 22.0,
+    min_pause_dbfs: float = -45.0,
+    max_pause_dbfs: float = -26.0,
 ) -> QAGateResult:
-    """Audit EVERY rendered MP4 frame + PCM waveform + telemetry against Gates 1-6."""
+    """Audit EVERY rendered MP4 frame + PCM waveform + telemetry against all deterministic QA gates."""
     video_path = Path(video_path)
     failed_gates: list[str] = []
     reasons: list[str] = []
-    metrics: dict[str, Any] = {'content_mode': content_mode, 'video_path': str(video_path)}
+    loaded_rules = load_learned_edit_rules(rules_path, max_rules=AUTO_QA_RULES_CAP)
+    metrics: dict[str, Any] = {
+        'content_mode': content_mode,
+        'video_path': str(video_path),
+        'learned_rules_count': len(loaded_rules),
+    }
 
     if not video_path.exists() or video_path.stat().st_size < 512:
         return QAGateResult(
@@ -255,8 +283,31 @@ def run_mp4_qa_gate(
         failed_gates.append('gate6_resolution')
         reasons.append(f'Expected {expected_w}x{expected_h} for {content_mode}, got {w}x{h}.')
 
+    # Load telemetry dict/path early so upper-body anti-statue crop tracks Finley accurately.
+    tele: dict[str, Any] = {}
+    if isinstance(telemetry_path, dict):
+        tele = telemetry_path
+    elif telemetry_path is not None:
+        tp = Path(telemetry_path)
+        if tp.exists():
+            try:
+                tele = json.loads(tp.read_text(encoding='utf-8'))
+            except (json.JSONDecodeError, OSError) as exc:
+                failed_gates.append('telemetry')
+                reasons.append(f'Invalid telemetry JSON at {tp}: {exc}')
+        else:
+            failed_gates.append('telemetry')
+            reasons.append(f'Missing telemetry JSON at {tp}.')
+
+    tele_frames_by_idx: dict[int, dict[str, Any]] = {}
+    for fr in (tele.get('frames') or []):
+        if isinstance(fr, dict) and 'frame_idx' in fr:
+            tele_frames_by_idx[int(fr['frame_idx'])] = fr
+
     # Decode EVERY frame 0..N-1 cleanly via proportional area scale (preserving all stage bands & spatial variance).
     aw, ah = (360, 640) if h > w else (480, 270)
+    sx_scale = aw / max(1, w or expected_w)
+    sy_scale = ah / max(1, h or expected_h)
     y0_px, y1_px = (220, 980) if content_mode == 'short' else (180, 920)
     base_h = 1920.0 if content_mode == 'short' else 1080.0
     sy0 = max(0, round(y0_px * (ah / base_h)))
@@ -269,9 +320,12 @@ def run_mp4_qa_gate(
     )
     fsize = aw * ah * 3
     prev_img: Image.Image | None = None
+    prev_finley_crop: Image.Image | None = None
+    prev_crop_box: tuple[int, int, int, int] | None = None
     min_std = float('inf')
     min_std_frame = -1
     frame_diffs: list[tuple[int, float]] = []
+    finley_upper_diffs: list[tuple[int, float | None]] = []
     frame_count = 0
     if proc.stdout:
         while True:
@@ -287,6 +341,46 @@ def run_mp4_qa_gate(
             if prev_img is not None:
                 diff_rms = sum(ImageStat.Stat(ImageChops.difference(prev_img, im)).rms) / 3.0
                 frame_diffs.append((frame_count, diff_rms))
+
+            # Track Finley's upper-body crop variance for Anti-Statue Gate.
+            tfr = tele_frames_by_idx.get(frame_count)
+            finley_visible = True
+            if tfr is not None:
+                f_mode = str(tfr.get('framing_mode') or '')
+                fcx = float(tfr.get('finley_cx', expected_w / 2.0))
+                fy = float(tfr.get('finley_y', expected_h * 0.35))
+                fsz = float(tfr.get('finley_size', 640.0))
+                if f_mode in ('fullscreen_data', 'pip_reaction') or fcx < 0 or fcx > (w or expected_w):
+                    finley_visible = False
+                    crop_box = None
+                else:
+                    cx_a = round(fcx * sx_scale)
+                    top_a = round(fy * sy_scale)
+                    half_w_a = max(16, round(fsz * 0.24 * sx_scale))
+                    bot_a = min(ah, top_a + max(24, round(fsz * 0.56 * sy_scale)))
+                    crop_box = (max(0, cx_a - half_w_a), max(0, top_a), min(aw, cx_a + half_w_a), max(8, bot_a))
+            else:
+                # Default Finley upper-body zone when telemetry isn't provided
+                crop_box = (
+                    (round(60 * sx_scale), round(650 * sy_scale), round(720 * sx_scale), round(1220 * sy_scale))
+                    if content_mode == 'short'
+                    else (round(180 * sx_scale), round(220 * sy_scale), round(1740 * sx_scale), round(780 * sy_scale))
+                )
+
+            if finley_visible and crop_box is not None and crop_box[2] > crop_box[0] + 4 and crop_box[3] > crop_box[1] + 4:
+                cur_crop = im.crop(crop_box).convert('L')
+                if prev_finley_crop is not None and prev_crop_box == crop_box:
+                    u_diff = float(ImageStat.Stat(ImageChops.difference(prev_finley_crop, cur_crop)).stddev[0])
+                    finley_upper_diffs.append((frame_count, u_diff))
+                else:
+                    finley_upper_diffs.append((frame_count, None))
+                prev_finley_crop = cur_crop
+                prev_crop_box = crop_box
+            else:
+                finley_upper_diffs.append((frame_count, None))
+                prev_finley_crop = None
+                prev_crop_box = None
+
             prev_img = im
             frame_count += 1
         proc.stdout.close()
@@ -324,23 +418,24 @@ def run_mp4_qa_gate(
             f'RMS diff={max_diff:.2f} exceeds {spike_ratio_limit:.1f}x p95 ({p95_diff:.2f}).'
         )
 
-    # Load telemetry dict/path if supplied.
-    tele: dict[str, Any] = {}
-    if isinstance(telemetry_path, dict):
-        tele = telemetry_path
-    elif telemetry_path is not None:
-        tp = Path(telemetry_path)
-        if tp.exists():
-            try:
-                tele = json.loads(tp.read_text(encoding='utf-8'))
-            except (json.JSONDecodeError, OSError) as exc:
-                failed_gates.append('telemetry')
-                reasons.append(f'Invalid telemetry JSON at {tp}: {exc}')
-        else:
-            failed_gates.append('telemetry')
-            reasons.append(f'Missing telemetry JSON at {tp}.')
+    # Anti-Statue Gate: fail if Finley's upper-body pixel variance stays static (~0 across any 1.5s window, accounting for H.264 quantization floor).
+    statue_win = max(3, round(1.5 * fps))
+    statue_window_found = None
+    if len(finley_upper_diffs) >= statue_win:
+        for i_w in range(len(finley_upper_diffs) - statue_win + 1):
+            slice_vals = [d for _, d in finley_upper_diffs[i_w : i_w + statue_win]]
+            if all(v is not None for v in slice_vals) and max(float(v) for v in slice_vals) <= 0.12:
+                statue_window_found = finley_upper_diffs[i_w][0]
+                break
+    metrics['anti_statue_ok'] = statue_window_found is None
+    if statue_window_found is not None:
+        failed_gates.append('gate_anti_statue')
+        reasons.append(
+            f'Anti-Statue Gate failed: Finley upper-body pixel variance stayed static (std == 0) '
+            f'across 1.5s window starting at frame {statue_window_found} (t={statue_window_found / fps:.2f}s).'
+        )
 
-    # Gate 3: Left-Stage Inward Pointing Rule.
+    # Telemetry Gates: Left-Stage Inward Pointing, Joint Smoothness, Center-Stage Symmetry/Occlusion, Caption Centering, Hero Metric Sync.
     if tele.get('frames'):
         stage_half_w = float(tele.get('width') or w or expected_w) / 2.0
         bad_point = next(
@@ -363,6 +458,104 @@ def run_mp4_qa_gate(
                 f"(finley_cx={bad_point.get('finley_cx')}, wrist_x={bad_point.get('wrist_x')})."
             )
 
+        # Finley Joint Smoothness Gate (max <= 22 deg/frame)
+        joint_keys = (
+            'left_shoulder_deg', 'left_elbow_deg', 'left_wrist_deg',
+            'right_shoulder_deg', 'right_elbow_deg', 'right_wrist_deg',
+            'head_tilt_deg', 'torso_lean_deg', 'tie_swing_deg',
+        )
+        max_j_delta = 0.0
+        bad_j_info = None
+        sorted_tframes = sorted(
+            [fr for fr in tele['frames'] if isinstance(fr, dict) and 'frame_idx' in fr],
+            key=lambda x: int(x['frame_idx']),
+        )
+        for prev_f, cur_f in zip(sorted_tframes, sorted_tframes[1:]):
+            if int(cur_f['frame_idx']) - int(prev_f['frame_idx']) != 1:
+                continue
+            ja = prev_f.get('joint_angles')
+            jb = cur_f.get('joint_angles')
+            if not (isinstance(ja, dict) and isinstance(jb, dict)):
+                continue
+            for jk in joint_keys:
+                if jk in ja and jk in jb:
+                    dj = abs(float(jb[jk]) - float(ja[jk]))
+                    if dj > max_j_delta:
+                        max_j_delta = dj
+                    if dj > max_joint_jump_deg and bad_j_info is None:
+                        bad_j_info = (int(cur_f['frame_idx']), jk, round(dj, 2))
+        metrics['max_joint_jump_deg'] = round(max_j_delta, 2)
+        if bad_j_info is not None:
+            failed_gates.append('gate_joint_smoothness')
+            reasons.append(
+                f'Joint Smoothness Gate failed: {bad_j_info[1]} jumped {bad_j_info[2]} deg/frame '
+                f'at frame {bad_j_info[0]} (> {max_joint_jump_deg:.1f} deg/frame).'
+            )
+
+        # Center-Stage Symmetry & Zero-Occlusion Gate
+        bad_sym = None
+        bad_occ = None
+        bad_cap = None
+        for fr in sorted_tframes:
+            if str(fr.get('framing_mode') or '') == 'center_stage':
+                fcx = float(fr.get('finley_cx', stage_half_w))
+                if abs(fcx - stage_half_w) > 5.0 and bad_sym is None:
+                    bad_sym = (int(fr.get('frame_idx', 0)), fcx, stage_half_w)
+                hb = fr.get('finley_head_box')
+                tbs = fr.get('text_boxes') or []
+                if isinstance(hb, (list, tuple)) and len(hb) == 4:
+                    hb_t = (int(hb[0]), int(hb[1]), int(hb[2]), int(hb[3]))
+                    for tb in tbs:
+                        if isinstance(tb, (list, tuple)) and len(tb) == 4:
+                            tb_t = (int(tb[0]), int(tb[1]), int(tb[2]), int(tb[3]))
+                            if boxes_overlap(tb_t, hb_t, pad=0) and bad_occ is None:
+                                bad_occ = (int(fr.get('frame_idx', 0)), tb_t, hb_t)
+            if fr.get('caption_cx') is not None:
+                ccx = float(fr['caption_cx'])
+                if abs(ccx - stage_half_w) > 10.0 and bad_cap is None:
+                    bad_cap = (int(fr.get('frame_idx', 0)), ccx, stage_half_w)
+
+        metrics['center_stage_symmetry_ok'] = bad_sym is None
+        metrics['center_stage_zero_occlusion_ok'] = bad_occ is None
+        metrics['caption_centering_ok'] = bad_cap is None
+        if bad_sym is not None:
+            failed_gates.append('gate_center_stage_symmetry')
+            reasons.append(
+                f'Center-Stage Symmetry Gate failed at frame {bad_sym[0]}: '
+                f'finley_cx={bad_sym[1]:.1f} deviates from center {bad_sym[2]:.1f} by > 5px.'
+            )
+        if bad_occ is not None:
+            failed_gates.append('gate_center_stage_occlusion')
+            reasons.append(
+                f'Center-Stage Zero-Occlusion Gate failed at frame {bad_occ[0]}: '
+                f'text box {bad_occ[1]} overlaps Finley head box {bad_occ[2]}.'
+            )
+        if bad_cap is not None:
+            failed_gates.append('gate_caption_centering')
+            reasons.append(
+                f'Caption Centering Gate failed at frame {bad_cap[0]}: '
+                f'caption_cx={bad_cap[1]:.1f} deviates from {bad_cap[2]:.1f} by > 10px.'
+            )
+
+    # Spoken-vs-Chart Hero Metric Consistency Gate
+    chart_checks = tele.get('chart_sync_checks') or []
+    bad_sync = None
+    for chk in chart_checks:
+        if not isinstance(chk, dict):
+            continue
+        sp_m = _normalize_metric_str(chk.get('spoken_hero_metric', ''))
+        ch_m = _normalize_metric_str(chk.get('chart_hero_metric', ''))
+        if sp_m and ch_m and sp_m != ch_m:
+            bad_sync = (chk.get('scene_idx', 0), chk.get('spoken_hero_metric'), chk.get('chart_hero_metric'))
+            break
+    metrics['spoken_chart_consistency_ok'] = bad_sync is None
+    if bad_sync is not None:
+        failed_gates.append('gate_spoken_chart_consistency')
+        reasons.append(
+            f'Spoken-vs-Chart Hero Metric Consistency Gate failed at scene {bad_sync[0]}: '
+            f'narration {bad_sync[1]!r} != chart hero {bad_sync[2]!r}.'
+        )
+
     # Gate 4: Isolated "Margin Rule:" Caption Pill (Shorts).
     if content_mode == 'short' and 'caption_chunks' in tele:
         chunks = [str(c).strip() for c in (tele.get('caption_chunks') or []) if str(c).strip()]
@@ -379,10 +572,16 @@ def run_mp4_qa_gate(
                 f'(found={chunks[-6:]}).'
             )
 
-    # Gate 5: Real Audio Breath Pauses & Clean Trailing Silence.
+    # Gate 5: Real Audio Breath Pauses, Continuous Ambient Floor (-45 <= dBFS <= -26), & Clean Trailing Silence.
     audio_stats = _analyze_audio_pauses(video_path, rms_threshold=pause_rms_threshold)
     metrics['audio'] = audio_stats
-    req_pauses = min_pauses_override if min_pauses_override is not None else (5 if content_mode == 'short' else 15)
+    if min_pauses_override is not None:
+        req_pauses = min_pauses_override
+    elif content_mode == 'short':
+        req_pauses = 5
+    else:
+        dur_s = float(stream.get('duration_sec') or 0.0)
+        req_pauses = 15 if dur_s >= 60.0 else min(15, max(4, round(dur_s / 5.0)))
     if not audio_stats.get('ok'):
         failed_gates.append('gate5_audio_stream')
         reasons.append(f"Gate 5 failed: {audio_stats.get('error', 'audio inspection failed')}.")
@@ -390,8 +589,16 @@ def run_mp4_qa_gate(
         if int(audio_stats['pause_count']) < req_pauses:
             failed_gates.append('gate5_breath_pauses')
             reasons.append(
-                f"Gate 5 failed: found only {audio_stats['pause_count']} silent breath pauses "
+                f"Gate 5 failed: found only {audio_stats['pause_count']} breath pauses "
                 f"(280-650ms, RMS < {pause_rms_threshold}), required >= {req_pauses}."
+            )
+        min_pdb = audio_stats.get('min_pause_dbfs')
+        max_pdb = audio_stats.get('max_pause_dbfs')
+        if min_pdb is not None and (min_pdb < min_pause_dbfs or (max_pdb is not None and max_pdb > max_pause_dbfs)):
+            failed_gates.append('gate5_continuous_audio_floor')
+            reasons.append(
+                f'Continuous Audio Floor Gate failed: mid-video pause RMS range [{min_pdb:.1f}, {max_pdb:.1f}] dBFS '
+                f'outside [{min_pause_dbfs:.1f}, {max_pause_dbfs:.1f}] dBFS.'
             )
         if float(audio_stats['trailing_ms']) > max_trailing_silence_ms:
             failed_gates.append('gate5_trailing_silence')
@@ -504,9 +711,10 @@ def run_gemini_vision_rule_learner(
         'chapters': ((telemetry or {}).get('chapters') or [])[:6],
     }
     prompt = (
-        'Act as an unforgiving Retention & Motion Editor inspecting a multi-frame filmstrip of a @marginofmath video.\n'
-        'Audit visual hierarchy, card readability, character gaze/pointing alignment, pacing rhythm, typography contrast, '
-        'and viewer hook tension.\n'
+        'Act as an unforgiving Retention, Character & Motion Art Director inspecting a multi-frame filmstrip of a @marginofmath video.\n'
+        'Audit Finley model-sheet consistency (round glasses, folded white collar, cobalt-blue tie, tapered #484847 tubular limbs, '
+        'articulated white hands, natural joint motion), center_stage symmetry & zero text/head occlusion, caption horizontal centering, '
+        'spoken-vs-chart data integrity, card readability, pacing rhythm, and viewer hook tension.\n'
         'Identify subtle weaknesses and return JSON with:\n'
         '{\n'
         '  "critique_summary": "1-2 sentences on observed weaknesses",\n'
@@ -516,10 +724,55 @@ def run_gemini_vision_rule_learner(
         f'Telemetry summary: {json.dumps(tele_summary, ensure_ascii=False)}\n'
         f'Already active rules (do NOT duplicate): {json.dumps(current_rules[:20], ensure_ascii=False)}'
     )
-    resp = generate_vision_json(prompt, filmstrip_path, model=model, thinking_level='low', timeout_sec=75)
+    resp = generate_vision_json(
+        prompt,
+        filmstrip_path,
+        model=model,
+        thinking_level='low',
+        fallback_model=GEMINI_MULTIMODAL_CHAIN[1:],
+        timeout_sec=75,
+    )
     raw_rules = resp.get('new_rules') or []
     if not isinstance(raw_rules, list):
         return False, []
     clean_rules = [str(r).strip() for r in raw_rules[:3] if str(r).strip()]
     scope = 'Shorts' if content_mode == 'short' else 'Weekly Landscape'
     return append_auto_learned_qa_rules(clean_rules, scope=scope, rules_path=rules_path, max_rules=max_rules)
+
+
+def main(argv: list[str] | None = None) -> None:
+    """CLI entrypoint for deterministic MP4 QA Gate (exits with code 1 on any failure)."""
+    import argparse
+
+    parser = argparse.ArgumentParser(description='Run @marginofmath deterministic MP4 QA Gate.')
+    parser.add_argument('video', type=Path, help='Path to MP4 file to audit.')
+    parser.add_argument('--telemetry', type=Path, default=None, help='Optional telemetry JSON path.')
+    parser.add_argument('--mode', choices=['short', 'longform'], default='short', help='Video format mode.')
+    parser.add_argument('--thumb', type=Path, default=None, help='Optional longform thumbnail PNG path.')
+    parser.add_argument('--filmstrip', type=Path, default=None, help='Optional qa_filmstrip.png output path.')
+    parser.add_argument('--vision', action='store_true', help='Also run Gemini Vision rule learner (non-sample).')
+    args = parser.parse_args(argv)
+
+    res = run_mp4_qa_gate(
+        args.video,
+        telemetry_path=args.telemetry,
+        content_mode=args.mode,
+        thumb_path=args.thumb,
+        filmstrip_path=args.filmstrip,
+    )
+    print(json.dumps({
+        'passed': res.passed,
+        'failed_gates': res.failed_gates,
+        'reasons': res.reasons,
+        'metrics': res.metrics,
+        'filmstrip_path': res.filmstrip_path,
+    }, indent=2))
+    if not res.passed:
+        sys.exit(1)
+    if args.vision and res.filmstrip_path:
+        tele = json.loads(args.telemetry.read_text(encoding='utf-8')) if (args.telemetry and args.telemetry.exists()) else None
+        run_gemini_vision_rule_learner(Path(res.filmstrip_path), content_mode=args.mode, telemetry=tele, sample=False)
+
+
+if __name__ == '__main__':
+    main()

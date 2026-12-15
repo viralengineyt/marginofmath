@@ -73,7 +73,7 @@ def _extract_numeric_anchor(episode: dict) -> str:
 
 def _clean_tokens(text: str) -> list[str]:
     cleaned = strip_banned_meta_labels(text or '')
-    cleaned = re.sub(r'[?!.,:;"\'()\[\]]', ' ', cleaned)
+    cleaned = re.sub(r'(?<!\d)[.,]|[.,](?!\d)|[?!:;"\'()\[\]]', ' ', cleaned)
     return [tok for tok in cleaned.split() if tok]
 
 

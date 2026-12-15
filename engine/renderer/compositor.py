@@ -27,9 +27,12 @@ from engine.renderer.design_tokens import (
 from engine.renderer.finley_rig import (
     CENTER as RIG_CENTER,
     FEET_BOT_NORM,
+    GROUND_SHADOW_RGBA,
     HEAD_TOP_NORM,
     HEIGHT as RIG_HEIGHT,
+    get_finley_joint_state,
     get_finley_wrist_positions,
+    recommended_transition_sec,
     render_finley_rig,
 )
 from engine.renderer.manim_layer import build_manim_or_fallback_overlay
@@ -1245,6 +1248,27 @@ def ease_in_out_cosine(t: float) -> float:
     return 0.5 * (1.0 - math.cos(math.pi * u))
 
 
+def compute_finley_glide_motion(
+    cur_x: float,
+    prev_placement: tuple[int, int, int] | None,
+    shot_time: float,
+    move_duration: float = 0.42,
+) -> tuple[float, float, float]:
+    """Return (torso_lean_deg, step_bounce_y, arm_lag_sec) during 0.42s horizontal stage glides."""
+    if prev_placement is None or move_duration <= 0.0 or shot_time >= move_duration or shot_time < 0.0:
+        return 0.0, 0.0, 0.0
+    dx = float(cur_x) - float(prev_placement[0])
+    if abs(dx) < 8.0:
+        return 0.0, 0.0, 0.0
+    u = max(0.0, min(1.0, float(shot_time) / float(move_duration)))
+    dir_sign = 1.0 if dx > 0 else -1.0
+    arc = math.sin(math.pi * u)
+    # Lean torso 4 deg into horizontal movement with subtle 5px step bounce and 0.06s overlapping arm lag.
+    lean_deg = 4.0 * dir_sign * arc
+    step_bounce_y = -5.0 * abs(math.sin(2.0 * math.pi * u))
+    return lean_deg, step_bounce_y, 0.06
+
+
 def compute_finley_placement(stage_box, bounds, chart, bag_offers, choices, shot_role, is_hook, shot_time,
                              prev_placement=None, move_duration: float = 0.42):
     """Center Finley at (540, 1260) on hook/outro, and cubic ease-out glide to x~215 on left during card beats."""
@@ -1715,8 +1739,23 @@ def extract_frame_kinematics_telemetry(
     has_chart: bool,
     story_role: str | None = None,
     card_side: str | None = None,
+    prev_pose: str | None = None,
+    pose_blend: float = 1.0,
+    is_speaking: bool = False,
+    fps: float = 30.0,
+    speech_energy: float | None = None,
+    previous_pose_elapsed: float = 0.0,
+    prev_inward_side: int | None = None,
+    loop_settle_progress: float = 0.0,
+    word_timings: list[dict] | None = None,
+    torso_lean_override_deg: float = 0.0,
+    step_bounce_y: float = 0.0,
+    framing_mode: str = '',
+    text_boxes: list[tuple[int, int, int, int]] | None = None,
+    caption_cx: float | None = None,
+    caption_y: float | None = None,
 ) -> dict:
-    """Compute crisp stage wrist coordinates and gaze telemetry for Gate 3 inward-pointing checks."""
+    """Compute crisp stage wrist coordinates, joint angles, head box, and caption telemetry."""
     lw, rw = get_finley_wrist_positions(
         pose_name,
         finley_cx=finley_cx,
@@ -1726,22 +1765,63 @@ def extract_frame_kinematics_telemetry(
         aim_rig_target=aim_rig_target,
         pose_elapsed=pose_elapsed,
     )
+    joints = get_finley_joint_state(
+        prev_pose or pose_name,
+        pose_name,
+        pose_blend,
+        is_speaking,
+        frame_idx,
+        fps=fps,
+        pose_elapsed=pose_elapsed,
+        previous_pose_elapsed=previous_pose_elapsed,
+        speech_energy=speech_energy,
+        inward_side=inward_side,
+        prev_inward_side=prev_inward_side,
+        aim_rig_target=aim_rig_target,
+        gaze_px=gaze_px,
+        loop_settle_progress=loop_settle_progress,
+        word_timings=word_timings,
+        current_t=t,
+        torso_lean_override_deg=torso_lean_override_deg,
+        step_bounce_y=step_bounce_y,
+    )
+    scale = float(size) / RIG_HEIGHT
+    head_cx = float(finley_cx)
+    head_cy = float(finley_y) + 174.0 * scale
+    head_r = 92.0 * scale
+    finley_head_box = (
+        round(head_cx - head_r),
+        round(head_cy - head_r),
+        round(head_cx + head_r),
+        round(head_cy + head_r),
+    )
     pointing_wrist = rw if inward_side >= 0 else lw
-    return {
+    out = {
         'frame_idx': int(frame_idx),
         't': round(float(t), 4),
         'story_role': str(story_role or ''),
+        'framing_mode': str(framing_mode or ''),
         'has_chart': bool(has_chart),
         'card_side': str(card_side or ''),
         'finley_cx': round(float(finley_cx), 1),
         'finley_y': round(float(finley_y), 1),
+        'finley_size': int(size),
+        'finley_head_box': list(finley_head_box),
         'pose': str(pose_name),
         'inward_side': int(inward_side),
         'left_wrist_x': round(float(lw[0]), 1),
         'right_wrist_x': round(float(rw[0]), 1),
         'wrist_x': round(float(pointing_wrist[0]), 1),
         'gaze_px': round(float(gaze_px), 2),
+        'joint_angles': joints,
     }
+    if text_boxes:
+        out['text_boxes'] = [list(b) for b in text_boxes]
+    if caption_cx is not None:
+        out['caption_cx'] = round(float(caption_cx), 1)
+    if caption_y is not None:
+        out['caption_y'] = round(float(caption_y), 1)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -1821,20 +1901,53 @@ def render_top_act_progress_bar(
     *,
     stage_key: str,
     episode_progress: float,
+    act_elapsed: float = 0.0,
 ) -> None:
-    """Draw sleek y=0..44 Top Act Progress Bar keeping top-right corner light Warm Ivory."""
-    draw = ImageDraw.Draw(canvas, 'RGBA')
-    w = canvas.width
-    p = max(0.0, min(1.0, float(episode_progress)))
-    draw.rectangle((0, 0, w, 40), fill=(240, 238, 230, 245))
-    draw.line((0, 40, w, 40), fill=(216, 211, 200, 255), width=1)
-    # Smooth episode progress fill along bottom edge of bar
-    draw.rectangle((0, 40, w, 44), fill=(230, 226, 213, 255))
-    fill_w = max(8, round(w * p))
-    draw.rectangle((0, 40, fill_w, 44), fill=(27, 107, 99, 255))
+    """Draw a sleek transient chapter pill for the first 3.5s of each Act (0.35s fade in/out)."""
+    del episode_progress
+    dur_total = 3.5
+    fade_sec = 0.35
+    elapsed = float(act_elapsed or 0.0)
+    if elapsed < 0.0 or elapsed > dur_total:
+        return
+    if elapsed < fade_sec:
+        alpha = cubic_bezier_ease(elapsed / fade_sec)
+    elif elapsed > dur_total - fade_sec:
+        alpha = max(0.0, 1.0 - cubic_bezier_ease((elapsed - (dur_total - fade_sec)) / fade_sec))
+    else:
+        alpha = 1.0
+    if alpha <= 0.01:
+        return
+
     act_lbl = ACT_PROGRESS_LABELS.get(stage_key, 'ACT 1: THE HOOK')
-    font = load_sans_font(theme_cfg, 16)
-    draw_tracked_text(draw, (88, 20), act_lbl, font, '#1B6B63', tracking=0.08, anchor='lm', uppercase=True)
+    layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer, 'RGBA')
+    font = load_sans_font(theme_cfg, 18)
+    lbl_w = tracked_text_length(ld, act_lbl, font, tracking=0.07)
+    pill_x1 = canvas.width - 88
+    pill_x0 = round(pill_x1 - lbl_w - 48)
+    pill_y0 = 36
+    pill_y1 = pill_y0 + 38
+    ld.rounded_rectangle(
+        (pill_x0, pill_y0, pill_x1, pill_y1),
+        radius=19,
+        fill=(240, 238, 230, 240),
+        outline=(27, 107, 99, 220),
+        width=2,
+    )
+    draw_tracked_text(
+        ld,
+        (pill_x0 + 24, (pill_y0 + pill_y1) // 2),
+        act_lbl,
+        font,
+        '#1B6B63',
+        tracking=0.07,
+        anchor='lm',
+        uppercase=True,
+    )
+    if alpha < 0.99:
+        layer.putalpha(layer.getchannel('A').point(lambda v: round(v * alpha)))
+    _composite_rgba_onto(canvas, layer)
 
 
 def render_center_stage_kinetic_backdrop(
@@ -1843,26 +1956,44 @@ def render_center_stage_kinetic_backdrop(
     phrase: str,
     *,
     progress: float = 1.0,
+    subtitle: str = '',
+    return_boxes: list[tuple[int, int, int, int]] | None = None,
 ) -> None:
-    """Render large kinetic backdrop typography (y=190..440) behind dead-center hero Finley."""
+    """Render crisp #1A1A1A editorial headline typography cleanly ABOVE center_stage Finley (y=150..310)."""
     clean = strip_banned_meta_labels(str(phrase or '')).strip()
     if not clean:
         return
-    words = clean.split()
-    if len(words) > 6:
-        words = words[:6]
-    line1 = ' '.join(words[:3]).upper()
-    line2 = ' '.join(words[3:]).upper() if len(words) > 3 else ''
     u = cubic_bezier_ease(min(1.0, max(0.0, float(progress))))
+    if u <= 0.01:
+        return
     layer = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer, 'RGBA')
     cx = canvas.width // 2
-    dy = round(14 * (1.0 - u))
-    f1 = fit_font(ld, theme_cfg, line1, 96, canvas.width - 280, serif=True)
-    ld.text((cx, 250 + dy), line1, font=f1, fill=(31, 30, 29, round(28 * u)), anchor='mm')
-    if line2:
-        f2 = fit_font(ld, theme_cfg, line2, 88, canvas.width - 280, serif=True)
-        ld.text((cx, 355 + dy), line2, font=f2, fill=(27, 107, 99, round(38 * u)), anchor='mm')
+    dy = round(12 * (1.0 - u))
+
+    # Centered @MARGINOFMATH eyebrow cleanly at top-center
+    mark_font = load_sans_font(theme_cfg, 20)
+    draw_tracked_text(ld, (cx, 122 + dy), '@MARGINOFMATH', mark_font, '#6A655E', tracking=0.08, anchor='mm', uppercase=True)
+
+    # Crisp #1A1A1A serif headline strictly inside y=150..310 (well above Finley head at y>=400)
+    h_font = fit_font(ld, theme_cfg, clean, 68, canvas.width - 320, serif=True)
+    h_y = 198 + dy
+    ld.text((cx, h_y), clean, font=h_font, fill=(26, 26, 26, round(255 * u)), anchor='mm')
+    hb = ld.textbbox((cx, h_y), clean, font=h_font, anchor='mm')
+    if return_boxes is not None:
+        return_boxes.append((int(hb[0]), int(hb[1]), int(hb[2]), int(hb[3])))
+
+    clean_sub = strip_banned_meta_labels(str(subtitle or '')).strip()
+    if clean_sub and clean_sub.casefold() != clean.casefold():
+        sub_font = fit_font(ld, theme_cfg, clean_sub, 30, canvas.width - 420, mono=True)
+        s_y = 268 + dy
+        draw_tabular_text(ld, (cx, s_y), clean_sub, sub_font, (27, 107, 99, round(255 * u)), anchor='mm')
+        sb = ld.textbbox((cx, s_y), clean_sub, font=sub_font, anchor='mm')
+        if return_boxes is not None:
+            return_boxes.append((int(sb[0]), int(sb[1]), int(sb[2]), int(sb[3])))
+    else:
+        ld.line((cx - 180, 250 + dy, cx + 180, 250 + dy), fill=(216, 211, 200, round(255 * u)), width=2)
+
     _composite_rgba_onto(canvas, layer)
 
 
@@ -1973,9 +2104,9 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     eff_pose_elapsed = pose_elapsed
     if pose_elapsed <= 0.0 and interrupt_state['phase_idx'] > 0:
         eff_pose = interrupt_state['pose']
-        if interrupt_state['phase_elapsed'] < 0.18 and interrupt_state['prev_pose'] != eff_pose:
+        if interrupt_state['phase_elapsed'] < 0.32 and interrupt_state['prev_pose'] != eff_pose:
             eff_prev_pose = interrupt_state['prev_pose']
-            eff_blend = cubic_bezier_ease(interrupt_state['phase_elapsed'] / 0.18)
+            eff_blend = interrupt_state['phase_elapsed'] / 0.32
             eff_pose_elapsed = interrupt_state['phase_elapsed']
         elif eff_pose != pose_name:
             eff_prev_pose = pose_name
@@ -2035,12 +2166,32 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         is_hook=is_hook, shot_role=shot_role, eff_pose=eff_pose,
         caption_text=caption_text, speech_word_timings=sync_words, current_t=current_t,
     )
+    # Only use prev_finley_placement's inward side if this pose transition began at the beat boundary while gliding.
+    is_beat_entry_swap = (prev_finley_placement is not None) and (eff_pose_elapsed >= max(0.0, shot_time - 0.05))
     prev_inward_side = (
-        0 if prev_finley_placement is None
+        inward_side
+        if (not is_beat_entry_swap)
         else (0 if abs(prev_finley_placement[0] - center_x) <= 8 else (1 if prev_finley_placement[0] < center_x else -1))
     )
+    glide_lean_deg, glide_bounce_y, arm_lag_sec = compute_finley_glide_motion(
+        finley_x, prev_finley_placement, shot_time, move_duration=move_duration,
+    )
+    rec_tx_sec = recommended_transition_sec(
+        eff_prev_pose or eff_pose,
+        eff_pose,
+        fps=float(visuals.get('fps', 30)),
+        inward_side_a=(prev_inward_side if eff_blend < 0.999 else inward_side),
+        inward_side_b=inward_side,
+        aim_rig_target=aim_rig_target,
+        base_sec=0.32,
+        max_deg_per_frame=19.5,
+    )
+    if eff_prev_pose and eff_prev_pose != eff_pose and eff_pose_elapsed > 0.0 and (rec_tx_sec > 0.325 or (arm_lag_sec > 0.0 and eff_blend < 0.999)):
+        arm_blend_t = max(0.0, min(1.0, max(0.0, eff_pose_elapsed - arm_lag_sec) / rec_tx_sec))
+    else:
+        arm_blend_t = max(0.0, min(1.0, eff_blend))
     rig = render_finley_rig(
-        eff_prev_pose or eff_pose, eff_pose, eff_blend, active_speaking, frame_idx,
+        eff_prev_pose or eff_pose, eff_pose, arm_blend_t, active_speaking, frame_idx,
         fps=visuals.get('fps', 30), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
         pointing_period=max(0.2, float(motion.get('pointing_period_sec', 2.4))),
         speech_energy=active_energy, tie_hex=visuals.get('accent_tie_hex', '#1D5CE6'),
@@ -2051,8 +2202,20 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         aim_rig_target=aim_rig_target,
         gaze_px=gaze_px,
         loop_settle_progress=settle_u,
+        word_timings=sync_words,
+        current_t=current_t,
+        torso_lean_override_deg=glide_lean_deg,
+        step_bounce_y=glide_bounce_y,
     )
     if telemetry_sink is not None:
+        cap_cx = (w / 2.0) if (caption_text and max(0.0, min(1.0, float(caption_alpha))) > 0.01) else None
+        cap_y = (boxes['caption'][1] + boxes['caption'][3]) / 2.0 if cap_cx is not None else None
+        tele_text_boxes = [boxes['header']] if (badge_text and max(0.0, min(1.0, float(badge_alpha))) > 0.01) else None
+        outro_arrived = shot_role == 'outro' and (abs(finley_x - center_x) <= 5.0 or prev_finley_placement is None)
+        tele_framing_mode = (
+            'center_stage' if (is_hook or outro_arrived)
+            else ('transition_to_center' if shot_role == 'outro' else 'split_stage')
+        )
         telemetry_sink.update(
             extract_frame_kinematics_telemetry(
                 frame_idx=frame_idx,
@@ -2068,18 +2231,29 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 has_chart=bool(chart and (shot_role in ('revelation', 'payoff'))),
                 story_role=shot_role,
                 card_side=(chart.get('side', 'right') if isinstance(chart, dict) else ''),
+                prev_pose=eff_prev_pose or eff_pose,
+                pose_blend=arm_blend_t,
+                is_speaking=active_speaking,
+                fps=visuals.get('fps', 30),
+                speech_energy=active_energy,
+                previous_pose_elapsed=previous_pose_elapsed,
+                prev_inward_side=prev_inward_side if eff_blend < 0.999 else inward_side,
+                loop_settle_progress=settle_u,
+                word_timings=sync_words,
+                torso_lean_override_deg=glide_lean_deg,
+                step_bounce_y=glide_bounce_y,
+                framing_mode=tele_framing_mode,
+                text_boxes=tele_text_boxes,
+                caption_cx=cap_cx,
+                caption_y=cap_y,
             )
         )
-
-    glow_layer = Image.new('RGBA', (w, h))
-    _draw_studio_glow(ImageDraw.Draw(glow_layer, 'RGBA'), finley_x, finley_y + round(size * 0.45))
-    canvas.alpha_composite(glow_layer)
 
     target_w = int(rig.width * size / rig.height)
     resized = rig.resize((target_w, size), Image.Resampling.LANCZOS)
     shadow = Image.new('RGBA', (round(size * 0.30), round(size * 0.045)))
     shadow_draw = ImageDraw.Draw(shadow)
-    shadow_draw.ellipse((0, 0, shadow.width - 1, shadow.height - 1), fill=(31, 30, 29, 36))
+    shadow_draw.ellipse((0, 0, shadow.width - 1, shadow.height - 1), fill=GROUND_SHADOW_RGBA)
     canvas.alpha_composite(shadow, (finley_x - shadow.width // 2,
                                     finley_y + round(size * FEET_BOT_NORM) - shadow.height // 2))
     canvas.alpha_composite(resized, (finley_x - target_w // 2, finley_y))

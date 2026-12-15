@@ -6,7 +6,7 @@ visuals:
   resolution: [1080, 1920]
   fps: 30
   mascot_motion:
-    transition_sec: 0.34
+    transition_sec: 0.32
     pointing_period_sec: 2.4
   palette_variant: "warm_ivory"
   background_hex: "#FAF9F5"

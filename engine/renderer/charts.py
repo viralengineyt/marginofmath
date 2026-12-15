@@ -99,6 +99,7 @@ def _draw_card_frame(
     accent_hex: str = TEAL_HEX,
 ) -> tuple[int, int, int, int]:
     """Draw clean Warm Editorial Ivory card shell at supersampled scale and return inner content box."""
+    is_1080p = (w // max(1, s)) >= 760
     pad = 24 * s
     radius = 22 * s
     # Soft ambient shadow
@@ -120,11 +121,13 @@ def _draw_card_frame(
         fill=_hex_rgba(accent_hex, 255),
     )
     clean_title = strip_banned_meta_labels(title or 'DATA BREAKDOWN').upper()
-    title_sz = max(16 * s, min(26 * s, int(w * 0.024)))
-    title_font = fit_font(draw, theme_cfg, clean_title, title_sz, w - pad * 3)
+    title_sz = (32 * s) if is_1080p else max(18 * s, min(26 * s, int(w * 0.024)))
+    sub_max_w = int(w * 0.36) if subtitle else 0
+    title_font = fit_font(draw, theme_cfg, clean_title, title_sz, w - pad * 3 - sub_max_w)
+    header_mid_y = pad + (20 * s if is_1080p else 14 * s)
     draw_tracked_text(
         draw,
-        (pad + 6 * s, pad + 14 * s),
+        (pad + 6 * s, header_mid_y),
         clean_title,
         title_font,
         INK_HEX,
@@ -133,10 +136,10 @@ def _draw_card_frame(
         uppercase=True,
     )
     if subtitle:
-        sub_sz = max(13 * s, int(title_sz * 0.72))
+        sub_sz = max(24 * s, int(title_sz * 0.75)) if is_1080p else max(14 * s, int(title_sz * 0.72))
         sub_font = fit_font(draw, theme_cfg, subtitle, sub_sz, int(w * 0.40))
-        draw.text((w - pad - 4 * s, pad + 14 * s), subtitle, font=sub_font, fill=MUTED_HEX, anchor='rm')
-    rule_y = pad + 40 * s
+        draw.text((w - pad - 4 * s, header_mid_y), subtitle, font=sub_font, fill=MUTED_HEX, anchor='rm')
+    rule_y = pad + (50 * s if is_1080p else 40 * s)
     draw.line((pad + 6 * s, rule_y, w - pad - 4 * s, rule_y), fill=_hex_rgba(BORDER_HEX, 255), width=max(1, s))
     return (pad + 6 * s, rule_y + 18 * s, w - pad - 6 * s, h - pad - 8 * s)
 
@@ -227,10 +230,11 @@ def _render_compound_area_curve(
         label_a = str(chart.get('label_a') or 'Scenario A')
         label_b = str(chart.get('label_b') or 'Scenario B')
 
-        pad_l = 78 * s
+        is_1080p = (sw // max(1, s)) >= 760
+        pad_l = (96 * s) if is_1080p else (78 * s)
         pad_r = 36 * s
-        pad_t = 34 * s
-        pad_b = 46 * s
+        pad_t = (44 * s) if is_1080p else (34 * s)
+        pad_b = (52 * s) if is_1080p else (46 * s)
         px0, py0 = ix0 + pad_l, iy0 + pad_t
         px1, py1 = ix1 - pad_r, iy1 - pad_b
         pw = max(40, px1 - px0)
@@ -240,7 +244,7 @@ def _render_compound_area_curve(
         min_v = min(0.0, min(series_a), min(series_b))
         span_v = max(1e-3, max_v - min_v)
 
-        axis_font = load_mono_font(theme_cfg, max(11 * s, int(14 * s)))
+        axis_font = load_mono_font(theme_cfg, (20 * s) if is_1080p else max(13 * s, int(15 * s)))
         # Horizontal dashed gridlines
         for g_idx in range(5):
             frac = g_idx / 4.0
@@ -281,13 +285,16 @@ def _render_compound_area_curve(
         draw.line(pb, fill=_hex_rgba(TERRA_HEX, 255), width=line_w, joint='curve')
         draw.line(pa, fill=_hex_rgba(TEAL_HEX, 255), width=line_w + s, joint='curve')
 
-        # Legend pills at top-left of plot
-        leg_font = load_sans_font(theme_cfg, max(12 * s, int(15 * s)))
-        draw.ellipse((px0 + 6 * s, py0 - 18 * s, px0 + 18 * s, py0 - 6 * s), fill=_hex_rgba(TEAL_HEX, 255))
-        draw.text((px0 + 26 * s, py0 - 12 * s), label_a, font=leg_font, fill=TEAL_HEX, anchor='lm')
-        bx_off = px0 + 170 * s
-        draw.ellipse((bx_off, py0 - 18 * s, bx_off + 12 * s, py0 - 6 * s), fill=_hex_rgba(TERRA_HEX, 255))
-        draw.text((bx_off + 20 * s, py0 - 12 * s), label_b, font=leg_font, fill=TERRA_HEX, anchor='lm')
+        # Legend pills at top-left of plot with dynamic spacing
+        leg_font = load_sans_font(theme_cfg, (24 * s) if is_1080p else max(14 * s, int(16 * s)))
+        dot_r = 7 * s if is_1080p else 6 * s
+        leg_y = py0 - 22 * s
+        draw.ellipse((px0 + 6 * s, leg_y - dot_r, px0 + 6 * s + dot_r * 2, leg_y + dot_r), fill=_hex_rgba(TEAL_HEX, 255))
+        draw.text((px0 + 28 * s, leg_y), label_a, font=leg_font, fill=TEAL_HEX, anchor='lm')
+        la_w = draw.textlength(label_a, font=leg_font)
+        bx_off = px0 + 28 * s + la_w + 36 * s
+        draw.ellipse((bx_off, leg_y - dot_r, bx_off + dot_r * 2, leg_y + dot_r), fill=_hex_rgba(TERRA_HEX, 255))
+        draw.text((bx_off + 22 * s, leg_y), label_b, font=leg_font, fill=TERRA_HEX, anchor='lm')
 
         # Midpoint & Final Divergence Callout Pins
         if p >= 0.55:
@@ -305,12 +312,12 @@ def _render_compound_area_curve(
         if p >= 0.78:
             gap_val = abs(series_a[-1] - series_b[-1])
             gap_txt = str(chart.get('gap_badge') or f'+{_fmt_money(gap_val)} GAP')
-            badge_font = load_mono_font(theme_cfg, max(13 * s, int(16 * s)))
+            badge_font = load_mono_font(theme_cfg, (24 * s) if is_1080p else max(15 * s, int(17 * s)))
             tw = draw.textlength(gap_txt, font=badge_font)
-            bw = int(tw + 28 * s)
-            bh = 34 * s
-            bx = min(px1 - bw, max(px0, int(end_a[0] - bw - 12 * s)))
-            by = max(py0, int((end_a[1] + end_b[1]) / 2 - bh / 2))
+            bw = int(tw + 32 * s)
+            bh = (44 * s) if is_1080p else (34 * s)
+            bx = min(px1 - bw, max(px0, int(end_a[0] - bw - 16 * s)))
+            by = max(py0 + 8 * s, min(py1 - bh - 8 * s, int((end_a[1] + end_b[1]) / 2 - bh / 2)))
             draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=10 * s, fill=_hex_rgba(INK_HEX, 240), outline=_hex_rgba(GOLD_HEX, 255), width=2 * s)
             draw_tabular_text(draw, (bx + bw // 2, by + bh // 2), gap_txt, badge_font, GOLD_HEX, anchor='mm')
 
@@ -343,10 +350,11 @@ def _render_fee_waterfall_chart(
             subtitle=str(chart.get('subtitle', '')),
             accent_hex=TERRA_HEX,
         )
+        is_1080p = (sw // max(1, s)) >= 760
         pad_l = 64 * s
         pad_r = 24 * s
-        pad_t = 34 * s
-        pad_b = 52 * s
+        pad_t = (44 * s) if is_1080p else (34 * s)
+        pad_b = (56 * s) if is_1080p else (52 * s)
         px0, py0 = ix0 + pad_l, iy0 + pad_t
         px1, py1 = ix1 - pad_r, iy1 - pad_b
         pw = max(60, px1 - px0)
@@ -383,8 +391,8 @@ def _render_fee_waterfall_chart(
 
         col_slot = pw / n
         col_w = max(24 * s, int(col_slot * 0.56))
-        lbl_font = load_sans_font(theme_cfg, max(11 * s, int(14 * s)))
-        val_font = load_mono_font(theme_cfg, max(12 * s, int(15 * s)))
+        lbl_font = load_sans_font(theme_cfg, (22 * s) if is_1080p else max(13 * s, int(15 * s)))
+        val_font = load_mono_font(theme_cfg, (24 * s) if is_1080p else max(14 * s, int(16 * s)))
 
         prev_top_right: tuple[float, float] | None = None
         for idx, (lo, hi, kind, label, raw_val) in enumerate(bars):
@@ -455,6 +463,7 @@ def _render_donut_ring_breakdown(
     p = max(0.06, min(1.0, cubic_bezier_ease(progress)))
 
     def _draw(draw: ImageDraw.ImageDraw, sw: int, sh: int, s: int) -> None:
+        is_1080p = (sw // max(1, s)) >= 760
         ix0, iy0, ix1, iy1 = _draw_card_frame(
             draw, sw, sh, s, theme_cfg,
             chart.get('title', 'COST BREAKDOWN'),
@@ -462,10 +471,11 @@ def _render_donut_ring_breakdown(
             accent_hex=TEAL_HEX,
         )
         cx = (ix0 + ix1) // 2
-        cy = (iy0 + iy1) // 2 + 8 * s
-        avail_r = min((ix1 - ix0) // 2 - 120 * s, (iy1 - iy0) // 2 - 24 * s)
+        cy = (iy0 + iy1) // 2 + 6 * s
+        side_pad = (210 * s) if is_1080p else (130 * s)
+        avail_r = min((ix1 - ix0) // 2 - side_pad, (iy1 - iy0) // 2 - 22 * s)
         outer_r = max(72 * s, avail_r)
-        ring_w = max(24 * s, min(44 * s, int(outer_r * 0.34)))
+        ring_w = max(24 * s, min(46 * s, int(outer_r * 0.34)))
 
         # Background track ring
         bbox = (cx - outer_r, cy - outer_r, cx + outer_r, cy + outer_r)
@@ -474,7 +484,7 @@ def _render_donut_ring_breakdown(
         max_sweep = 360.0 * p
         cur_angle = -90.0
         swept = 0.0
-        lbl_font = load_sans_font(theme_cfg, max(12 * s, int(15 * s)))
+        lbl_font = load_sans_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
         palette_cycle = [TERRA_HEX, TEAL_HEX, GOLD_HEX, '#1D5CE6']
 
         for idx, sl in enumerate(slices):
@@ -485,37 +495,43 @@ def _render_donut_ring_breakdown(
             col = str(sl.get('color') or palette_cycle[idx % len(palette_cycle)])
             if draw_deg > 0.5:
                 draw.arc(bbox, start=cur_angle, end=cur_angle + draw_deg, fill=_hex_rgba(col, 255), width=ring_w)
-            # Leader line & label
+            # Leader line & label bounded cleanly inside card width
             if p >= 0.45:
                 mid_rad = math.radians(cur_angle + slice_deg * 0.5)
                 lx0 = cx + math.cos(mid_rad) * (outer_r + 4 * s)
                 ly0 = cy + math.sin(mid_rad) * (outer_r + 4 * s)
-                lx1 = cx + math.cos(mid_rad) * (outer_r + 28 * s)
-                ly1 = cy + math.sin(mid_rad) * (outer_r + 28 * s)
+                lx1 = cx + math.cos(mid_rad) * (outer_r + 24 * s)
+                ly1 = cy + math.sin(mid_rad) * (outer_r + 24 * s)
                 side_dir = 1 if math.cos(mid_rad) >= 0 else -1
-                lx2 = lx1 + side_dir * 32 * s
+                lx2 = lx1 + side_dir * 26 * s
                 draw.line([(lx0, ly0), (lx1, ly1), (lx2, ly1)], fill=_hex_rgba(col, 230), width=max(2, int(2 * s)))
                 pct = round(frac * 100)
                 txt = f"{sl.get('label', '')} {pct}%"
+                max_lbl_w = (ix1 - (lx2 + 10 * s)) if side_dir > 0 else ((lx2 - 10 * s) - ix0)
+                f_lbl = fit_font(draw, theme_cfg, txt, (24 * s) if is_1080p else max(13 * s, int(15 * s)), max(80 * s, max_lbl_w))
                 draw.text(
                     (lx2 + side_dir * 8 * s, ly1),
                     txt,
-                    font=lbl_font,
-                    fill=INK_HEX,
+                    font=f_lbl,
+                    fill=col if col in (TERRA_HEX, TEAL_HEX) else INK_HEX,
                     anchor='lm' if side_dir > 0 else 'rm',
                 )
             cur_angle += slice_deg
             swept += slice_deg
 
-        # Center bold tabular readout
-        primary = slices[0]
+        # Center bold tabular readout: hero stat in terracotta (#C84B31) with clean vertical gap above label
+        primary = next((sl for sl in slices if sl.get('highlight')), slices[0])
         pct0 = round(max(0.0, float(primary.get('value', 0.0))) / total * 100)
         center_main = str(chart.get('center_value') or f'{pct0}%')
-        center_sub = str(chart.get('center_label') or primary.get('label', '')).upper()[:14]
-        big_font = load_mono_font(theme_cfg, max(22 * s, int(outer_r * 0.34)))
-        sub_font = load_sans_font(theme_cfg, max(11 * s, int(outer_r * 0.14)))
-        draw_tabular_text(draw, (cx, cy - 18 * s), center_main, big_font, INK_HEX, anchor='mm')
-        draw_tracked_text(draw, (cx, cy + 28 * s), center_sub, sub_font, MUTED_HEX, tracking=0.06, anchor='mm', uppercase=True)
+        center_sub = str(chart.get('center_label') or primary.get('label', '')).upper()[:18]
+        center_col = str(chart.get('center_color') or primary.get('color') or TERRA_HEX)
+        big_sz = max(54 * s, int(outer_r * 0.42)) if is_1080p else max(26 * s, int(outer_r * 0.36))
+        sub_sz = max(24 * s, int(outer_r * 0.16)) if is_1080p else max(13 * s, int(outer_r * 0.15))
+        inner_hole_w = max(80 * s, (outer_r - ring_w) * 1.65)
+        big_font = fit_font(draw, theme_cfg, center_main, big_sz, inner_hole_w, mono=True)
+        sub_font = fit_font(draw, theme_cfg, center_sub, sub_sz, inner_hole_w)
+        draw_tabular_text(draw, (cx, cy - (26 * s if is_1080p else 18 * s)), center_main, big_font, center_col, anchor='mm')
+        draw_tracked_text(draw, (cx, cy + (34 * s if is_1080p else 24 * s)), center_sub, sub_font, MUTED_HEX, tracking=0.06, anchor='mm', uppercase=True)
 
     return render_supersampled_chart(w, h, _draw)
 
@@ -544,10 +560,11 @@ def _render_unit_cost_scatter_plot(
             subtitle=str(chart.get('subtitle', '')),
             accent_hex=TERRA_HEX,
         )
-        pad_l = 74 * s
+        is_1080p = (sw // max(1, s)) >= 760
+        pad_l = (86 * s) if is_1080p else (74 * s)
         pad_r = 36 * s
-        pad_t = 34 * s
-        pad_b = 50 * s
+        pad_t = (44 * s) if is_1080p else (34 * s)
+        pad_b = (56 * s) if is_1080p else (50 * s)
         px0, py0 = ix0 + pad_l, iy0 + pad_t
         px1, py1 = ix1 - pad_r, iy1 - pad_b
         pw = max(60, px1 - px0)
@@ -559,7 +576,7 @@ def _render_unit_cost_scatter_plot(
             min(float(pt['y']) / max(1e-6, float(pt['x'])) for pt in points)
         ))
 
-        axis_font = load_mono_font(theme_cfg, max(11 * s, int(13 * s)))
+        axis_font = load_mono_font(theme_cfg, (20 * s) if is_1080p else max(13 * s, int(14 * s)))
         # Axes & grid
         for g_idx in range(4):
             gy = py1 - (g_idx / 3.0) * ph
@@ -575,27 +592,28 @@ def _render_unit_cost_scatter_plot(
         fy1 = py1 - (fair_end_y / max_y) * ph * p
         _draw_dashed_line(draw, (px0, py1), (fx1, fy1), _hex_rgba(TEAL_HEX, 230), max(2, 3 * s), 10 * s, 7 * s)
         if p > 0.65:
-            draw.text((fx1 - 8 * s, fy1 - 14 * s), 'FAIR UNIT RATE', font=axis_font, fill=TEAL_HEX, anchor='rm')
+            draw.text((min(px1 - 140 * s, fx1 - 8 * s), max(py0 + 48 * s, fy1 - 16 * s)), 'FAIR UNIT RATE', font=axis_font, fill=TEAL_HEX, anchor='rm')
 
-        lbl_font = load_sans_font(theme_cfg, max(11 * s, int(14 * s)))
+        lbl_font = load_sans_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
         for idx, pt in enumerate(points):
             px = px0 + (float(pt['x']) / max_x) * pw
             py = py1 - (float(pt['y']) / max_y) * ph
             is_over = bool(pt.get('overcharge')) or (float(pt['y']) > fair_slope * float(pt['x']) * 1.05)
             col = TERRA_HEX if is_over else TEAL_HEX
             pulse = 1.0 + (0.18 * math.sin(progress * math.pi * 4.0) if is_over else 0.0)
-            r = int(10 * s * pulse * min(1.0, p * 1.3))
+            r = int((12 * s if is_1080p else 10 * s) * pulse * min(1.0, p * 1.3))
             if is_over:
                 draw.ellipse((px - r - 6 * s, py - r - 6 * s, px + r + 6 * s, py + r + 6 * s), fill=_hex_rgba(TERRA_HEX, 42))
             draw.ellipse((px - r, py - r, px + r, py + r), fill=_hex_rgba(col, 255), outline=IVORY_HEX, width=2 * s)
-            draw.text((px, py + r + 14 * s), str(pt.get('label', '')), font=lbl_font, fill=INK_HEX, anchor='mm')
+            draw.text((px, py + r + (18 * s if is_1080p else 14 * s)), str(pt.get('label', '')), font=lbl_font, fill=INK_HEX, anchor='mm')
 
         if p >= 0.72:
             badge_txt = str(chart.get('overcharge_badge') or '+25% ABOVE FAIR RATE')
-            bw = int(draw.textlength(badge_txt, font=axis_font) + 26 * s)
-            bh = 32 * s
-            draw.rounded_rectangle((px1 - bw, py0, px1, py0 + bh), radius=10 * s, fill=_hex_rgba(TERRA_HEX, 245))
-            draw_tabular_text(draw, (px1 - bw // 2, py0 + bh // 2), badge_txt, axis_font, IVORY_HEX, anchor='mm')
+            badge_font = load_mono_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
+            bw = int(draw.textlength(badge_txt, font=badge_font) + 30 * s)
+            bh = (42 * s) if is_1080p else (32 * s)
+            draw.rounded_rectangle((px1 - bw, py0 - 8 * s, px1, py0 - 8 * s + bh), radius=10 * s, fill=_hex_rgba(TERRA_HEX, 245))
+            draw_tabular_text(draw, (px1 - bw // 2, py0 - 8 * s + bh // 2), badge_txt, badge_font, IVORY_HEX, anchor='mm')
 
     return render_supersampled_chart(w, h, _draw)
 
@@ -641,10 +659,11 @@ def _render_receipt_autopsy(
             subtitle=str(chart.get('subtitle', '')),
             accent_hex=GOLD_DARK_HEX,
         )
+        is_1080p = (sw // max(1, s)) >= 760
         avail_h = max(120 * s, iy1 - iy0)
-        row_h = min(92 * s, (avail_h - 14 * s * max(0, n - 1)) // n)
-        lbl_font = load_sans_font(theme_cfg, max(14 * s, int(20 * s)))
-        val_font = load_mono_font(theme_cfg, max(16 * s, int(24 * s)))
+        row_h = min(104 * s if is_1080p else 92 * s, (avail_h - 14 * s * max(0, n - 1)) // n)
+        lbl_font = load_sans_font(theme_cfg, (26 * s) if is_1080p else max(16 * s, int(20 * s)))
+        val_font = load_mono_font(theme_cfg, (34 * s) if is_1080p else max(18 * s, int(24 * s)))
 
         for idx, row in enumerate(rows):
             ry0 = iy0 + idx * (row_h + 12 * s)
@@ -708,12 +727,13 @@ def _render_versus_dossier(
             subtitle=str(chart.get('subtitle', '')),
             accent_hex=TEAL_HEX,
         )
+        is_1080p = (sw // max(1, s)) >= 760
         gap = 20 * s
         col_w = (ix1 - ix0 - gap) // 2
-        card_bot = iy1 - 56 * s
-        tag_font = load_sans_font(theme_cfg, max(11 * s, int(14 * s)))
-        title_font = load_sans_font(theme_cfg, max(14 * s, int(18 * s)))
-        num_font = load_mono_font(theme_cfg, max(24 * s, int(38 * s)))
+        card_bot = iy1 - (64 * s if is_1080p else 56 * s)
+        tag_font = load_sans_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
+        title_font = load_sans_font(theme_cfg, (26 * s) if is_1080p else max(16 * s, int(19 * s)))
+        num_font = load_mono_font(theme_cfg, (54 * s) if is_1080p else max(28 * s, int(38 * s)))
 
         for idx, card in enumerate(cards[:2]):
             cx0 = ix0 + idx * (col_w + gap)
@@ -768,6 +788,41 @@ def infer_chart_spec(data: dict[str, Any], *, preferred_type: str | None = None)
     else:
         spec['chart_type'] = 'versus_dossier'
     return spec
+
+
+def extract_chart_hero_metric(chart_spec: dict[str, Any]) -> str:
+    """Return the primary highlighted percentage or dollar hero stat from a chart spec."""
+    if not isinstance(chart_spec, dict):
+        return ''
+    spec = infer_chart_spec(chart_spec)
+    ctype = spec.get('chart_type')
+    if ctype == 'donut_ring_breakdown':
+        if spec.get('center_value'):
+            return str(spec['center_value']).strip()
+        slices = spec.get('slices') or []
+        if slices:
+            primary = next((sl for sl in slices if isinstance(sl, dict) and sl.get('highlight')), slices[0])
+            tot = sum(max(0.01, float(sl.get('value', 0.0))) for sl in slices if isinstance(sl, dict)) or 100.0
+            pct = round(max(0.0, float(primary.get('value', 0.0))) / tot * 100)
+            return f'{pct}%'
+    if spec.get('hero_metric'):
+        return str(spec['hero_metric']).strip()
+    if ctype == 'compound_area_curve' and spec.get('gap_badge'):
+        return str(spec['gap_badge']).strip()
+    if ctype == 'fee_waterfall_chart' and spec.get('steps'):
+        drops = [st for st in spec['steps'] if st.get('kind') == 'drop']
+        if drops:
+            return _fmt_money(abs(float(drops[0].get('delta', 0.0))))
+        return _fmt_money(float(spec['steps'][-1].get('delta', 0.0)))
+    if ctype == 'versus_dossier' and spec.get('comparison_cards'):
+        cards = spec['comparison_cards']
+        if cards:
+            return str(cards[0].get('result') or '').strip()
+    if ctype == 'receipt_autopsy' and (spec.get('receipt') or spec.get('rows')):
+        rows = spec.get('receipt') or spec.get('rows')
+        trap_row = next((r for r in rows if isinstance(r, dict) and (r.get('trap') or r.get('strike'))), rows[-1])
+        return str(trap_row.get('value') or '').strip()
+    return ''
 
 
 def render_chart_image(

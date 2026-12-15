@@ -482,13 +482,17 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
 
             bed_wav = tmp_dir / 'bed.wav'
             generate_procedural_ambient_bed(
-                bed_wav, dur, sample_rate=sr, rms_db=-31.0, duck_windows=[(1.0, 1.8)], fade_sec=0.35
+                bed_wav, dur, sample_rate=sr, rms_db=-32.0,
+                swell_windows=[(1.0, 1.8)], fade_sec=0.30,
             )
             with wave.open(str(bed_wav), 'rb') as wf:
                 bed_pcm = array('h', wf.readframes(wf.getnframes()))
-            # Verify ducked window middle (1.2s..1.6s) is silent
+            # Continuous ambient bed never drops to digital-zero; pause swell maintains -45 <= dBFS <= -26
             mid_slice = bed_pcm[int(1.2 * sr):int(1.6 * sr)]
-            self.assertLess(max(abs(v) for v in mid_slice), 10)
+            mid_rms = math.sqrt(sum((v / 32768.0) ** 2 for v in mid_slice) / max(1, len(mid_slice)))
+            mid_dbfs = 20.0 * math.log10(max(1e-9, mid_rms))
+            self.assertGreaterEqual(mid_dbfs, -45.0)
+            self.assertLessEqual(mid_dbfs, -26.0)
 
             concat_txt = tmp_dir / 'concat.txt'
             concat_txt.write_text("file 'voice.wav'\n", encoding='utf-8')

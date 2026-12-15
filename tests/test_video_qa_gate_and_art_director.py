@@ -43,6 +43,7 @@ def _synth_mp4(
     num_frames: int = 75,
     pause_intervals_ms: list[tuple[int, int]] | None = None,
     tail_silence_ms: int = 150,
+    ambient_floor_db: float | None = -32.0,
 ) -> Path:
     """Render a deterministic real H.264 + AAC test MP4 using FFmpeg + Pillow."""
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -51,6 +52,11 @@ def _synth_mp4(
     total_samples = round(total_dur * sr)
     pauses = pause_intervals_ms if pause_intervals_ms is not None else []
     tail_start_sample = max(0, total_samples - round(tail_silence_ms * sr / 1000.0))
+    bed_amp = (
+        round(32768.0 * math.sqrt(2.0) * (10.0 ** (float(ambient_floor_db) / 20.0)))
+        if ambient_floor_db is not None
+        else 0
+    )
 
     pcm = array('h')
     for s_idx in range(total_samples):
@@ -59,7 +65,7 @@ def _synth_mp4(
             continue
         t_ms = s_idx * 1000.0 / sr
         if any(a <= t_ms < b for a, b in pauses):
-            pcm.append(0)
+            pcm.append(round(bed_amp * math.sin(2.0 * math.pi * 110.0 * s_idx / sr)) if bed_amp else 0)
         else:
             pcm.append(round(9000 * math.sin(2.0 * math.pi * 220.0 * s_idx / sr)))
 
@@ -88,7 +94,17 @@ def _synth_mp4(
     return out_mp4
 
 
-def _draw_clean_short_frame(idx: int, total: int, w: int, h: int, *, blank_idx: int | None = None, spike_idx: int | None = None, broken_loop: bool = False) -> Image.Image:
+def _draw_clean_short_frame(
+    idx: int,
+    total: int,
+    w: int,
+    h: int,
+    *,
+    blank_idx: int | None = None,
+    spike_idx: int | None = None,
+    broken_loop: bool = False,
+    static_finley: bool = False,
+) -> Image.Image:
     im = Image.new('RGB', (w, h), '#FAF9F5')
     if idx == blank_idx:
         return im
@@ -101,7 +117,8 @@ def _draw_clean_short_frame(idx: int, total: int, w: int, h: int, *, blank_idx: 
     shift = round(45 * phase)
     d.rounded_rectangle((140 + shift, 320, 940 + shift, 880), radius=24, fill='#F0EEE6', outline='#1B6B63', width=4)
     d.rounded_rectangle((190 + shift, 440, 880 + shift, 520), radius=12, fill='#C84B31')
-    d.rounded_rectangle((220, 1180, 340, 1460), radius=20, fill='#1D5CE6')
+    fin_bob = 0 if static_finley else round(8 * math.sin(2.0 * math.pi * idx / max(1, total - 1)))
+    d.rounded_rectangle((220, 1020 + fin_bob, 340, 1340 + fin_bob), radius=20, fill='#3464AF')
     if idx == spike_idx:
         d.rectangle((80, 180, 1000, 1700), fill='#111111')
     return im
@@ -177,7 +194,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             self.assertFalse(r_mr.passed)
             self.assertIn('gate4_margin_rule_pill', r_mr.failed_gates)
 
-            # Gate 5: Missing breath pauses & long trailing silence
+            # Gate 5: Missing breath pauses, long trailing silence, & digital-zero pause dropouts
             no_breath_mp4 = _synth_mp4(
                 tmp_dir / 'nobreath.mp4', fps=15, num_frames=75,
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
@@ -187,6 +204,66 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             self.assertFalse(r_audio.passed)
             self.assertIn('gate5_breath_pauses', r_audio.failed_gates)
             self.assertIn('gate5_trailing_silence', r_audio.failed_gates)
+
+            dropout_mp4 = _synth_mp4(
+                tmp_dir / 'dropout.mp4', fps=15, num_frames=75,
+                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
+                pause_intervals_ms=clean_pauses, tail_silence_ms=120, ambient_floor_db=None,
+            )
+            r_drop = run_mp4_qa_gate(dropout_mp4, telemetry_path=tele_path, content_mode='short')
+            self.assertFalse(r_drop.passed)
+            self.assertIn('gate5_continuous_audio_floor', r_drop.failed_gates)
+
+            # Upgraded Gates: Joint smoothness, Anti-Statue, Center-stage symmetry/occlusion, Caption centering, Chart metric sync
+            joint_jump_tele = dict(
+                clean_tele,
+                frames=[
+                    {'frame_idx': 0, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 10.0}},
+                    {'frame_idx': 1, 'finley_cx': 540, 'wrist_x': 540, 'joint_angles': {'left_shoulder_deg': 62.0}},
+                ],
+            )
+            r_joint = run_mp4_qa_gate(clean_mp4, telemetry_path=joint_jump_tele, content_mode='short')
+            self.assertIn('gate_joint_smoothness', r_joint.failed_gates)
+
+            center_bad_tele = dict(
+                clean_tele,
+                frames=[
+                    {
+                        'frame_idx': 0,
+                        'framing_mode': 'center_stage',
+                        'finley_cx': 480,
+                        'finley_head_box': [410, 260, 550, 400],
+                        'text_boxes': [[300, 200, 780, 310]],
+                        'caption_cx': 620,
+                    },
+                ],
+            )
+            r_cs = run_mp4_qa_gate(clean_mp4, telemetry_path=center_bad_tele, content_mode='short')
+            self.assertIn('gate_center_stage_symmetry', r_cs.failed_gates)
+            self.assertIn('gate_center_stage_occlusion', r_cs.failed_gates)
+            self.assertIn('gate_caption_centering', r_cs.failed_gates)
+
+            mismatch_tele = dict(
+                clean_tele,
+                chart_sync_checks=[{'scene_idx': 2, 'spoken_hero_metric': '64%', 'chart_hero_metric': '36%'}],
+            )
+            r_sync = run_mp4_qa_gate(clean_mp4, telemetry_path=mismatch_tele, content_mode='short')
+            self.assertIn('gate_spoken_chart_consistency', r_sync.failed_gates)
+
+            static_mp4 = _synth_mp4(
+                tmp_dir / 'static.mp4', fps=15, num_frames=45,
+                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, static_finley=True),
+                pause_intervals_ms=[(500, 900), (1400, 1800)], tail_silence_ms=120,
+            )
+            static_tele = dict(
+                clean_tele,
+                frames=[
+                    {'frame_idx': i, 'framing_mode': 'split_stage', 'finley_cx': 280, 'finley_y': 1000, 'finley_size': 640}
+                    for i in range(45)
+                ],
+            )
+            r_statue = run_mp4_qa_gate(static_mp4, telemetry_path=static_tele, content_mode='short', min_pauses_override=1)
+            self.assertIn('gate_anti_statue', r_statue.failed_gates)
 
             # Gate 6: Broken Short loop seam & low-contrast Longform thumbnail
             loop_bad_mp4 = _synth_mp4(
@@ -205,6 +282,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 phase = math.sin(math.pi * i / max(1, n - 1))
                 sh = round(20 * phase)
                 d.rounded_rectangle((680, 205 + sh, 1800, 845 + sh), radius=24, fill='#FFFFFF', outline='#1B6B63', width=4)
+                d.ellipse((300, 340 + sh // 2, 420, 460 + sh // 2), fill='#FAF8F3', outline='#1C1B19', width=4)
                 return im
 
             lf_pauses = [(300 + k * 500, 620 + k * 500) for k in range(15)]

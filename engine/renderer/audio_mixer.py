@@ -397,21 +397,23 @@ def generate_procedural_ambient_bed(
     duration_sec: float,
     *,
     sample_rate: int = 24000,
-    rms_db: float = -31.0,
+    rms_db: float = -32.0,
     duck_windows: list[tuple[float, float]] | None = None,
-    fade_sec: float = 0.35,
+    swell_windows: list[tuple[float, float]] | None = None,
+    fade_sec: float = 0.30,
+    swell_db: float = 2.5,
 ) -> Path:
-    """Generate a warm minimalist harmonic pulse bed (-31 dB RMS) with smooth 0.35s ducking fades."""
+    """Generate a continuous -32 dB warm harmonic pulse bed with smooth 0.30s pause swells (zero dropouts)."""
     sr = max(8000, int(sample_rate))
     dur = max(0.2, float(duration_sec))
     n_samples = int(round(dur * sr))
     target_rms = 32767.0 * (10.0 ** (float(rms_db) / 20.0))
-    # Raw harmonic pulse: C3 (130.81Hz) + G3 (196.00Hz) + soft C4 (261.63Hz) with 1.6Hz breathing LFO
+    # Raw harmonic pulse: C3 (130.81Hz) + G3 (196.00Hz) + soft C4 (261.63Hz) with subtle breathing LFO
     raw_vals: list[float] = []
     two_pi = 2.0 * math.pi
     for idx in range(n_samples):
         t = idx / sr
-        lfo = 0.72 + 0.28 * math.sin(two_pi * 1.6 * t)
+        lfo = 0.84 + 0.16 * math.sin(two_pi * 1.6 * t)
         sig = (
             0.58 * math.sin(two_pi * 130.81 * t)
             + 0.30 * math.sin(two_pi * 196.00 * t)
@@ -423,28 +425,51 @@ def generate_procedural_ambient_bed(
     cur_rms = math.sqrt(mean_sq) if mean_sq > 0 else 1.0
     gain = target_rms / cur_rms
 
-    # Apply smooth 0.35s cosine ducking to silence before math reveals & Margin Rule
-    windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (duck_windows or []) if b > a]
+    # Smooth 0.30s swells during breath pauses (+swell_db) and gentle floor (never digital zero -inf dB).
+    d_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (duck_windows or []) if b > a]
+    s_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (swell_windows or []) if b > a]
     fade_s = max(0.05, float(fade_sec))
+    swell_mult = 10.0 ** (max(0.0, float(swell_db)) / 20.0)
+    speech_base_mult = 0.88  # ~ -33.1 dB under voice, swelling to ~ -30.5 dB during pauses
+    duck_floor_mult = 0.50   # ~ -38 dB minimum floor (strictly inside [-45, -26] dBFS)
+
     pcm = array('h')
-    edge_fade = min(0.15, dur * 0.1)
+    edge_fade = min(0.02, dur * 0.05)
     for idx, val in enumerate(raw_vals):
         t = idx / sr
-        env = 1.0
+        env = speech_base_mult
         if t < edge_fade:
             env *= 0.5 * (1.0 - math.cos(math.pi * t / edge_fade))
         elif t > dur - edge_fade:
             env *= 0.5 * (1.0 - math.cos(math.pi * max(0.0, dur - t) / edge_fade))
-        for w0, w1 in windows:
+
+        swell_u = 0.0
+        for w0, w1 in s_windows:
             if w0 <= t <= w1:
-                env = 0.0
+                swell_u = 1.0
                 break
             if w0 - fade_s <= t < w0:
                 u = (t - (w0 - fade_s)) / fade_s
-                env *= 0.5 * (1.0 + math.cos(math.pi * u))
+                swell_u = max(swell_u, 0.5 * (1.0 - math.cos(math.pi * u)))
             elif w1 < t <= w1 + fade_s:
                 u = (t - w1) / fade_s
-                env *= 0.5 * (1.0 - math.cos(math.pi * u))
+                swell_u = max(swell_u, 0.5 * (1.0 + math.cos(math.pi * u)))
+        if swell_u > 0.0:
+            env = env + (swell_mult - env) * swell_u
+
+        for w0, w1 in d_windows:
+            if w0 <= t <= w1:
+                env = min(env, duck_floor_mult)
+                break
+            if w0 - fade_s <= t < w0:
+                u = (t - (w0 - fade_s)) / fade_s
+                d_u = 0.5 * (1.0 - math.cos(math.pi * u))
+                env = min(env, env + (duck_floor_mult - env) * d_u)
+            elif w1 < t <= w1 + fade_s:
+                u = (t - w1) / fade_s
+                d_u = 0.5 * (1.0 + math.cos(math.pi * u))
+                env = min(env, env + (duck_floor_mult - env) * d_u)
+
         sample = max(-32000, min(32000, int(round(val * gain * env))))
         pcm.append(sample)
 
@@ -526,25 +551,28 @@ def mix_soundtrack(
     duration,
     sound_design,
     rhythm_beats=None,
-    rhythmic_bed_db: float = -28.0,
+    rhythmic_bed_db: float = -32.0,
     duck_windows: list[tuple[float, float]] | None = None,
+    swell_windows: list[tuple[float, float]] | None = None,
     whoosh_times: list[float] | None = None,
     chime_times: list[float] | None = None,
     procedural_bed: bool = False,
 ):
     inputs = ['-f', 'concat', '-safe', '0', '-i', str(concat_txt)]
     if sound_design:
-        if procedural_bed or duck_windows or whoosh_times or chime_times:
+        if procedural_bed or swell_windows or duck_windows or whoosh_times or chime_times:
             work_dir = Path(out_aac).parent
             bed_wav = work_dir / f'{Path(out_aac).stem}_proc_bed.wav'
             sfx_wav = work_dir / f'{Path(out_aac).stem}_proc_sfx.wav'
+            eff_bed_db = max(-36.0, min(-30.0, float(rhythmic_bed_db)))
             generate_procedural_ambient_bed(
                 bed_wav,
                 duration,
                 sample_rate=24000,
-                rms_db=min(-29.0, float(rhythmic_bed_db)),
+                rms_db=eff_bed_db,
                 duck_windows=duck_windows,
-                fade_sec=0.35,
+                swell_windows=swell_windows,
+                fade_sec=0.30,
             )
             generate_procedural_sfx_track(
                 sfx_wav,
@@ -1005,6 +1033,20 @@ def build_timed_audio_and_timeline(
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
     all_rhythm_beats = sorted(rb for b in timed_beats for rb in b.get('rhythm_beats', []))
-    mix_soundtrack(concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'),
-                   rhythm_beats=all_rhythm_beats, rhythmic_bed_db=float(audio_cfg.get('rhythmic_bed_db', -28.0)))
+    swell_windows: list[tuple[float, float]] = []
+    for b in timed_beats:
+        wt_list = b.get('word_timings') or []
+        for wi in range(len(wt_list) - 1):
+            g0, g1 = float(wt_list[wi]['end']), float(wt_list[wi + 1]['start'])
+            if g1 - g0 >= 0.25:
+                swell_windows.append((round(g0, 3), round(g1, 3)))
+        if b.get('end', 0.0) - b.get('voice_end', 0.0) >= 0.25:
+            swell_windows.append((round(float(b['voice_end']), 3), round(float(b['end']), 3)))
+    mix_soundtrack(
+        concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'),
+        rhythm_beats=all_rhythm_beats,
+        rhythmic_bed_db=-32.0,
+        swell_windows=swell_windows,
+        procedural_bed=True,
+    )
     return cursor, timed_beats

@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+from engine.agents.strategy_store import format_learned_rules_prompt
 from engine.llm_client import generate_json
 from engine.renderer.shot_recipes import resolve_shot_recipe, select_visual_recipe, synthesize_curves_from_chart
 
@@ -47,6 +48,9 @@ def direct(theme, models, beats, format_name, *, visual_recipe: str | None = Non
                              pose_options=poses, camera_options=cameras))
     model = models['agents']['director']
     brief = Path(settings['prompt_path']).read_text(encoding='utf8')
+    learned = format_learned_rules_prompt(max_rules=8)
+    if learned:
+        brief = brief + '\nLearned Edit & Video QA Rules:\n' + learned
     try:
         plan = generate_json(prompt=brief + '\n' + format_name + '\n' + json.dumps(requests),
                              model=model['primary'], thinking_level=model['thinking_level'],

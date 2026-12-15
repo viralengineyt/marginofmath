@@ -42,7 +42,7 @@ DEFAULT_SAMPLE_SHORT_SCRIPT = {
         {
             'story_role': 'hook',
             'scene': 'grocery_aisle',
-            'pose': 'welcoming_open_hands',
+            'pose': 'neutral',
             'camera_motion': 'steady',
             'spoken_text': 'Ten dollars costs more per gram?',
             'badge_text': '25% higher unit cost',
