@@ -141,6 +141,41 @@ class TestGrowthAndYppUpgrades(unittest.TestCase):
         self.assertEqual(sig.parameters['expected_fps'].default, 60.0)
         self.assertLessEqual(sig.parameters['max_av_sync_drift_sec'].default, 0.10)
 
+    def test_pipeline_step_summary_includes_studio_comments_url_and_pinned_challenge(self):
+        import json as _json
+        import os
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import engine.pipeline as pipeline_mod
+
+        with TemporaryDirectory() as tmp:
+            bdir = Path(tmp) / 'bundle'
+            bdir.mkdir()
+            (bdir / 'video.mp4').write_bytes(b'fake-mp4')
+            meta = {
+                'content_mode': 'longform',
+                'video_format': 'long',
+                'script': {
+                    'title': 'Why 1.5% Fees Cost $185,000',
+                    'description': 'Fee drag math over 25 years.',
+                    'topic_pillar': 'hidden_fees',
+                    'pinned_math_challenge': 'Quick math check: (A) $37,500 or (B) $185,000?',
+                },
+                'topic': {'id': 'money-10', 'topic_pillar': 'hidden_fees'},
+            }
+            (bdir / 'metadata.json').write_text(_json.dumps(meta), encoding='utf-8')
+            summary_file = Path(tmp) / 'step_summary.md'
+
+            with patch.dict(os.environ, {'GITHUB_STEP_SUMMARY': str(summary_file)}), \
+                 patch.object(pipeline_mod, 'upload_video', return_value={'video_id': 'VID123', 'title': meta['script']['title']}):
+                res = pipeline_mod.publish_bundle_platform(bdir, 'youtube')
+
+            self.assertEqual(res['studio_comments_url'], 'https://studio.youtube.com/video/VID123/comments')
+            self.assertIn('(A) $37,500', res['pinned_math_challenge'])
+            summary_txt = summary_file.read_text(encoding='utf-8')
+            self.assertIn('https://studio.youtube.com/video/VID123/comments', summary_txt)
+            self.assertIn('Quick math check: (A) $37,500 or (B) $185,000?', summary_txt)
+
 
 if __name__ == '__main__':
     unittest.main()

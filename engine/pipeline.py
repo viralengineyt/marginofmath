@@ -395,12 +395,14 @@ def publish_bundle_platform(
         )
         vid = str((yt_res or {}).get('video_id') or '').strip()
         studio_edit_url = f'https://studio.youtube.com/video/{vid}/edit' if vid else ''
-        pinned_challenge = generate_pinned_math_challenge(script_data, topic=topic)
+        studio_comments_url = f'https://studio.youtube.com/video/{vid}/comments' if vid else ''
+        pinned_challenge = str((yt_res or {}).get('pinned_math_challenge') or '').strip() or generate_pinned_math_challenge(script_data, topic=topic)
         res = {
             'platform': 'youtube',
             'status': 'published',
             **yt_res,
             'studio_edit_url': studio_edit_url,
+            'studio_comments_url': studio_comments_url,
             'pinned_math_challenge': pinned_challenge,
         }
         summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
@@ -411,6 +413,7 @@ def publish_bundle_platform(
                     sf.write(
                         f"\n### YouTube Upload Summary (`{vid}`)\n"
                         f"- **Studio Edit Link:** {studio_edit_url}\n"
+                        f"- **Studio Comments Link (One-Click Pin):** {studio_comments_url}\n"
                         + (f"- **Parent 8–9m Explainer:** {comp.get('title', '')}\n" if comp else '')
                         + f"- **Pinned Math Challenge:** {pinned_challenge}\n"
                         + "- **20-Hour Seed-Delay Guardrail:** Do NOT delete or double-post during YouTube's normal 10–20 hour indexing window.\n"

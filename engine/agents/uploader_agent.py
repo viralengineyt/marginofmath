@@ -687,6 +687,27 @@ def upload_video(
                     )
             except OSError as exc:
                 print(f"GitHub step summary write skipped: {exc}", flush=True)
+
+    challenge_text = str((script_data or {}).get('pinned_math_challenge') or '').strip()
+    if not challenge_text:
+        from engine.agents.script_agent import generate_pinned_math_challenge
+        challenge_text = generate_pinned_math_challenge(script_data, topic=topic)
+    result['pinned_math_challenge'] = challenge_text
+    if hasattr(youtube, 'commentThreads') and challenge_text and not result.get('pinned_comment_posted'):
+        try:
+            youtube.commentThreads().insert(
+                part='snippet',
+                body={
+                    'snippet': {
+                        'videoId': response['id'],
+                        'topLevelComment': {'snippet': {'textOriginal': challenge_text}},
+                    }
+                },
+            ).execute()
+            result['pinned_math_challenge_posted'] = True
+        except Exception as exc:
+            result['pinned_math_challenge_posted'] = False
+            print(f"Pinned math challenge comment warning for {response['id']}: {exc}", flush=True)
     if status['privacyStatus'] == 'public':
         if response.get('status', {}).get('privacyStatus') != 'public':
             raise RuntimeError(f"YouTube accepted {response['id']} but did not confirm public visibility.")
