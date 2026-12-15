@@ -70,7 +70,7 @@ jobs:
       tier: ${{ github.event_name == 'schedule' && 'auto' || inputs.tier }}
       slot: ${{ github.event_name == 'schedule' && 'auto' || inputs.slot }}
       palette: ${{ github.event_name == 'schedule' && 'default' || inputs.palette }}
-      sample: ${{ github.event_name == 'schedule' && false || inputs.sample }}
-      source_run_id: ${{ github.event_name == 'schedule' && '' || inputs.source_run_id }}
+      sample: ${{ github.event_name != 'schedule' && (inputs.sample == true || inputs.sample == 'true') }}
+      source_run_id: ${{ github.event_name != 'schedule' && inputs.source_run_id || '' }}
       respect_slot_dedup: false
     secrets: inherit

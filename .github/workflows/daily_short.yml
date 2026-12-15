@@ -50,6 +50,6 @@ jobs:
       content_mode: short
       platforms: ${{ github.event_name == 'schedule' && 'youtube' || inputs.platforms }}
       palette: ${{ github.event_name == 'schedule' && 'default' || inputs.palette }}
-      sample: ${{ github.event_name == 'schedule' && false || inputs.sample }}
-      source_run_id: ${{ github.event_name == 'schedule' && '' || inputs.source_run_id }}
+      sample: ${{ github.event_name != 'schedule' && (inputs.sample == true || inputs.sample == 'true') }}
+      source_run_id: ${{ github.event_name != 'schedule' && inputs.source_run_id || '' }}
     secrets: inherit

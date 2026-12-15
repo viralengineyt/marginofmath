@@ -292,9 +292,9 @@ class TestYppMonetizationSprint(unittest.TestCase):
         d_with = daily['jobs']['pipeline']['with']
         self.assertIn("github.event_name == 'schedule' && 'youtube'", str(d_with['platforms']))
         self.assertEqual(d_on['workflow_dispatch']['inputs']['platforms']['options'], ['both', 'youtube', 'instagram', 'none'])
-        self.assertIn("github.event_name == 'schedule' && false", str(d_with['sample']))
+        self.assertIn("github.event_name != 'schedule'", str(d_with['sample']))
         w_with = weekly['jobs']['pipeline']['with']
-        self.assertIn("github.event_name == 'schedule' && false", str(w_with['sample']))
+        self.assertIn("github.event_name != 'schedule'", str(w_with['sample']))
         unified_raw = Path('.github/workflows/video_pipeline.yml').read_text(encoding='utf-8')
         self.assertIn('if [ "$EVENT_NAME" = "schedule" ]; then sample="false"; fi', unified_raw)
         self.assertIn('cp -f memory/*.json tmp/state_updates/memory/', unified_raw)
