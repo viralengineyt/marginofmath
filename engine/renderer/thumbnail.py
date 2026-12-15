@@ -754,3 +754,17 @@ def render_thumbnail_variant_kit(
         'primary_archetype': 'split_contrast',
         'variants': variants,
     }
+
+
+def ensure_thumbnail_under_limit(thumbnail_path: Path, max_bytes: int = 1_900_000) -> Path:
+    """Compress thumbnail to JPEG if it exceeds max_bytes (1.9 MB) so YouTube never rejects >2MB."""
+    if not thumbnail_path.exists() or thumbnail_path.stat().st_size <= max_bytes:
+        return thumbnail_path
+    from PIL import Image
+    img = Image.open(thumbnail_path).convert('RGB')
+    jpg_path = thumbnail_path.with_suffix('.jpg')
+    for quality in (92, 85, 78, 70, 60):
+        img.save(jpg_path, format='JPEG', quality=quality, optimize=True)
+        if jpg_path.stat().st_size <= max_bytes:
+            return jpg_path
+    return jpg_path

@@ -145,3 +145,34 @@ def test_cap_narration_words_caps_at_1250():
     _cap_narration_words(shots, max_words=1250)
     total = sum(len(s["spoken_text"].split()) for s in shots)
     assert total == 1250
+
+
+def test_ensure_thumbnail_under_limit_compresses_oversized_png(tmp_path: Path):
+    import os
+    from PIL import Image
+    from engine.renderer.thumbnail import ensure_thumbnail_under_limit
+
+    big_png = tmp_path / "thumb.png"
+    # Random noise PNG to exceed 1.9 MB
+    raw = os.urandom(1280 * 720 * 3)
+    img = Image.frombytes("RGB", (1280, 720), raw)
+    img.save(big_png, format="PNG")
+    assert big_png.stat().st_size > 1_900_000
+
+    compressed = ensure_thumbnail_under_limit(big_png, max_bytes=1_900_000)
+    assert compressed.exists()
+    assert compressed.stat().st_size <= 1_900_000
+
+
+def test_vision_qa_gracefully_skips_on_api_429(tmp_path: Path, monkeypatch):
+    from engine.agents.video_qa_gate import run_gemini_vision_rule_learner
+
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key")
+    filmstrip = tmp_path / "qa_filmstrip.png"
+    filmstrip.write_bytes(b"png")
+
+    with patch("engine.agents.video_qa_gate.generate_vision_json", side_effect=RuntimeError("429 Resource Exhausted")):
+        updated, rules = run_gemini_vision_rule_learner(filmstrip, content_mode="longform", sample=False)
+
+    assert updated is False
+    assert rules == []

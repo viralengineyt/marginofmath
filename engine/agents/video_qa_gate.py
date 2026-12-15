@@ -888,14 +888,18 @@ def run_gemini_vision_rule_learner(
         f'Telemetry summary: {json.dumps(tele_summary, ensure_ascii=False)}\n'
         f'Already active rules (do NOT duplicate): {json.dumps(current_rules[:20], ensure_ascii=False)}'
     )
-    resp = generate_vision_json(
-        prompt,
-        filmstrip_path,
-        model=model,
-        thinking_level='low',
-        fallback_model=GEMINI_MULTIMODAL_CHAIN[1:],
-        timeout_sec=75,
-    )
+    try:
+        resp = generate_vision_json(
+            prompt,
+            filmstrip_path,
+            model=model,
+            thinking_level='low',
+            fallback_model=GEMINI_MULTIMODAL_CHAIN[1:],
+            timeout_sec=75,
+        )
+    except Exception as exc:
+        print(f'WARNING: Gemini Vision QA skipped due to API error ({type(exc).__name__}): {exc}', flush=True)
+        return False, []
     raw_rules = resp.get('new_rules') or []
     if not isinstance(raw_rules, list):
         return False, []

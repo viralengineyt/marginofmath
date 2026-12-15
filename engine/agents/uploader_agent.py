@@ -622,6 +622,7 @@ def upload_video(
     if meta_err := validate_youtube_educational_metadata(body):
         raise ValueError(meta_err)
     media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=8 * 1024 * 1024, resumable=True)
+    title = re.sub(r'[<>]', '', str(title or '')).strip()[:98]
     request = youtube.videos().insert(part='snippet,status', body=body, media_body=media)
     response = None
     while response is None:
@@ -631,9 +632,12 @@ def upload_video(
     result: dict = {'video_id': response['id'], 'title': title}
     if thumbnail_path is not None and thumbnail_path.exists() and fmt == 'long':
         try:
+            from engine.renderer.thumbnail import ensure_thumbnail_under_limit
+            upload_thumb = ensure_thumbnail_under_limit(thumbnail_path)
+            mime = 'image/jpeg' if upload_thumb.suffix.lower() in ('.jpg', '.jpeg') else 'image/png'
             youtube.thumbnails().set(
                 videoId=response['id'],
-                media_body=MediaFileUpload(str(thumbnail_path), mimetype='image/png'),
+                media_body=MediaFileUpload(str(upload_thumb), mimetype=mime),
             ).execute()
             result['thumbnail_uploaded'] = True
         except Exception as exc:
