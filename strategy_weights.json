@@ -44,10 +44,10 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 49,
+      "days_remaining": 48,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 81.63,
+      "required_daily_watch_hours": 83.33,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
@@ -172,35 +172,50 @@
   },
   "proven_channel_winners": {
     "bulk_buy_unit_price": {
-      "topic_ids": ["money-12", "money-52"],
+      "topic_ids": [
+        "money-12",
+        "money-52"
+      ],
       "topic_pillar": "unit_price_math",
       "engaged_views": 199,
       "apv_pct": 59.1,
       "score_multiplier": 1.5
     },
     "low_apr_debt_vs_cash_buffer": {
-      "topic_ids": ["money-01", "money-24"],
+      "topic_ids": [
+        "money-01",
+        "money-24"
+      ],
       "topic_pillar": "savings_vs_investing",
       "engaged_views": 120,
       "ctr_pct": 6.38,
       "score_multiplier": 1.45
     },
     "true_hourly_wage_commute": {
-      "topic_ids": ["money-35", "money-28"],
+      "topic_ids": [
+        "money-35",
+        "money-28"
+      ],
       "topic_pillar": "hidden_fees",
       "engaged_views": 95,
       "stayed_to_watch_pct": 44.6,
       "score_multiplier": 1.4
     },
     "zero_apr_bnpl_installment_trap": {
-      "topic_ids": ["money-03", "money-44"],
+      "topic_ids": [
+        "money-03",
+        "money-44"
+      ],
       "topic_pillar": "hidden_fees",
       "engaged_views": 62,
       "apv_pct": 73.9,
       "score_multiplier": 1.35
     },
     "hysa_vs_inflation_drag": {
-      "topic_ids": ["money-19", "money-20"],
+      "topic_ids": [
+        "money-19",
+        "money-20"
+      ],
       "topic_pillar": "inflation_drag",
       "stayed_to_watch_pct": 57.7,
       "score_multiplier": 1.25
@@ -211,7 +226,7 @@
     "stayed_to_watch_pct_threshold": 45.0,
     "thumbnail_ctr_pct_threshold": 4.5,
     "shorts_median_engaged_views": null,
-    "longform_median_engaged_views": null,
+    "longform_median_engaged_views": 2.0,
     "queue": []
   },
   "ypp_readiness": {

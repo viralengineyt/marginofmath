@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-14T17:41:30+00:00",
-  "last_sync_status": "fallback_error:RefreshError",
+  "updated_at": "2026-12-15T03:22:23+00:00",
+  "last_sync_status": "ok",
   "videos": [
     {
       "video_id": "TIWe75MukEY",
@@ -204,7 +204,7 @@
         "subscribersGained": 0,
         "estimatedMinutesWatched": 3.0
       },
-      "last_analytics_fetch": "2026-12-13T03:28:25+00:00"
+      "last_analytics_fetch": "2026-12-15T03:22:19+00:00"
     },
     {
       "video_id": "wa2beLW99fY",
