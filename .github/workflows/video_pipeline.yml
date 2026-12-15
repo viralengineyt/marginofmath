@@ -523,11 +523,13 @@ jobs:
         run: |
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add archive/ memory/ data/ analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          for p in archive memory data analytics_state.json strategy_weights.json config/learned_edit_rules.md; do
+            [ -e "$p" ] && git add "$p"
+          done
           if ! git diff --cached --quiet; then
             git commit -m "chore: update memory logs [skip ci]"
             for i in 1 2 3; do
-              if git pull --rebase origin main && git push origin HEAD:main; then
+              if git pull --rebase --autostash origin main && git push origin HEAD:main; then
                 exit 0
               fi
               sleep 3
