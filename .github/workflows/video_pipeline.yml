@@ -95,10 +95,6 @@ permissions:
   actions: read
   models: read
 
-concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && format('marginofmath-unified-{0}', github.run_id) || 'marginofmath-state-sync' }}
-  cancel-in-progress: false
-
 jobs:
   prepare:
     runs-on: ubuntu-latest
