@@ -262,8 +262,13 @@ class TestBatch2ConversionAndFunnel(unittest.TestCase):
                 longform_path=longform_path,
             )
 
-            self.assertIn('https://youtu.be/8rx-tYq4nOo', desc1)
-            self.assertIn('https://youtu.be/cmp-1234567', desc2)
+            self.assertNotIn('https://youtu.be/', desc1)
+            self.assertNotIn('https://youtu.be/', desc2)
+            self.assertNotIn('full full', desc1.casefold())
+            self.assertNotIn('full full', desc2.casefold())
+            self.assertIn('Would You Spend $14 to Save $6 on Shipping?', desc1)
+            self.assertIn('Related Video', desc1)
+            self.assertIn('How 7% Compounding Changes $200 a Month', desc2)
             self.assertIn('#Shorts', desc1)
             self.assertNotEqual(desc1.splitlines()[-1], desc2.splitlines()[-1])
             self.assertNotEqual(tags1, tags2)
@@ -316,6 +321,8 @@ class TestBatch2ConversionAndFunnel(unittest.TestCase):
                 'YOUTUBE_CLIENT_ID': 'cid',
                 'YOUTUBE_CLIENT_SECRET': 'sec',
             }
+            step_summary_file = tmp_dir / 'step_summary.md'
+            env['GITHUB_STEP_SUMMARY'] = str(step_summary_file)
             with (
                 patch.dict(os.environ, env),
                 patch('engine.agents.uploader_agent.build', return_value=fake_yt),
@@ -334,7 +341,13 @@ class TestBatch2ConversionAndFunnel(unittest.TestCase):
 
             self.assertEqual(res['video_id'], 'short-vid-99')
             self.assertEqual(res['companion_explainer']['video_id'], '8rx-tYq4nOo')
-            self.assertIn('https://youtu.be/8rx-tYq4nOo', fake_yt.videos_api.captured_body['snippet']['description'])
+            short_desc = fake_yt.videos_api.captured_body['snippet']['description']
+            self.assertNotIn('https://youtu.be/', short_desc)
+            self.assertNotIn('full full', short_desc.casefold())
+            self.assertIn('Would You Spend $14 to Save $6 on Shipping?', short_desc)
+            summary_txt = step_summary_file.read_text(encoding='utf-8')
+            self.assertIn('https://studio.youtube.com/video/short-vid-99/edit', summary_txt)
+            self.assertIn('Would You Spend $14 to Save $6 on Shipping?', summary_txt)
 
             saved = load_analytics_state(state_path)
             self.assertEqual(saved['videos'][0]['companion_video_id'], '8rx-tYq4nOo')

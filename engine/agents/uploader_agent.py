@@ -69,10 +69,10 @@ _PILLAR_DISCOVERY_TAGS: dict[str, list[str]] = {
 }
 
 _COMPANION_TEMPLATES: tuple[str, ...] = (
-    'Full {duration_label} breakdown — {title}: {url}',
-    'Watch the full {duration_label} explainer ({title}): {url}',
-    'Next watch ({duration_label} deep dive) — {title}: {url}',
-    'See the complete {duration_label} receipt math — {title}: {url}',
+    'Full {dur_prefix}breakdown on our channel: "{title}" (tap the Related Video link below the title)',
+    'Watch the full {dur_prefix}explainer on our channel: "{title}" (tap the Related Video link below the title)',
+    'Next watch ({dur_label} deep dive) on our channel: "{title}" (tap the Related Video link below the title)',
+    'See the complete {dur_prefix}receipt math on our channel: "{title}" (tap the Related Video link below the title)',
 )
 _PINNED_COMMENT_HOOKS: tuple[str, ...] = (
     'Curious where this math flips once real edge cases hit? Full {duration_label} breakdown in "{title}": {url}',
@@ -365,10 +365,12 @@ def _build_reach_metadata(
                 body_parts.append(tpl.format(rule=takeaway))
         if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
             comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
-            comp_url = str(companion_explainer.get('url') or f"https://youtu.be/{companion_explainer['video_id']}")
-            duration_label = str(companion_explainer.get('duration_label') or 'full')
+            duration_label = str(companion_explainer.get('duration_label') or 'full').strip() or 'full'
+            dur_prefix = '' if duration_label.casefold() == 'full' else f'{duration_label} '
             comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
-            body_parts.append(comp_tpl.format(title=comp_title, url=comp_url, duration_label=duration_label))
+            body_parts.append(
+                comp_tpl.format(title=comp_title, dur_label=duration_label, dur_prefix=dur_prefix)
+            )
     elif fmt == 'long':
         chapters = script_data.get('chapters')
         if isinstance(chapters, list) and chapters:
@@ -639,6 +641,7 @@ def upload_video(
             print(f"Custom thumbnail upload skipped for {response['id']}: {exc}", flush=True)
     if companion:
         pinned_comment = build_pinned_comment_hook(script_data, companion, topic=topic)
+        studio_edit_url = f"https://studio.youtube.com/video/{response['id']}/edit"
         handoff = {
             'video_id': companion['video_id'],
             'related_video': companion['video_id'],
@@ -646,6 +649,7 @@ def upload_video(
             'url': companion['url'],
             'duration_label': companion.get('duration_label', 'full'),
             'pinned_comment': pinned_comment,
+            'studio_edit_url': studio_edit_url,
             'studio_action': 'Set as Related Video in YouTube Studio Shorts editor',
         }
         result['related_video'] = companion['video_id']
@@ -669,9 +673,20 @@ def upload_video(
                 print(f"Pinned comment skipped for {response['id']}: {exc}", flush=True)
         print(
             f"Companion explainer for YouTube Studio Related Video: "
-            f"\"{companion['title']}\" ({companion['video_id']}) -> {companion['url']}",
+            f"\"{companion['title']}\" ({companion['video_id']}) | Studio edit: {studio_edit_url}",
             flush=True,
         )
+        summary_path = os.environ.get('GITHUB_STEP_SUMMARY', '').strip()
+        if summary_path:
+            try:
+                with Path(summary_path).open('a', encoding='utf-8') as sf:
+                    sf.write(
+                        "\n### YouTube Shorts Related Video Handoff\n"
+                        f"- **Short Edit Link:** {studio_edit_url}\n"
+                        f"- **Target Long-Form Video:** {companion['title']} (`{companion['video_id']}`)\n"
+                    )
+            except OSError as exc:
+                print(f"GitHub step summary write skipped: {exc}", flush=True)
     if status['privacyStatus'] == 'public':
         if response.get('status', {}).get('privacyStatus') != 'public':
             raise RuntimeError(f"YouTube accepted {response['id']} but did not confirm public visibility.")
