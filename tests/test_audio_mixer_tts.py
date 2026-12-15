@@ -1,13 +1,18 @@
 import asyncio
+import sys
+from array import array
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import edge_tts.exceptions
 
-from engine.renderer.audio_mixer import _synth_tts
+from engine.renderer.audio_mixer import _synth_tts, reset_edge_tts_circuit_breaker
+from engine.weekly_episode import _atempo_scale_clips, _cap_narration_words
 
 
 def test_synth_tts_recovers_after_connection_closed_before_audio(tmp_path: Path):
+    reset_edge_tts_circuit_breaker()
     out_mp3 = tmp_path / "beat.mp3"
     err_cls = getattr(
         edge_tts.exceptions,
@@ -24,7 +29,7 @@ def test_synth_tts_recovers_after_connection_closed_before_audio(tmp_path: Path)
 
         async def stream(self):
             attempts["count"] += 1
-            if attempts["count"] <= 2:
+            if attempts["count"] == 1:
                 raise err_cls("close code 1006")
             yield {"type": "audio", "data": b"\xff\xfb\x90\x00" * 400}
             yield {
@@ -48,61 +53,95 @@ def test_synth_tts_recovers_after_connection_closed_before_audio(tmp_path: Path)
             )
         )
 
-    assert attempts["count"] == 3
-    assert len(seen_voices) == 3
-    assert len(set(seen_voices)) == 3
+    assert attempts["count"] == 2
+    assert len(seen_voices) == 2
+    assert len(set(seen_voices)) == 2
     assert out_mp3.exists()
     assert out_mp3.stat().st_size > 1024
     assert len(boundaries) == 1
     assert boundaries[0]["word"] == "Hello"
 
 
-def test_synth_tts_falls_back_to_gtts_when_all_edge_attempts_fail(tmp_path: Path):
-    out_mp3 = tmp_path / "fallback.mp3"
+def test_synth_tts_circuit_breaker_switches_to_gtts_after_two_consecutive_failures(tmp_path: Path):
+    reset_edge_tts_circuit_breaker()
     err_cls = getattr(
         edge_tts.exceptions,
         "ConnectionClosedBeforeAudio",
         edge_tts.exceptions.NoAudioReceived,
     )
 
+    edge_calls = {"count": 0}
+
     class AlwaysFailCommunicate:
         def __init__(self, text, voice, rate, pitch, boundary):
-            pass
+            edge_calls["count"] += 1
 
         async def stream(self):
             if False:
                 yield {}
             raise err_cls("blocked")
 
-    fake_gtts_instance = MagicMock()
+    gtts_calls = {"count": 0}
 
-    def fake_save(path_str: str):
-        Path(path_str).write_bytes(b"\xff\xfb\x90\x00" * 400)
-
-    fake_gtts_instance.save.side_effect = fake_save
-
-    import sys
-    from types import SimpleNamespace
-
-    fake_gtts_cls = MagicMock(return_value=fake_gtts_instance)
-    fake_gtts_mod = SimpleNamespace(gTTS=fake_gtts_cls)
+    def fake_gtts_atempo(text: str, out_mp3: Path, atempo: float = 1.12):
+        gtts_calls["count"] += 1
+        assert atempo == 1.12
+        out_mp3.write_bytes(b"\xff\xfb\x90\x00" * 400)
 
     with (
         patch("engine.renderer.audio_mixer.edge_tts.Communicate", AlwaysFailCommunicate),
         patch("engine.renderer.audio_mixer.asyncio.sleep", new=AsyncMock()),
-        patch.dict(sys.modules, {"gtts": fake_gtts_mod}),
+        patch("engine.renderer.audio_mixer._synth_gtts_with_atempo", side_effect=fake_gtts_atempo),
     ):
-        boundaries = asyncio.run(
-            _synth_tts(
-                text="Fallback test",
-                voice="en-US-AndrewMultilingualNeural",
-                rate="+0%",
-                pitch="+0Hz",
-                out_mp3=out_mp3,
-            )
+        # Beat 1 & Beat 2: each tries edge-tts 2 times (4 total), then falls back to gTTS
+        asyncio.run(_synth_tts("Beat 1", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b1.mp3"))
+        asyncio.run(_synth_tts("Beat 2", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b2.mp3"))
+        assert edge_calls["count"] == 4
+        assert gtts_calls["count"] == 2
+
+        # Beat 3: circuit breaker is open, so edge-tts is bypassed completely (still 4)
+        asyncio.run(_synth_tts("Beat 3", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b3.mp3"))
+        assert edge_calls["count"] == 4
+        assert gtts_calls["count"] == 3
+
+
+def test_auto_adjust_narration_tempo_scales_626s_into_480_540s(tmp_path: Path):
+    # 626.0s at 24000 Hz across 2 clips
+    total_samples = int(626.0 * 24000)
+    half = total_samples // 2
+    clips = [array("h", [0] * half), array("h", [0] * half)]
+    timings = [[{"word": "start", "start": 0.0, "end": 1.0}], [{"word": "end", "start": 0.0, "end": 2.0}]]
+
+    ratio = max(0.85, min(1.35, 626.0 / 515.0))
+
+    def fake_check_output(cmd):
+        in_idx = cmd.index("-i") + 1
+        in_wav = Path(cmd[in_idx])
+        assert in_wav.exists()
+        # Return scaled PCM length (~ half / ratio)
+        scaled_len = int(half / ratio)
+        return array("h", [0] * scaled_len).tobytes()
+
+    with patch("engine.weekly_episode.subprocess.check_output", side_effect=fake_check_output):
+        scaled_clips, scaled_timings = _atempo_scale_clips(
+            clips=clips,
+            timings=timings,
+            ratio=ratio,
+            ff="ffmpeg",
+            work=tmp_path,
+            samples_per_frame=400,
         )
 
-    fake_gtts_cls.assert_called_once_with(text="Fallback test", lang="en")
-    assert out_mp3.exists()
-    assert out_mp3.stat().st_size > 1024
-    assert boundaries == []
+    new_seconds = sum(map(len, scaled_clips)) / 24000
+    assert 480.0 <= new_seconds <= 540.0
+    assert scaled_timings[0][0]["end"] < 1.0
+
+
+def test_cap_narration_words_caps_at_1250():
+    shots = [
+        {"spoken_text": " ".join(["word"] * 700)},
+        {"spoken_text": " ".join(["word"] * 700)},
+    ]
+    _cap_narration_words(shots, max_words=1250)
+    total = sum(len(s["spoken_text"].split()) for s in shots)
+    assert total == 1250

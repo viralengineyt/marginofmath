@@ -1555,6 +1555,59 @@ def resolve_weekly_slot(
     return 'midweek' if day < 5 else 'weekend'
 
 
+def _cap_narration_words(shots: list[dict], max_words: int = 1250) -> None:
+    """Cap total spoken_text words across shots to max_words before synthesis."""
+    total = sum(len(str(s.get('spoken_text', '')).split()) for s in shots)
+    if total <= max_words or total == 0:
+        return
+    remaining = max_words
+    for s in shots:
+        words = str(s.get('spoken_text', '')).split()
+        if remaining <= 0:
+            s['spoken_text'] = ''
+        elif len(words) <= remaining:
+            remaining -= len(words)
+        else:
+            s['spoken_text'] = ' '.join(words[:remaining])
+            remaining = 0
+
+
+def _atempo_scale_clips(
+    clips: list[array],
+    timings: list[list[dict]],
+    ratio: float,
+    ff: str,
+    work: Path,
+    samples_per_frame: int,
+) -> tuple[list[array], list[list[dict]]]:
+    """Apply pitch-preserving FFmpeg atempo scaling to each beat clip and scale word timings."""
+    if abs(ratio - 1.0) < 1e-3:
+        return clips, timings
+    scaled_clips: list[array] = []
+    scaled_timings: list[list[dict]] = []
+    inv_ratio = 1.0 / ratio
+    for idx, pcm in enumerate(clips):
+        in_wav = work / f'atempo_in_{idx:02d}.wav'
+        with wave.open(str(in_wav), 'wb') as wf:
+            wf.setparams((1, 2, 24000, 0, 'NONE', ''))
+            wf.writeframes(pcm.tobytes())
+        raw = subprocess.check_output(
+            [ff, '-v', 'error', '-i', str(in_wav), '-filter:a', f'atempo={ratio:.6f}', '-ar', '24000', '-ac', '1', '-f', 's16le', '-']
+        )
+        if in_wav.exists():
+            in_wav.unlink()
+        scaled_pcm = array('h', raw)
+        frames = max(1, math.ceil(len(scaled_pcm) / samples_per_frame))
+        scaled_pcm.extend([0] * (frames * samples_per_frame - len(scaled_pcm)))
+        scaled_clips.append(scaled_pcm)
+        marks = timings[idx] if idx < len(timings) else []
+        scaled_timings.append([
+            {**m, 'start': round(float(m['start']) * inv_ratio, 4), 'end': round(float(m['end']) * inv_ratio, 4)}
+            for m in marks
+        ])
+    return scaled_clips, scaled_timings
+
+
 def render(
     episode,
     cfg,
@@ -1578,6 +1631,7 @@ def render(
         shots = [dict(b, shot_recipe='landscape', transition_sec=0.18) for b in beats]
     else:
         shots = direct(cfg, models, beats, 'landscape')
+    _cap_narration_words(shots, max_words=1250)
     framing_plan = assign_longform_framing_modes(shots) if not pilot else [{'mode': 'split_stage', 'split_side': 'left', 'pip_reaction': 'thinking_chin'} for _ in shots]
     clips = []
     timings = []
@@ -1628,11 +1682,20 @@ def render(
     mid_sec = target_mid_sec or round((low_sec + high_sec) / 2)
     if not low_sec * 24000 <= sum(map(len, clips)) <= high_sec * 24000:
         seconds = sum(map(len, clips)) / 24000
-        words = sum(len(s['spoken_text'].split()) for s in shots)
-        raise PacingError(
-            f'Last narration measured {seconds:.1f}s (expected {low_sec}-{high_sec}s). '
-            f'Target about {round(words * mid_sec / max(1.0, seconds))} words, including closing.'
-        )
+        if 360.0 <= seconds <= 800.0:
+            target_sec = 515.0 if (low_sec == 480 and high_sec == 540) else float(mid_sec)
+            ratio = max(0.85, min(1.35, seconds / target_sec))
+            print(
+                f'Auto-adjusting narration tempo: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
+                flush=True,
+            )
+            clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
+        else:
+            words = sum(len(s['spoken_text'].split()) for s in shots)
+            raise PacingError(
+                f'Last narration measured {seconds:.1f}s (expected {low_sec}-{high_sec}s). '
+                f'Target about {round(words * mid_sec / max(1.0, seconds))} words, including closing.'
+            )
     wav = work / 'voice.wav'
     with wave.open(str(wav), 'wb') as audio:
         audio.setparams((1, 2, 24000, 0, 'NONE', ''))

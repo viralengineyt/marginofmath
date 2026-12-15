@@ -81,58 +81,97 @@ def _ffprobe_duration(media_path: Path) -> float:
     return float(probe_media(media_path)['format']['duration'])
 
 
-async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
-    """Synthesize speech with pacing, exponential backoff, voice rotation, and gTTS/espeak-ng fallback."""
-    await asyncio.sleep(0.4)
+_EDGE_TTS_CONSECUTIVE_FAILURES = 0
+_EDGE_TTS_CIRCUIT_OPEN = False
 
-    fallback_voices = [
-        "en-US-AndrewMultilingualNeural",
-        "en-US-BrianMultilingualNeural",
-        "en-US-ChristopherNeural",
-        "en-US-GuyNeural",
-        "en-GB-RyanNeural",
-    ]
-    voices = [voice] + [v for v in fallback_voices if v != voice]
-    backoff_delays = [2, 4, 8, 15, 25]
 
-    for attempt, delay in enumerate(backoff_delays):
-        current_voice = voices[attempt % len(voices)]
-        comm = edge_tts.Communicate(
-            text=text,
-            voice=current_voice,
-            rate=rate,
-            pitch=pitch,
-            boundary='WordBoundary',
-        )
-        boundaries = []
-        try:
-            with out_mp3.open('wb') as out:
-                async for msg in comm.stream():
-                    if msg['type'] == 'audio':
-                        out.write(msg['data'])
-                    elif msg['type'] == 'WordBoundary':
-                        start = msg['offset'] / 10_000_000
-                        boundaries.append({
-                            'word': msg['text'],
-                            'start': start,
-                            'end': start + msg['duration'] / 10_000_000,
-                        })
-            if not out_mp3.exists() or out_mp3.stat().st_size <= 1024:
-                raise RuntimeError(f"Synthesized audio file is missing or too small: {out_mp3}")
-            return boundaries
-        except Exception as exc:
-            print(
-                f'Voice synthesis failed on attempt {attempt + 1}/5 ({current_voice}, {type(exc).__name__}): {exc}',
-                flush=True,
-            )
-            if attempt < len(backoff_delays) - 1:
-                await asyncio.sleep(delay)
+def reset_edge_tts_circuit_breaker() -> None:
+    """Reset the module-level edge-tts circuit breaker state."""
+    global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
+    _EDGE_TTS_CONSECUTIVE_FAILURES = 0
+    _EDGE_TTS_CIRCUIT_OPEN = False
 
-    print('All edge-tts attempts failed; falling back to gTTS / espeak-ng.', flush=True)
+
+def _synth_gtts_with_atempo(text: str, out_mp3: Path, atempo: float = 1.12) -> None:
+    """Synthesize speech with gTTS and apply pitch-preserving atempo=1.12."""
+    import subprocess
+    from gtts import gTTS
+
+    raw_mp3 = out_mp3.with_suffix('.gtts_raw.mp3')
     try:
-        from gtts import gTTS
         tts = gTTS(text=text, lang='en')
-        tts.save(str(out_mp3))
+        tts.save(str(raw_mp3))
+        if not raw_mp3.exists() or raw_mp3.stat().st_size <= 1024:
+            raise RuntimeError(f"gTTS output missing or too small: {raw_mp3}")
+        subprocess.run(
+            ['ffmpeg', '-y', '-i', str(raw_mp3), '-filter:a', f'atempo={atempo}', str(out_mp3)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    finally:
+        if raw_mp3.exists():
+            raw_mp3.unlink()
+
+
+async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
+    """Synthesize speech with fast 2-attempt edge-tts, circuit breaker, and gTTS(atempo=1.12)/espeak-ng fallback."""
+    global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
+
+    if not _EDGE_TTS_CIRCUIT_OPEN:
+        await asyncio.sleep(0.4)
+
+        fallback_voices = [
+            "en-US-AndrewMultilingualNeural",
+            "en-US-BrianMultilingualNeural",
+            "en-US-ChristopherNeural",
+            "en-US-GuyNeural",
+            "en-GB-RyanNeural",
+        ]
+        voices = [voice] + [v for v in fallback_voices if v != voice]
+        backoff_delays = [1, 2]
+
+        for attempt, delay in enumerate(backoff_delays):
+            current_voice = voices[attempt % len(voices)]
+            comm = edge_tts.Communicate(
+                text=text,
+                voice=current_voice,
+                rate=rate,
+                pitch=pitch,
+                boundary='WordBoundary',
+            )
+            boundaries = []
+            try:
+                with out_mp3.open('wb') as out:
+                    async for msg in comm.stream():
+                        if msg['type'] == 'audio':
+                            out.write(msg['data'])
+                        elif msg['type'] == 'WordBoundary':
+                            start = msg['offset'] / 10_000_000
+                            boundaries.append({
+                                'word': msg['text'],
+                                'start': start,
+                                'end': start + msg['duration'] / 10_000_000,
+                            })
+                if not out_mp3.exists() or out_mp3.stat().st_size <= 1024:
+                    raise RuntimeError(f"Synthesized audio file is missing or too small: {out_mp3}")
+                _EDGE_TTS_CONSECUTIVE_FAILURES = 0
+                return boundaries
+            except Exception as exc:
+                print(
+                    f'Voice synthesis failed on attempt {attempt + 1}/2 ({current_voice}, {type(exc).__name__}): {exc}',
+                    flush=True,
+                )
+                if attempt < len(backoff_delays) - 1:
+                    await asyncio.sleep(delay)
+
+        _EDGE_TTS_CONSECUTIVE_FAILURES += 1
+        if _EDGE_TTS_CONSECUTIVE_FAILURES >= 2:
+            _EDGE_TTS_CIRCUIT_OPEN = True
+            print('edge-tts circuit breaker tripped after 2 consecutive beat failures; using gTTS for remaining beats.', flush=True)
+
+    try:
+        _synth_gtts_with_atempo(text, out_mp3, atempo=1.12)
         if out_mp3.exists() and out_mp3.stat().st_size > 1024:
             return []
     except Exception as exc:
