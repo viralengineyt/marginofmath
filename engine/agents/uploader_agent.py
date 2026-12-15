@@ -621,12 +621,17 @@ def upload_video(
     }
     if meta_err := validate_youtube_educational_metadata(body):
         raise ValueError(meta_err)
-    media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=8 * 1024 * 1024, resumable=True)
+    media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=4 * 1024 * 1024, resumable=True)
     title = re.sub(r'[<>]', '', str(title or '')).strip()[:98]
     request = youtube.videos().insert(part='snippet,status', body=body, media_body=media)
     response = None
-    while response is None:
-        _, response = request.next_chunk(num_retries=2)
+    try:
+        while response is None:
+            _, response = request.next_chunk(num_retries=2)
+    except Exception as exc:
+        if 'quotaExceeded' in str(exc):
+            print('ERROR: YouTube API quotaExceeded — upload aborted cleanly; retry after quota reset.', flush=True)
+        raise
     if not response.get('id'):
         raise RuntimeError('YouTube upload returned no video ID.')
     result: dict = {'video_id': response['id'], 'title': title}

@@ -1555,6 +1555,19 @@ def resolve_weekly_slot(
     return 'midweek' if day < 5 else 'weekend'
 
 
+def _extract_json_object(raw_text: str) -> dict:
+    """Strip Markdown fences, extract outermost {...}, clean trailing commas, and parse JSON."""
+    text = str(raw_text or '').strip()
+    text = re.sub(r'^```(?:json)?\s*', '', text, flags=re.IGNORECASE | re.MULTILINE)
+    text = re.sub(r'\s*```\s*$', '', text, flags=re.MULTILINE)
+    start = text.find('{')
+    end = text.rfind('}')
+    if start != -1 and end != -1 and end > start:
+        text = text[start:end + 1]
+    text = re.sub(r',\s*([}\]])', r'\1', text)
+    return json.loads(text)
+
+
 def _cap_narration_words(shots: list[dict], max_words: int = 1250) -> None:
     """Cap total spoken_text words across shots to max_words before synthesis."""
     total = sum(len(str(s.get('spoken_text', '')).split()) for s in shots)
@@ -2753,7 +2766,11 @@ def generate_longform_bundle(
     week = now_utc.strftime('%G-W%V')
     enable_third = bool((cfg.get('longform') or {}).get('cadence', {}).get('enable_third_slot', False))
     resolved_slot = resolve_weekly_slot(now_utc, explicit_slot=slot, enable_third_slot=enable_third)
-    if respect_slot_dedup and any(r.get('week') == week and r.get('slot', 'weekend') == resolved_slot for r in history):
+    slot_key = f'{week}-{resolved_slot}'
+    if respect_slot_dedup and any(
+        r.get('slot_key') == slot_key or (r.get('week') == week and r.get('slot', 'weekend') == resolved_slot)
+        for r in history
+    ):
         tele_src = Path(info['telemetry_path']) if info.get('telemetry_path') else None
         if tele_src and tele_src.exists() and tele_src != (bundle_dir / 'telemetry.json'):
             copyfile(tele_src, bundle_dir / 'telemetry.json')

@@ -176,3 +176,21 @@ def test_vision_qa_gracefully_skips_on_api_429(tmp_path: Path, monkeypatch):
 
     assert updated is False
     assert rules == []
+
+
+def test_extract_json_object_handles_fences_and_trailing_commas():
+    from engine.weekly_episode import _extract_json_object
+
+    raw = """Here is the script:
+```json
+{
+  "title": "Test Episode",
+  "scenes": [
+    {"heading": "Hook",},
+  ],
+}
+```
+"""
+    parsed = _extract_json_object(raw)
+    assert parsed["title"] == "Test Episode"
+    assert parsed["scenes"][0]["heading"] == "Hook"
