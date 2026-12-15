@@ -82,13 +82,28 @@ def _ffprobe_duration(media_path: Path) -> float:
 
 
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
-    retryable = (ClientConnectionError, TimeoutError, edge_tts.exceptions.NoAudioReceived)
-    retryable += tuple(
-        error for name in ('ConnectionClosedBeforeAudio', 'IncompleteAudio')
-        if (error := getattr(edge_tts.exceptions, name, None)) is not None
-    )
-    for attempt in range(3):
-        comm = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch, boundary='WordBoundary')
+    """Synthesize speech with pacing, exponential backoff, voice rotation, and gTTS/espeak-ng fallback."""
+    await asyncio.sleep(0.4)
+
+    fallback_voices = [
+        "en-US-AndrewMultilingualNeural",
+        "en-US-BrianMultilingualNeural",
+        "en-US-ChristopherNeural",
+        "en-US-GuyNeural",
+        "en-GB-RyanNeural",
+    ]
+    voices = [voice] + [v for v in fallback_voices if v != voice]
+    backoff_delays = [2, 4, 8, 15, 25]
+
+    for attempt, delay in enumerate(backoff_delays):
+        current_voice = voices[attempt % len(voices)]
+        comm = edge_tts.Communicate(
+            text=text,
+            voice=current_voice,
+            rate=rate,
+            pitch=pitch,
+            boundary='WordBoundary',
+        )
         boundaries = []
         try:
             with out_mp3.open('wb') as out:
@@ -102,13 +117,41 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
                             'start': start,
                             'end': start + msg['duration'] / 10_000_000,
                         })
-        except retryable as exc:
-            if attempt == 2:
-                raise
-            print(f'Voice connection interrupted ({type(exc).__name__}); retrying the same segment.', flush=True)
-            await asyncio.sleep(2 ** (attempt + 1))
-        else:
+            if not out_mp3.exists() or out_mp3.stat().st_size <= 1024:
+                raise RuntimeError(f"Synthesized audio file is missing or too small: {out_mp3}")
             return boundaries
+        except Exception as exc:
+            print(
+                f'Voice synthesis failed on attempt {attempt + 1}/5 ({current_voice}, {type(exc).__name__}): {exc}',
+                flush=True,
+            )
+            if attempt < len(backoff_delays) - 1:
+                await asyncio.sleep(delay)
+
+    print('All edge-tts attempts failed; falling back to gTTS / espeak-ng.', flush=True)
+    try:
+        from gtts import gTTS
+        tts = gTTS(text=text, lang='en')
+        tts.save(str(out_mp3))
+        if out_mp3.exists() and out_mp3.stat().st_size > 1024:
+            return []
+    except Exception as exc:
+        print(f'gTTS fallback failed ({type(exc).__name__}): {exc}', flush=True)
+
+    import subprocess
+    wav_tmp = out_mp3.with_suffix('.wav')
+    try:
+        subprocess.run(['espeak-ng', '-w', str(wav_tmp), text], check=True)
+        subprocess.run(
+            ['ffmpeg', '-y', '-i', str(wav_tmp), str(out_mp3)],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    finally:
+        if wav_tmp.exists():
+            wav_tmp.unlink()
+    return []
 
 
 def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, pause_sec=0.24):
