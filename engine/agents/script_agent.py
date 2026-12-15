@@ -13,6 +13,7 @@ from engine.agents.strategy_store import (
     HOOK_PATTERNS,
     VISUAL_RECIPES,
     format_learned_rules_prompt,
+    get_active_outlier_packaging_lock,
     infer_hook_pattern,
     infer_topic_pillar,
     infer_visual_recipe,
@@ -24,6 +25,24 @@ from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion
 from engine.llm_client import generate_json
 from engine.renderer.charts import CHART_TYPES, infer_chart_spec
 from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line, ensure_margin_rule_colon
+
+
+def generate_pinned_math_challenge(script_data: dict, topic: dict | None = None) -> str:
+    """Generate one crisp binary-choice math puzzle for the pinned comment to boost retention dwell time."""
+    existing = str((script_data or {}).get('pinned_math_challenge') or '').strip()
+    if existing and '?' in existing:
+        return existing
+    title = str((script_data or {}).get('title') or (topic or {}).get('title') or '').strip()
+    pillar = str((script_data or {}).get('topic_pillar') or (topic or {}).get('topic_pillar') or 'behavioral_trap')
+    if pillar == 'compounding' or '25' in title or '35' in title:
+        return 'Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%—is the age-25 lead closer to (A) $120k or (B) $380k by age 65?'
+    if pillar == 'unit_price_math':
+        return 'Quick math check: $6 for 12 oz vs. $9 for 20 oz—which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?'
+    if pillar == 'hidden_fees':
+        return 'Quick math check: A 1.5% annual fee on $100k over 25 years—does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?'
+    if pillar == 'savings_vs_investing':
+        return 'Quick math check: $10,000 debt at 7% vs. $10,000 cash earning 4%—which side wins after 12 months, (A) paying the 7% debt or (B) holding 4% cash?'
+    return 'Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200—and why?'
 
 
 def write_script(
@@ -56,6 +75,12 @@ def write_script(
     if retention:
         insights_note = '\nRetention insights (sharpen hook, pacing, and story-matched ending): ' + json.dumps(retention, ensure_ascii=False)
     if not experiment:
+        active_lock = get_active_outlier_packaging_lock()
+        if active_lock and active_lock.get('title_formula'):
+            insights_note += (
+                f"\nOutlier Packaging Lock ACTIVE ({active_lock.get('remaining_episodes', 0)} eps left): "
+                f"preserve winning title_formula={active_lock['title_formula']!r} while rotating a fresh behavioral money math scenario."
+            )
         insights_note += (
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
@@ -111,7 +136,12 @@ def write_script(
         'VOICE & PACKAGING QUALITY (MANDATORY):\n'
         '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
         'varied sentence rhythm (mix punchy 4-word observations with natural 12-16 word thoughts), subtle dry wit, '
-        'and concrete everyday US/UK details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute in the rain).\n'
+        'and concrete everyday universal details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute).\n'
+        '- UNIVERSAL BEHAVIORAL MONEY MATH PURITY (MANDATORY): NEVER name specific banks, central banks, brokerages, '
+        'or country-specific tax/retirement rules (NO 401k, IRA, ISA, IRS, HMRC, or local tax codes). Anchor 100% in '
+        'universal behavioral money math: percentage fee drag, compound interest timing (age 25 vs. 35), minimum-payment '
+        'debt traps, inflation purchasing-power erosion, shrinkflation/unit-price illusions, subscription creep, financing '
+        'vs. cash opportunity cost, and mental accounting biases using clean "$" examples.\n'
         '- Write Finley\'s narration in clean, complete sentences ending in ".", "?", or "!" (no fragmented mid-clause periods) '
         'so sentence-level synthesis delivers natural falling pitch and crisp breath pauses while keeping total runtime inside 45–55s.\n'
         '- NEVER use AI clichés or robotic filler: "Let\'s dive in", "In today\'s video", "Here\'s the catch", '
@@ -237,6 +267,7 @@ def write_script(
         raw_obj['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw_obj, topic)
         if is_story_mode:
             raw_obj['story_arc'] = 'everyday_45_55s'
+        raw_obj['pinned_math_challenge'] = generate_pinned_math_challenge(raw_obj, topic=topic)
         # Ensure no two consecutive chart beats share the same chart_type
         prev_ctype = None
         for b in beats_list:

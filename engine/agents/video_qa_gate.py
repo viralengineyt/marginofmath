@@ -314,7 +314,7 @@ def run_mp4_qa_gate(
     strict_resolution: bool = True,
     strict_fps: bool = True,
     expected_fps: float = 60.0,
-    max_av_sync_drift_sec: float = 0.15,
+    max_av_sync_drift_sec: float = 0.10,
     min_pauses_override: int | None = None,
     min_diff_spike_abs: float = 6.0,
     max_joint_jump_deg: float | None = None,

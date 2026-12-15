@@ -147,6 +147,19 @@ _YPP_ADVISOR_OR_CLAIM_RE = re.compile(
     re.IGNORECASE,
 )
 
+_BANK_AND_COUNTRY_RULE_RE = re.compile(
+    r'(?:'
+    r'\b401\s*\(?k\)?\b|'
+    r'\b(?:roth|traditional|sep|simple)\s+ira\b|'
+    r'\b(?:stocks?\s+(?:and|&)\s+shares\s+|lifetime\s+|cash\s+|junior\s+)?isa\b|'
+    r'\blisa\b|'
+    r'\b(?:hsa|529\s+plan|irs|hmrc|fdic|fscs|ecb|social\s+security|national\s+insurance|medicare|nhs)\b|'
+    r'\b(?:help\s+to\s+buy|stamp\s+duty|council\s+tax|capital\s+gains\s+tax|inheritance\s+tax|state\s+pension|federal\s+tax|tax\s+bracket)\b|'
+    r'\b(?:federal\s+reserve|bank\s+of\s+england|bank\s+of\s+america|chase\s+bank|jpmorgan|jp\s+morgan|wells\s+fargo|citibank|citi\s+bank|capital\s+one|goldman\s+sachs|barclays|hsbc|lloyds|natwest|santander|monzo|revolut|charles\s+schwab|fidelity|vanguard|robinhood|american\s+express|amex)\b'
+    r')',
+    re.IGNORECASE,
+)
+
 _HEADLINE_NUM_RE = re.compile(r'(?:[$£€]\s*)?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*[kKmM]\b|%?)')
 _DOUBLE_CLAIM_RE = re.compile(r'\b(?:double|doubles|doubled|2x|twice\s+as\s+much)\b', re.IGNORECASE)
 _FIFTY_PCT_RE = re.compile(r'(?:\+?\s*50\s*%|50\s*percent\s+(?:more|increase|higher|extra)|1\.5x)\b', re.IGNORECASE)
@@ -205,6 +218,17 @@ def validate_ypp_compliance(full_text: str) -> str:
         return (
             'Keep Finley framed strictly as an animated educational character; '
             'remove fake financial-advisor personas, guaranteed-return, or get-rich claims.'
+        )
+    return ''
+
+
+def validate_universal_money_math_purity(full_text: str) -> str:
+    """Forbid specific bank/institution names and country-specific tax or retirement rules."""
+    m = _BANK_AND_COUNTRY_RULE_RE.search(full_text or '')
+    if m:
+        return (
+            f'Remove bank/institution name or country-specific tax/retirement rule ({m.group(0)!r}); '
+            'keep 100% of examples in universal behavioral money math with clean $ figures.'
         )
     return ''
 
@@ -418,6 +442,8 @@ def validate_pre_publish_gate(
     full_text = ' '.join(part for part in (title, desc, closing, beats_txt, scenes_txt) if part)
     if ypp_err := validate_ypp_compliance(full_text):
         return ypp_err
+    if purity_err := validate_universal_money_math_purity(full_text):
+        return purity_err
     if v_err := validate_human_voice(full_text):
         return v_err
     if has_banned_meta_label(title):
@@ -563,6 +589,7 @@ def validate_packaging(
         validate_title_and_math_consistency(title, full_text),
         validate_ending_and_ctas(closing_text, full_text, video_format=video_format),
         validate_ypp_compliance(full_text),
+        validate_universal_money_math_purity(full_text),
         _val_style(title),
         validate_human_voice(title),
         validate_human_voice(full_text),

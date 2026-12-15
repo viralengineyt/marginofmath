@@ -227,7 +227,19 @@
     "thumbnail_ctr_pct_threshold": 4.5,
     "shorts_median_engaged_views": null,
     "longform_median_engaged_views": 2.0,
-    "queue": []
+    "queue": [],
+    "cross_format_queue": []
+  },
+  "outlier_packaging_lock": {
+    "active": false,
+    "title_formula": null,
+    "thumbnail_archetype": null,
+    "source_video_id": null,
+    "ctr_pct": null,
+    "views_per_hour": null,
+    "remaining_episodes": 0,
+    "lock_episodes": 7,
+    "locked_at": null
   },
   "ypp_readiness": {
     "target_monetization_date": "2027-02-01",

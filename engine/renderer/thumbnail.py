@@ -15,7 +15,12 @@ from engine.agents.script_packaging_rules import (
     has_uk_only_currency,
     strip_banned_meta_labels,
 )
-from engine.agents.strategy_store import THUMBNAIL_ARCHETYPES, load_json_safe, normalize_thumbnail_archetype
+from engine.agents.strategy_store import (
+    THUMBNAIL_ARCHETYPES,
+    get_active_outlier_packaging_lock,
+    load_json_safe,
+    normalize_thumbnail_archetype,
+)
 from engine.llm_client import GEMINI_MULTIMODAL_CHAIN, generate_json, generate_vision_json
 from engine.renderer.design_tokens import (
     PALETTE,
@@ -644,7 +649,9 @@ def render_thumbnail_archetype(
         if use_art_director
         else None
     )
-    raw_arch = archetype or (art_plan or {}).get('canonical_archetype') or str(episode.get('thumbnail_archetype') or 'split_contrast')
+    active_lock = get_active_outlier_packaging_lock() if archetype is None else None
+    locked_arch = normalize_thumbnail_archetype(str((active_lock or {}).get('thumbnail_archetype') or ''))
+    raw_arch = archetype or locked_arch or (art_plan or {}).get('canonical_archetype') or str(episode.get('thumbnail_archetype') or 'split_contrast')
     chosen = normalize_thumbnail_archetype(raw_arch) or 'split_contrast'
     pal = get_palette(cfg)
     tie_hex = (cfg.get('visuals') or {}).get('accent_tie_hex', PALETTE['cobalt'])

@@ -661,7 +661,12 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"with US '$' or '%' numbers (avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
         f"NO '£' in title/hook/thumbnail, NO 'X vs Y: The Truth!' or colon-heavy SEO templates); "
         f"write Finley for the ear with natural contractions, "
-        f"varied sentence rhythm, subtle dry wit, and grounded US/UK everyday details; zero AI clichés "
+        f"varied sentence rhythm, subtle dry wit, and grounded universal everyday details; "
+        f"STRICT PURITY: NEVER name specific banks, central banks, financial institutions, or country-specific "
+        f"tax/retirement rules (no 401k, IRA, ISA, IRS, HMRC, or local tax codes)—anchor 100% in universal "
+        f"behavioral money math (percentage fee drag, age 25 vs. 35 compounding, minimum-payment traps, "
+        f"inflation erosion, shrinkflation, subscription creep, financing vs. cash opportunity cost, mental accounting) "
+        f"with clean '$' examples; zero AI clichés "
         f"('Let\\'s dive in', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Moreover', 'Crucially', 'Delve', 'Game-changer', 'Unlock', 'Picture this').\n"
         + (
             "Anti-drop chapter bridges (MANDATORY): the final sentence of Act I and Act II MUST open a concrete "
@@ -2146,13 +2151,13 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
             },
             {
                 'stage': 'edge_cases_and_rule',
-                'heading': 'UK Overdraft & ISA Context',
-                'evidence': '£2,000 repair at 39.9% EAR',
+                'heading': 'High-Fee Overdraft Trap',
+                'evidence': '$2,000 repair at 36% APR',
                 'spoken_text': (
-                    'The exact same ratio holds true in British pounds when comparing a low four percent personal car loan '
-                    'against a high-street UK bank overdraft. Many British current accounts charge roughly thirty-nine '
-                    'point nine percent EAR on overdraft borrowing, whereas a flexible Cash ISA shields four thousand pounds '
-                    'tax-free. Giving up liquid pounds pushes tight household budgets into borrowing nearly ten times costlier.'
+                    'The exact same ratio holds true anywhere when comparing a low four percent personal car loan '
+                    'against an emergency overdraft or high-fee credit line. Many overdraft lines charge roughly '
+                    'thirty-six percent annualized interest, whereas keeping a four-thousand-dollar liquid reserve '
+                    'prevents that spiral. Giving up cash pushes tight budgets into borrowing nearly nine times costlier.'
                 ),
             },
             {

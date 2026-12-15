@@ -21,6 +21,7 @@ from engine.agents.script_memory import (
 )
 from engine.agents.script_packaging_rules import (
     classify_opening_structure,
+    classify_title_pattern,
     validate_pre_publish_gate,
 )
 from engine.agents.strategy_store import (
@@ -1197,8 +1198,163 @@ def detect_and_enqueue_outliers(
         'shorts_median_engaged_views': med_engaged['short'],
         'longform_median_engaged_views': med_engaged['long'],
         'queue': combined_queue,
+        'cross_format_queue': list((existing_cloning or {}).get('cross_format_queue') or []),
     }
     return summary, bool(new_items), observations
+
+
+def evaluate_outlier_packaging_lock_and_cross_pollinate(
+    videos: list[dict[str, Any]],
+    *,
+    now: datetime,
+    existing_lock: dict[str, Any] | None = None,
+    existing_cross_queue: list[dict[str, Any]] | None = None,
+    baseline_ctr_pct: float = BASELINE_THUMBNAIL_CTR_PCT,
+    lock_episodes: int = 7,
+) -> tuple[dict[str, Any], list[dict[str, Any]], bool, list[str]]:
+    """Lock outperforming title_formula + thumbnail_archetype for 5-10 episodes and cross-pollinate Short <-> Long-Form."""
+    lock = dict(existing_lock or {})
+    if not lock:
+        lock = {
+            'active': False,
+            'title_formula': None,
+            'thumbnail_archetype': None,
+            'source_video_id': None,
+            'ctr_pct': None,
+            'views_per_hour': None,
+            'remaining_episodes': 0,
+            'lock_episodes': max(5, min(10, int(lock_episodes))),
+            'locked_at': None,
+        }
+
+    cross_queue = [dict(x) for x in (existing_cross_queue or []) if isinstance(x, dict)]
+    seen_cross = {(str(x.get('source_video_id') or ''), str(x.get('target_format') or '')) for x in cross_queue}
+
+    vph_samples: list[float] = []
+    candidates: list[tuple[dict[str, Any], float, float | None, float]] = []
+    for item in videos:
+        pub = _parse_iso_utc(item.get('publish_timestamp'))
+        m = item.get('metrics')
+        if pub is None or not isinstance(m, dict):
+            continue
+        age_hours = max(1.0, (now - pub).total_seconds() / 3600.0)
+        if age_hours < MATURE_MIN_AGE_HOURS:
+            continue
+        views = float(m.get('views') or 0.0)
+        vph = views / age_hours
+        if vph > 0:
+            vph_samples.append(vph)
+        ctr_raw = m.get('thumbnailCtrPct') if m.get('thumbnailCtrPct') is not None else m.get('impressionsClickThroughRate')
+        ctr_pct = float(ctr_raw) if ctr_raw is not None else None
+        candidates.append((item, vph, ctr_pct, views))
+
+    baseline_vph = float(median(vph_samples)) if vph_samples else 0.0
+    changed = False
+    observations: list[str] = []
+
+    best_lock_candidate: tuple[float, dict[str, Any], float, float | None] | None = None
+    for item, vph, ctr_pct, views in candidates:
+        fmt = item.get('format')
+        vid = str(item.get('video_id') or '').strip()
+        title = str(item.get('title') or '').strip()
+        m = item.get('metrics') or {}
+        if not vid:
+            continue
+
+        # Cross-pollinate winning Short hooks -> 8-9m Long-Form deep dives, and high-retention Long-Form -> Shorts clips
+        engaged = float(m.get('engagedViews') if m.get('engagedViews') is not None else views)
+        stayed = float(m.get('stayedToWatchPct') or 0.0)
+        apv = float(m.get('averageViewPercentage') or 0.0)
+        if fmt == 'short' and (stayed >= OUTLIER_STAYED_TO_WATCH_PCT or (baseline_vph > 0 and vph >= baseline_vph * 2.0)):
+            if (vid, 'longform') not in seen_cross:
+                cross_queue.append({
+                    'source_video_id': vid,
+                    'source_format': 'short',
+                    'source_title': title,
+                    'target_format': 'longform',
+                    'target_tier': 'pilot_8_9m',
+                    'topic_pillar': item.get('topic_pillar', ''),
+                    'reason': 'short_hook_to_8_9m_deep_dive',
+                    'enqueued_at': now.isoformat(),
+                })
+                seen_cross.add((vid, 'longform'))
+                changed = True
+        elif fmt == 'long' and (apv >= 45.0 or (ctr_pct is not None and ctr_pct > baseline_ctr_pct * 1.5)):
+            if (vid, 'short') not in seen_cross:
+                cross_queue.append({
+                    'source_video_id': vid,
+                    'source_format': 'long',
+                    'source_title': title,
+                    'target_format': 'short',
+                    'topic_pillar': item.get('topic_pillar', ''),
+                    'reason': 'longform_reveal_to_short_clip',
+                    'enqueued_at': now.isoformat(),
+                })
+                seen_cross.add((vid, 'short'))
+                changed = True
+
+        # Packaging lock evaluation (CTR above baseline or VPH >= 2x baseline)
+        ctr_beats = ctr_pct is not None and ctr_pct > max(baseline_ctr_pct * 1.5, baseline_ctr_pct + 1.0)
+        vph_beats = baseline_vph > 0 and vph >= baseline_vph * 2.0 and views >= 10
+        if ctr_beats or vph_beats:
+            score = (ctr_pct or 0.0) + vph
+            if best_lock_candidate is None or score > best_lock_candidate[0]:
+                best_lock_candidate = (score, item, vph, ctr_pct)
+
+    if best_lock_candidate is not None and not lock.get('active'):
+        _, winner, w_vph, w_ctr = best_lock_candidate
+        w_title = str(winner.get('title') or '').strip()
+        w_arch = normalize_thumbnail_archetype(str(winner.get('thumbnail_archetype') or '')) or 'split_contrast'
+        title_sig = classify_title_pattern(w_title).get('signature') or 'curiosity_numeric'
+        n_eps = max(5, min(10, int(lock_episodes)))
+        lock.update({
+            'active': True,
+            'title_formula': title_sig,
+            'thumbnail_archetype': w_arch,
+            'source_video_id': str(winner.get('video_id') or ''),
+            'ctr_pct': round(w_ctr, 2) if w_ctr is not None else None,
+            'views_per_hour': round(w_vph, 2),
+            'remaining_episodes': n_eps,
+            'lock_episodes': n_eps,
+            'locked_at': now.isoformat(),
+        })
+        changed = True
+        obs = (
+            f"[packaging_lock:{lock['source_video_id']}] Locked winning formula "
+            f"({title_sig} + {w_arch}) for next {n_eps} episodes."
+        )
+        if not observation_violates_guardrails(obs):
+            observations.append(obs)
+
+    return lock, cross_queue[-40:], changed, observations
+
+
+def route_viewer_math_questions_to_queue(
+    comments: list[dict[str, Any]],
+    *,
+    existing_queue: list[dict[str, Any]] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Route top viewer math questions from comments into the topic queue."""
+    ref_now = (now or datetime.now(timezone.utc)).isoformat()
+    queue = [dict(q) for q in (existing_queue or []) if isinstance(q, dict)]
+    seen = {str(q.get('question') or '').strip().casefold() for q in queue}
+    ranked = sorted(
+        [c for c in comments if isinstance(c, dict) and '?' in str(c.get('text') or '')],
+        key=lambda c: int(c.get('likes') or 0),
+        reverse=True,
+    )
+    for c in ranked[:5]:
+        q_text = str(c.get('text') or '').strip()
+        if q_text and q_text.casefold() not in seen:
+            queue.append({
+                'source': 'viewer_math_question',
+                'question': q_text[:220],
+                'likes': int(c.get('likes') or 0),
+                'enqueued_at': ref_now,
+            })
+            seen.add(q_text.casefold())
+    return queue[-30:]
 
 
 def tune_strategy_weights(
@@ -1548,9 +1704,17 @@ def run_analytics_loop(
         history=history_pool if isinstance(history_pool, list) else [],
         window_days=days,
     )
+    pack_lock, cross_q, pack_changed, pack_obs = evaluate_outlier_packaging_lock_and_cross_pollinate(
+        updated_state.get('videos', []),
+        now=ref_now,
+        existing_lock=weights.get('outlier_packaging_lock'),
+        existing_cross_queue=outlier_summary.get('cross_format_queue'),
+    )
+    outlier_summary['cross_format_queue'] = cross_q
     new_weights['outlier_cloning'] = outlier_summary
-    shifted = shifted or thumb_shifted or bool(streak_summary.get('winners'))
-    observations = observations + thumb_obs + streak_obs + outlier_obs
+    new_weights['outlier_packaging_lock'] = pack_lock
+    shifted = shifted or thumb_shifted or pack_changed or bool(streak_summary.get('winners'))
+    observations = observations + thumb_obs + streak_obs + outlier_obs + pack_obs
     new_weights.setdefault('ypp_readiness', {}).update({
         'target_monetization_date': ypp_readiness['target_date'],
         'target_public_watch_hours': ypp_readiness['target_public_watch_hours'],

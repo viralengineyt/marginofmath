@@ -5,6 +5,7 @@ from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -20,6 +21,7 @@ from engine.agents.instagram_uploader import (
     upload_instagram_reel,
 )
 from engine.agents.qa_agent import inspect_video
+from engine.agents.script_agent import generate_pinned_math_challenge
 from engine.agents.script_memory import DEFAULT_RECENT_SCRIPTS_PATH, load_recent_scripts, record_recent_script
 from engine.agents.script_packaging_rules import validate_pre_publish_gate
 from engine.agents.strategy_store import DEFAULT_ANALYTICS_STATE_PATH, atomic_write_text, record_video_upload
@@ -391,7 +393,30 @@ def publish_bundle_platform(
             history_path=history_path,
             thumbnail_path=thumb_path,
         )
-        res = {'platform': 'youtube', 'status': 'published', **yt_res}
+        vid = str((yt_res or {}).get('video_id') or '').strip()
+        studio_edit_url = f'https://studio.youtube.com/video/{vid}/edit' if vid else ''
+        pinned_challenge = generate_pinned_math_challenge(script_data, topic=topic)
+        res = {
+            'platform': 'youtube',
+            'status': 'published',
+            **yt_res,
+            'studio_edit_url': studio_edit_url,
+            'pinned_math_challenge': pinned_challenge,
+        }
+        summary_path = os.environ.get('GITHUB_STEP_SUMMARY')
+        if summary_path and vid:
+            try:
+                comp = yt_res.get('companion_explainer') if isinstance(yt_res.get('companion_explainer'), dict) else None
+                with Path(summary_path).open('a', encoding='utf-8') as sf:
+                    sf.write(
+                        f"\n### YouTube Upload Summary (`{vid}`)\n"
+                        f"- **Studio Edit Link:** {studio_edit_url}\n"
+                        + (f"- **Parent 8–9m Explainer:** {comp.get('title', '')}\n" if comp else '')
+                        + f"- **Pinned Math Challenge:** {pinned_challenge}\n"
+                        + "- **20-Hour Seed-Delay Guardrail:** Do NOT delete or double-post during YouTube's normal 10–20 hour indexing window.\n"
+                    )
+            except OSError:
+                pass
         if result_path is not None:
             atomic_write_text(result_path, json.dumps(res, indent=2) + '\n')
         return res

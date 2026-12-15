@@ -315,6 +315,18 @@ def default_strategy_weights() -> dict[str, Any]:
             'shorts_median_engaged_views': None,
             'longform_median_engaged_views': None,
             'queue': [],
+            'cross_format_queue': [],
+        },
+        'outlier_packaging_lock': {
+            'active': False,
+            'title_formula': None,
+            'thumbnail_archetype': None,
+            'source_video_id': None,
+            'ctr_pct': None,
+            'views_per_hour': None,
+            'remaining_episodes': 0,
+            'lock_episodes': 7,
+            'locked_at': None,
         },
         'ypp_readiness': {
             'target_monetization_date': YPP_TARGET_DATE,
@@ -372,6 +384,8 @@ def load_strategy_weights(path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH) -> dict[st
         base['proven_channel_winners'].update(raw['proven_channel_winners'])
     if isinstance(raw.get('outlier_cloning'), dict):
         base['outlier_cloning'].update(raw['outlier_cloning'])
+    if isinstance(raw.get('outlier_packaging_lock'), dict):
+        base['outlier_packaging_lock'].update(raw['outlier_packaging_lock'])
     if isinstance(raw.get('ypp_readiness'), dict):
         base['ypp_readiness'].update(raw['ypp_readiness'])
     if raw.get('updated_at'):
@@ -503,13 +517,50 @@ def weighted_choice_from_weights(
     return picker.choices(options, weights=weights, k=1)[0]
 
 
+def get_active_outlier_packaging_lock(
+    weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+) -> dict[str, Any] | None:
+    """Return active outlier packaging lock if enabled with remaining_episodes > 0."""
+    lock = load_strategy_weights(weights_path).get('outlier_packaging_lock')
+    if not isinstance(lock, dict) or not lock.get('active'):
+        return None
+    if int(lock.get('remaining_episodes') or 0) <= 0:
+        return None
+    return dict(lock)
+
+
+def consume_outlier_packaging_lock(
+    weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
+) -> dict[str, Any] | None:
+    """Decrement remaining_episodes on an active outlier packaging lock and persist."""
+    data = load_strategy_weights(weights_path)
+    lock = data.get('outlier_packaging_lock')
+    if not isinstance(lock, dict) or not lock.get('active'):
+        return None
+    rem = int(lock.get('remaining_episodes') or 0)
+    if rem <= 0:
+        lock['active'] = False
+        save_strategy_weights(data, weights_path)
+        return None
+    lock['remaining_episodes'] = rem - 1
+    if lock['remaining_episodes'] <= 0:
+        lock['active'] = False
+    save_strategy_weights(data, weights_path)
+    return dict(lock)
+
+
 def select_thumbnail_archetype(
     *,
     weights_path: Path = DEFAULT_STRATEGY_WEIGHTS_PATH,
     exclude_archetype: str | None = None,
     rng: random.Random | None = None,
 ) -> tuple[str, str]:
-    """Sample a bounded long-form thumbnail archetype respecting exploration floor and avoiding repeats."""
+    """Sample a bounded long-form thumbnail archetype, honoring any active outlier packaging lock."""
+    lock = get_active_outlier_packaging_lock(weights_path)
+    if lock:
+        locked_arch = normalize_thumbnail_archetype(str(lock.get('thumbnail_archetype') or ''))
+        if locked_arch:
+            return locked_arch, f'{locked_arch}_locked'
     weights = load_strategy_weights(weights_path).get('weights', {}).get('thumbnail_archetype', {})
     excluded = normalize_thumbnail_archetype(exclude_archetype)
     options = [a for a in THUMBNAIL_ARCHETYPES if a != excluded] or list(THUMBNAIL_ARCHETYPES)
@@ -761,6 +812,20 @@ def evaluate_ypp_readiness(
     remaining_hours = round(max(0.0, YPP_TARGET_WATCH_HOURS - qualified_hours), 2)
     required_daily_hours = round(remaining_hours / max(1, days_remaining), 2)
 
+    sprint_alert_hours = 3500.0
+    sprint_target_date = '2027-01-18'
+    sprint_dt = datetime(2027, 1, 18, 0, 0, tzinfo=timezone.utc)
+    days_to_sprint = max(0, (sprint_dt.date() - ref_now.date()).days)
+    sprint_remaining = round(max(0.0, sprint_alert_hours - qualified_hours), 2)
+    sprint_alert_triggered = qualified_hours < sprint_alert_hours
+    sprint_alert_message = (
+        f'YPP SPRINT ALERT: {qualified_hours:.2f}/3,500.0 qualified long-form watch hours '
+        f'({sprint_remaining:.2f}h remaining ahead of {sprint_target_date} lag-adjusted target; '
+        f'{days_to_sprint}d left before Studio 5-day lag cutoff and 2027-02-01 doubling to 8,000h / 20M Shorts).'
+        if sprint_alert_triggered
+        else f'YPP SPRINT MILESTONE MET: {qualified_hours:.2f} >= 3,500.0 qualified long-form watch hours ahead of {sprint_target_date}.'
+    )
+
     recent_entries = load_json_safe(recent_scripts_path, []) or []
     history_entries = load_json_safe(history_path, []) or []
     longform_entries = load_json_safe(longform_path, []) or []
@@ -792,6 +857,11 @@ def evaluate_ypp_readiness(
         'qualified_longform_watch_hours': qualified_hours,
         'remaining_watch_hours': remaining_hours,
         'required_daily_watch_hours': required_daily_hours,
+        'sprint_alert_threshold_hours': sprint_alert_hours,
+        'sprint_alert_target_date': sprint_target_date,
+        'days_to_sprint_target': days_to_sprint,
+        'sprint_alert_triggered': sprint_alert_triggered,
+        'sprint_alert_message': sprint_alert_message,
         'longform_videos_tracked': longform_count,
         'shorts_feed_counts_for_watch_hours': False,
         'originality_non_repetitive_hygiene': {
