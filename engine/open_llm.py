@@ -305,7 +305,7 @@ def _call_openai_chat(
     *,
     temperature: float = 0.6,
     json_mode: bool = True,
-    timeout_sec: int = 60,
+    timeout_sec: int = 120,
     sleep_fn: Callable[[float], None] = time.sleep,
 ) -> str:
     template, _ = ENDPOINTS[provider]
@@ -421,7 +421,7 @@ def generate_open_text(
     fallback_spec: str | None = None,
     system_instruction: str | None = None,
     response_json: bool = False,
-    timeout_sec: int = 60,
+    timeout_sec: int = 120,
     max_requests: int = 10,
     repairs_per_model: int = 1,
     sleep_fn: Callable[[float], None] = time.sleep,
@@ -443,6 +443,9 @@ def generate_open_text(
         prov = entry['provider']
         mid = entry['model']
         if prov in _exhausted_providers or (prov, mid) in _retired_models or not _provider_token(prov):
+            continue
+        # Bypass low-TPM (8k TPM) models on long-form prompts to avoid rate-limit stalls.
+        if len(prompt) > 6000 and (prov, mid) == ('groq', 'openai/gpt-oss-20b'):
             continue
 
         messages: list[dict[str, str]] = []
