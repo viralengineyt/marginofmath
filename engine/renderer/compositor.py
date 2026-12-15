@@ -208,7 +208,7 @@ def _numeric_value(text: str) -> float | None:
         return None
 
 
-VISUAL_INTERRUPT_INTERVAL_SEC = 5.0
+VISUAL_INTERRUPT_INTERVAL_SEC = 3.8
 
 
 def _tick_money_range(target_text: str, progress: float, start_ratio: float = 0.0) -> str:
@@ -245,9 +245,9 @@ def resolve_visual_interrupt_state(
     chart: dict | None = None,
     interval_sec: float = VISUAL_INTERRUPT_INTERVAL_SEC,
 ) -> dict:
-    """Return deterministic 6s-cadence pattern-interrupt phase and Finley pose shift."""
+    """Return deterministic <=4.0s-cadence pattern-interrupt phase and Finley pose shift."""
     t = max(0.0, float(t_sec or 0.0))
-    interval = min(6.0, max(1.0, float(interval_sec)))
+    interval = min(4.0, max(1.0, float(interval_sec)))
     phase_idx = int(t // interval)
     phase_elapsed = t - phase_idx * interval
 
@@ -276,6 +276,54 @@ def resolve_visual_interrupt_state(
         'pose': target_pose,
         'prev_pose': prev_phase_pose,
     }
+
+
+_SUB_BEAT_EVENT_TYPES = (
+    'waterfall_step',
+    'highlighter_sweep',
+    'spotlight_pulse',
+    'delta_pop',
+    'donut_sweep',
+    'pose_shift',
+)
+
+
+def generate_sub_beat_events(
+    duration_sec: float,
+    *,
+    interval_sec: float = VISUAL_INTERRUPT_INTERVAL_SEC,
+    start_sec: float = 0.0,
+    fps: int = 60,
+    shot_role: str | None = None,
+    chart: dict | None = None,
+    base_pose: str = 'explaining',
+) -> list[dict]:
+    """Emit scheduled sub_beat_events every 3.5-4.0s so no frame sequence stays static > 4.0s."""
+    dur = max(0.0, float(duration_sec or 0.0))
+    if dur <= 0.0:
+        return []
+    step = min(4.0, max(3.5, float(interval_sec)))
+    events: list[dict] = []
+    local_t = 0.0
+    while local_t < dur - 1e-6:
+        st = resolve_visual_interrupt_state(
+            local_t, pose_name=base_pose, shot_role=shot_role, chart=chart, interval_sec=step,
+        )
+        idx = len(events)
+        abs_t = round(float(start_sec) + local_t, 3)
+        events.append({
+            't_sec': abs_t,
+            'local_t_sec': round(local_t, 3),
+            'frame_idx': round(abs_t * max(1, int(fps))),
+            'phase_idx': st['phase_idx'],
+            'event_type': _SUB_BEAT_EVENT_TYPES[idx % len(_SUB_BEAT_EVENT_TYPES)],
+            'pose': st['pose'],
+            'spotlight_opacity': 1.0 if idx % 2 == 0 else 0.45,
+            'delta_pop': (idx % 2 == 1),
+            'interval_sec': round(step, 3),
+        })
+        local_t += step
+    return events
 
 
 def _draw_coin_stack(draw, cx: int, base_y: int, count: int, fill_hex: str, pal: dict) -> None:

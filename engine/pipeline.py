@@ -262,11 +262,17 @@ def generate_bundle(
         filmstrip_path = Path(last_qa_res.filmstrip_path) if last_qa_res.filmstrip_path else (bundle_dir / 'qa_filmstrip.png')
         tele_payload = json.loads((bundle_dir / 'telemetry.json').read_text(encoding='utf-8')) if (bundle_dir / 'telemetry.json').exists() else None
         if not metadata.get('sample') and not metadata.get('skipped_reason'):
+            variant_paths = [
+                bundle_dir / fname
+                for fname in (metadata.get('thumbnail_variants') or {}).values()
+                if fname and (bundle_dir / fname).exists()
+            ]
             _, learned = run_gemini_vision_rule_learner(
                 filmstrip_path,
                 content_mode=content_mode,
                 telemetry=tele_payload,
                 sample=False,
+                thumb_paths=variant_paths or None,
             )
             if learned:
                 metadata['vision_learned_rules'] = learned

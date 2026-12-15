@@ -298,6 +298,24 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
         self.assertEqual(pub['jitter_max_minutes'], 60)
         self.assertTrue(pub['schedule_publication'])
 
+    def test_4s_pattern_interrupt_cadence_and_sub_beat_events(self):
+        from engine.agents.script_agent import validate_short_ai_slop_and_purity
+        from engine.renderer.compositor import VISUAL_INTERRUPT_INTERVAL_SEC, generate_sub_beat_events
+
+        self.assertLessEqual(VISUAL_INTERRUPT_INTERVAL_SEC, 4.0)
+        events = generate_sub_beat_events(20.0, interval_sec=VISUAL_INTERRUPT_INTERVAL_SEC, fps=60, shot_role='escalation')
+        self.assertGreaterEqual(len(events), 5)
+        for e0, e1 in zip(events, events[1:]):
+            self.assertLessEqual(e1['t_sec'] - e0['t_sec'], 4.0 + 1e-6)
+
+        bad_short = {
+            'title': 'Hidden 401k Fee',
+            'description': 'Furthermore, this matters.',
+            'margin_rule': 'Margin Rule: check the fee',
+            'beats': [{'spoken_text': 'Delve into Chase Bank math.'}],
+        }
+        self.assertTrue(validate_short_ai_slop_and_purity(bad_short))
+
 
 if __name__ == '__main__':
     unittest.main()

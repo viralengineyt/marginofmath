@@ -630,6 +630,7 @@ def _render_receipt_autopsy(
     *,
     word_timings: list[dict] | None = None,
     current_t: float = 0.0,
+    sub_phase: int = 0,
 ) -> Image.Image:
     rows = list(chart.get('receipt') or chart.get('rows') or [
         {'label': 'Base Car Note', 'value': '$160/yr'},
@@ -639,8 +640,8 @@ def _render_receipt_autopsy(
     n = max(1, len(rows))
     p = max(0.05, min(1.0, float(progress)))
 
-    # Determine active highlighted row from word_timings or progress
-    active_idx = min(n - 1, int(p * n))
+    # Determine active highlighted row from word_timings or 3.8s sub_phase / progress
+    active_idx = (min(n - 1, int(p * n)) + int(sub_phase)) % n if p >= 0.99 else min(n - 1, int(p * n))
     if word_timings:
         spoken_so_far = ' '.join(
             str(m.get('word', '')).casefold()
@@ -697,6 +698,7 @@ def _render_versus_dossier(
     *,
     word_timings: list[dict] | None = None,
     current_t: float = 0.0,
+    sub_phase: int = 0,
 ) -> Image.Image:
     cards = list(chart.get('comparison_cards') or [])
     if len(cards) < 2:
@@ -709,7 +711,7 @@ def _render_versus_dossier(
             {'tag': 'OPTION B', 'title': str(rows[1].get('label', 'Option B')), 'result': str(rows[1].get('value', '')), 'tone': 'loss'},
         ]
 
-    active_side = 0 if progress < 0.5 else 1
+    active_side = (0 if progress < 0.5 else 1) if progress < 0.99 else (int(sub_phase) % 2)
     if word_timings:
         spoken = ' '.join(
             str(m.get('word', '')).casefold()
@@ -842,6 +844,7 @@ def render_chart_image(
     spec = infer_chart_spec(chart_spec)
     ctype = spec['chart_type']
     prog = float(progress) if progress is not None else min(1.0, max(0.08, float(elapsed or 0.0) / 1.4))
+    sub_phase = int(max(0.0, float(elapsed or 0.0)) // 3.8)
 
     if ctype == 'compound_area_curve':
         return _render_compound_area_curve(theme_cfg, spec, width, height, prog)
@@ -853,8 +856,8 @@ def render_chart_image(
         return _render_unit_cost_scatter_plot(theme_cfg, spec, width, height, prog)
     if ctype == 'receipt_autopsy':
         return _render_receipt_autopsy(
-            theme_cfg, spec, width, height, prog, word_timings=word_timings, current_t=current_t
+            theme_cfg, spec, width, height, prog, word_timings=word_timings, current_t=current_t, sub_phase=sub_phase
         )
     return _render_versus_dossier(
-        theme_cfg, spec, width, height, prog, word_timings=word_timings, current_t=current_t
+        theme_cfg, spec, width, height, prog, word_timings=word_timings, current_t=current_t, sub_phase=sub_phase
     )

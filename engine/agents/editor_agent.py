@@ -20,6 +20,7 @@ from engine.renderer.compositor import (
     compute_finley_placement,
     ease_in_out_cosine,
     ease_out_cubic,
+    generate_sub_beat_events,
     render_frame,
 )
 from engine.renderer.manim_layer import try_prepare_manim_cache
@@ -747,6 +748,21 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         for c in outro_chunks_list
         if str(c.get('text') or '').strip()
     ]
+    sub_beat_events_all: list[dict] = []
+    for b in beats:
+        b_start = float(b.get('start') or 0.0)
+        b_end = float(b.get('end') or b_start)
+        b_dur = max(0.0, b_end - b_start)
+        if b_dur > 0.0:
+            sub_beat_events_all.extend(generate_sub_beat_events(
+                b_dur, start_sec=b_start, fps=fps,
+                shot_role=b.get('story_role'), chart=b.get('chart'), base_pose=str(b.get('pose') or 'explaining'),
+            ))
+    narration_text = ' '.join(
+        str(b.get('spoken_text') or '').strip()
+        for b in beats
+        if isinstance(b, dict) and str(b.get('spoken_text') or '').strip()
+    )
     tele_payload = {
         'content_mode': 'short',
         'width': w,
@@ -755,6 +771,8 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         'duration_sec': round(duration, 4),
         'title': str(script_data.get('title') or ''),
         'margin_rule': str(script_data.get('closing_line') or script_data.get('margin_rule') or ''),
+        'narration_text': narration_text,
+        'sub_beat_events': sub_beat_events_all,
         'caption_chunks': caption_chunks_all,
         'frames': telemetry_frames,
     }

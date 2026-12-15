@@ -15,6 +15,10 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw, ImageStat
 
+from engine.agents.script_packaging_rules import (
+    validate_human_voice,
+    validate_universal_money_math_purity,
+)
 from engine.agents.strategy_store import (
     AUTO_QA_RULES_CAP,
     DEFAULT_LEARNED_RULES_PATH,
@@ -644,6 +648,63 @@ def run_mp4_qa_gate(
             f'narration {bad_sync[1]!r} != chart hero {bad_sync[2]!r}.'
         )
 
+    # 4-Second Pattern-Interrupt Gate: sub_beat_events interval must never exceed 4.2s
+    if 'sub_beat_events' in tele:
+        sb_events = sorted(
+            [ev for ev in (tele.get('sub_beat_events') or []) if isinstance(ev, dict) and 't_sec' in ev],
+            key=lambda x: float(x['t_sec']),
+        )
+        max_sb_gap = 0.0
+        if not sb_events and float(stream.get('duration_sec') or 0.0) > 4.2:
+            max_sb_gap = float(stream.get('duration_sec') or 0.0)
+        else:
+            for e0, e1 in zip(sb_events, sb_events[1:]):
+                gap = float(e1['t_sec']) - float(e0['t_sec'])
+                if gap > max_sb_gap:
+                    max_sb_gap = gap
+            if sb_events and float(stream.get('duration_sec') or 0.0) - float(sb_events[-1]['t_sec']) > 4.2:
+                max_sb_gap = max(max_sb_gap, float(stream.get('duration_sec') or 0.0) - float(sb_events[-1]['t_sec']))
+        metrics['max_sub_beat_interval_sec'] = round(max_sb_gap, 3)
+        metrics['pattern_interrupt_4s_ok'] = max_sb_gap <= 4.2
+        if max_sb_gap > 4.2:
+            failed_gates.append('gate_pattern_interrupt_4s')
+            reasons.append(
+                f'4-Second Pattern-Interrupt Gate failed: sub_beat_events gap {max_sb_gap:.2f}s > 4.20s.'
+            )
+
+    # Anti-AI-Slop & Universal Math Purity Gate
+    qa_text_blob = ' '.join(
+        part for part in (
+            str(tele.get('title') or ''),
+            str(tele.get('margin_rule') or ''),
+            str(tele.get('narration_text') or ''),
+            ' '.join(str(c) for c in (tele.get('caption_chunks') or [])),
+        )
+        if part
+    )
+    if qa_text_blob.strip():
+        slop_err = validate_human_voice(qa_text_blob)
+        purity_err = validate_universal_money_math_purity(qa_text_blob)
+        metrics['anti_ai_slop_ok'] = not bool(slop_err)
+        metrics['universal_math_purity_ok'] = not bool(purity_err)
+        if slop_err or purity_err:
+            failed_gates.append('gate_anti_ai_slop_and_purity')
+            reasons.append(slop_err or purity_err)
+
+    # Thumbnail Word-Count (<= 3 words) & Non-Duplication Gate
+    thumb_txt = str(tele.get('thumbnail_text') or '').strip()
+    title_txt = str(tele.get('title') or '').strip()
+    if thumb_txt:
+        thumb_words = [w for w in thumb_txt.split() if w]
+        dup_title = bool(title_txt and thumb_txt.casefold() == title_txt.casefold())
+        metrics['thumbnail_word_count'] = len(thumb_words)
+        metrics['thumbnail_duplicates_title'] = dup_title
+        if len(thumb_words) > 3 or dup_title:
+            failed_gates.append('gate_thumbnail_copy')
+            reasons.append(
+                f'Thumbnail Copy Gate failed: words={len(thumb_words)} (max 3), duplicates_title={dup_title}.'
+            )
+
     # Gate 4: Isolated "Margin Rule:" Caption Pill (Shorts).
     if content_mode == 'short' and 'caption_chunks' in tele:
         chunks = [str(c).strip() for c in (tele.get('caption_chunks') or []) if str(c).strip()]
@@ -794,8 +855,9 @@ def run_gemini_vision_rule_learner(
     sample: bool = False,
     model: str = GEMINI_MULTIMODAL_CHAIN[0],
     max_rules: int = AUTO_QA_RULES_CAP,
+    thumb_paths: list[Path] | None = None,
 ) -> tuple[bool, list[str]]:
-    """Send qa_filmstrip.png + telemetry to Gemini Multimodal Vision and persist 2-3 deduped QA rules."""
+    """Send qa_filmstrip.png (+ optional thumbnail variants) + telemetry to Gemini Multimodal Vision and persist 2-3 deduped QA rules."""
     if sample or not os.environ.get('GEMINI_API_KEY'):
         return False, []
     filmstrip_path = Path(filmstrip_path)
@@ -803,12 +865,14 @@ def run_gemini_vision_rule_learner(
         return False, []
 
     current_rules = load_learned_edit_rules(rules_path, max_rules=max_rules)
+    valid_thumbs = [str(p) for p in (thumb_paths or []) if Path(p).exists()]
     tele_summary = {
         'content_mode': content_mode,
         'title': (telemetry or {}).get('title', ''),
         'duration_sec': (telemetry or {}).get('duration_sec', 0),
         'caption_chunks_tail': ((telemetry or {}).get('caption_chunks') or [])[-8:],
         'chapters': ((telemetry or {}).get('chapters') or [])[:6],
+        'thumbnail_variants_audited': len(valid_thumbs),
     }
     prompt = (
         'Act as an unforgiving Retention, Character & Motion Art Director inspecting a multi-frame filmstrip of a @marginofmath video.\n'

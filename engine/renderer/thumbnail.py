@@ -54,7 +54,7 @@ def _has_target_number(tokens: list[str]) -> bool:
 def _is_distinct_from_title(tokens: list[str], title_str: str) -> bool:
     joined = ' '.join(tokens).casefold()
     title_low = title_str.casefold()
-    if not joined or joined == title_low:
+    if not joined or joined == title_low or joined in title_low:
         return False
     title_words = {t.casefold() for t in _clean_tokens(title_str) if t.casefold() not in _FILLER_WORDS}
     thumb_words = {t.casefold() for t in tokens if t.casefold() not in _FILLER_WORDS}
@@ -103,7 +103,7 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
         right_raw = [t for t in _clean_tokens(vs_match.group(2)) if t.casefold() not in _FILLER_WORDS] or _clean_tokens(vs_match.group(2))
         left_toks = left_raw[:2]
         right_toks = right_raw[:2]
-        while len(left_toks) + len(right_toks) > 4:
+        while len(left_toks) + len(right_toks) > 3:
             if len(left_toks) >= len(right_toks) and len(left_toks) > 1:
                 left_toks.pop()
             elif len(right_toks) > 1:
@@ -150,8 +150,8 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
                 break
     if len(chosen) < 2:
         chosen = (chosen + ['MONEY', 'MATH'])[:2]
-    chosen = chosen[:4]
-    mid = 1 if len(chosen) <= 2 else (2 if len(chosen) == 4 else 1)
+    chosen = chosen[:3]
+    mid = 1
     line1 = ' '.join(chosen[:mid]).upper()
     line2 = ' '.join(chosen[mid:]).upper()
     return {
@@ -460,11 +460,11 @@ _ARCHETYPE_RENDERERS = {
 
 
 def inspect_thumbnail_geometry(layout_meta: dict[str, Any]) -> list[str]:
-    """Verify safe margins, zero duration-badge/Finley/text collisions, 1-3 focal elements, and 2-4 word bounds."""
+    """Verify safe margins, zero duration-badge/Finley/text collisions, 1-3 focal elements, and 1-3 word bounds."""
     issues: list[str] = []
     wc = int(layout_meta.get('word_count', 0))
-    if not 2 <= wc <= 4:
-        issues.append(f'Thumbnail word_count={wc} outside strict 2-4 bold words/numbers limit.')
+    if not 1 <= wc <= 3:
+        issues.append(f'Thumbnail word_count={wc} outside strict 1-3 bold words/numbers limit.')
     if layout_meta.get('repeats_title') or layout_meta.get('distinct_from_title') is False:
         issues.append('Thumbnail copy must stay distinct from the video title for complementary CTR hooks.')
     if layout_meta.get('has_target_number') is False:
@@ -601,7 +601,7 @@ def art_direct_thumbnail(
         raw_arch = fallback_arch
     badge = strip_banned_meta_labels(str(raw.get('clash_badge') or '').strip())
     test_copy = extract_thumbnail_copy({**episode, 'thumbnail_text': badge})
-    if not (2 <= test_copy['word_count'] <= 4 and test_copy.get('has_target_number') and not test_copy.get('repeats_title')):
+    if not (2 <= test_copy['word_count'] <= 3 and test_copy.get('has_target_number') and not test_copy.get('repeats_title')):
         badge = default_badge
     expr = str(raw.get('finley_expression') or '').strip()
     if expr not in _VALID_EXPRESSIONS:
@@ -711,3 +711,46 @@ def render_thumbnail_archetype(
             f"Mobile 168x94 contrast std {mobile_audit['mobile_contrast_std']:.1f} < 32.0."
         )
     return meta
+
+
+def render_thumbnail_variant_kit(
+    episode: dict,
+    cfg: dict,
+    out_dir: Path,
+    *,
+    sample: bool = False,
+    recent_archetypes: list[str] | None = None,
+) -> dict[str, Any]:
+    """Generate 3 distinct thumbnail variants (versus, autopsy, curve) and set variant_a as primary."""
+    from shutil import copyfile
+
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    specs = (
+        ('variant_a', 'thumb_variant_a_versus.png', 'split_contrast'),
+        ('variant_b', 'thumb_variant_b_autopsy.png', 'bold_number_prop'),
+        ('variant_c', 'thumb_variant_c_curve.png', 'triptych_arc'),
+    )
+    variants: dict[str, dict[str, Any]] = {}
+    for key, fname, arch in specs:
+        v_path = out_dir / fname
+        meta = render_thumbnail_archetype(
+            episode,
+            cfg,
+            v_path,
+            archetype=arch,
+            sample=sample,
+            recent_archetypes=recent_archetypes,
+            use_art_director=(not sample),
+        )
+        meta['variant_key'] = key
+        variants[key] = meta
+
+    primary_path = out_dir / 'thumbnail.png'
+    copyfile(out_dir / 'thumb_variant_a_versus.png', primary_path)
+    return {
+        'primary_path': str(primary_path),
+        'primary_variant': 'variant_a',
+        'primary_archetype': 'split_contrast',
+        'variants': variants,
+    }

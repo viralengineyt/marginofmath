@@ -6,8 +6,11 @@ from engine.agents.script_packaging_rules import (
     classify_opening_structure,
     classify_title_pattern,
     strip_banned_meta_labels,
+    validate_human_voice,
     validate_opening_variety,
+    validate_spoken_cadence,
     validate_title_variety,
+    validate_universal_money_math_purity,
 )
 from engine.agents.strategy_store import (
     HOOK_PATTERNS,
@@ -25,6 +28,23 @@ from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion
 from engine.llm_client import generate_json
 from engine.renderer.charts import CHART_TYPES, infer_chart_spec
 from engine.renderer.closing import bridge_margin_rule_to_hook, closing_line, ensure_margin_rule_colon
+
+
+def validate_short_ai_slop_and_purity(script_data: dict) -> str:
+    """Reject robotic AI-slop phrases and bank/country-specific tax rules across Short script fields."""
+    if not isinstance(script_data, dict):
+        return 'Script must be a JSON object.'
+    parts = [
+        str(script_data.get('title') or ''),
+        str(script_data.get('description') or ''),
+        str(script_data.get('margin_rule') or ''),
+    ]
+    for b in (script_data.get('beats') or []):
+        if isinstance(b, dict):
+            parts.append(str(b.get('spoken_text') or ''))
+            parts.append(str(b.get('badge_text') or ''))
+    full_blob = ' '.join(p for p in parts if p)
+    return validate_human_voice(full_blob) or validate_universal_money_math_purity(full_blob)
 
 
 def generate_pinned_math_challenge(script_data: dict, topic: dict | None = None) -> str:
@@ -106,10 +126,12 @@ def write_script(
             longform_path=DEFAULT_LONGFORM_PATH,
         )
         if companion:
+            raw_companion_title = str(companion.get('title') or '').strip()
             insights_note += (
                 f"\nCompanion explainer context (Short serves as a focused story beat feeding into): "
-                f"{companion['title']!r} ({companion.get('duration_label', 'full')})."
+                f"{raw_companion_title!r} ({companion.get('duration_label', 'full')})."
             )
+            topic['_companion_explainer_title'] = raw_companion_title
     if not experiment and (
         topic.get('blocked_hooks')
         or topic.get('blocked_titles')
@@ -134,8 +156,12 @@ def write_script(
         + (f'\nLearned Edit & Video QA Rules (apply strictly):\n{learned_rules_block}' if learned_rules_block else '')
         + f'\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
         'VOICE & PACKAGING QUALITY (MANDATORY):\n'
+        '- 0–3s CONTRADICTION + EXACT DOLLAR GAP COLD OPEN: Sentence 1 MUST open in media res with a counterintuitive '
+        'real-dollar contradiction and exact numbers (e.g. "Paying off a $12,000 balance early can quietly leave you $4,300 poorer—here is the math."). '
+        'Strictly BAN channel introductions, greetings, or warm-up filler in Beat 1.\n'
         '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
-        'varied sentence rhythm (mix punchy 4-word observations with natural 12-16 word thoughts), subtle dry wit, '
+        'crisp spoken clauses (8–15 words average sentence length) with natural investigative reactions '
+        '("Wait—look closely at Year 12.", "Here is where the math breaks."), subtle dry wit, '
         'and concrete everyday universal details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute).\n'
         '- UNIVERSAL BEHAVIORAL MONEY MATH PURITY (MANDATORY): NEVER name specific banks, central banks, brokerages, '
         'or country-specific tax/retirement rules (NO 401k, IRA, ISA, IRS, HMRC, or local tax codes). Anchor 100% in '
@@ -144,8 +170,9 @@ def write_script(
         'vs. cash opportunity cost, and mental accounting biases using clean "$" examples.\n'
         '- Write Finley\'s narration in clean, complete sentences ending in ".", "?", or "!" (no fragmented mid-clause periods) '
         'so sentence-level synthesis delivers natural falling pitch and crisp breath pauses while keeping total runtime inside 45–55s.\n'
-        '- NEVER use AI clichés or robotic filler: "Let\'s dive in", "In today\'s video", "Here\'s the catch", '
-        '"Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
+        '- NEVER use AI clichés or robotic filler: "Furthermore", "Moreover", "It is important to note", "Delve", '
+        '"In conclusion", "Let\'s dive in", "Today we are going to", "In this video", "In today\'s video", '
+        '"Here\'s the catch", "Imagine this", "Crucially", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
         '- Return a JSON object with:\n'
         '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money angle with genuine curiosity using US "$" or currency-neutral framing ("%", hours, ratios—never UK-only "£" in title or Frame-1 hook; NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
         '  * description: 2–3 short, natural, human sentences summarizing the everyday dilemma and math takeaway in plain English (zero keyword stuffing, zero hashtags, zero boilerplate)\n'
@@ -267,6 +294,8 @@ def write_script(
         raw_obj['visual_recipe'] = target_recipe if target_recipe in VISUAL_RECIPES else infer_visual_recipe(raw_obj, topic)
         if is_story_mode:
             raw_obj['story_arc'] = 'everyday_45_55s'
+        if topic.get('_companion_explainer_title'):
+            raw_obj['companion_explainer_title'] = str(topic['_companion_explainer_title'])
         raw_obj['pinned_math_challenge'] = generate_pinned_math_challenge(raw_obj, topic=topic)
         # Ensure no two consecutive chart beats share the same chart_type
         prev_ctype = None
@@ -298,7 +327,10 @@ def write_script(
         raw = _normalize_raw(candidate)
         if not raw:
             return {}
-        local_err = validate_script(cfg, raw, experiment=experiment, story_mode=is_story_mode)
+        local_err = (
+            validate_short_ai_slop_and_purity(raw)
+            or validate_script(cfg, raw, experiment=experiment, story_mode=is_story_mode)
+        )
         if not local_err and not experiment:
             blocked_titles = topic.get('blocked_titles') or []
             blocked_hooks = topic.get('blocked_hooks') or []

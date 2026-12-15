@@ -54,12 +54,23 @@
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.18,
-      "inflation_drag": 0.24,
+      "compounding": 0.34,
+      "inflation_drag": 0.22,
       "unit_price_math": 0.32,
-      "hidden_fees": 0.38,
+      "hidden_fees": 0.42,
       "savings_vs_investing": 0.36,
       "behavioral_trap": 0.16
+    },
+    "semantic_cluster": {
+      "name": "hidden_fee_and_compounding_traps",
+      "focus_topics": [
+        "percentage_fee_drag",
+        "compounding_timing_gaps",
+        "minimum_payment_debt_traps",
+        "unit_price_shrinkflation_illusions",
+        "subscription_creep"
+      ],
+      "upload_window": "33-50"
     },
     "hook_pattern": {
       "binary_choice_question": 0.3,

@@ -27,10 +27,13 @@ from engine.agents.script_packaging_rules import (
     has_banned_meta_label,
     strip_banned_meta_labels,
     validate_description_clean,
+    validate_human_voice,
     validate_longform_title,
     validate_opening_variety,
     validate_packaging,
+    validate_spoken_cadence,
     validate_title_variety,
+    validate_universal_money_math_purity,
     validate_us_or_neutral_currency,
 )
 from engine.agents.strategy_store import (
@@ -73,6 +76,7 @@ from engine.renderer.compositor import (
     compute_finley_glide_motion,
     ease_out_cubic,
     extract_frame_kinematics_telemetry,
+    generate_sub_beat_events,
     render_center_stage_kinetic_backdrop,
     render_pip_reaction_badge,
     render_top_act_progress_bar,
@@ -107,7 +111,7 @@ from engine.renderer.finley_rig import (
 from engine.renderer.pilot_art import set_art
 from engine.renderer.shot_recipes import act_backdrop_colors
 from engine.renderer.speech_graphics import bar_cue, cue_end, progress_bar
-from engine.renderer.thumbnail import THUMBNAIL_ARCHETYPES, render_thumbnail_archetype
+from engine.renderer.thumbnail import THUMBNAIL_ARCHETYPES, render_thumbnail_archetype, render_thumbnail_variant_kit
 
 THEME = Path('config/themes/money_psychology')
 HISTORY = Path('memory/longform.json')
@@ -502,6 +506,27 @@ def _content_tokens(text: str) -> set[str]:
     return {w for w in re.findall(r'[a-z0-9]+', (text or '').casefold()) if len(w) >= 4}
 
 
+EARNED_MIDVIDEO_IDENTITY_TRIGGER = (
+    "If you like seeing the real math before signing anything, subscribe so you don't miss Thursday's breakdown."
+)
+
+
+def validate_longform_ai_slop_and_purity(episode: dict) -> str:
+    """Reject robotic AI-slop phrases and bank/country-rule violations in long-form episodes."""
+    if not isinstance(episode, dict):
+        return 'Episode must be a JSON object.'
+    parts = [
+        str(episode.get('title') or ''),
+        str(episode.get('description') or ''),
+        str(episode.get('thumbnail_text') or ''),
+    ]
+    for s in (episode.get('scenes') or []):
+        if isinstance(s, dict):
+            parts.extend([str(s.get('heading') or ''), str(s.get('evidence') or ''), str(s.get('spoken_text') or '')])
+    blob = ' '.join(p for p in parts if p)
+    return validate_human_voice(blob) or validate_universal_money_math_purity(blob)
+
+
 def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) -> str:
     """Validate long-form schema, depth-gated stages, anti-padding uniqueness, and packaging rules."""
     if not isinstance(episode, dict):
@@ -656,18 +681,25 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"scene_count={resolved_plan['scene_count']}, duration_sec={resolved_plan['duration_sec']}, "
         f"required_stages={resolved_plan['stages']}).\n"
         f"Series continuity (Episode #{series_ep_num} of the @marginofmath Household Money Math Series): "
-        f"open scene 0 directly inside the story tension (zero slow intros) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
+        f"open scene 0 in media res in 0–3s with a counterintuitive real-dollar contradiction and exact numbers "
+        f"(zero channel introductions, greetings, or warm-up filler) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
         f"Title & voice requirements: punchy, high-stakes loss/paradox statement title strictly under 58 characters "
         f"with US '$' or '%' numbers (avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
         f"NO '£' in title/hook/thumbnail, NO 'X vs Y: The Truth!' or colon-heavy SEO templates); "
-        f"write Finley for the ear with natural contractions, "
-        f"varied sentence rhythm, subtle dry wit, and grounded universal everyday details; "
+        f"write Finley for the ear with natural contractions, crisp spoken clauses (8–15 words average sentence length), "
+        f"natural investigative reactions ('Wait—look closely at Year 12.', 'Here is where the math breaks.'), subtle dry wit, and grounded universal everyday details; "
         f"STRICT PURITY: NEVER name specific banks, central banks, financial institutions, or country-specific "
         f"tax/retirement rules (no 401k, IRA, ISA, IRS, HMRC, or local tax codes)—anchor 100% in universal "
         f"behavioral money math (percentage fee drag, age 25 vs. 35 compounding, minimum-payment traps, "
         f"inflation erosion, shrinkflation, subscription creep, financing vs. cash opportunity cost, mental accounting) "
         f"with clean '$' examples; zero AI clichés "
-        f"('Let\\'s dive in', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Moreover', 'Crucially', 'Delve', 'Game-changer', 'Unlock', 'Picture this').\n"
+        f"('Furthermore', 'Moreover', 'It is important to note', 'Delve', 'In conclusion', 'Let\\'s dive in', 'Today we are going to', 'In this video', 'In today\\'s video', 'Here\\'s the catch', 'Imagine this', 'Crucially', 'Game-changer', 'Unlock', 'Picture this').\n"
+        f"Retention architecture (8–9m Long-Form): plant an explicit curiosity Open Loop in the first 15 seconds, "
+        f"end every section with a forward-pulling tension bridge, engineer a dedicated Minute 3:30–4:00 Stakes Escalation "
+        f"beat where compounding/opportunity-cost math dramatically widens the dollar gap, insert ONE concise 4-second "
+        f"earned mid-video identity-based subscribe trigger immediately after the primary Act 2/3 revelation "
+        f"(\"{EARNED_MIDVIDEO_IDENTITY_TRIGGER}\"), and close with a 15-second Binge-Loop End-Screen Bridge framing a "
+        f"companion behavioral money math investigation as the next watch (no summary endings, no outro subscribe begging).\n"
         + (
             "Anti-drop chapter bridges (MANDATORY): the final sentence of Act I and Act II MUST open a concrete "
             "numerical curiosity gap (not a wrap-up summary) resolved directly in the first 10 seconds of the next act.\n"
@@ -710,14 +742,14 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
             prompt=(
                 'Independently recalculate every example and verify realistic US/UK household premises. '
                 f"Confirm the script matches {resolved_plan['duration_tier']} ({resolved_plan['stages']}) with ZERO filler or padded recaps. "
-                'Approve only natural, human-sounding educational narration with contractions and varied spoken rhythm '
-                '(reject AI clichés like "Let\'s dive in", "In today\'s video", "Here\'s the catch", "Imagine this", "Moreover", "Crucially", "Delve", "Game-changer", "Unlock", "Picture this") '
-                'that opens naturally on sentence one inside a concrete everyday money situation with exact numbers '
-                '(no clunky "hook" framing or slide-deck recaps), '
+                'Approve only natural, human-sounding educational narration with contractions and crisp 8-15 word spoken rhythm '
+                '(reject AI clichés like "Furthermore", "Moreover", "It is important to note", "Delve", "In conclusion", "Let\'s dive in", "Today we are going to", "In this video", "In today\'s video", "Here\'s the catch", "Imagine this", "Crucially", "Game-changer", "Unlock", "Picture this") '
+                'that opens in media res on sentence one with a real-dollar contradiction and exact numbers '
+                '(no channel intros, greetings, or slide-deck recaps), '
                 'conversational curiosity title under 58 chars matching script currency and numbers (never call +50% "doubles"), '
                 'clean 2-3 sentence plain-English description, '
-                'no repeated middle arithmetic recaps, no verbal subscribe outros, anti-drop numerical curiosity bridges at the end of Act I and Act II (resolved in the first 10 seconds of the next act, never wrap-up summaries), and one clean takeaway '
-                'or single binary-choice ending without stacked CTAs or third-person phrasing. '
+                'no repeated middle arithmetic recaps, at most ONE concise mid-video identity-based subscribe trigger after the Act 2/3 revelation (zero subscribe outros at the end), anti-drop numerical curiosity bridges at the end of Act I and Act II (resolved in the first 10 seconds of the next act, never wrap-up summaries), and a 15-second Binge-Loop forward-pulling bridge at the end '
+                'without stacked CTAs or third-person phrasing. '
                 'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
             ),
             model=models['agents']['critic']['primary'],
@@ -1530,7 +1562,7 @@ def render(
         if idx_c in (2, 7, 11, 15):
             reveal_times.append(round(t_run, 2))
         t_run += len(pcm_c) / 24000
-    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.03, punch_times=None)
+    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.035, punch_times=None)
     lf_v_args = (
         [
             '-r', str(eff_fps), '-fps_mode', 'cfr',
@@ -1933,6 +1965,21 @@ def render(
     subprocess.run([ff, '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
     chapters = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
     episode['chapters'] = chapters
+    sub_beat_events_all: list[dict] = []
+    ev_cursor = 0.0
+    for idx_c, pcm_c in enumerate(clips):
+        c_dur = len(pcm_c) / 24000
+        sh_i = shots[idx_c] if idx_c < len(shots) else {}
+        sub_beat_events_all.extend(generate_sub_beat_events(
+            c_dur, start_sec=ev_cursor, fps=eff_fps,
+            shot_role=sh_i.get('stage'), chart=sh_i.get('chart'), base_pose=str(sh_i.get('pose') or 'explaining'),
+        ))
+        ev_cursor += c_dur
+    narration_text = ' '.join(
+        str(sc.get('spoken_text') or '').strip()
+        for sc in (episode.get('scenes') or [])
+        if isinstance(sc, dict) and str(sc.get('spoken_text') or '').strip()
+    )
     tele_target = Path(telemetry_path) if telemetry_path is not None else (work / 'telemetry.json')
     tele_target.parent.mkdir(parents=True, exist_ok=True)
     tele_payload = {
@@ -1942,10 +1989,15 @@ def render(
         'fps': eff_fps,
         'duration_sec': round(cursor, 4),
         'title': str(episode.get('title') or ''),
-        'chapters': chapters,
+        'thumbnail_text': str(episode.get('thumbnail_text') or ''),
+        'narration_text': narration_text,
+        'sub_beat_events': sub_beat_events_all,
+        'endscreen_safe_zones': [[220, 340, 860, 720], [1060, 340, 1700, 720]],
         'chart_sync_checks': chart_sync_checks,
         'frames': telemetry_frames,
     }
+    if cursor >= 30.0:
+        tele_payload['chapters'] = chapters
     tele_target.write_text(json.dumps(tele_payload), encoding='utf-8')
     episode['_telemetry_path'] = str(tele_target)
 
@@ -2357,7 +2409,7 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
     ]
     return {
         'title': 'Why Paying $14 to Dodge a $6 Fee Costs You $8',
-        'thumbnail_text': '$6 FEE vs $14',
+        'thumbnail_text': '$6 vs $14',
         'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
         'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
         'description': (
@@ -2470,9 +2522,12 @@ def generate_longform_bundle(
         analytics_state = load_analytics_state(analytics_state_path)
         plan = plan_longform_episode(history, cfg, analytics_state=analytics_state, tier=tier)
         episode = build_sample_longform_episode(plan, cfg)
+        kit = render_thumbnail_variant_kit(episode, cfg, bundle_dir, sample=True)
+        if arch_override is not None:
+            render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override, history=history, sample=True)
         episode['chapters'] = info.get('chapters') or []
-        episode['thumbnail_archetype'] = info.get('thumbnail_archetype', '')
-        episode['thumbnail_variant'] = info.get('thumbnail_variant', '')
+        episode['thumbnail_archetype'] = info.get('thumbnail_archetype', kit['primary_archetype'])
+        episode['thumbnail_variant'] = info.get('thumbnail_variant', kit['primary_variant'])
         tele_src = Path(info['telemetry_path']) if info.get('telemetry_path') else None
         if tele_src and tele_src.exists() and tele_src != (bundle_dir / 'telemetry.json'):
             copyfile(tele_src, bundle_dir / 'telemetry.json')
@@ -2496,6 +2551,9 @@ def generate_longform_bundle(
             },
             'video_file': 'video.mp4',
             'thumbnail_file': 'thumbnail.png' if thumb_out.exists() else '',
+            'thumbnail_variants': {
+                k: Path(v['thumbnail_path']).name for k, v in (kit.get('variants') or {}).items()
+            },
         }
         meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
         return metadata
@@ -2547,7 +2605,12 @@ def generate_longform_bundle(
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
 
-    render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override, history=history, sample=False)
+    kit = render_thumbnail_variant_kit(episode, cfg, bundle_dir, sample=False)
+    if arch_override is not None:
+        render_longform_thumbnail(episode, cfg, thumb_out, archetype=arch_override, history=history, sample=False)
+    else:
+        episode['thumbnail_archetype'] = kit['primary_archetype']
+        episode['thumbnail_variant'] = kit['primary_variant']
     metadata = {
         'version': 1,
         'content_mode': 'longform',
@@ -2567,6 +2630,9 @@ def generate_longform_bundle(
         },
         'video_file': 'video.mp4',
         'thumbnail_file': 'thumbnail.png' if thumb_out.exists() else '',
+        'thumbnail_variants': {
+            k: Path(v['thumbnail_path']).name for k, v in (kit.get('variants') or {}).items()
+        },
     }
     meta_out.write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf8')
     return metadata

@@ -339,6 +339,17 @@ def validate_longform_title(title: str, *, require_numbers: bool = False) -> str
     return ''
 
 
+_CHANNEL_INTRO_GREETING_RE = re.compile(
+    r'\b(?:'
+    r'welcome\s+back|hey\s+(?:guys|everyone|there)|hello\s+everyone|hi\s+(?:guys|everyone|there)|'
+    r'good\s+(?:morning|afternoon|evening)|thanks?\s+for\s+tuning\s+in|'
+    r'my\s+name\s+is\s+finley|i(?:\x27m|\s+am)\s+finley|'
+    r'today\s+we(?:\x27re|\s+are)\s+going\s+to|in\s+this\s+video'
+    r')\b',
+    re.IGNORECASE,
+)
+
+
 def validate_hook_opening(hook_text: str, *, require_numbers: bool = True) -> str:
     """Enforce a concrete contradiction + numbers on word 1, never textbook definitions or soft openers."""
     first = _first_sentence(hook_text)
@@ -346,6 +357,8 @@ def validate_hook_opening(hook_text: str, *, require_numbers: bool = True) -> st
         return 'Opening hook is empty.'
     if curr_err := validate_us_or_neutral_currency(first, context='Frame-1 hooks'):
         return curr_err
+    if _CHANNEL_INTRO_GREETING_RE.search(first):
+        return 'Ban channel introductions, greetings, and warm-up filler in Beat 1; open in media res with a dollar contradiction.'
     if _TEXTBOOK_OPENING_RE.search(first):
         return 'Open with a concrete consumer money trade-off and curiosity gap, not a textbook definition.'
     if _SOFT_QUESTION_OPENER_RE.search(first):
@@ -396,7 +409,13 @@ def validate_ending_and_ctas(
     video_format: str | None = None,
 ) -> str:
     """Enforce no verbal subscribe outros, no stacked CTAs, no awkward third-person phrasing, and crisp Short takeaways."""
-    if _VERBAL_SUBSCRIBE_RE.search(full_text):
+    sub_hits = _VERBAL_SUBSCRIBE_RE.findall(full_text or '')
+    if video_format == 'long':
+        if _VERBAL_SUBSCRIBE_RE.search(closing_text or ''):
+            return 'Drop verbal "subscribe" / "follow for more" outros at the end of long-form videos.'
+        if len(sub_hits) > 1:
+            return 'Allow at most one concise mid-video identity-based subscribe trigger in long-form episodes.'
+    elif sub_hits:
         return 'Drop verbal "subscribe" / "follow for more" outros.'
     if _THIRD_PERSON_CTA_RE.search(full_text):
         return 'Avoid awkward third-person CTA phrasing like "share this with a friend who...".'
@@ -503,7 +522,16 @@ def validate_pre_publish_gate(
 
 
 
-_AI_RE = re.compile(r'\b(?:let\x27s\s+dive\s+in|in\s+today\x27s\s+video|here\x27s\s+the\s+catch|imagine\s+this|moreover|crucially|delve|game-?changer|unlock|picture\s+this)\b', re.I)
+_AI_RE = re.compile(
+    r'\b(?:'
+    r'let\x27s\s+dive\s+in|in\s+today\x27s\s+video|in\s+this\s+video|'
+    r'today\s+we(?:\x27re|\s+are)\s+going\s+to|here\x27s\s+the\s+catch|'
+    r'imagine\s+this|furthermore|moreover|it\s+is\s+important\s+to\s+note|'
+    r'crucially|delve|in\s+conclusion|let\x27s\s+break\s+this\s+down|'
+    r'game-?changer|unlock|picture\s+this'
+    r')\b',
+    re.I,
+)
 _AUX_RE = re.compile(r'^(?:do|does|did|is|are|can|could|will|would|should|have|has)\b', re.I)
 _FORM_RE = re.compile(r'(?::\s*the\s+truth\b|\bvs\b[^:]*:|\bsecret\s+they\b|\bnobody\s+tells\s+you\b)', re.I)
 def find_ai_cliches(s):
@@ -516,6 +544,22 @@ def has_ai_cliche(s): return bool(_AI_RE.search(s or ''))
 def validate_human_voice(s):
     c = find_ai_cliches(s)
     return 'Remove robotic AI clichés (' + ', '.join(repr(x) for x in c[:3]) + ') and write in natural spoken English.' if c else ''
+
+
+def validate_spoken_cadence(text: str, *, min_avg_words: float = 6.0, max_avg_words: float = 16.0) -> str:
+    """Verify crisp spoken clauses (8-15 words average sentence length) free of robotic AI-slop."""
+    if ai_err := validate_human_voice(text):
+        return ai_err
+    sentences = [s.strip() for s in re.split(r'[.!?]+', text or '') if s.strip()]
+    if not sentences:
+        return ''
+    avg_len = sum(len(s.split()) for s in sentences) / len(sentences)
+    if avg_len < min_avg_words or avg_len > max_avg_words:
+        return (
+            f'Average spoken sentence length is {avg_len:.1f} words; '
+            'keep crisp 8-15 word conversational clauses.'
+        )
+    return ''
 
 
 def classify_title_pattern(title):

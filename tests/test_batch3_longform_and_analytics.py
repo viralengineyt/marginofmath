@@ -518,6 +518,53 @@ class TestBatch3LongformAndAnalytics(unittest.TestCase):
             peak_dbfs = 20.0 * math.log10(max(1e-6, peak))
             self.assertLess(peak_dbfs, -1.0)
 
+    def test_anti_ai_slop_purity_midvideo_trigger_and_3variant_thumbnails(self):
+        from engine.agents.script_packaging_rules import validate_ending_and_ctas, validate_human_voice, validate_universal_money_math_purity
+        from engine.renderer.thumbnail import extract_thumbnail_copy, inspect_thumbnail_geometry, render_thumbnail_variant_kit
+        from engine.weekly_episode import EARNED_MIDVIDEO_IDENTITY_TRIGGER, validate_longform_ai_slop_and_purity
+
+        # 1. Anti-AI-slop & zero bank/country-rule filter
+        for bad_phrase in (
+            'Furthermore, the fee compounds.',
+            'Moreover, you lose $400.',
+            'It is important to note the APR.',
+            'Let us delve into the math.',
+            'In conclusion, save your cash.',
+            "Let's dive in to this breakdown.",
+            'Today we are going to compare rates.',
+            'In this video we test $100.',
+        ):
+            self.assertTrue(validate_human_voice(bad_phrase), f'Expected AI-slop rejection for {bad_phrase!r}')
+
+        for bad_purity in ('Open a 401k today.', 'Put it in a Roth IRA or Stocks and Shares ISA.', 'Chase Bank charges 24%.'):
+            self.assertTrue(validate_universal_money_math_purity(bad_purity), f'Expected purity rejection for {bad_purity!r}')
+
+        # 2. Earned mid-video identity trigger allowed once in Long-Form, banned at end or in Shorts
+        long_full = f'Act 2 proves a $184,200 gap. {EARNED_MIDVIDEO_IDENTITY_TRIGGER} Check the next case study.'
+        self.assertEqual(validate_ending_and_ctas('Check the next case study.', long_full, video_format='long'), '')
+        self.assertTrue(validate_ending_and_ctas(EARNED_MIDVIDEO_IDENTITY_TRIGGER, long_full, video_format='long'))
+        self.assertTrue(validate_ending_and_ctas('Subscribe now.', long_full, video_format='short'))
+        self.assertEqual(validate_longform_ai_slop_and_purity({'title': '$184,200 Fee Gap', 'scenes': [{'heading': 'Act 1', 'evidence': '$184,200', 'spoken_text': long_full}]}), '')
+
+        # 3. <= 3 word non-duplicate thumbnail rule + 3-variant thumbnail kit
+        copy_meta = extract_thumbnail_copy({'title': 'Why Paying $14 Costs More', 'thumbnail_text': '$184,200 GONE NOW EXTRA'})
+        self.assertLessEqual(copy_meta['word_count'], 3)
+        self.assertFalse(copy_meta['repeats_title'])
+        geo_issues = inspect_thumbnail_geometry({'word_count': 4, 'has_target_number': True, 'distinct_from_title': True, 'repeats_title': False})
+        self.assertTrue(any('1-3' in iss for iss in geo_issues))
+
+        with TemporaryDirectory() as tmp:
+            kit = render_thumbnail_variant_kit(
+                {'title': 'Why a 1.5% Fee Costs $184,200', 'thumbnail_text': '$184,200 GONE', 'scenes': [{'evidence': '$184,200 lost'}]},
+                self.theme_cfg,
+                Path(tmp),
+                sample=True,
+            )
+            for fname in ('thumbnail.png', 'thumb_variant_a_versus.png', 'thumb_variant_b_autopsy.png', 'thumb_variant_c_curve.png'):
+                self.assertTrue((Path(tmp) / fname).exists(), f'Missing {fname}')
+            for vmeta in kit['variants'].values():
+                self.assertLessEqual(vmeta['word_count'], 3)
+
 
 if __name__ == '__main__':
     unittest.main()
