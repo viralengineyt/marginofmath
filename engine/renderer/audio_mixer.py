@@ -2,6 +2,7 @@ import asyncio
 from array import array
 import json
 import math
+import os
 import wave
 from pathlib import Path
 import re
@@ -143,6 +144,14 @@ def normalize_wav_48k_stereo(src_path: Path, out_wav: Path, *, min_bytes: int = 
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
     """Synthesize speech with fast 2-attempt edge-tts (15s timeout), circuit breaker, and gTTS/espeak-ng fallback."""
     global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
+
+    if os.getenv('GITHUB_ACTIONS') == 'true' and not os.getenv('PYTEST_CURRENT_TEST'):
+        try:
+            _synth_gtts_with_atempo(text, out_mp3, atempo=1.12)
+            if out_mp3.exists() and out_mp3.stat().st_size > 1024:
+                return []
+        except Exception as exc:
+            print(f'CI gTTS failed ({type(exc).__name__}): {exc}', flush=True)
 
     if not _EDGE_TTS_CIRCUIT_OPEN:
         await asyncio.sleep(0.4)

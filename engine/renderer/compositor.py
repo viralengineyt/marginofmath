@@ -2,6 +2,7 @@ import hashlib
 import math
 import random
 import re
+from typing import Any, Callable
 
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -2476,3 +2477,81 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         else:
             _draw_karaoke_caption(overlay, theme_cfg, caption_text, word_timings, current_t, boxes['caption'], canvas_w=w)
     return frame
+
+
+SCENE_CROSS_DISSOLVE_FRAMES = 8  # ~0.13s at 60fps
+
+
+def build_libx264_encode_args(fps: int) -> list[str]:
+    """Return libx264 FFmpeg encoding flags tuned for fast, crisp 2D chart/vector animation."""
+    if int(fps) >= 48:
+        return [
+            '-r', str(fps), '-fps_mode', 'cfr',
+            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+            '-g', '30', '-keyint_min', '30', '-sc_threshold', '0',
+            '-preset', 'veryfast', '-crf', '20', '-tune', 'animation',
+        ]
+    return [
+        '-r', str(fps), '-fps_mode', 'cfr',
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+        '-preset', 'veryfast', '-crf', '20', '-tune', 'animation',
+    ]
+
+
+def compute_scene_cross_dissolve_alpha(
+    frame_in_scene: int,
+    cross_dissolve_frames: int = SCENE_CROSS_DISSOLVE_FRAMES,
+) -> float:
+    """Return 0..1 alpha across an 8-frame (~0.13s at 60fps) scene/chapter cross-dissolve."""
+    if cross_dissolve_frames <= 1 or frame_in_scene >= cross_dissolve_frames:
+        return 1.0
+    if frame_in_scene <= 0:
+        return 1.0 / cross_dissolve_frames
+    return max(0.0, min(1.0, (frame_in_scene + 1) / cross_dissolve_frames))
+
+
+def blend_cross_dissolve(prev_frame: Image.Image, cur_frame: Image.Image, alpha: float) -> Image.Image:
+    """Alpha-blend two same-size RGB/RGBA frames for a smooth scene or chapter transition."""
+    a = max(0.0, min(1.0, float(alpha)))
+    if a >= 0.999:
+        return cur_frame
+    if a <= 0.001:
+        return prev_frame
+    return Image.blend(prev_frame, cur_frame, a)
+
+
+class FrameByteCache:
+    """Cache the last rendered raw RGB bytes buffer during static chart/frame holds."""
+
+    def __init__(self) -> None:
+        self._last_key: Any = None
+        self._last_bytes: bytes | None = None
+        self.hits: int = 0
+        self.misses: int = 0
+
+    def get_or_render(self, state_key: Any, render_fn: Callable[[], Image.Image]) -> bytes:
+        if state_key is not None and self._last_bytes is not None and state_key == self._last_key:
+            self.hits += 1
+            return self._last_bytes
+        frame = render_fn()
+        raw = frame.tobytes()
+        if state_key is not None:
+            self._last_key = state_key
+            self._last_bytes = raw
+        else:
+            self._last_key = None
+            self._last_bytes = None
+        self.misses += 1
+        return raw
+
+
+def render_frame_bytes(
+    *args,
+    frame_cache: FrameByteCache | None = None,
+    state_key: Any = None,
+    **kwargs,
+) -> bytes:
+    """Render a frame to raw RGB bytes, reusing the cached buffer when visual state is unchanged."""
+    if frame_cache is None:
+        return render_frame(*args, **kwargs).tobytes()
+    return frame_cache.get_or_render(state_key, lambda: render_frame(*args, **kwargs))

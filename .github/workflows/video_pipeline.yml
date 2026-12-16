@@ -200,7 +200,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.should_generate == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 180
     outputs:
       generated: ${{ steps.render.outputs.generated }}
     steps:

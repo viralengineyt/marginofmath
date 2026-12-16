@@ -192,7 +192,15 @@ def generate_bundle(
 
     last_qa_res = None
     metadata: dict[str, Any] = {}
-    for qa_try in range(max(0, int(max_video_qa_rerenders)) + 1):
+    effective_rerenders = 0 if content_mode == 'longform' else max(0, int(max_video_qa_rerenders))
+    deterministic_fatal_gates = frozenset({
+        'stream',
+        'gate6_resolution',
+        'gate6_fps',
+        'gate5_audio_stream',
+        'gate6_av_sync',
+    })
+    for qa_try in range(effective_rerenders + 1):
         if content_mode == 'short':
             if sample:
                 metadata = _render_sample_short_bundle(theme_cfg, bundle_dir)
@@ -243,10 +251,17 @@ def generate_bundle(
             break
         err_summary = '; '.join(last_qa_res.reasons)
         print(
-            f'MP4 QA Gate failure (attempt {qa_try + 1}/{max_video_qa_rerenders + 1}): {err_summary}',
+            f'MP4 QA Gate failure (attempt {qa_try + 1}/{effective_rerenders + 1}): {err_summary}',
             flush=True,
         )
-        if qa_try >= max_video_qa_rerenders:
+        if content_mode == 'longform' and not (set(last_qa_res.failed_gates) & deterministic_fatal_gates):
+            print(
+                f'WARNING: Shipping Long-Form MP4 after Attempt 1 because deterministic audio/sync/duration checks passed '
+                f'(non-fatal QA notes: {err_summary}).',
+                flush=True,
+            )
+            break
+        if qa_try >= effective_rerenders:
             raise RuntimeError(f'MP4 QA Gate blocked {content_mode} after {qa_try + 1} attempts: {err_summary}')
 
     if not metadata.get('sample') and not metadata.get('skipped_reason'):

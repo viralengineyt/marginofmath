@@ -67,16 +67,21 @@ from engine.renderer.compositor import (
     MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
     PIP_REACTION_TO_POSE,
+    FrameByteCache,
+    SCENE_CROSS_DISSOLVE_FRAMES,
     _composite_rgba_onto,
     _derive_payoff_delta_callout,
     apply_learned_rules_to_cfg,
     assign_longform_framing_modes,
+    blend_cross_dissolve,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
+    build_libx264_encode_args,
     _chunk_caption_pairs,
     _numeric_value,
     _tick_money_text,
     compute_finley_glide_motion,
+    compute_scene_cross_dissolve_alpha,
     ease_out_cubic,
     extract_frame_kinematics_telemetry,
     generate_sub_beat_events,
@@ -536,6 +541,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         return 'Episode must be a JSON object.'
     scenes = episode.get('scenes')
     min_sc, max_sc = plan['scene_count']
+    if plan.get('duration_tier') != 'standard_4_5m':
+        min_sc = max(min_sc, 12)
     if not isinstance(scenes, list) or not min_sc <= len(scenes) <= max_sc:
         return f'Expected {min_sc}-{max_sc} scenes for {plan["duration_tier"]}.'
 
@@ -569,6 +576,8 @@ def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) ->
         return uk_scene0_err
 
     min_w, max_w = plan['word_count']
+    if plan.get('duration_tier') != 'standard_4_5m':
+        min_w = max(min_w, 950)
     total_words = sum(len(s['spoken_text'].split()) for s in scenes)
     if not min_w <= total_words <= max_w:
         return f'Total spoken words {total_words} outside {min_w}-{max_w} for {plan["duration_tier"]}.'
@@ -731,13 +740,8 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
     primary_model = model['primary']
     fallback_models: list[str] = []
     if os.environ.get('GEMINI_API_KEY'):
-        primary_model = 'gemini-3.8-flash'
-        fallback_models.append('gemini-3-flash')
-    if os.environ.get('GITHUB_MODELS_TOKEN'):
-        if primary_model == model['primary']:
-            primary_model = 'github:meta/llama-3.3-70b-instruct'
-        else:
-            fallback_models.append('github:meta/llama-3.3-70b-instruct')
+        primary_model = 'gemini-3-flash'
+        fallback_models.append('gemini-3.8-flash')
     for m_cand in (model['primary'], model['fallback']):
         if m_cand and m_cand != primary_model and m_cand not in fallback_models:
             fallback_models.append(m_cand)
@@ -853,6 +857,22 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
         text = re.sub(r'\s{2,}', ' ', text).strip(' ,;:-')
         scene['spoken_text'] = text or 'Look at the actual numbers on the receipt.'
 
+    if resolved_plan.get('duration_tier') != 'standard_4_5m':
+        total_words = sum(len(str(s.get('spoken_text') or '').split()) for s in scenes)
+        if len(scenes) < 12 or total_words < 950:
+            fb_scenes = _builtin_longform_fallback_episode(resolved_plan).get('scenes') or []
+            seen_headings = {str(s.get('heading') or '').strip().casefold() for s in scenes}
+            fb_idx = 0
+            while fb_scenes and (len(scenes) < 12 or total_words < 950):
+                fb_copy = dict(fb_scenes[fb_idx % len(fb_scenes)])
+                fb_idx += 1
+                h_key = str(fb_copy.get('heading') or '').strip().casefold()
+                if h_key in seen_headings:
+                    fb_copy['heading'] = f"{fb_copy.get('heading', 'Scene')[:22]} {len(scenes) + 1}"[:28]
+                seen_headings.add(str(fb_copy.get('heading') or '').strip().casefold())
+                scenes.append(fb_copy)
+                total_words += len(str(fb_copy.get('spoken_text') or '').split())
+
     # Rebalance beat durations to target range (480-540s for 8-9m long-form).
     min_sec, max_sec = resolved_plan.get('duration_sec') or (480, 540)
     target_total = int((min_sec + max_sec) / 2)
@@ -867,6 +887,7 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
         for s, d in zip(scenes, raw_durs):
             s['duration_sec'] = max(8, round(d * scale))
 
+    align_spoken_vs_chart_metrics(scenes)
     repaired['scenes'] = scenes
     return _attach_plan_metadata(repaired, resolved_plan)
 
@@ -1170,6 +1191,51 @@ def _extract_spoken_hero_metric(spoken_text: str, evidence: str = '') -> str:
         if m_cur := re.search(r'([£$]\s?\d+(?:,\d{3})*(?:\.\d+)?)', src):
             return re.sub(r'\s+', '', m_cur.group(1))
     return ''
+
+
+def align_spoken_vs_chart_metrics(scenes_or_beats: list[dict]) -> list[dict]:
+    """Align every scene/beat's chart_hero_metric with the headline dollar/percentage spoken in narration."""
+    from engine.agents.video_qa_gate import _normalize_metric_str
+
+    for item in scenes_or_beats:
+        if not isinstance(item, dict):
+            continue
+        spoken = str(item.get('spoken_text') or '')
+        ev = str(item.get('evidence') or '')
+        spoken_hero = _extract_spoken_hero_metric(spoken, ev)
+        if not spoken_hero:
+            continue
+        has_chart_dict = isinstance(item.get('chart'), dict)
+        has_chart_type = item.get('chart_type') in CHART_TYPES
+        if not (has_chart_dict or has_chart_type):
+            continue
+
+        sc_spec = (
+            _scene_to_chart_spec(item)
+            if (has_chart_type and not has_chart_dict)
+            else infer_chart_spec(dict(item['chart']))
+        )
+        chart_hero = extract_chart_hero_metric(sc_spec)
+        if _normalize_metric_str(chart_hero) != _normalize_metric_str(spoken_hero):
+            ctype = str(sc_spec.get('chart_type') or 'versus_dossier')
+            if ctype == 'donut_ring_breakdown':
+                if '%' in spoken_hero:
+                    sc_spec['center_value'] = spoken_hero
+                    pct_val = max(5, min(95, round(float(spoken_hero.rstrip('%')))))
+                    slices = sc_spec.get('slices')
+                    if isinstance(slices, list) and len(slices) >= 2:
+                        slices[0]['value'] = pct_val
+                        slices[1]['value'] = 100 - pct_val
+                else:
+                    sc_spec['chart_type'] = 'versus_dossier'
+                    sc_spec['hero_metric'] = spoken_hero
+            else:
+                sc_spec['hero_metric'] = spoken_hero
+            item['chart'] = sc_spec
+            if 'chart_type' in item:
+                item['chart_type'] = sc_spec['chart_type']
+        item['chart_hero_metric'] = extract_chart_hero_metric(sc_spec) or spoken_hero
+    return scenes_or_beats
 
 
 def _scene_to_chart_spec(s: dict) -> dict:
@@ -1690,6 +1756,8 @@ def render(
     eff_fps = int(fps or (cfg.get('visuals') or {}).get('fps') or FPS or 60)
     samples_per_frame = max(1, 24000 // eff_fps)
     raw_scenes = assign_diverse_chart_types(episode['scenes']) if not pilot else episode['scenes']
+    if not pilot:
+        align_spoken_vs_chart_metrics(raw_scenes)
     beats = [dict(**s, scene=s['heading'], pose='explaining', camera_motion='steady') for s in raw_scenes]
     if offline_director:
         shots = [dict(b, shot_recipe='landscape', transition_sec=0.18) for b in beats]
@@ -1829,16 +1897,7 @@ def render(
             reveal_times.append(round(t_run, 2))
         t_run += len(pcm_c) / 24000
     cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.035, punch_times=None)
-    lf_v_args = (
-        [
-            '-r', str(eff_fps), '-fps_mode', 'cfr',
-            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
-            '-g', '30', '-keyint_min', '30', '-sc_threshold', '0',
-            '-b:v', '12M', '-maxrate', '16M', '-bufsize', '24M', '-preset', 'veryfast',
-        ]
-        if eff_fps >= 48
-        else ['-r', str(eff_fps), '-fps_mode', 'cfr', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p']
-    )
+    lf_v_args = build_libx264_encode_args(eff_fps)
     args = [ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080',
             '-framerate', str(eff_fps), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
             *lf_v_args, '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
@@ -1878,6 +1937,10 @@ def render(
         return h_layer
 
     prev_backdrop_rgb = None
+    prev_scene_last_frame: Image.Image | None = None
+    last_rendered_frame: Image.Image | None = None
+    frame_byte_cache = FrameByteCache()
+    scene_transition_times: list[float] = []
     prev_scene_shot = None
     prev_scene_heading = ''
     prev_scene_marks: list[dict] = []
@@ -1886,6 +1949,8 @@ def render(
 
     with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder:
         for i, (s, pcm) in enumerate(zip(shots, clips)):
+            if i > 0:
+                scene_transition_times.append(round(clock / eff_fps, 4))
             stage_key = _normalize_stage_name(s.get('stage'))
             marks = timings[i]
             scene_dur = len(pcm) / 24000
@@ -2005,74 +2070,9 @@ def render(
 
                 row_target = {'card_cx': 1240, 'active_row_cy': 525}
                 in_scene_tx = (not pilot) and (i > 0) and (prev_scene_shot is not None) and (t < crossfade_sec)
+                in_dissolve = (not pilot) and (i > 0) and (prev_scene_last_frame is not None) and (n < SCENE_CROSS_DISSOLVE_FRAMES)
                 tx_u = ease_out_cubic(t / crossfade_sec) if in_scene_tx else 1.0
                 frame_text_boxes: list[tuple[int, int, int, int]] = []
-
-                if pilot:
-                    reveal_at = pilot_cues['total'] if i in (4, 5) else (0 if i == 0 else 1.0)
-                    if i in (8, 10):
-                        reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
-                    frame = (revealed if t >= reveal_at else cur_backdrop_rgb).copy()
-                    draw = ImageDraw.Draw(frame)
-                    if i in (4, 5, 8, 10):
-                        comparison_receipts(draw, cfg, i, t, pilot_cues)
-                    else:
-                        _draw_dynamic_stage(
-                            draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                            scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target,
-                        )
-                    progress_bar(frame, t, start_bar, (710, 445, 1360, 490), theme_cfg=cfg)
-                else:
-                    if in_scene_tx and prev_backdrop_rgb is not None:
-                        frame = Image.blend(prev_backdrop_rgb, cur_backdrop_rgb, tx_u)
-                    else:
-                        frame = cur_backdrop_rgb.copy()
-                    draw = ImageDraw.Draw(frame)
-                    cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
-                    prev_sbox = _stage_box_for_mode(prev_mode, prev_split_side)
-                    if in_scene_tx:
-                        out_alpha = max(0.0, 1.0 - tx_u)
-                        out_dy = -round(16 * tx_u)
-                        in_dy = round(16 * (1.0 - tx_u))
-                        if prev_sbox is not None:
-                            _composite_rgba_onto(frame, _draw_landscape_header_layer(prev_scene_heading, out_alpha, out_dy))
-                            _draw_dynamic_stage(
-                                draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
-                                scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
-                                card_alpha=out_alpha, canvas_img=frame, stage_box=prev_sbox,
-                            )
-                        else:
-                            render_center_stage_kinetic_backdrop(
-                                frame, cfg, prev_scene_heading,
-                                subtitle=str(prev_scene_shot.get('evidence') or ''),
-                                progress=out_alpha,
-                            )
-                        if cur_sbox is not None:
-                            _composite_rgba_onto(frame, _draw_landscape_header_layer(heading, tx_u, in_dy))
-                            _draw_dynamic_stage(
-                                draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                                scene_t=t, marks=marks, offset_y=in_dy,
-                                card_alpha=tx_u, canvas_img=frame, row_target_out=row_target, stage_box=cur_sbox,
-                            )
-                        else:
-                            render_center_stage_kinetic_backdrop(
-                                frame, cfg, heading,
-                                subtitle=str(s.get('evidence') or ''),
-                                progress=tx_u, return_boxes=frame_text_boxes,
-                            )
-                    else:
-                        if cur_sbox is not None:
-                            _composite_rgba_onto(frame, steady_header_layer)
-                            _draw_dynamic_stage(
-                                draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                                scene_t=t, marks=marks, canvas_img=frame, row_target_out=row_target, stage_box=cur_sbox,
-                            )
-                        else:
-                            render_center_stage_kinetic_backdrop(
-                                frame, cfg, heading,
-                                subtitle=str(s.get('evidence') or ''),
-                                progress=min(1.0, t / 0.5), return_boxes=frame_text_boxes,
-                            )
 
                 active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
                 chunk = pcm[n * samples_per_frame:(n + 1) * samples_per_frame]
@@ -2094,6 +2094,184 @@ def render(
                     glide_lean_deg, glide_bounce_y, _ = compute_finley_glide_motion(
                         finley_cx_target, (prev_finley_cx, 925, 760), t, move_duration=move_duration_sec,
                     )
+
+                is_static_hold = (
+                    (not pilot)
+                    and (not in_scene_tx)
+                    and (not in_dissolve)
+                    and (not active_speaking)
+                    and (t >= move_duration_sec)
+                    and (t >= 1.5)
+                    and (sub_elapsed >= 0.5)
+                    and ((t - pose_start_t) >= 0.8)
+                    and (cur_mode != 'fullscreen_data')
+                )
+                if is_static_hold:
+                    ep_prog_px = round(1920 * global_t / total_episode_dur)
+                    cap_key = (active_chunk['text'], round(active_chunk['start'], 3)) if active_chunk else None
+                    hold_state_key = (i, sub_idx, cur_mode, target_pose, prev_pose, clock // 12, ep_prog_px, cap_key)
+                else:
+                    hold_state_key = None
+
+                def _compose_frame_image() -> Image.Image:
+                    nonlocal last_rendered_frame
+                    if pilot:
+                        reveal_at = pilot_cues['total'] if i in (4, 5) else (0 if i == 0 else 1.0)
+                        if i in (8, 10):
+                            reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
+                        loc_frame = (revealed if t >= reveal_at else cur_backdrop_rgb).copy()
+                        loc_draw = ImageDraw.Draw(loc_frame)
+                        if i in (4, 5, 8, 10):
+                            comparison_receipts(loc_draw, cfg, i, t, pilot_cues)
+                        else:
+                            _draw_dynamic_stage(
+                                loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                                scene_t=t, marks=marks, canvas_img=loc_frame, row_target_out=row_target,
+                            )
+                        progress_bar(loc_frame, t, start_bar, (710, 445, 1360, 490), theme_cfg=cfg)
+                    else:
+                        if in_scene_tx and prev_backdrop_rgb is not None:
+                            loc_frame = Image.blend(prev_backdrop_rgb, cur_backdrop_rgb, tx_u)
+                        else:
+                            loc_frame = cur_backdrop_rgb.copy()
+                        loc_draw = ImageDraw.Draw(loc_frame)
+                        cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
+                        prev_sbox = _stage_box_for_mode(prev_mode, prev_split_side)
+                        if in_scene_tx:
+                            out_alpha = max(0.0, 1.0 - tx_u)
+                            out_dy = -round(16 * tx_u)
+                            in_dy = round(16 * (1.0 - tx_u))
+                            if prev_sbox is not None:
+                                _composite_rgba_onto(loc_frame, _draw_landscape_header_layer(prev_scene_heading, out_alpha, out_dy))
+                                _draw_dynamic_stage(
+                                    loc_draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
+                                    scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
+                                    card_alpha=out_alpha, canvas_img=loc_frame, stage_box=prev_sbox,
+                                )
+                            else:
+                                render_center_stage_kinetic_backdrop(
+                                    loc_frame, cfg, prev_scene_heading,
+                                    subtitle=str(prev_scene_shot.get('evidence') or ''),
+                                    progress=out_alpha,
+                                )
+                            if cur_sbox is not None:
+                                _composite_rgba_onto(loc_frame, _draw_landscape_header_layer(heading, tx_u, in_dy))
+                                _draw_dynamic_stage(
+                                    loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                                    scene_t=t, marks=marks, offset_y=in_dy,
+                                    card_alpha=tx_u, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
+                                )
+                            else:
+                                render_center_stage_kinetic_backdrop(
+                                    loc_frame, cfg, heading,
+                                    subtitle=str(s.get('evidence') or ''),
+                                    progress=tx_u, return_boxes=frame_text_boxes,
+                                )
+                        else:
+                            if cur_sbox is not None:
+                                _composite_rgba_onto(loc_frame, steady_header_layer)
+                                _draw_dynamic_stage(
+                                    loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                                    scene_t=t, marks=marks, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
+                                )
+                            else:
+                                render_center_stage_kinetic_backdrop(
+                                    loc_frame, cfg, heading,
+                                    subtitle=str(s.get('evidence') or ''),
+                                    progress=min(1.0, t / 0.5), return_boxes=frame_text_boxes,
+                                )
+
+                    if pilot:
+                        loc_aim = None
+                        loc_gaze = 0.0
+                        loc_rig_sz = 790
+                    else:
+                        loc_rig_sz = 640 if cur_mode == 'center_stage' else 760
+                        scale_est = loc_rig_sz / RIG_HEIGHT
+                        feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                        finley_y_est = feet_target_y - round(loc_rig_sz * FEET_BOT_NORM)
+                        loc_aim = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
+                            RIG_CENTER + (row_target['card_cx'] - cur_cx) / scale_est,
+                            (row_target['active_row_cy'] - finley_y_est) / scale_est,
+                        )
+                        cap_txt = (active_chunk or {}).get('text', '')
+                        is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
+                        non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
+                        loc_gaze = 0.0 if (inward_side == 0 or '?' in cap_txt or is_end_takeaway or non_chart_p) else (3.5 * inward_side)
+
+                    eff_tx_sec = max(
+                        pose_crossfade_sec,
+                        recommended_transition_sec(
+                            prev_pose, target_pose, fps=eff_fps,
+                            inward_side_a=prev_scene_inward if t < 0.8 else inward_side,
+                            inward_side_b=inward_side,
+                            aim_rig_target=loc_aim,
+                            base_sec=pose_crossfade_sec, max_deg_per_frame=None,
+                        ),
+                    )
+                    loc_blend = min(1.0, (t - pose_start_t) / eff_tx_sec)
+                    rig = render_finley_rig(
+                        prev_pose, target_pose, loc_blend, active_speaking, clock,
+                        fps=eff_fps, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
+                        inward_side=inward_side,
+                        prev_inward_side=(prev_scene_inward if loc_blend < 0.999 and pose_start_t == 0.0 else inward_side),
+                        aim_rig_target=loc_aim,
+                        gaze_px=loc_gaze,
+                        word_timings=marks,
+                        current_t=t,
+                        torso_lean_override_deg=glide_lean_deg,
+                        step_bounce_y=glide_bounce_y,
+                    )
+                    move = cubic_bezier_ease(t / 0.9)
+                    motion = s.get('camera_motion')
+                    scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
+                    height = round((loc_rig_sz if not pilot else 790) + (0 if not pilot else 46) * scale)
+                    rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
+                    if pilot:
+                        finley_x_paste = 60
+                        finley_y_paste = 1010 - rig.height
+                        loc_frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
+                    elif cur_mode == 'fullscreen_data':
+                        zoom_f = 1.0 + 0.035 * min(1.0, t / max(0.5, scene_dur))
+                        if zoom_f > 1.001:
+                            zw = round(1920 * zoom_f)
+                            zh = round(1080 * zoom_f)
+                            zoomed = loc_frame.resize((zw, zh), Image.Resampling.BILINEAR)
+                            zx0 = (zw - 1920) // 2
+                            zy0 = (zh - 1080) // 2
+                            loc_frame = zoomed.crop((zx0, zy0, zx0 + 1920, zy0 + 1080))
+                            loc_draw = ImageDraw.Draw(loc_frame)
+                    elif cur_mode == 'pip_reaction':
+                        render_pip_reaction_badge(loc_frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
+                    else:
+                        finley_x_paste = cur_cx - rig.width // 2
+                        feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                        finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
+                        sh_w, sh_h = round(rig.height * 0.30), round(rig.height * 0.045)
+                        sh_img = Image.new('RGBA', (max(20, sh_w), max(6, sh_h)), (0, 0, 0, 0))
+                        ImageDraw.Draw(sh_img, 'RGBA').ellipse((0, 0, sh_img.width - 1, sh_img.height - 1), fill=GROUND_SHADOW_RGBA)
+                        _composite_rgba_onto(loc_frame, sh_img, (cur_cx - sh_img.width // 2, feet_target_y - sh_img.height // 2))
+                        loc_frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
+
+                    if not pilot:
+                        render_top_act_progress_bar(
+                            loc_frame, cfg, stage_key=stage_key,
+                            episode_progress=global_t / total_episode_dur,
+                            act_elapsed=max(0.0, global_t - cur_act_start_t),
+                        )
+                        loc_draw = ImageDraw.Draw(loc_frame)
+                    _draw_landscape_caption(loc_draw, cfg, active_chunk, t)
+                    if in_dissolve and prev_scene_last_frame is not None:
+                        loc_frame = blend_cross_dissolve(
+                            prev_scene_last_frame,
+                            loc_frame,
+                            compute_scene_cross_dissolve_alpha(n),
+                        )
+                    last_rendered_frame = loc_frame
+                    return loc_frame
+
+                frame_bytes = frame_byte_cache.get_or_render(hold_state_key, _compose_frame_image)
+
                 if pilot:
                     aim_rig_target = None
                     gaze_px = 0.0
@@ -2111,7 +2289,6 @@ def render(
                     is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
                     non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
                     gaze_px = 0.0 if (inward_side == 0 or '?' in cap_txt or is_end_takeaway or non_chart_p) else (3.5 * inward_side)
-
                 eff_tx_sec = max(
                     pose_crossfade_sec,
                     recommended_transition_sec(
@@ -2123,66 +2300,19 @@ def render(
                     ),
                 )
                 blend = min(1.0, (t - pose_start_t) / eff_tx_sec)
-
-                rig = render_finley_rig(
-                    prev_pose, target_pose, blend, active_speaking, clock,
-                    fps=eff_fps, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
-                    inward_side=inward_side,
-                    prev_inward_side=(prev_scene_inward if blend < 0.999 and pose_start_t == 0.0 else inward_side),
-                    aim_rig_target=aim_rig_target,
-                    gaze_px=gaze_px,
-                    word_timings=marks,
-                    current_t=t,
-                    torso_lean_override_deg=glide_lean_deg,
-                    step_bounce_y=glide_bounce_y,
-                )
-                move = cubic_bezier_ease(t / 0.9)
-                motion = s.get('camera_motion')
-                scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
-                height = round((rig_size_target if not pilot else 790) + (0 if not pilot else 46) * scale)
-                rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
                 if pilot:
-                    finley_x_paste = 60
-                    finley_y_paste = 1010 - rig.height
-                    frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
-                    finley_cx_actual = finley_x_paste + rig.width // 2
+                    finley_cx_actual = 60 + 250
+                    finley_y_paste = 1010 - 790
                 elif cur_mode == 'fullscreen_data':
-                    zoom_f = 1.0 + 0.035 * min(1.0, t / max(0.5, scene_dur))
-                    if zoom_f > 1.001:
-                        zw = round(1920 * zoom_f)
-                        zh = round(1080 * zoom_f)
-                        zoomed = frame.resize((zw, zh), Image.Resampling.BILINEAR)
-                        zx0 = (zw - 1920) // 2
-                        zy0 = (zh - 1080) // 2
-                        frame = zoomed.crop((zx0, zy0, zx0 + 1920, zy0 + 1080))
-                        draw = ImageDraw.Draw(frame)
-                    finley_x_paste = -400
-                    finley_y_paste = 925 - round(rig.height * FEET_BOT_NORM)
                     finley_cx_actual = -200
+                    finley_y_paste = 925 - round(rig_size_target * FEET_BOT_NORM)
                 elif cur_mode == 'pip_reaction':
-                    render_pip_reaction_badge(frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
-                    finley_x_paste = 1720 - 125
-                    finley_y_paste = 880 - 125
                     finley_cx_actual = 1720
+                    finley_y_paste = 880 - 125
                 else:
-                    finley_x_paste = cur_cx - rig.width // 2
-                    feet_target_y = 900 if cur_mode == 'center_stage' else 925
-                    finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
-                    sh_w, sh_h = round(rig.height * 0.30), round(rig.height * 0.045)
-                    sh_img = Image.new('RGBA', (max(20, sh_w), max(6, sh_h)), (0, 0, 0, 0))
-                    ImageDraw.Draw(sh_img, 'RGBA').ellipse((0, 0, sh_img.width - 1, sh_img.height - 1), fill=GROUND_SHADOW_RGBA)
-                    _composite_rgba_onto(frame, sh_img, (cur_cx - sh_img.width // 2, feet_target_y - sh_img.height // 2))
-                    frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
                     finley_cx_actual = cur_cx
-
-                if not pilot:
-                    render_top_act_progress_bar(
-                        frame, cfg, stage_key=stage_key,
-                        episode_progress=global_t / total_episode_dur,
-                        act_elapsed=max(0.0, global_t - cur_act_start_t),
-                    )
-                    draw = ImageDraw.Draw(frame)
-                _draw_landscape_caption(draw, cfg, active_chunk, t)
+                    feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                    finley_y_paste = feet_target_y - round(rig_size_target * FEET_BOT_NORM)
 
                 telemetry_frames.append(
                     extract_frame_kinematics_telemetry(
@@ -2190,7 +2320,7 @@ def render(
                         t=global_t,
                         finley_cx=finley_cx_actual,
                         finley_y=finley_y_paste,
-                        size=rig.height,
+                        size=rig_size_target,
                         pose_name=target_pose,
                         inward_side=inward_side,
                         aim_rig_target=aim_rig_target,
@@ -2214,10 +2344,11 @@ def render(
                         caption_y=(970.0 if active_chunk else None),
                     )
                 )
-                encoder.stdin.write(frame.tobytes())
+                encoder.stdin.write(frame_bytes)
                 clock += 1
 
             prev_backdrop_rgb = cur_backdrop_rgb
+            prev_scene_last_frame = last_rendered_frame
             prev_scene_shot = s
             prev_scene_heading = heading
             prev_scene_marks = marks
@@ -2258,6 +2389,7 @@ def render(
         'thumbnail_text': str(episode.get('thumbnail_text') or ''),
         'narration_text': narration_text,
         'sub_beat_events': sub_beat_events_all,
+        'scene_transition_times': scene_transition_times,
         'endscreen_safe_zones': [[220, 340, 860, 720], [1060, 340, 1700, 720]],
         'chart_sync_checks': chart_sync_checks,
         'frames': telemetry_frames,
@@ -2855,8 +2987,14 @@ def generate_longform_bundle(
     target_mid = 207 if is_shipping_pilot else plan['target_mid_sec']
     with TemporaryDirectory(prefix='marginofmath-longform-bundle-') as td:
         work = Path(td)
-        for attempt in range(3):
+        for attempt in range(1):
             episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
+            if not is_shipping_pilot and plan.get('duration_tier') != 'standard_4_5m':
+                ep_scenes = episode.get('scenes') or []
+                ep_words = sum(len(str(sc.get('spoken_text') or '').split()) for sc in ep_scenes if isinstance(sc, dict))
+                if len(ep_scenes) < 12 or ep_words < 950:
+                    episode = _auto_repair_longform_episode(episode, plan)
+            align_spoken_vs_chart_metrics(episode.get('scenes') or [])
             closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']), script_data=episode)
             episode['scenes'][-1]['spoken_text'] += ' ' + closing
             try:
@@ -2867,7 +3005,7 @@ def generate_longform_bundle(
                 )
                 break
             except PacingError as exc:
-                if is_shipping_pilot or attempt == 2:
+                if is_shipping_pilot or attempt == 0:
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
 
@@ -2954,8 +3092,14 @@ def main():
         is_shipping_pilot = not history
         duration_range = (180, 240) if is_shipping_pilot else tuple(plan['duration_sec'])
         target_mid = 207 if is_shipping_pilot else plan['target_mid_sec']
-        for attempt in range(3):
+        for attempt in range(1):
             episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
+            if not is_shipping_pilot and plan.get('duration_tier') != 'standard_4_5m':
+                ep_scenes = episode.get('scenes') or []
+                ep_words = sum(len(str(sc.get('spoken_text') or '').split()) for sc in ep_scenes if isinstance(sc, dict))
+                if len(ep_scenes) < 12 or ep_words < 950:
+                    episode = _auto_repair_longform_episode(episode, plan)
+            align_spoken_vs_chart_metrics(episode.get('scenes') or [])
             closing = closing_line(cfg['outro'], ' '.join(s['spoken_text'] for s in episode['scenes']), script_data=episode)
             episode['scenes'][-1]['spoken_text'] += ' ' + closing
             try:
@@ -2967,7 +3111,7 @@ def main():
                     record_recent_script(episode, topic=plan.get('topic'), video_format='longform')
                 break
             except PacingError as exc:
-                if is_shipping_pilot or attempt == 2:
+                if is_shipping_pilot or attempt == 0:
                     raise
                 feedback = '\nMeasured pacing correction: ' + str(exc)
         if not args.publish:

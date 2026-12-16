@@ -133,7 +133,7 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
         g_chains = self.models_cfg['gemini_chains']
         self.assertEqual(
             [g_chains['multimodal']['primary'], *g_chains['multimodal']['fallbacks']],
-            ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
+            ['gemini-3-flash', 'gemini-3.8-flash', 'gemini-3.6-flash'],
         )
         self.assertEqual(
             [g_chains['text']['primary'], *g_chains['text']['fallbacks']],
@@ -148,7 +148,7 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
             img_path.write_bytes(b'PNG')
             with (
                 patch('engine.llm_client._build_client', side_effect=lambda timeout_sec: _FakeClient(
-                    lambda m: (_ for _ in ()).throw(RuntimeError('429 RESOURCE_EXHAUSTED')) if m != 'gemini-3-flash' else types.SimpleNamespace(text='{"new_rules": []}'),
+                    lambda m: (_ for _ in ()).throw(RuntimeError('429 RESOURCE_EXHAUSTED')) if m != 'gemini-3.6-flash' else types.SimpleNamespace(text='{"new_rules": []}'),
                     vision_calls,
                 )),
                 patch('engine.llm_client.time.sleep'),
@@ -157,7 +157,7 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
             self.assertEqual(vis_out, {'new_rules': []})
             self.assertEqual(
                 vision_calls,
-                ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3-flash'],
+                ['gemini-3-flash', 'gemini-3.8-flash', 'gemini-3.6-flash'],
             )
 
         for agent_name, agent_cfg in self.models_cfg['agents'].items():

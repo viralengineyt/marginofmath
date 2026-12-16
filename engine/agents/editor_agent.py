@@ -17,6 +17,7 @@ from engine.renderer.compositor import (
     MouthStateHysteresis,
     build_debounced_speech_windows,
     build_ffmpeg_camera_vf,
+    build_libx264_encode_args,
     compute_finley_placement,
     ease_in_out_cosine,
     ease_out_cubic,
@@ -682,16 +683,7 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
 
     telemetry_frames: list[dict] = []
     outro_chunks_list: list[dict] = []
-    enc_v_args = (
-        [
-            '-r', str(fps), '-fps_mode', 'cfr',
-            '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
-            '-g', '30', '-keyint_min', '30', '-sc_threshold', '0',
-            '-b:v', '12M', '-maxrate', '16M', '-bufsize', '24M', '-preset', 'veryfast',
-        ]
-        if fps >= 48
-        else ['-r', str(fps), '-fps_mode', 'cfr', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'veryfast']
-    )
+    enc_v_args = build_libx264_encode_args(fps)
     with subprocess.Popen(
         [
             ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',

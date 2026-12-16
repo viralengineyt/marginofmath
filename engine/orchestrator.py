@@ -141,6 +141,10 @@ def generate_short_bundle(
                             b['pose'] = 'explaining' if b.get('pose') != 'explaining' else 'looking_right'
                             break
 
+            from engine.weekly_episode import align_spoken_vs_chart_metrics
+
+            align_spoken_vs_chart_metrics(repaired.get('beats') or [])
+
             if render_attempts >= max_render_attempts:
                 return False
 

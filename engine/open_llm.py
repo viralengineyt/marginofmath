@@ -211,7 +211,6 @@ def load_open_chains(models_cfg_path: Path = Path('config/models.yaml')) -> dict
         {'provider': 'huggingface', 'model': 'meta-llama/Llama-3.3-70B-Instruct'},
         {'provider': 'zai', 'model': 'glm-4.7-flash'},
         {'provider': 'google', 'model': 'gemma-4-31b-it'},
-        {'provider': 'github', 'model': 'meta/llama-3.3-70b-instruct'},
         {'provider': 'ovh', 'model': 'auto', 'max': 8},
     ]
     if models_cfg_path.exists():
@@ -395,7 +394,7 @@ def _call_openai_chat(
             if retry_after > 15:
                 break
             if attempt == 0:
-                sleep_fn(retry_after or 2.0)
+                sleep_fn(min(1.5, retry_after) if retry_after else 1.5)
         except json.JSONDecodeError as exc:
             raise OpenLLMError(f'{provider}/{model} returned non-JSON response: {exc}') from exc
         except (URLError, TimeoutError, OpenLLMError) as exc:
@@ -411,7 +410,7 @@ def _call_openai_chat(
             ):
                 break
             if attempt == 0:
-                sleep_fn(2.0)
+                sleep_fn(1.5)
     raise last_err or OpenLLMError(f'{provider}/{model} failed.')
 
 

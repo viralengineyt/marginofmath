@@ -5,11 +5,10 @@ gemini_chains:
     rpm_limit: 20
     rpd_limit: 80
     min_spacing_sec: 2.5
-    primary: gemini-4-hydrogen
+    primary: gemini-3-flash
     fallbacks:
       - gemini-3.8-flash
       - gemini-3.6-flash
-      - gemini-3-flash
   # High-Throughput Text & Critique Chain (Scripts, Research, Hook Scoring — 90 RPM combined free pool)
   text:
     rpm_limit: 90
@@ -116,8 +115,6 @@ open_chains:
     - provider: cohere
       model: command-a-03-2025
     - provider: github
-      model: meta/llama-3.3-70b-instruct
-    - provider: github
       model: deepseek/deepseek-v3-0324
   fast:
     - provider: google
@@ -159,8 +156,6 @@ open_chains:
       model: llama3.1-8b
     - provider: cloudflare
       model: "@cf/openai/gpt-oss-20b"
-    - provider: github
-      model: meta/llama-3.3-70b-instruct
     - provider: zai
       model: glm-4.5-flash
     - provider: mistral

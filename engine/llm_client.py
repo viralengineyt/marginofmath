@@ -14,10 +14,9 @@ _TRANSIENT_HTTP_CODES = frozenset({408, 429, 500, 502, 503, 504})
 
 # High-IQ Multimodal Chain (Vision QA Filmstrip & Thumbnail Art Director — 20 RPM / 80 RPD combined free pool)
 GEMINI_MULTIMODAL_CHAIN: tuple[str, ...] = (
-    "gemini-4-hydrogen",
+    "gemini-3-flash",
     "gemini-3.8-flash",
     "gemini-3.6-flash",
-    "gemini-3-flash",
 )
 # High-Throughput Text & Critique Chain (Scripts, Research, Hook Scoring — 90 RPM combined free pool)
 GEMINI_TEXT_CHAIN: tuple[str, ...] = (
@@ -136,7 +135,7 @@ def _call_openweights(
     system_instruction: str | None = None,
     response_json: bool = False,
     timeout_sec: int = 60,
-    max_retries: int = 2,
+    max_retries: int = 1,
 ) -> str:
     """Call an OpenAI-compatible open-weights chat completions endpoint with strict JSON repair."""
     sys_msg = (system_instruction or "").strip()
@@ -293,7 +292,7 @@ def generate_text(
     fallback_thinking_level: str | None = None,
     system_instruction: str | None = None,
     response_json: bool = False,
-    max_retries_per_model: int = 3,
+    max_retries_per_model: int = 1,
 ) -> str:
     if _is_openweights_explicit(model):
         override = model.split(":", 1)[1].strip() if ":" in model else None
@@ -443,7 +442,7 @@ def generate_json(
     fallback_model: str | Sequence[str] | None = None,
     fallback_thinking_level: str | None = None,
     system_instruction: str | None = None,
-    max_retries_per_model: int = 3,
+    max_retries_per_model: int = 1,
 ) -> dict[str, Any]:
     raw = generate_text(
         prompt=prompt,
@@ -467,7 +466,7 @@ def generate_vision_json(
     timeout_sec: int = 75,
     fallback_model: str | Sequence[str] | None = GEMINI_MULTIMODAL_CHAIN[1:],
     system_instruction: str | None = None,
-    max_retries_per_model: int = 2,
+    max_retries_per_model: int = 1,
 ) -> dict[str, Any]:
     """Call Gemini Multimodal Vision with 2.5s pacing and immediate 429 rotation across the multimodal chain."""
     from pathlib import Path

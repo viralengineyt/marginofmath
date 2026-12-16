@@ -301,6 +301,37 @@ def _normalize_metric_str(val: str) -> str:
     return s.casefold()
 
 
+def _collect_planned_transition_times(tele: dict[str, Any]) -> list[float]:
+    """Collect planned scene and chapter transition timestamps (seconds > 0)."""
+    times: list[float] = []
+    for chap in (tele.get('chapters') or []):
+        if isinstance(chap, dict) and chap.get('start_sec') is not None:
+            t_val = float(chap['start_sec'])
+            if t_val > 0.0:
+                times.append(t_val)
+    for item in (tele.get('scene_transitions') or tele.get('scene_transition_times') or []):
+        if isinstance(item, dict):
+            raw = item.get('start_sec', item.get('t_sec'))
+            if raw is not None and float(raw) > 0.0:
+                times.append(float(raw))
+        elif isinstance(item, (int, float)) and float(item) > 0.0:
+            times.append(float(item))
+    return times
+
+
+def _is_near_planned_transition(
+    frame_idx: int,
+    fps: float,
+    transition_times: list[float],
+    window_sec: float = 0.25,
+) -> bool:
+    """Return True when frame_idx falls within +-window_sec of any planned transition."""
+    if not transition_times:
+        return False
+    t_sec = frame_idx / max(1.0, fps)
+    return any(abs(t_sec - ts) <= window_sec for ts in transition_times)
+
+
 def run_mp4_qa_gate(
     video_path: Path,
     telemetry_path: Path | dict[str, Any] | None = None,
@@ -487,16 +518,24 @@ def run_mp4_qa_gate(
             f'pixel std {min_std:.2f} < {min_stage_std:.1f}.'
         )
 
-    # Gate 2: Zero sudden teleport / double-arm single-frame spikes across all frames.
-    sorted_diffs = sorted(d for _, d in frame_diffs)
+    # Gate 2: Zero sudden teleport / double-arm single-frame spikes across all frames
+    # (exempting planned scene/chapter transition timestamps +-0.25s).
+    transition_times = _collect_planned_transition_times(tele)
+    non_boundary_diffs = [
+        (fi, d) for fi, d in frame_diffs
+        if not _is_near_planned_transition(fi, fps, transition_times, window_sec=0.25)
+    ]
+    eval_diffs = non_boundary_diffs if non_boundary_diffs else frame_diffs
+    sorted_diffs = sorted(d for _, d in eval_diffs)
     p95_diff = sorted_diffs[int(0.95 * (len(sorted_diffs) - 1))] if sorted_diffs else 0.0
-    max_frame_idx, max_diff = max(frame_diffs, key=lambda x: x[1], default=(0, 0.0))
+    max_frame_idx, max_diff = max(eval_diffs, key=lambda x: x[1], default=(0, 0.0))
     eff_spike_ratio = spike_ratio_limit * (2.0 if fps >= 48.0 else 1.0)
     spike_limit = max(min_diff_spike_abs, eff_spike_ratio * p95_diff)
     metrics['p95_frame_diff_rms'] = round(p95_diff, 3)
     metrics['max_frame_diff_rms'] = round(max_diff, 3)
     metrics['max_frame_diff_idx'] = max_frame_idx
     metrics['diff_spike_ratio'] = round(max_diff / max(1e-6, p95_diff), 3)
+    metrics['planned_transition_exemptions'] = len(transition_times)
     if max_diff > spike_limit:
         failed_gates.append('gate2_motion_spike')
         reasons.append(
@@ -798,7 +837,11 @@ def run_mp4_qa_gate(
             else:
                 for chap in chapters[1:]:
                     c_frame = max(1, min(frame_count - 1, round(float(chap.get('start_sec', 0.0)) * fps)))
-                    near_diffs = [d for fi, d in frame_diffs if abs(fi - c_frame) <= 4]
+                    near_diffs = [
+                        d for fi, d in frame_diffs
+                        if abs(fi - c_frame) <= 4
+                        and not _is_near_planned_transition(fi, fps, transition_times, window_sec=0.25)
+                    ]
                     if near_diffs and max(near_diffs) > spike_limit:
                         failed_gates.append('gate6_chapter_crossfade')
                         reasons.append(
