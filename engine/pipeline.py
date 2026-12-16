@@ -429,6 +429,8 @@ def publish_bundle_platform(
             'platform': 'youtube',
             'status': 'published',
             **yt_res,
+            'comment_id': str((yt_res or {}).get('comment_id') or ''),
+            'comment_posted': bool((yt_res or {}).get('comment_posted')),
             'studio_edit_url': studio_edit_url,
             'studio_comments_url': studio_comments_url,
             'pinned_math_challenge': pinned_challenge,

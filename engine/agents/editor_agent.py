@@ -746,6 +746,7 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
                 prev_finley_placement=prev_placement,
                 visual_recipe=beat.get('visual_recipe'),
                 speech_word_timings=beat.get('word_timings'),
+                wide_card=True,
                 telemetry_sink=frame_tele,
             )
             telemetry_frames.append(frame_tele)
@@ -772,6 +773,9 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         handle_badge = theme_cfg.get('channel_handle', '@marginofmath')
         outro_kfs: list[Path] = []
 
+        last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
+        persistent_chart = last_chart_beat['chart'] if last_chart_beat else None
+
         kf0_tele: dict = {}
         outro_kf0 = render_frame(
             theme_cfg=theme_cfg,
@@ -789,10 +793,12 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
             word_timings=(outro_chunks_list[0].get('words') if outro_chunks_list else None),
             current_t=0.25 * outro_span,
             is_hook=False,
+            chart=persistent_chart,
             shot_role='outro',
             shot_time=0.25 * outro_span,
             shot_span=outro_span,
             speech_energy=0.6,
+            wide_card=True,
             telemetry_sink=kf0_tele,
         )
         telemetry_frames.append(kf0_tele)
@@ -800,12 +806,12 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         outro_kf0.save(kf0_path, format='PNG', compress_level=1)
         outro_kfs.append(kf0_path)
 
-        # Final outro keyframe settles cleanly back into Frame 0 for loop-seam continuity.
+        # Final outro keyframe settles into Frame 0's hook card for a seamless loop (< 0.025 diff).
         kf1_tele: dict = {}
         outro_kf1 = render_frame(
             theme_cfg=theme_cfg,
             scene_name=hook_scene,
-            pose_name='neutral',
+            pose_name=str(hook_beat.get('pose') or 'explaining'),
             badge_text=hook_badge or handle_badge,
             caption_text='',
             is_speaking=False,
@@ -814,16 +820,18 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
             beat_progress=0.0,
             prev_pose='neutral',
             pose_blend=1.0,
-            pose_elapsed=0.0,
+            pose_elapsed=0.4,
             current_t=0.0,
             is_hook=bool(hook_badge),
+            chart=hook_beat.get('chart'),
             choices=frame1_choices,
             choice_tones=hook_beat.get('choice_tones'),
-            shot_role='hook',
-            shot_time=0.0,
-            shot_span=max(0.5, float(hook_beat['end']) - float(hook_beat['start'])),
+            shot_role='outro',
+            shot_time=outro_span,
+            shot_span=outro_span,
             speech_energy=0.0,
             loop_settle_progress=0.0,
+            wide_card=True,
             telemetry_sink=kf1_tele,
         )
         telemetry_frames.append(kf1_tele)

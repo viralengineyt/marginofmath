@@ -350,7 +350,7 @@ def _draw_top_comparison_badge(draw, theme_cfg, text, center_x, top_y, col_left,
     draw.line((col_left, top_y + 32, col_right, top_y + 32), fill=pal['border'], width=1)
 
 
-def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook: bool = False) -> tuple[int, int, int, int] | None:
+def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook: bool = False, wide_upper: bool = False) -> tuple[int, int, int, int] | None:
     """Return the bounding box of active editorial cards/choices, or None when absent."""
     if not (bag_offers or choices or chart):
         return None
@@ -358,6 +358,9 @@ def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook:
     if is_hook and choices and not (chart or bag_offers):
         hook_top = stage_top
         return (80, hook_top, 1000, hook_top + 340)
+    if wide_upper:
+        # 82% of 1080px width (97..983 = 886px) in the upper-middle zone above Finley.
+        return (97, stage_top, 983, min(stage_top + 420, stage_bot - 560))
     col_left = 390 if bounds[0] <= 120 else max(bounds[0] + 300, 390)
     col_right = 1030 if col_left == 390 else bounds[1]
     top = stage_top
@@ -2161,6 +2164,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                  outgoing_badge_text='', outgoing_badge_alpha=0.0, outgoing_is_hook=False,
                  badge_alpha=1.0, caption_alpha=1.0, loop_settle_progress=0.0, loop_target_scene=None,
                  outgoing_shot_role=None, outgoing_scene_name=None, scene_tx_alpha: float = 1.0,
+                 wide_card: bool = False,
                  telemetry_sink: dict | None = None):
     visuals = theme_cfg['visuals']
     apply_learned_rules_to_cfg(theme_cfg)
@@ -2171,7 +2175,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     boxes = shorts_safe_boxes(theme_cfg)
     bounds = (boxes['header'][0], boxes['header'][2])
     center_x = (bounds[0] + bounds[1]) // 2
-    col_box = stage_card_bounds(boxes['stage'], bounds, chart, bag_offers, choices, is_hook=is_hook)
+    col_box = stage_card_bounds(boxes['stage'], bounds, chart, bag_offers, choices, is_hook=is_hook, wide_upper=wide_card)
     recipe = resolve_shot_recipe(shot_role, shot_recipe)
     interrupt_t = max(float(current_t or 0.0), float(shot_time or 0.0))
     effective_chart_t = (

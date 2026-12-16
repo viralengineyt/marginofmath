@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import random
 import re
+import time
 import zlib
 
 try:
@@ -369,13 +370,16 @@ def _build_reach_metadata(
                 tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
                 body_parts.append(tpl.format(rule=takeaway))
         if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
-            comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
-            duration_label = str(companion_explainer.get('duration_label') or 'full').strip() or 'full'
-            dur_prefix = '' if duration_label.casefold() == 'full' else f'{duration_label} '
-            comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
-            body_parts.append(
-                comp_tpl.format(title=comp_title, dur_label=duration_label, dur_prefix=dur_prefix)
-            )
+            match_reason = str(companion_explainer.get('match_reason') or '')
+            # Only link a Long-Form explainer in a Short's description when the topic actually matches.
+            if match_reason not in ('latest_8_9m_fallback', 'latest_explainer'):
+                comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
+                duration_label = str(companion_explainer.get('duration_label') or '').strip()
+                dur_prefix = '' if (not duration_label or duration_label.casefold() == 'full') else f'{duration_label} '
+                comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
+                comp_line = comp_tpl.format(title=comp_title, dur_label=(duration_label or 'full'), dur_prefix=dur_prefix)
+                comp_line = re.sub(r'\bfull\s+full\b', 'Full', comp_line, flags=re.IGNORECASE)
+                body_parts.append(comp_line)
     elif fmt == 'long':
         chapters = script_data.get('chapters')
         if isinstance(chapters, list) and chapters:
@@ -561,6 +565,62 @@ def validate_youtube_educational_metadata(body: dict) -> str:
     return ''
 
 
+def _post_top_level_comment(
+    youtube: Any,
+    video_id: str,
+    comment_text: str,
+    *,
+    index_wait_sec: float = 10.0,
+    retry_backoff_sec: float = 5.0,
+    max_retries: int = 2,
+    sleep_fn: Any = None,
+) -> tuple[str, bool]:
+    """Wait 10s for YouTube video indexing, insert top-level comment with 2x 5s retries, and verify via list()."""
+    if not hasattr(youtube, 'commentThreads') or not str(comment_text or '').strip():
+        return '', False
+    sleeper = sleep_fn or time.sleep
+    if index_wait_sec > 0:
+        sleeper(index_wait_sec)
+    body = {
+        'snippet': {
+            'videoId': video_id,
+            'topLevelComment': {'snippet': {'textOriginal': str(comment_text).strip()}},
+        }
+    }
+    last_exc: Exception | None = None
+    comment_id = ''
+    for attempt in range(max_retries + 1):
+        try:
+            resp = youtube.commentThreads().insert(part='snippet', body=body).execute()
+            if isinstance(resp, dict):
+                comment_id = str(resp.get('id') or '').strip()
+            if hasattr(youtube.commentThreads(), 'list'):
+                try:
+                    listed = youtube.commentThreads().list(
+                        part='snippet',
+                        videoId=video_id,
+                        maxResults=5,
+                    ).execute()
+                    if isinstance(listed, dict) and not comment_id:
+                        items = listed.get('items') or []
+                        if items and isinstance(items[0], dict):
+                            comment_id = str(items[0].get('id') or '').strip()
+                except Exception as list_exc:
+                    print(f'[Upload] Comment verification list() warning for {video_id}: {list_exc}', flush=True)
+            return comment_id, True
+        except Exception as exc:
+            last_exc = exc
+            if attempt < max_retries:
+                print(
+                    f'[Upload] commentThreads.insert attempt {attempt + 1}/{max_retries + 1} failed for {video_id} '
+                    f'({exc}); retrying in {retry_backoff_sec:.0f}s...',
+                    flush=True,
+                )
+                sleeper(retry_backoff_sec)
+    print(f'[Upload] Top-level comment skipped for {video_id}: {last_exc}', flush=True)
+    return '', False
+
+
 def upload_video(
     video_path: Path,
     script_data: dict,
@@ -673,21 +733,6 @@ def upload_video(
         result['pinned_comment'] = pinned_comment
         result['companion_explainer'] = companion
         result['related_video_handoff'] = handoff
-        if hasattr(youtube, 'commentThreads') and pinned_comment:
-            try:
-                youtube.commentThreads().insert(
-                    part='snippet',
-                    body={
-                        'snippet': {
-                            'videoId': response['id'],
-                            'topLevelComment': {'snippet': {'textOriginal': pinned_comment}},
-                        }
-                    },
-                ).execute()
-                result['pinned_comment_posted'] = True
-            except Exception as exc:
-                result['pinned_comment_posted'] = False
-                print(f"Pinned comment skipped for {response['id']}: {exc}", flush=True)
         print(
             f"Companion explainer for YouTube Studio Related Video: "
             f"\"{companion['title']}\" ({companion['video_id']}) | Studio edit: {studio_edit_url}",
@@ -710,21 +755,15 @@ def upload_video(
         from engine.agents.script_agent import generate_pinned_math_challenge
         challenge_text = generate_pinned_math_challenge(script_data, topic=topic)
     result['pinned_math_challenge'] = challenge_text
-    if hasattr(youtube, 'commentThreads') and challenge_text and not result.get('pinned_comment_posted'):
-        try:
-            youtube.commentThreads().insert(
-                part='snippet',
-                body={
-                    'snippet': {
-                        'videoId': response['id'],
-                        'topLevelComment': {'snippet': {'textOriginal': challenge_text}},
-                    }
-                },
-            ).execute()
-            result['pinned_math_challenge_posted'] = True
-        except Exception as exc:
-            result['pinned_math_challenge_posted'] = False
-            print(f"Pinned math challenge comment warning for {response['id']}: {exc}", flush=True)
+
+    top_comment_text = str(result.get('pinned_comment') or '').strip() or challenge_text
+    comment_id, comment_posted = _post_top_level_comment(youtube, response['id'], top_comment_text)
+    result['comment_id'] = comment_id
+    result['comment_posted'] = comment_posted
+    if companion and result.get('pinned_comment'):
+        result['pinned_comment_posted'] = comment_posted
+    else:
+        result['pinned_math_challenge_posted'] = comment_posted
     if status['privacyStatus'] == 'public':
         if response.get('status', {}).get('privacyStatus') != 'public':
             raise RuntimeError(f"YouTube accepted {response['id']} but did not confirm public visibility.")
