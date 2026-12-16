@@ -815,8 +815,13 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
     repaired['description'] = sanitize_universal_money_math_text(str(repaired['description']))
     if not isinstance(repaired.get('tags'), list) or not repaired['tags']:
         repaired['tags'] = ['money math', 'household budget', 'hidden fees']
-    if not repaired.get('thumbnail_text'):
-        repaired['thumbnail_text'] = '$36 vs $44'
+    from engine.renderer.thumbnail import clamp_thumbnail_text
+
+    repaired['thumbnail_text'] = clamp_thumbnail_text(
+        str(repaired.get('thumbnail_text') or '$36 vs $44'),
+        title=str(repaired.get('title') or ''),
+        max_words=3,
+    )
     scenes = [dict(s) for s in (repaired.get('scenes') or []) if isinstance(s, dict)]
     if not scenes:
         return _builtin_longform_fallback_episode(resolved_plan)

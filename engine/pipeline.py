@@ -750,7 +750,7 @@ def main() -> None:
             respect_slot_dedup=args.respect_slot_dedup,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
-            fps=args.fps,
+            fps=getattr(args, 'fps', None),
         )
         print(json.dumps({'generated': not bool(meta.get('skipped_reason')), 'mode': args.mode, 'bundle_dir': str(args.bundle_dir)}))
         return
@@ -779,7 +779,6 @@ def main() -> None:
             results,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
-            fps=args.fps,
         )
         print(json.dumps(summary, indent=2))
         return
@@ -796,7 +795,7 @@ def main() -> None:
                 persist_learning=(args.platforms != 'none' and not args.sample),
                 archive_dir=args.archive_dir,
                 archive_retention_days=args.archive_retention_days,
-                fps=args.fps,
+                fps=getattr(args, 'fps', None),
             )
         results = publish_bundle_parallel(
             args.bundle_dir,
@@ -808,7 +807,6 @@ def main() -> None:
             results,
             archive_dir=args.archive_dir,
             archive_retention_days=args.archive_retention_days,
-            fps=args.fps,
         )
         print(json.dumps({'bundle_dir': str(args.bundle_dir), 'results': results}, indent=2))
 

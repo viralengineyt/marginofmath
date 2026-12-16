@@ -762,10 +762,11 @@ def run_gemini_vision_rule_learner(
         resp = generate_vision_json(
             prompt,
             filmstrip_path,
-            model=model,
+            model='gemini-3-flash',
             thinking_level='low',
-            fallback_model=GEMINI_MULTIMODAL_CHAIN[1:],
-            timeout_sec=75,
+            fallback_model=(),
+            timeout_sec=15,
+            max_retries_per_model=1,
         )
     except Exception as exc:
         print(f'WARNING: Gemini Vision QA skipped due to API error ({type(exc).__name__}): {exc}', flush=True)

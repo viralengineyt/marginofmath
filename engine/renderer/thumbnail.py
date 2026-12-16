@@ -82,6 +82,20 @@ def _clean_tokens(text: str) -> list[str]:
     return [tok for tok in cleaned.split() if tok]
 
 
+def clamp_thumbnail_text(text: str, *, title: str = '', max_words: int = 3) -> str:
+    """Deterministically clamp thumbnail copy to <= max_words punchy words, stripping trailing connectors."""
+    cleaned = strip_banned_meta_labels(str(text or '').strip())
+    tokens = [t for t in cleaned.split() if t]
+    connectors = {'vs', 'vs.', 'versus', 'and', 'or', 'the', 'a', 'an', 'to', 'of', 'for', 'in', 'on', 'at', 'with'}
+    tokens = tokens[:max(1, int(max_words))]
+    while len(tokens) > 1 and tokens[-1].casefold() in connectors:
+        tokens.pop()
+    out = ' '.join(tokens).strip()
+    if title and out.casefold() == str(title).strip().casefold():
+        out = ' '.join(tokens[:-1]).strip() if len(tokens) > 1 else 'MONEY MATH'
+    return out or 'MONEY MATH'
+
+
 def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
     """Extract a punchy 2-4 word/number headline (never repeating the video title) with zero meta-stamps."""
     title_str = strip_banned_meta_labels(str(episode.get('title') or 'Money Math').strip())
@@ -151,6 +165,8 @@ def extract_thumbnail_copy(episode: dict) -> dict[str, Any]:
     if len(chosen) < 2:
         chosen = (chosen + ['MONEY', 'MATH'])[:2]
     chosen = chosen[:3]
+    while len(chosen) > 1 and chosen[-1].casefold() in _FILLER_WORDS:
+        chosen.pop()
     mid = 1
     line1 = ' '.join(chosen[:mid]).upper()
     line2 = ' '.join(chosen[mid:]).upper()
