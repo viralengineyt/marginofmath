@@ -69,6 +69,22 @@ def _fmt_money(val: float, prefix: str = '$') -> str:
     return f'{sign}{prefix}{av:,.2f}'
 
 
+def _clean_axis_max(raw_max: float) -> float:
+    """Round raw_max up to a clean multiple divisible by 4 so 0/25/50/75/100% ticks are clean."""
+    v = max(4.0, float(raw_max))
+    for step in (4.0, 8.0, 20.0, 40.0, 100.0, 200.0, 400.0, 1000.0, 2000.0, 4000.0, 10000.0, 20000.0, 40000.0, 100000.0, 200000.0, 400000.0):
+        if v <= step * 4.0:
+            return math.ceil(v / step) * step
+    mag = 10.0 ** math.floor(math.log10(v))
+    return math.ceil(v / mag) * mag
+
+
+def _sanitize_chart_text(text: str) -> str:
+    s = str(text or '')
+    s = s.replace('!=', ' vs. ').replace('==', ' = ').replace('<=', ' at most ').replace('>=', ' at least ')
+    return re.sub(r'\s{2,}', ' ', s).strip()
+
+
 def render_supersampled_chart(
     width: int,
     height: int,
@@ -226,9 +242,11 @@ def _render_compound_area_curve(
         while len(series_b) < n:
             series_b.append(series_b[-1])
 
-        x_labels = list(chart.get('x_labels') or [f'Yr {k + 1}' for k in range(n)])
-        label_a = str(chart.get('label_a') or 'Scenario A')
-        label_b = str(chart.get('label_b') or 'Scenario B')
+        time_unit = str(chart.get('time_unit') or 'year').lower()
+        x_prefix = 'Mo' if time_unit.startswith('month') else 'Yr'
+        x_labels = list(chart.get('x_labels') or [f'{x_prefix} {k + 1}' for k in range(n)])
+        label_a = _sanitize_chart_text(str(chart.get('label_a') or 'Scenario A'))
+        label_b = _sanitize_chart_text(str(chart.get('label_b') or 'Scenario B'))
 
         is_1080p = (sw // max(1, s)) >= 760
         pad_l = (96 * s) if is_1080p else (78 * s)
@@ -240,8 +258,9 @@ def _render_compound_area_curve(
         pw = max(40, px1 - px0)
         ph = max(40, py1 - py0)
 
-        max_v = max(max(series_a), max(series_b), 1.0) * 1.12
         min_v = min(0.0, min(series_a), min(series_b))
+        raw_max = max(max(series_a), max(series_b), 1.0) * 1.08
+        max_v = _clean_axis_max(raw_max) if min_v == 0.0 else raw_max
         span_v = max(1e-3, max_v - min_v)
 
         axis_font = load_mono_font(theme_cfg, (20 * s) if is_1080p else max(13 * s, int(15 * s)))
@@ -571,28 +590,29 @@ def _render_unit_cost_scatter_plot(
         ph = max(60, py1 - py0)
 
         max_x = max([float(pt['x']) for pt in points], default=100.0) * 1.15
-        max_y = max([float(pt['y']) for pt in points], default=10.0) * 1.20
+        max_y = _clean_axis_max(max([float(pt['y']) for pt in points], default=10.0) * 1.15)
         fair_slope = float(chart.get('fair_slope') or (
             min(float(pt['y']) / max(1e-6, float(pt['x'])) for pt in points)
         ))
 
         axis_font = load_mono_font(theme_cfg, (20 * s) if is_1080p else max(13 * s, int(14 * s)))
         # Axes & grid
-        for g_idx in range(4):
-            gy = py1 - (g_idx / 3.0) * ph
+        for g_idx in range(5):
+            gy = py1 - (g_idx / 4.0) * ph
             _draw_dashed_line(draw, (px0, gy), (px1, gy), _hex_rgba(BORDER_HEX, 200), max(1, s), 7 * s, 6 * s)
-            draw_tabular_text(draw, (px0 - 10 * s, gy), _fmt_money((g_idx / 3.0) * max_y), axis_font, MUTED_HEX, anchor='rm')
+            draw_tabular_text(draw, (px0 - 10 * s, gy), _fmt_money((g_idx / 4.0) * max_y), axis_font, MUTED_HEX, anchor='rm')
         draw.line((px0, py1, px1, py1), fill=_hex_rgba(INK_HEX, 200), width=max(2, 2 * s))
         draw.line((px0, py0, px0, py1), fill=_hex_rgba(INK_HEX, 200), width=max(2, 2 * s))
 
-        # Dashed Fair Unit Rate slope
+        # Dashed benchmark slope
         fair_end_y = min(max_y, fair_slope * max_x)
         fair_end_x = fair_end_y / max(1e-6, fair_slope)
         fx1 = px0 + (fair_end_x / max_x) * pw * p
         fy1 = py1 - (fair_end_y / max_y) * ph * p
         _draw_dashed_line(draw, (px0, py1), (fx1, fy1), _hex_rgba(TEAL_HEX, 230), max(2, 3 * s), 10 * s, 7 * s)
         if p > 0.65:
-            draw.text((min(px1 - 140 * s, fx1 - 8 * s), max(py0 + 48 * s, fy1 - 16 * s)), 'FAIR UNIT RATE', font=axis_font, fill=TEAL_HEX, anchor='rm')
+            rate_lbl = str(chart.get('fair_rate_label') or 'BENCHMARK RATE')
+            draw.text((min(px1 - 140 * s, fx1 - 8 * s), max(py0 + 48 * s, fy1 - 16 * s)), rate_lbl, font=axis_font, fill=TEAL_HEX, anchor='rm')
 
         lbl_font = load_sans_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
         for idx, pt in enumerate(points):
@@ -608,7 +628,7 @@ def _render_unit_cost_scatter_plot(
             draw.text((px, py + r + (18 * s if is_1080p else 14 * s)), str(pt.get('label', '')), font=lbl_font, fill=INK_HEX, anchor='mm')
 
         if p >= 0.72:
-            badge_txt = str(chart.get('overcharge_badge') or '+25% ABOVE FAIR RATE')
+            badge_txt = _sanitize_chart_text(str(chart.get('overcharge_badge') or '+25% ABOVE BENCHMARK'))
             badge_font = load_mono_font(theme_cfg, (24 * s) if is_1080p else max(13 * s, int(15 * s)))
             bw = int(draw.textlength(badge_txt, font=badge_font) + 30 * s)
             bh = (42 * s) if is_1080p else (32 * s)
@@ -679,9 +699,11 @@ def _render_receipt_autopsy(
                 sweep_w = int((ix1 - ix0) * min(1.0, (p * n - idx) if not word_timings else 1.0))
                 if sweep_w > 12 * s:
                     draw.rounded_rectangle((ix0 + 2 * s, ry0 + 2 * s, ix0 + sweep_w - 2 * s, ry1 - 2 * s), radius=10 * s, fill=_hex_rgba(GOLD_HEX, 32))
-            draw.text((ix0 + 20 * s, (ry0 + ry1) // 2), str(row.get('label', '')), font=lbl_font, fill=INK_HEX, anchor='lm')
+            lbl_txt = _sanitize_chart_text(str(row.get('label', '')))
+            lbl_f = fit_font(draw, theme_cfg, lbl_txt, (26 * s) if is_1080p else max(15 * s, int(19 * s)), max(80 * s, int((ix1 - ix0) * 0.56) - 24 * s))
+            draw.text((ix0 + 20 * s, (ry0 + ry1) // 2), lbl_txt, font=lbl_f, fill=INK_HEX, anchor='lm')
             val_col = TERRA_HEX if is_trap else TEAL_HEX
-            draw_tabular_text(draw, (ix1 - 20 * s, (ry0 + ry1) // 2), str(row.get('value', '')), val_font, val_col, anchor='rm')
+            draw_tabular_text(draw, (ix1 - 20 * s, (ry0 + ry1) // 2), _sanitize_chart_text(str(row.get('value', ''))), val_font, val_col, anchor='rm')
 
     return render_supersampled_chart(w, h, _draw)
 
@@ -751,10 +773,15 @@ def _render_versus_dossier(
                 outline=_hex_rgba(acc if is_act else BORDER_HEX, alpha_v),
                 width=(3 * s if is_act else s),
             )
-            tag = strip_banned_meta_labels(str(card.get('tag', f'OPTION {chr(65 + idx)}'))).upper()
+            tag = _sanitize_chart_text(strip_banned_meta_labels(str(card.get('tag', f'OPTION {chr(65 + idx)}')))).upper()
             draw_tracked_text(draw, (cx0 + 20 * s, iy0 + 26 * s), tag, tag_font, _hex_rgba(acc, alpha_v), tracking=0.05, anchor='lm', uppercase=True)
-            draw.text((cx0 + 20 * s, iy0 + 60 * s), str(card.get('title', '')), font=title_font, fill=_hex_rgba(INK_HEX, alpha_v), anchor='lm')
-            draw_tabular_text(draw, (cx0 + 20 * s, (iy0 + card_bot) // 2 + 24 * s), str(card.get('result', '')), num_font, _hex_rgba(acc, alpha_v), anchor='lm')
+            card_title = _sanitize_chart_text(str(card.get('title', '')))
+            if card_title and card_title.casefold() != tag.casefold():
+                tf = fit_font(draw, theme_cfg, card_title, (26 * s) if is_1080p else max(15 * s, int(19 * s)), max(80 * s, col_w - 40 * s))
+                draw.text((cx0 + 20 * s, iy0 + 60 * s), card_title, font=tf, fill=_hex_rgba(INK_HEX, alpha_v), anchor='lm')
+            res_txt = _sanitize_chart_text(str(card.get('result', '')))
+            rf = fit_font(draw, theme_cfg, res_txt, (54 * s) if is_1080p else max(26 * s, int(38 * s)), max(80 * s, col_w - 40 * s), mono=True)
+            draw_tabular_text(draw, (cx0 + 20 * s, (iy0 + card_bot) // 2 + 24 * s), res_txt, rf, _hex_rgba(acc, alpha_v), anchor='lm')
 
         # Bottom payoff delta badge
         delta_txt = str(chart.get('delta_callout') or '')

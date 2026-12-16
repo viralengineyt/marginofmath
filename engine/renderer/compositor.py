@@ -48,7 +48,8 @@ from engine.renderer.shot_recipes import (
 )
 
 
-def _draw_ivory_backdrop(draw, w, h, top_rgb=(250, 249, 245), bot_rgb=(242, 239, 230)):
+def _draw_ivory_backdrop(draw, w, h, top_rgb=(244, 241, 234), bot_rgb=(244, 241, 234)):
+    draw.rectangle([(0, 0), (w, h)], fill=(top_rgb[0], top_rgb[1], top_rgb[2], 255))
     for band in range(0, h, 16):
         ratio = min(1.0, band / max(1, h))
         r = int(top_rgb[0] + (bot_rgb[0] - top_rgb[0]) * ratio)
@@ -390,18 +391,28 @@ def _infer_hook_choice_tones(choices: list, choice_tones: list[str] | None = Non
     return 'gain', 'loss'
 
 
+def _sanitize_editorial_ops(text: str) -> str:
+    """Replace programming operators with clean editorial text and normalize unit weights."""
+    s = str(text or '')
+    s = s.replace('!=', ' vs. ').replace('==', ' = ').replace('<=', ' at most ').replace('>=', ' at least ')
+    s = re.sub(r'(\d+(?:\.\d+)?)\s+([gGkKmMlL])\b', r'\1\2', s)
+    return re.sub(r'\s{2,}', ' ', s).strip()
+
+
 def _split_clash_anchor(label: str) -> tuple[str, str]:
     """Split a choice label into (context_text, primary_dollar_or_percent_anchor)."""
-    matches = list(_CLASH_NUM_RE.finditer(label))
+    cleaned = _sanitize_editorial_ops(label)
+    matches = list(_CLASH_NUM_RE.finditer(cleaned))
     if not matches:
-        return '', label.strip()
+        return '', cleaned
     # Prefer currency or percentage tokens over weight/count numbers when multiple exist.
     primary = next(
-        (m for m in matches if any(sym in m.group(0) for sym in ('$','£','€','%'))),
+        (m for m in matches if any(sym in m.group(0) for sym in ('$', '£', '€', '%'))),
         matches[-1],
     )
     anchor = primary.group(0).strip()
-    ctx = (label[:primary.start()] + ' ' + label[primary.end():]).strip()
+    ctx = (cleaned[:primary.start()] + ' ' + cleaned[primary.end():]).strip()
+    ctx = re.sub(r'\b(?:for|at)\s*$', '', ctx, flags=re.IGNORECASE).strip()
     ctx = re.sub(r'\s{2,}', ' ', ctx).strip(' ·:-')
     return ctx, anchor
 
@@ -946,29 +957,17 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                     _composite_rgba_onto(draw, p_layer, (col_left, pill_y0 + round(12 * (1.0 - d_u))))
         return
 
-    # Unified high-craft editorial card (640x660, 24px radius, 36px padding, 2px #D8D3C8 border, 24px pill bars)
+    # Unified high-craft editorial card stacked strictly with cumulative cursor_y (zero overlaps)
     margin = 20
-    pad = 36
-    card_layer = Image.new('RGBA', (col_w + margin * 2, col_h + margin * 2), (0, 0, 0, 0))
-    cdraw = ImageDraw.Draw(card_layer, 'RGBA')
+    pad = 32
     u_card = cubic_bezier_ease(elapsed_t / 0.35)
     card_dy = round(16 * (1.0 - u_card)) if elapsed_t < 0.35 else 0
-    _draw_editorial_card_shell(
-        card_layer, (margin, margin, margin + col_w, margin + col_h), theme_cfg,
-        surface=callout_surface, radius=24, border_color=card_border, border_width=2,
-        accent_bar=None,
-    )
     inner_left = margin + pad
     inner_right = margin + col_w - pad
     inner_w = inner_right - inner_left
-    title = strip_banned_meta_labels(chart['title']).upper()
-    draw_tracked_text(cdraw, (inner_left, margin + pad + 18), title,
-                      fit_font(cdraw, theme_cfg, title, 24, inner_w - 16),
-                      card_tok['text'], tracking=0.06, anchor='lm', uppercase=True)
-    cdraw.line((inner_left, margin + pad + 52, inner_right, margin + pad + 52), fill=card_border, width=1)
 
     steps = chart.get('equations')
-    rows = chart['rows']
+    rows = chart['rows'][:2]
     nums = [_numeric_value(r['value']) for r in rows]
     max_num = max((abs(n) for n in nums if n is not None), default=1.0) or 1.0
     row_texts = [
@@ -981,16 +980,42 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
     delta_active = rw_info['delta_active']
     fallback_row = (interrupt_phase % max(1, len(rows))) if (interrupt_phase >= 1 or elapsed_t >= 0.75) else None
 
-    rows_top = margin + pad + 68
-    delta_reserve = 82 if (delta_callout or shot_role == 'payoff') else 12
-    avail_h = (margin + col_h - pad) - rows_top - delta_reserve
-    row_gap = 18
-    row_h = max(168, (avail_h - row_gap * max(0, len(rows) - 1)) // max(1, len(rows)))
+    header_h = 54
+    cursor_y = margin + pad + header_h + 14
+    has_delta = bool(delta_callout or shot_role == 'payoff')
+    pill_h = 56
+    pill_reserve = (pill_h + 20) if has_delta else 20
+    avail_rows_h = max(220, (col_h - pad - header_h - 14 - pill_reserve))
+    row_h = min(148, max(108, (avail_rows_h - 14 * max(0, len(rows) - 1)) // max(1, len(rows))))
+
+    row_positions: list[int] = []
+    for i in range(len(rows)):
+        row_positions.append(cursor_y)
+        cursor_y += row_h + (14 if i < len(rows) - 1 else 16)
+    pill_y0 = cursor_y
+    if delta_callout:
+        cursor_y += pill_h + 20
+    card_bot = max(margin + col_h, cursor_y)
+    layer_h = card_bot + margin
+
+    card_layer = Image.new('RGBA', (col_w + margin * 2, layer_h), (0, 0, 0, 0))
+    cdraw = ImageDraw.Draw(card_layer, 'RGBA')
+    _draw_editorial_card_shell(
+        card_layer, (margin, margin, margin + col_w, card_bot), theme_cfg,
+        surface='light' if callout_surface == 'light' else callout_surface,
+        radius=24, border_color='#DED9CE', border_width=2, accent_bar=None,
+    )
+    title = _sanitize_editorial_ops(strip_banned_meta_labels(chart['title'])).upper()
+    draw_tracked_text(cdraw, (inner_left, margin + pad + 18), title,
+                      fit_font(cdraw, theme_cfg, title, 22, inner_w - 16),
+                      card_tok['text'], tracking=0.06, anchor='lm', uppercase=True)
+    cdraw.line((inner_left, margin + pad + header_h, inner_right, margin + pad + header_h), fill=card_border, width=1)
+
     tick_p = min(1.0, max(0.0, elapsed_t / 0.50))
     bar_scale = cubic_bezier_ease(tick_p)
 
-    for i, row in enumerate(rows[:2]):
-        equation = steps[i] if (steps and i < len(steps)) else ''
+    for i, row in enumerate(rows):
+        equation = _sanitize_editorial_ops(steps[i]) if (steps and i < len(steps)) else ''
         if has_timings:
             spot_w = rw_info['spot_weights'][i]
             row_op = rw_info['opacities'][i]
@@ -1006,52 +1031,52 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
             row_col = teal_editorial if i == 0 else terra_editorial
 
         border_c = row_col if spot_w > 0.35 else card_border
-        border_w = 3 if spot_w > 0.35 else 2
+        border_w = 2 if spot_w > 0.35 else 1
         live_val = _tick_money_text(row['value'], tick_p)
+        row_label = _sanitize_editorial_ops(row['label']).upper()
 
-        def _render_row_box(rdraw, rx0, ry0, rx1, ry1, _row=row, _eq=equation, _col=row_col,
+        def _render_row_box(rdraw, rx0, ry0, rx1, ry1, _lbl=row_label, _val=row['value'], _eq=equation, _col=row_col,
                             _bc=border_c, _bw=border_w, _lv=live_val, _num=nums[i]):
-            rdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=18, fill=card_bg, outline=_bc, width=_bw)
-            pad_x = 26
-            rdraw.text((rx0 + pad_x, ry0 + 36), _row['label'].upper(),
-                       font=fit_font(rdraw, theme_cfg, _row['label'].upper(), 22, (rx1 - rx0) * 0.52),
+            rdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=16, fill='#FAF9F5' if callout_surface == 'light' else card_bg, outline=_bc, width=_bw)
+            pad_x = 24
+            max_lbl_w = max(80, (rx1 - rx0) * 0.52 - 12)
+            rdraw.text((rx0 + pad_x, ry0 + 30), _lbl,
+                       font=fit_font(rdraw, theme_cfg, _lbl, 20, max_lbl_w),
                        fill=card_tok['text'], anchor='lm')
             if _eq:
-                draw_tabular_text(rdraw, (rx0 + pad_x, ry0 + 82), _eq,
-                                  fit_font(rdraw, theme_cfg, _eq, 25, (rx1 - rx0) * 0.54, mono=True),
+                draw_tabular_text(rdraw, (rx0 + pad_x, ry0 + 64), _eq,
+                                  fit_font(rdraw, theme_cfg, _eq, 21, max_lbl_w, mono=True),
                                   card_tok['muted'], anchor='lm')
-            draw_tabular_text(rdraw, (rx1 - pad_x, ry0 + 58), _lv,
-                              fit_font(rdraw, theme_cfg, _row['value'], 44, (rx1 - rx0) * 0.42, mono=True),
+            draw_tabular_text(rdraw, (rx1 - pad_x, ry0 + 46), _lv,
+                              fit_font(rdraw, theme_cfg, _val, 40, (rx1 - rx0) * 0.40, mono=True),
                               _col, anchor='rm')
             bar_x0 = rx0 + pad_x
             bar_x1 = rx1 - pad_x
-            bar_y0 = ry1 - 46
-            bar_y1 = bar_y0 + 24
+            bar_y0 = ry1 - 34
+            bar_y1 = bar_y0 + 18
             bar_w = bar_x1 - bar_x0
-            rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y1), radius=12, fill='#E6E2D5')
+            rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y1), radius=9, fill='#E6E2D5')
             if _num is not None:
-                fill_w = max(24, round(bar_w * bar_scale * min(1.0, abs(_num) / max_num)))
-                rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y1), radius=12, fill=_col)
+                fill_w = max(20, round(bar_w * bar_scale * min(1.0, abs(_num) / max_num)))
+                rdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y1), radius=9, fill=_col)
 
         row_layer = _draw_row_spotlight_layer(
             inner_w, row_h, spot_weight=spot_w, opacity=row_op, draw_fn=_render_row_box,
         )
-        ry = rows_top + i * (row_h + row_gap)
-        card_layer.alpha_composite(row_layer, (inner_left - 20, ry - 20))
+        card_layer.alpha_composite(row_layer, (inner_left - 20, row_positions[i] - 20))
 
     if delta_callout:
-        pill_y0 = margin + col_h - pad - 62
         d_u = rw_info['delta_u'] if has_timings else (1.0 if elapsed_t >= 0.4 else 0.0)
         if d_u > 0.01 or not has_timings:
-            pill_layer = Image.new('RGBA', (inner_w, 60), (0, 0, 0, 0))
+            pill_layer = Image.new('RGBA', (inner_w, pill_h), (0, 0, 0, 0))
             pdraw = ImageDraw.Draw(pill_layer, 'RGBA')
-            pdraw.rounded_rectangle((0, 0, inner_w - 1, 59), radius=30, fill='#1F1E1D', outline=pal['gold'], width=2)
-            draw_tabular_text(pdraw, (inner_w // 2, 30), delta_callout,
-                              fit_font(pdraw, theme_cfg, delta_callout, 25, inner_w - 36, mono=True),
+            pdraw.rounded_rectangle((0, 0, inner_w - 1, pill_h - 1), radius=12, fill='#16202A', outline=pal['gold'], width=2)
+            draw_tabular_text(pdraw, (inner_w // 2, pill_h // 2), delta_callout,
+                              fit_font(pdraw, theme_cfg, delta_callout, 23, inner_w - 36, mono=True),
                               pal['gold'], anchor='mm')
             if has_timings and d_u < 0.999:
                 pill_layer.putalpha(pill_layer.getchannel('A').point(lambda v: round(v * d_u)))
-            card_layer.alpha_composite(pill_layer, (inner_left, pill_y0 + round(12 * (1.0 - d_u))))
+            card_layer.alpha_composite(pill_layer, (inner_left, pill_y0 + round(10 * (1.0 - d_u))))
 
     _composite_rgba_onto(draw, card_layer, (col_left - margin, col_top - margin + card_dy))
 
@@ -1175,10 +1200,10 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas
     if is_margin_rule_pill and len(tokens) == 2 and not tokens[1].endswith(':'):
         tokens[1] = tokens[1] + ':'
 
-    gap = 18
-    font_size = 54
+    gap = 16
+    font_size = 40 if canvas_w <= 1200 else 36
     font = load_sans_font(theme_cfg, font_size)
-    while font_size > 24:
+    while font_size > 22:
         font = load_sans_font(theme_cfg, font_size)
         w_try = [tabular_text_length(draw, w, font) for w in tokens]
         if sum(w_try) + gap * max(0, len(tokens) - 1) <= max_width:
@@ -1188,25 +1213,26 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas
     word_widths = [tabular_text_length(draw, w, font) for w in tokens]
     total_w = sum(word_widths) + gap * max(0, len(tokens) - 1)
     x = (canvas_w - total_w) / 2.0
-    baseline = (top_y + bot_y) / 2.0 + 14.0
+    cy = (top_y + bot_y) / 2.0
     words_layout = []
     for (word, (_, timing)), w_len in zip(zip(tokens, paired), word_widths):
-        words_layout.append((word, w_len, x, baseline, timing))
+        words_layout.append((word, w_len, x, cy, timing))
         x += w_len + gap
 
     text_left = min(item[2] for item in words_layout)
     text_right = max(item[2] + item[1] for item in words_layout)
-    plate_w = (text_right - text_left) + 64
+    plate_w = (text_right - text_left) + 56
     plate_x0 = round((canvas_w - plate_w) / 2.0)
+    half_h = round(font_size * 0.55) + 14
     plate_box = (
         plate_x0,
-        round(baseline - 52),
+        round(cy - half_h),
         round(plate_x0 + plate_w),
-        round(baseline + 20),
+        round(cy + half_h),
     )
     pal = get_palette(theme_cfg)
     draw_editorial_plate(
-        draw, plate_box, surface='dark', radius=18,
+        draw, plate_box, surface='dark', radius=16,
         accent_bar=pal['gold'] if is_margin_rule_pill else None, theme_cfg=theme_cfg,
     )
 
@@ -1227,11 +1253,11 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas
     else:
         highlight_upto = n_words - 1
 
-    ivory_rgb = pal['light_ink']
-    gold_rgb = pal['gold']
-    for idx_w, (word, _, wx, w_base, _) in enumerate(words_layout):
+    ivory_rgb = '#FAF9F5'
+    gold_rgb = '#E0A938'
+    for idx_w, (word, _, wx, w_cy, _) in enumerate(words_layout):
         color = gold_rgb if idx_w <= highlight_upto else ivory_rgb
-        draw_tabular_text(draw, (wx, w_base), word, font, color, anchor='ls')
+        draw_tabular_text(draw, (wx, w_cy), word, font, color, anchor='lm')
 
 
 def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h):
@@ -1610,28 +1636,35 @@ def _draw_choices_cards(
             draw_editorial_plate(cdraw, (rx0, ry0, rx1, ry1),
                                  surface='dark', radius=18, accent_bar=_oc, theme_cfg=theme_cfg)
             cdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=18, outline=_oc, width=_ow)
-            cdraw.rounded_rectangle((rx0 + 18, ry0 + 1, rx1 - 18, ry0 + 7), radius=3, fill=_oc)
-            draw_tracked_text(cdraw, (rx0 + 24, ry0 + 30), _tag,
-                              load_sans_font(theme_cfg, 19), _ac, tracking=0.06, anchor='lm', uppercase=True)
-            cdraw.line((rx0 + 24, ry0 + 50, rx1 - 24, ry0 + 50), fill=dark['border'], width=1)
-            inner_w = (rx1 - rx0) - 56
+            cdraw.rounded_rectangle((rx0 + 18, ry0 + 1, rx1 - 18, ry0 + 6), radius=3, fill=_oc)
+            draw_tracked_text(cdraw, (rx0 + 24, ry0 + 26), _tag,
+                              load_sans_font(theme_cfg, 18), _ac, tracking=0.06, anchor='lm', uppercase=True)
+            cdraw.line((rx0 + 24, ry0 + 44, rx1 - 24, ry0 + 44), fill=dark['border'], width=1)
+            inner_w = (rx1 - rx0) - 52
             cx = (rx0 + rx1) // 2
+            bar_h = 18
+            bar_y0 = ry1 - 16 - bar_h
+            avail_mid = max(44, bar_y0 - (ry0 + 44) - 16)
             if _ctx:
-                cdraw.text((cx, ry0 + 82), _ctx,
-                           font=fit_font(cdraw, theme_cfg, _ctx, 25, inner_w),
+                ctx_y = ry0 + 44 + round(avail_mid * 0.28)
+                anc_y = ry0 + 44 + round(avail_mid * 0.72)
+                max_anc_sz = min(46, max(24, round(avail_mid * 0.44)))
+                cdraw.text((cx, ctx_y), _ctx,
+                           font=fit_font(cdraw, theme_cfg, _ctx, 22, inner_w),
                            fill=pal['light_ink'], anchor='mm')
-                draw_tabular_text(cdraw, (cx, ry0 + 136), _anc,
-                                  fit_font(cdraw, theme_cfg, _anc, 52, inner_w, mono=True),
+                draw_tabular_text(cdraw, (cx, anc_y), _anc,
+                                  fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
             else:
-                draw_tabular_text(cdraw, (cx, ry0 + 112), _anc,
-                                  fit_font(cdraw, theme_cfg, _anc, 46, inner_w, mono=True),
+                anc_y = ry0 + 44 + avail_mid // 2 + 4
+                max_anc_sz = min(44, max(24, round(avail_mid * 0.50)))
+                draw_tabular_text(cdraw, (cx, anc_y), _anc,
+                                  fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
-            bar_y0 = ry1 - 40
             bar_x0, bar_x1 = rx0 + 26, rx1 - 26
-            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + 22), radius=11, fill=dark['bg_alt'])
-            fill_w = max(24, round((bar_x1 - bar_x0) * _ratio))
-            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y0 + 22), radius=11, fill=_ac)
+            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + bar_h), radius=9, fill=dark['bg_alt'])
+            fill_w = max(20, round((bar_x1 - bar_x0) * _ratio))
+            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y0 + bar_h), radius=9, fill=_ac)
 
         if is_hook:
             _render_choice_plate(ldraw, x0, y0, x1, y1)
@@ -2100,16 +2133,12 @@ def _render_scene_backdrop(canvas: Image.Image, scene_name: str, w: int, h: int,
             draw.rectangle((610, 310, 980, 900), fill='#ECE8DC', outline=pal['border'], width=2)
             draw.line((795, 310, 795, 900), fill=pal['border'], width=1)
             draw.polygon([(610, 900), (980, 900), (480, 1190), (80, 1190)], fill=(224, 169, 56, 18))
-        elif scene_name == 'office_desk':
-            _draw_office_scene(draw, w, h, act_pal, theme_cfg)
         elif scene_name == 'grocery_aisle':
             _draw_grocery_scene(draw, w, h, act_pal, theme_cfg)
-        elif scene_name == 'explainer':
-            _draw_explainer_scene(draw, w, h, act_pal)
-        elif scene_name != 'thinking_pause':
-            _draw_custom_scene(draw, w, h, scene_name, act_pal)
         else:
             _draw_ivory_backdrop(draw, w, h, act_top, act_bot)
+            for gy in range(280, h - 220, 200):
+                draw.line((0, gy, w, gy), fill='#E5E0D5', width=1)
         if len(_BACKDROP_LAYER_CACHE) >= 32:
             _BACKDROP_LAYER_CACHE.clear()
         _BACKDROP_LAYER_CACHE[cache_key] = cached
@@ -2413,25 +2442,26 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 shot_role=shot_role,
             )
 
-    # Overlapping 0.35s header crossfade (outgoing dy: 0 -> -24px, incoming dy: +24px -> 0)
+    # Sequential header crossfade (old_alpha 1->0, then new_alpha 0->1) so two serif headlines never overlap.
     out_b_alpha = max(0.0, min(1.0, float(outgoing_badge_alpha)))
-    if outgoing_badge_text and out_b_alpha > 0.01:
-        ob_dy = -round(24 * (1.0 - out_b_alpha))
-        hb = boxes['header']
-        ob_box = (hb[0], hb[1] + ob_dy, hb[2], hb[3] + ob_dy)
-        ob_layer = Image.new('RGBA', (w, h))
-        _draw_headline(ImageDraw.Draw(ob_layer), theme_cfg, outgoing_badge_text, ob_box, outgoing_is_hook, micro_tag=micro_tag, canvas_w=w)
-        ob_layer.putalpha(ob_layer.getchannel('A').point(lambda v: round(v * out_b_alpha)))
-        frame.paste(ob_layer, (0, 0), ob_layer)
-
     in_b_alpha = max(0.0, min(1.0, float(badge_alpha)))
-    if badge_text and in_b_alpha > 0.01:
-        if in_b_alpha < 0.99:
-            ib_dy = round(24 * (1.0 - in_b_alpha))
-            hb = boxes['header']
-            ib_box = (hb[0], hb[1] + ib_dy, hb[2], hb[3] + ib_dy)
+    if outgoing_badge_text and out_b_alpha > 0.01:
+        if out_b_alpha > 0.5:
+            seq_out_a = (out_b_alpha - 0.5) * 2.0
+            ob_layer = Image.new('RGBA', (w, h))
+            _draw_headline(ImageDraw.Draw(ob_layer), theme_cfg, outgoing_badge_text, boxes['header'], outgoing_is_hook, micro_tag=micro_tag, canvas_w=w)
+            ob_layer.putalpha(ob_layer.getchannel('A').point(lambda v: round(v * seq_out_a)))
+            frame.paste(ob_layer, (0, 0), ob_layer)
+        elif badge_text:
+            seq_in_a = (0.5 - out_b_alpha) * 2.0
             ib_layer = Image.new('RGBA', (w, h))
-            _draw_headline(ImageDraw.Draw(ib_layer), theme_cfg, badge_text, ib_box, is_hook, micro_tag=micro_tag, canvas_w=w)
+            _draw_headline(ImageDraw.Draw(ib_layer), theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
+            ib_layer.putalpha(ib_layer.getchannel('A').point(lambda v: round(v * seq_in_a)))
+            frame.paste(ib_layer, (0, 0), ib_layer)
+    elif badge_text and in_b_alpha > 0.01:
+        if in_b_alpha < 0.99:
+            ib_layer = Image.new('RGBA', (w, h))
+            _draw_headline(ImageDraw.Draw(ib_layer), theme_cfg, badge_text, boxes['header'], is_hook, micro_tag=micro_tag, canvas_w=w)
             ib_layer.putalpha(ib_layer.getchannel('A').point(lambda v: round(v * in_b_alpha)))
             frame.paste(ib_layer, (0, 0), ib_layer)
         else:

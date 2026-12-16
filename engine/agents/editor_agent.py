@@ -518,6 +518,11 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             )
         )
         chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[-1] if chunks else {})
+        display_text = chunk.get('text', '')
+        display_words = chunk.get('words')
+        if chunk.get('is_margin_rule') and len(chunks) > 1:
+            display_text = f"{display_text} {chunks[1].get('text', '')}".strip()
+            display_words = [*(chunk.get('words') or []), *(chunks[1].get('words') or [])]
         caption_alpha = max(0.0, 1.0 - ease_out_cubic(min(1.0, (t - settle_start) / 0.16))) if in_settle else 1.0
 
         # Card crossfades: outgoing chart fades out cleanly before Finley settles at center.
@@ -588,14 +593,14 @@ def _iter_outro_frames(theme_cfg, last_beat, outgoing, frame_count, transition_s
             scene_name=last_beat['scene'],
             pose_name=eff_pose,
             badge_text=eff_badge,
-            caption_text=chunk.get('text', ''),
+            caption_text=display_text,
             is_speaking=in_outro_phrase,
             frame_idx=start_frame_idx + index,
             camera_motion='steady',
             beat_progress=min(1.0, t / span),
             prev_pose=eff_prev_pose,
             pose_blend=pose_blend_val,
-            word_timings=chunk.get('words'),
+            word_timings=display_words,
             current_t=t,
             is_hook=choices_is_hook if active_choices else eff_badge_is_hook,
             chart=active_chart,

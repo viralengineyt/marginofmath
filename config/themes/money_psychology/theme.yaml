@@ -54,7 +54,7 @@ visuals:
     x_min: 90
     x_max: 990
     y_min: 200
-    caption_y: 1460
+    caption_y: 1421
 
 audio:
   tts_voice: "en-US-AndrewNeural"

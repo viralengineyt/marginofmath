@@ -387,7 +387,10 @@ class TestBatch4SprintRollout(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             out_mp4 = Path(tmp) / 'longform-preview.mp4'
             out_thumb = Path(tmp) / 'longform-thumb.png'
-            with patch('engine.weekly_episode.render') as mock_render:
+            with (
+                patch('engine.weekly_episode.render') as mock_render,
+                patch('engine.weekly_episode.HISTORY', Path(tmp) / 'empty_longform.json'),
+            ):
                 def _fake_render(ep, cfg, models, work, output, pilot, **kwargs):
                     ep['chapters'] = [{'start_sec': 0.0, 'timestamp': '0:00', 'label': 'Act I'}]
                     output.write_bytes(b'MP4')

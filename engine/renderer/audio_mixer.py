@@ -293,10 +293,19 @@ def _int_to_words(n: int, *, hyphenate: bool = False) -> str:
 
 
 def normalize_tts_text(text: str) -> str:
-    """Normalize currency ($12,000 -> twelve thousand dollars, $2.50 -> two dollars fifty) and percentages (25% -> twenty-five percent)."""
+    """Normalize currency ($12,000 -> twelve thousand dollars, $2.50 -> two dollars fifty), percentages, and homophones for TTS."""
     s = str(text or '')
     if not s:
         return s
+
+    # Pre-TTS homophone & natural quantity phrasing cleanup
+    s = re.sub(r'\bfor\s+percent\b', 'four percent', s, flags=re.IGNORECASE)
+    s = re.sub(r'\bfor\s+thousand\b', 'four thousand', s, flags=re.IGNORECASE)
+    s = re.sub(r'\bforward\s+liquidity\s+trap\b', 'four-word liquidity trap', s, flags=re.IGNORECASE)
+    s = re.sub(r'(\d+(?:\.\d+)?)\s*%\s*cent\b', r'\1%', s, flags=re.IGNORECASE)
+    s = re.sub(r'\$335\s+overdrafts?\b', 'three 35-dollar overdrafts', s, flags=re.IGNORECASE)
+    s = re.sub(r'\b300\s*g\s+portions?\b', 'three 100-gram portions', s, flags=re.IGNORECASE)
+    s = re.sub(r'\b400\s*g\s+portions?\b', 'four 100-gram portions', s, flags=re.IGNORECASE)
 
     def _repl_currency(m: re.Match[str]) -> str:
         num_raw = m.group(1).replace(',', '')
@@ -1624,11 +1633,11 @@ def build_timed_audio_and_timeline(
         if b.get('end', 0.0) - b.get('voice_end', 0.0) >= 0.25:
             swell_windows.append((round(float(b['voice_end']), 3), round(float(b['end']), 3)))
     mix_soundtrack(
-        concat_txt, out_aac, sr, timed_beats, cursor, audio_cfg.get('sound_design'),
+        concat_txt, out_aac, sr, timed_beats, cursor, False,
         rhythm_beats=all_rhythm_beats,
         rhythmic_bed_db=-32.0,
-        swell_windows=swell_windows,
-        procedural_bed=True,
+        swell_windows=None,
+        procedural_bed=False,
     )
     # Clean up intermediate beat WAVs/MP3s after mixing to save runner disk space (keep outro.wav for QA checks).
     for tmp_p in (

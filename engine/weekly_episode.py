@@ -1102,17 +1102,13 @@ def _draw_landscape_story_backdrop(cfg, stage_key: str = '') -> Image.Image:
         draw.rectangle((0, band, w, band + 16), fill=(r, g, b, 255))
 
     floor_y = 886  # 82% of 1080px
+    draw.rectangle((0, 0, w, h), fill=(244, 241, 234, 255))
     draw.rectangle((0, floor_y, w, h), fill=pal['surface'])
     draw.line((0, floor_y, w, floor_y), fill=pal['border'], width=1)
-    # Subtle contextual low-contrast background line-art (12-16% contrast)
+    # Subtle neutral ledger/grid background line-art (12% contrast, zero grocery bleed)
     line_col = '#E5E0D5'
-    if stage_key in ('math_simulation', 'edge_cases_and_rule'):
-        for gy in range(220, floor_y, 160):
-            draw.line((96, gy, w - 96, gy), fill=line_col, width=1)
-    else:
-        for sx in (160, 340, 1520, 1710):
-            draw.rounded_rectangle((sx, floor_y - 96, sx + 74, floor_y), radius=8, fill='#ECE8DC', outline=line_col, width=1)
-            draw.rectangle((sx + 1, floor_y - 82, sx + 73, floor_y - 76), fill=line_col)
+    for gy in range(220, floor_y, 160):
+        draw.line((96, gy, w - 96, gy), fill=line_col, width=1)
     return canvas.convert('RGB')
 
 
@@ -1365,22 +1361,31 @@ def _scene_to_chart_spec(s: dict) -> dict:
     math_model = s.get('_math_model') if isinstance(s.get('_math_model'), dict) else derive_scene_math_model(spoken, ev, heading)
     v0 = float(math_model['principal_val'])
     v1 = float(math_model['interest_val'])
-    base: dict = {'chart_type': ct, 'title': heading, 'subtitle': ev[:36]}
+    if abs(v0 - v1) < 1.0:
+        v1 = max(10.0, round(v0 * 1.25))
+    is_month_horizon = ('month' in f'{spoken} {ev}'.casefold() or '/mo' in f'{spoken} {ev}'.casefold()) and 'year' not in f'{spoken} {ev}'.casefold()
+    base: dict = {
+        'chart_type': ct,
+        'title': heading,
+        'subtitle': ev[:36],
+        'time_unit': 'month' if is_month_horizon else 'year',
+    }
     if ct == 'compound_area_curve':
-        base['series_a'] = [v0, v0 * 1.18, v0 * 1.42, v0 * 1.75, v0 * 2.2]
-        base['series_b'] = [v0, v0 * 0.94, v0 * 0.88, v0 * 0.82, v0 * 0.76]
+        base['series_a'] = [v0, round(v0 * 1.18), round(v0 * 1.42), round(v0 * 1.75), round(v0 * 2.2)]
+        base['series_b'] = [v0, round(v0 * 0.94), round(v0 * 0.88), round(v0 * 0.82), round(v0 * 0.76)]
         base['label_a'] = 'Cash Buffer'
         base['label_b'] = 'Zero Cushion'
     elif ct == 'fee_waterfall_chart':
         base['steps'] = [
             {'label': 'Start', 'delta': max(v0, 1000.0), 'kind': 'start'},
             {'label': 'Interest', 'delta': -abs(v1), 'kind': 'drop'},
-            {'label': 'Fees', 'delta': -round(abs(v1) * 0.35), 'kind': 'drop'},
+            {'label': 'Fees', 'delta': -max(10.0, round(abs(v1) * 0.35)), 'kind': 'drop'},
             {'label': 'Net', 'delta': max(100.0, max(v0, 1000.0) - abs(v1) * 1.35), 'kind': 'net'},
         ]
     elif ct == 'donut_ring_breakdown':
-        p0 = int(math_model['interest_pct'])
-        p1 = int(math_model['principal_pct'])
+        tot_v = max(1.0, abs(v0) + abs(v1))
+        p0 = max(1, min(99, round(abs(v1) / tot_v * 100)))
+        p1 = 100 - p0
         primary_lbl = 'Interest' if 'interest' in f'{spoken} {ev}'.casefold() else 'Cost Share'
         base['slices'] = [
             {'label': primary_lbl, 'value': p0, 'color': '#C84B31', 'highlight': True},
@@ -1391,28 +1396,34 @@ def _scene_to_chart_spec(s: dict) -> dict:
         base['center_color'] = '#C84B31'
     elif ct == 'unit_cost_scatter_plot':
         base['points'] = [
-            {'x': 100, 'y': max(2.0, v1 * 0.1), 'label': 'Base Rate', 'overcharge': False},
-            {'x': 200, 'y': max(5.0, v1 * 0.32), 'label': 'Trap Tier', 'overcharge': True},
-            {'x': 300, 'y': max(6.0, v1 * 0.28), 'label': 'Fair Bulk', 'overcharge': False},
+            {'x': 100, 'y': max(2.0, round(v1 * 0.10, 2)), 'label': 'Option A', 'overcharge': False},
+            {'x': 200, 'y': max(5.0, round(v1 * 0.32, 2)), 'label': 'Option B', 'overcharge': True},
+            {'x': 300, 'y': max(6.0, round(v1 * 0.28, 2)), 'label': 'Benchmark', 'overcharge': False},
         ]
     elif ct == 'receipt_autopsy':
+        net_v = round(abs(v0 - v1))
+        if net_v in (round(v0), round(v1)):
+            net_v = round(v0 + v1)
         base['receipt'] = [
-            {'label': heading[:22] or 'Headline', 'value': f'${round(v0):,}'},
-            {'label': 'Hidden Charge', 'value': f'${round(v1):,}', 'trap': True},
-            {'label': 'Net Impact', 'value': ev[:18] or f'${round(abs(v0 - v1)):,}'},
+            {'label': heading[:22] or 'Baseline', 'value': f'${round(v0):,}'},
+            {'label': 'Interest Cost', 'value': f'${round(v1):,}', 'trap': True},
+            {'label': 'Net Difference', 'value': f'${net_v:,}'},
         ]
     else:
         vs_m = re.match(r'^(.+?)\s+(?:versus|vs\.?)\s+(.+)$', ev, re.IGNORECASE)
+        tone_a = 'gain' if v0 <= v1 else 'loss'
+        tone_b = 'loss' if v0 <= v1 else 'gain'
         if vs_m:
             base['comparison_cards'] = [
-                {'tag': 'PATH A', 'title': vs_m.group(1).strip()[:20], 'result': f'${round(v0):,}', 'tone': 'loss'},
-                {'tag': 'PATH B', 'title': vs_m.group(2).strip()[:20], 'result': f'${round(v1):,}', 'tone': 'gain'},
+                {'tag': 'OPTION A', 'title': vs_m.group(1).strip()[:20], 'result': f'${round(v0):,}', 'tone': tone_a},
+                {'tag': 'OPTION B', 'title': vs_m.group(2).strip()[:20], 'result': f'${round(v1):,}', 'tone': tone_b},
             ]
         else:
             base['comparison_cards'] = [
-                {'tag': 'PATH A', 'title': 'Pay Early', 'result': f'${round(v0):,}', 'tone': 'loss'},
-                {'tag': 'PATH B', 'title': 'Keep Cash', 'result': f'${round(v1):,}', 'tone': 'gain'},
+                {'tag': 'OPTION A', 'title': 'Pay Early', 'result': f'${round(v0):,}', 'tone': tone_a},
+                {'tag': 'OPTION B', 'title': 'Keep Cash', 'result': f'${round(v1):,}', 'tone': tone_b},
             ]
+        base['delta_callout'] = f'${round(abs(v0 - v1)):,} NET DIFFERENCE'
     return base
 
 
@@ -1655,7 +1666,7 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
     canvas_h = getattr(getattr(draw, '_image', None), 'height', 1080) or 1080
     cx = canvas_w // 2
     x = cx - total_w / 2.0
-    y = round(canvas_h * 0.86)
+    y = round(canvas_h * 0.88)
     draw_editorial_plate(draw, (round(x - 28), y - 32, round(x + total_w + 28), y + 32),
                          surface='dark', radius=16, theme_cfg=cfg)
 
@@ -1995,13 +2006,14 @@ def render(
             ))
         cursor += clip_dur
     mixed = work / 'weekly.m4a'
+    # Narration plays over crisp silence (zero muddy low-frequency synth hum under speech).
     mix_soundtrack(
-        concat, mixed, '44100', cues, cursor, cfg['audio'].get('sound_design'),
+        concat, mixed, '44100', cues, cursor, False,
         rhythmic_bed_db=-32.0,
-        swell_windows=swell_windows if not pilot else None,
-        whoosh_times=whoosh_times if not pilot else None,
-        chime_times=chime_times if not pilot else None,
-        procedural_bed=(not pilot),
+        swell_windows=None,
+        whoosh_times=None,
+        chime_times=None,
+        procedural_bed=False,
     )
     # Delete intermediate beat WAVs/MP3s after mixing to save runner disk space.
     for tmp_p in (
@@ -2063,6 +2075,23 @@ def render(
         # Main Right Stage: x = 31%..95% (595..1824), y = 19%..79% (205..853)
         return (120, 205, 1320, 853) if sp_side == 'right' else (595, 205, 1824, 853)
 
+    # Pad 0.35s clean silence at the end of the final narration clip so the last spoken word is never clipped before outro.
+    if not pilot and cursor >= 60.0 and clips:
+        clips[-1].extend([0] * int(round(0.35 * 24000)))
+
+    # Merge any trailing < 6.0s scene into the previous scene on full episodes so no 1s flash scene ever occurs.
+    if not pilot and cursor >= 60.0:
+        while len(shots) >= 2 and (len(clips[-1]) / 24000.0) < 6.0:
+            tail_s = shots.pop()
+            tail_pcm = clips.pop()
+            tail_marks = timings.pop()
+            offset_s = len(clips[-1]) / 24000.0
+            clips[-1].extend(tail_pcm)
+            for m in tail_marks:
+                timings[-1].append({**m, 'start': round(float(m['start']) + offset_s, 4), 'end': round(float(m['end']) + offset_s, 4)})
+            if tail_s.get('spoken_text'):
+                shots[-1]['spoken_text'] = f"{shots[-1].get('spoken_text', '')} {tail_s['spoken_text']}".strip()
+
     for i, (s, pcm) in enumerate(zip(shots, clips)):
         if i > 0:
             scene_transition_times.append(round(clock_sec, 4))
@@ -2105,13 +2134,15 @@ def render(
             steady_header_layer = _draw_landscape_header_layer(heading, 1.0, 0)
             revealed = cur_backdrop_rgb
 
-        fr_plan = framing_plan[i]
-        cur_mode = fr_plan['mode']
-        cur_split_side = fr_plan['split_side']
-        cur_pip_react = fr_plan['pip_reaction']
+        # Enforce unified 1920x1080 Split-Stage layout across EVERY Long-Form scene (Finley left, card right)
+        cur_mode = 'split_stage'
+        cur_split_side = 'left'
+        cur_pip_react = framing_plan[i]['pip_reaction']
         cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
-        finley_cx_target = 960 if cur_mode == 'center_stage' else (1613 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 307)
-        inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
+        finley_cx_target = 307
+        inward_side = 0 if pilot else 1
+        if i == 0 and not s.get('chart') and not s.get('chart_type'):
+            s['chart_type'] = 'versus_dossier'
 
         n_kfs = max(2, min(10, math.ceil(scene_dur / 5.0) + 1))
         rel_times = [round(scene_dur * (k + 0.35) / n_kfs, 3) for k in range(n_kfs)]
@@ -2124,6 +2155,9 @@ def render(
             row_target = {'card_cx': 1240, 'active_row_cy': 525}
             frame_text_boxes: list[tuple[int, int, int, int]] = []
             active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[min(k_idx, len(chunks) - 1)] if chunks else None)
+            if active_chunk is None and str(s.get('spoken_text') or '').strip():
+                words_fb = str(s['spoken_text']).split()[:3]
+                active_chunk = {'text': ' '.join(words_fb), 'start': 0.0, 'end': scene_dur, 'words': []}
 
             if pilot:
                 loc_frame = (revealed if k_idx > 0 else cur_backdrop_rgb).copy()
@@ -2216,9 +2250,10 @@ def render(
                 )
                 if 0.65 <= (global_t / total_episode_dur) <= 0.80:
                     ic_draw = ImageDraw.Draw(loc_frame, 'RGBA')
-                    ic_box = (1380, 92, 1840, 140)
+                    # Top-left badge above Finley's stage so it never collides with right-stage serif headlines
+                    ic_box = (40, 32, 460, 78)
                     ic_draw.rounded_rectangle(ic_box, radius=14, fill=(22, 32, 42, 232), outline=pal['gold'], width=2)
-                    ic_draw.text((1610, 116), 'NEXT IN THE MARGIN AUDIT ↗', font=load_sans_font(cfg, 19), fill='#FAF9F5', anchor='mm')
+                    ic_draw.text((250, 55), 'NEXT IN THE MARGIN AUDIT ↗', font=load_sans_font(cfg, 18), fill='#FAF9F5', anchor='mm')
                 loc_draw = ImageDraw.Draw(loc_frame)
             _draw_landscape_caption(loc_draw, cfg, active_chunk, t)
 
@@ -2281,18 +2316,24 @@ def render(
         s_draw.text((540, 520), 'Next Behavioral Money Audit', font=load_sans_font(cfg, 32), fill='#FAF9F5', anchor='mm')
         draw_editorial_plate(s_draw, (1060, 340, 1700, 720), surface='dark', radius=22, accent_bar=pal['gold'], theme_cfg=cfg)
         s_draw.text((1380, 415), 'FULL PLAYLIST', font=load_sans_font(cfg, 26), fill=pal['gold'], anchor='mm')
-        s_draw.text((1380, 520), 'Complete Money Math Library', font=load_sans_font(cfg, 30), fill='#FAF9F5', anchor='mm')
+        s_draw.text((1380, 505), 'The Margin Audit —', font=load_sans_font(cfg, 28), fill='#FAF9F5', anchor='mm')
+        s_draw.text((1380, 548), 'Complete Money Math Library', font=load_sans_font(cfg, 28), fill='#FAF9F5', anchor='mm')
         slate_kf = kf_dir / 'outro_slate.png'
         slate_img.save(slate_kf, format='PNG', compress_level=1)
         outro_mp4 = kf_dir / 'outro_slate.mp4'
         compile_keyframe_scene_clip([slate_kf], 12.0, outro_mp4, fps=eff_fps)
         compiled_clips.append(outro_mp4)
+        # Add gentle -24 dBFS warm ambient chord ONLY under the 12s outro slate.
+        from engine.renderer.audio_mixer import generate_procedural_ambient_bed
+        outro_bed_wav = work / 'outro_bed.wav'
+        generate_procedural_ambient_bed(outro_bed_wav, 12.0, sample_rate=44100, rms_db=-24.0, fade_sec=0.8)
         padded_mixed = work / 'weekly_with_outro.m4a'
         subprocess.run(
             [
-                ff, '-y', '-v', 'error', '-i', str(mixed),
-                '-af', f'apad=pad_dur=12,afade=t=out:st={cursor + 10.5:.3f}:d=1.5',
-                '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+                ff, '-y', '-v', 'error', '-i', str(mixed), '-i', str(outro_bed_wav),
+                '-filter_complex',
+                f'[0:a]apad=pad_dur=12[v];[1:a]lowpass=f=420,adelay={round(cursor * 1000)}|{round(cursor * 1000)},afade=t=in:st={cursor:.3f}:d=0.6,afade=t=out:st={cursor + 10.5:.3f}:d=1.5[b];[v][b]amix=inputs=2:duration=first:normalize=0[out]',
+                '-map', '[out]', '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
                 str(padded_mixed),
             ],
             check=True,
