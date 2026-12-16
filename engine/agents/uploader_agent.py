@@ -6,9 +6,14 @@ import random
 import re
 import zlib
 
-from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build
-from googleapiclient.http import MediaFileUpload
+try:
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+    from googleapiclient.http import MediaFileUpload
+except ImportError:
+    Credentials = None  # type: ignore[assignment]
+    build = None  # type: ignore[assignment]
+    MediaFileUpload = None  # type: ignore[assignment]
 
 from engine.agents.script_packaging_rules import (
     GENERAL_US_UK_HASHTAGS as _GENERAL_US_UK_HASHTAGS,
@@ -600,6 +605,8 @@ def upload_video(
         delay = random.randint(cfg['jitter_min_minutes'], cfg['jitter_max_minutes'])
         status['publishAt'] = (datetime.now(timezone.utc) + timedelta(minutes=delay)).isoformat(timespec='seconds')
 
+    if Credentials is None or build is None or MediaFileUpload is None:
+        raise RuntimeError('Missing google-api-python-client / google-auth-oauthlib for YouTube upload.')
     creds = Credentials(
         token=None,
         refresh_token=os.environ['YOUTUBE_REFRESH_TOKEN'],
@@ -623,6 +630,7 @@ def upload_video(
     if meta_err := validate_youtube_educational_metadata(body):
         raise ValueError(meta_err)
     media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=4 * 1024 * 1024, resumable=True)
+    print(f'[Upload] Submitting YouTube video: {title!r}', flush=True)
     request = youtube.videos().insert(part='snippet,status', body=body, media_body=media)
     response = None
     try:

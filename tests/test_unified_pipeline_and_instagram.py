@@ -533,7 +533,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertIn('strategy_weights.json tmp/state_updates/strategy_weights.json', ig_text)
 
         w_on = weekly.get(True) or weekly.get('on')
-        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 15 * * 2', '17 15 * * 4', '17 15 * * 6'])
+        self.assertEqual([c['cron'] for c in w_on['schedule']], ['17 15 * * 2,4,6'])
         self.assertEqual(weekly['jobs']['pipeline']['uses'], './.github/workflows/video_pipeline.yml')
         self.assertIs(weekly['jobs']['pipeline']['with']['respect_slot_dedup'], False)
 

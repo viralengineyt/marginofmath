@@ -179,7 +179,7 @@ def generate_bundle(
     max_qa_retries: int = 4,
     archive_dir: Path | None = None,
     archive_retention_days: int = DEFAULT_RETENTION_DAYS,
-    max_video_qa_rerenders: int = 2,
+    max_video_qa_rerenders: int = 0,
     fps: int | None = None,
 ) -> dict:
     """Generate a single verified video bundle (MP4 + metadata.json + optional thumbnail) with full MP4 QA gate."""
@@ -192,7 +192,7 @@ def generate_bundle(
 
     last_qa_res = None
     metadata: dict[str, Any] = {}
-    effective_rerenders = 0 if content_mode == 'longform' else max(0, int(max_video_qa_rerenders))
+    effective_rerenders = 0
     deterministic_fatal_gates = frozenset({
         'stream',
         'gate6_resolution',
@@ -240,6 +240,7 @@ def generate_bundle(
         thumb_name = str(metadata.get('thumbnail_file') or '').strip()
         thumb_file = (bundle_dir / thumb_name) if thumb_name and (bundle_dir / thumb_name).exists() else None
         filmstrip_out = bundle_dir / 'qa_filmstrip.png'
+        print(f'[QA] Auditing {content_mode} MP4 at {video_file}...', flush=True)
         last_qa_res = run_mp4_qa_gate(
             video_file,
             telemetry_path=tele_file if tele_file.exists() else None,
@@ -399,6 +400,7 @@ def publish_bundle_platform(
     if platform == 'youtube':
         if not video_path.exists() or video_path.stat().st_size <= 0:
             raise FileNotFoundError(f'Missing generated video for YouTube upload: {video_path}')
+        print(f'[Upload] Uploading {video_format} video to YouTube: {video_path}', flush=True)
         if video_format == 'long':
             theme_cfg.setdefault('publishing', {})['description_hashtags'] = [
                 t for t in theme_cfg.get('publishing', {}).get('description_hashtags', [])

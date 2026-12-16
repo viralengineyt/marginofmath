@@ -198,7 +198,6 @@ def _discover_provider_models(provider: str, limit: int = 12) -> list[str]:
 def load_open_chains(models_cfg_path: Path = Path('config/models.yaml')) -> dict[str, list[dict[str, Any]]]:
     """Load open-source model chains from config/models.yaml, with sensible defaults."""
     default_chain: list[dict[str, Any]] = [
-        {'provider': 'groq', 'model': 'openai/gpt-oss-120b'},
         {'provider': 'groq', 'model': 'qwen/qwen3.8-27b'},
         {'provider': 'groq', 'model': 'openai/gpt-oss-20b'},
         {'provider': 'nvidia', 'model': 'z-ai/glm-5.3-flash'},

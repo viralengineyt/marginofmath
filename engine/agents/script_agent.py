@@ -1,5 +1,6 @@
 import json
 import math
+import os
 from pathlib import Path
 import re
 
@@ -449,17 +450,23 @@ def write_script(
 
     raw: dict = {}
     cur_prompt = prompt
+    eff_primary = 'gemini-3-flash' if os.environ.get('GEMINI_API_KEY') else agent_cfg['primary']
+    eff_timeout = 30
+    eff_fallback = agent_cfg.get('fallback')
+    if eff_primary == 'gemini-3-flash' and agent_cfg['primary'] not in ('gemini-3-flash', 'gemini-3.8-flash'):
+        eff_fallback = ['gemini-3.8-flash', agent_cfg['primary']] + ([agent_cfg['fallback']] if agent_cfg.get('fallback') else [])
     for repair_try in range(3):
         try:
             candidate = generate_json(
                 prompt=cur_prompt,
-                model=agent_cfg['primary'],
+                model=eff_primary,
                 thinking_level=agent_cfg.get('thinking_level'),
-                timeout_sec=agent_cfg.get('timeout_sec', 75),
-                fallback_model=agent_cfg.get('fallback'),
+                timeout_sec=eff_timeout,
+                fallback_model=eff_fallback,
                 fallback_thinking_level=agent_cfg.get('fallback_thinking_level'),
             )
-        except json.JSONDecodeError:
+        except Exception as exc:
+            print(f'[Script] Short LLM attempt failed ({type(exc).__name__}): {exc}', flush=True)
             return {}
         raw = _normalize_raw(candidate)
         if not raw:

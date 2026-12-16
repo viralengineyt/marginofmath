@@ -2,107 +2,72 @@ import asyncio
 import sys
 from array import array
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
-
-import edge_tts.exceptions
+import subprocess
+from unittest.mock import AsyncMock, patch
+import wave
 
 from engine.renderer.audio_mixer import _synth_tts, reset_edge_tts_circuit_breaker
 from engine.weekly_episode import _atempo_scale_clips, _cap_narration_words
 
 
-def test_synth_tts_recovers_after_connection_closed_before_audio(tmp_path: Path):
+def test_synth_tts_uses_local_piper_without_cloud_calls(tmp_path: Path):
     reset_edge_tts_circuit_breaker()
-    out_mp3 = tmp_path / "beat.mp3"
-    err_cls = getattr(
-        edge_tts.exceptions,
-        "ConnectionClosedBeforeAudio",
-        edge_tts.exceptions.NoAudioReceived,
-    )
+    out_wav = tmp_path / "beat.wav"
 
-    attempts = {"count": 0}
-    seen_voices = []
+    def fake_piper(text: str, dst: Path, *, rate: str = "+0%", timeout_sec: float = 15.0):
+        assert timeout_sec == 15.0
+        with wave.open(str(dst), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x01\x00" * 4000)
 
-    class FakeCommunicate:
-        def __init__(self, text, voice, rate, pitch, boundary):
-            seen_voices.append(voice)
-
-        async def stream(self):
-            attempts["count"] += 1
-            if attempts["count"] == 1:
-                raise err_cls("close code 1006")
-            yield {"type": "audio", "data": b"\xff\xfb\x90\x00" * 400}
-            yield {
-                "type": "WordBoundary",
-                "offset": 1_000_000,
-                "duration": 2_000_000,
-                "text": "Hello",
-            }
-
-    with (
-        patch("engine.renderer.audio_mixer.edge_tts.Communicate", FakeCommunicate),
-        patch("engine.renderer.audio_mixer.asyncio.sleep", new=AsyncMock()),
-    ):
+    with patch("engine.renderer.audio_mixer._synth_piper_wav", side_effect=fake_piper) as mock_piper:
         boundaries = asyncio.run(
             _synth_tts(
-                text="Hello",
-                voice="en-US-AndrewMultilingualNeural",
+                text="Hello offline world.",
+                voice="en_US-lessac-medium",
                 rate="+0%",
                 pitch="+0Hz",
-                out_mp3=out_mp3,
+                out_path=out_wav,
             )
         )
 
-    assert attempts["count"] == 2
-    assert len(seen_voices) == 2
-    assert len(set(seen_voices)) == 2
-    assert out_mp3.exists()
-    assert out_mp3.stat().st_size > 1024
-    assert len(boundaries) == 1
-    assert boundaries[0]["word"] == "Hello"
+    assert mock_piper.call_count == 1
+    assert boundaries == []
+    assert out_wav.exists() and out_wav.stat().st_size > 1024
+    with wave.open(str(out_wav), "rb") as wf:
+        assert wf.getframerate() == 48000
+        assert wf.getnchannels() == 2
+        assert wf.getsampwidth() == 2
 
 
-def test_synth_tts_circuit_breaker_switches_to_gtts_after_two_consecutive_failures(tmp_path: Path):
+def test_synth_tts_falls_back_to_espeak_ng_when_piper_unavailable(tmp_path: Path):
     reset_edge_tts_circuit_breaker()
-    err_cls = getattr(
-        edge_tts.exceptions,
-        "ConnectionClosedBeforeAudio",
-        edge_tts.exceptions.NoAudioReceived,
-    )
+    out_wav = tmp_path / "fallback.wav"
+    seen_cmds: list[list[str]] = []
 
-    edge_calls = {"count": 0}
+    orig_run = subprocess.run
 
-    class AlwaysFailCommunicate:
-        def __init__(self, text, voice, rate, pitch, boundary):
-            edge_calls["count"] += 1
-
-        async def stream(self):
-            if False:
-                yield {}
-            raise err_cls("blocked")
-
-    gtts_calls = {"count": 0}
-
-    def fake_gtts_atempo(text: str, out_mp3: Path, atempo: float = 1.12):
-        gtts_calls["count"] += 1
-        assert atempo == 1.12
-        out_mp3.write_bytes(b"\xff\xfb\x90\x00" * 400)
+    def fake_subproc(cmd, **kwargs):
+        seen_cmds.append(list(cmd))
+        if cmd[0] == "espeak-ng":
+            with wave.open(str(cmd[cmd.index("-w") + 1]), "wb") as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(22050)
+                wf.writeframes(b"\x02\x00" * 4000)
+            return type("CP", (), {"returncode": 0})()
+        return orig_run(cmd, **kwargs)
 
     with (
-        patch("engine.renderer.audio_mixer.edge_tts.Communicate", AlwaysFailCommunicate),
-        patch("engine.renderer.audio_mixer.asyncio.sleep", new=AsyncMock()),
-        patch("engine.renderer.audio_mixer._synth_gtts_with_atempo", side_effect=fake_gtts_atempo),
+        patch("engine.renderer.audio_mixer._synth_piper_wav", side_effect=TimeoutError("Piper download timed out")),
+        patch("engine.renderer.audio_mixer.subprocess.run", side_effect=fake_subproc),
     ):
-        # Beat 1 & Beat 2: each tries edge-tts 2 times (4 total), then falls back to gTTS
-        asyncio.run(_synth_tts("Beat 1", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b1.mp3"))
-        asyncio.run(_synth_tts("Beat 2", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b2.mp3"))
-        assert edge_calls["count"] == 4
-        assert gtts_calls["count"] == 2
+        asyncio.run(_synth_tts("Beat 1", "en_US-lessac-medium", "+0%", "+0Hz", out_wav))
 
-        # Beat 3: circuit breaker is open, so edge-tts is bypassed completely (still 4)
-        asyncio.run(_synth_tts("Beat 3", "en-US-AndrewMultilingualNeural", "+0%", "+0Hz", tmp_path / "b3.mp3"))
-        assert edge_calls["count"] == 4
-        assert gtts_calls["count"] == 3
+    assert any(cmd[0] == "espeak-ng" for cmd in seen_cmds)
+    assert out_wav.exists() and out_wav.stat().st_size > 1024
 
 
 def test_auto_adjust_narration_tempo_scales_626s_into_480_540s(tmp_path: Path):

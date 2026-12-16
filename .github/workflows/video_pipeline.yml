@@ -215,9 +215,9 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install system FFmpeg and Python dependencies
+      - name: Install system FFmpeg, espeak-ng, and Python dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
       - name: Generate unified video bundle
@@ -342,9 +342,9 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install system FFmpeg and Python dependencies
+      - name: Install system FFmpeg, espeak-ng, and Python dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
       - name: Download bundle from current run
@@ -365,6 +365,7 @@ jobs:
 
       - name: Publish to YouTube
         env:
+          PYTHONUNBUFFERED: "1"
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
@@ -402,9 +403,9 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install system FFmpeg and Python dependencies
+      - name: Install system FFmpeg, espeak-ng, and Python dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
       - name: Download bundle from current run
@@ -425,6 +426,7 @@ jobs:
 
       - name: Publish Reel to Instagram (Meta Graph API Unified Login)
         env:
+          PYTHONUNBUFFERED: "1"
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_IG_ACCOUNT_ID: ${{ secrets.META_IG_ACCOUNT_ID }}
           PUBLIC_MEDIA_BASE_URL: ${{ secrets.PUBLIC_MEDIA_BASE_URL }}

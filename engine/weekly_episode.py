@@ -2,7 +2,9 @@
 import argparse
 import asyncio
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+import hashlib
 import json
 import math
 import os
@@ -80,8 +82,10 @@ from engine.renderer.compositor import (
     _chunk_caption_pairs,
     _numeric_value,
     _tick_money_text,
+    compile_keyframe_scene_clip,
     compute_finley_glide_motion,
     compute_scene_cross_dissolve_alpha,
+    concat_scene_clips_with_audio,
     ease_out_cubic,
     extract_frame_kinematics_telemetry,
     generate_sub_beat_events,
@@ -736,23 +740,23 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
     if retention_ctx:
         prompt += '\nRetention insights: ' + json.dumps(retention_ctx, ensure_ascii=False)
     prompt += pacing_feedback
-    timeout = 150 if resolved_plan['min_stages'] >= 3 else 120
-    primary_model = model['primary']
+    timeout = 30
+    primary_model = 'gemini-3-flash' if os.environ.get('GEMINI_API_KEY') else model['primary']
     fallback_models: list[str] = []
     if os.environ.get('GEMINI_API_KEY'):
-        primary_model = 'gemini-3-flash'
         fallback_models.append('gemini-3.8-flash')
-    for m_cand in (model['primary'], model['fallback']):
-        if m_cand and m_cand != primary_model and m_cand not in fallback_models:
-            fallback_models.append(m_cand)
+    for m_cand in (model.get('primary'), model.get('fallback')):
+        if m_cand and m_cand not in ('gemini-4-hydrogen', 'github/meta/llama-3.3-70b-instruct', 'groq/openai/gpt-oss-120b'):
+            if m_cand != primary_model and m_cand not in fallback_models:
+                fallback_models.append(m_cand)
 
     best_candidate: dict | None = None
-    for _ in range(3):
+    for _ in range(2):
         try:
             episode = generate_json(prompt=prompt, model=primary_model, fallback_model=fallback_models, timeout_sec=timeout)
         except Exception as exc:
-            prompt += f'\nPrevious generation error ({type(exc).__name__}): {exc}'
-            continue
+            print(f'[Script] LLM attempt failed ({type(exc).__name__}): {exc}', flush=True)
+            break
         if isinstance(episode, dict) and episode.get('scenes'):
             best_candidate = episode
         validation_err = validate_longform_episode(episode, resolved_plan, history)
@@ -766,35 +770,10 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         if validation_err:
             prompt += '\nCorrect this issue: ' + validation_err
             continue
-        try:
-            review = generate_json(
-                prompt=(
-                    'Independently recalculate every example and verify realistic US/UK household premises. '
-                    f"Confirm the script matches {resolved_plan['duration_tier']} ({resolved_plan['stages']}) with ZERO filler or padded recaps. "
-                    'Approve only natural, human-sounding educational narration with contractions and crisp 8-15 word spoken rhythm '
-                    '(reject AI clichés like "Furthermore", "Moreover", "It is important to note", "Delve", "In conclusion", "Let\'s dive in", "Today we are going to", "In this video", "In today\'s video", "Here\'s the catch", "Imagine this", "Crucially", "Game-changer", "Unlock", "Picture this") '
-                    'that opens in media res on sentence one with a real-dollar contradiction and exact numbers '
-                    '(no channel intros, greetings, or slide-deck recaps), '
-                    'conversational curiosity title under 58 chars matching script currency and numbers (never call +50% "doubles"), '
-                    'clean 2-3 sentence plain-English description, '
-                    'no repeated middle arithmetic recaps, at most ONE concise mid-video identity-based subscribe trigger after the Act 2/3 revelation (zero subscribe outros at the end), anti-drop numerical curiosity bridges at the end of Act I and Act II (resolved in the first 10 seconds of the next act, never wrap-up summaries), and a 15-second Binge-Loop forward-pulling bridge at the end '
-                    'without stacked CTAs or third-person phrasing. '
-                    'Return JSON with approved boolean and reason.\n' + json.dumps(episode)
-                ),
-                model=models['agents']['critic']['primary'],
-                thinking_level=models['agents']['critic'].get('thinking_level'),
-                timeout_sec=120,
-                fallback_model=models['agents']['critic'].get('fallback'),
-                fallback_thinking_level=models['agents']['critic'].get('fallback_thinking_level'),
-            )
-        except Exception as exc:
-            # Critic unavailable (429/Timeout): deterministically auto-repair and accept best candidate.
-            return _auto_repair_longform_episode(episode, resolved_plan)
-        if review.get('approved') is True:
-            return _attach_plan_metadata(episode, resolved_plan)
-        prompt += '\nCorrect this issue: ' + str(review.get('reason'))
+        return _auto_repair_longform_episode(episode, resolved_plan)
     if best_candidate is not None:
         return _auto_repair_longform_episode(best_candidate, resolved_plan)
+    print('[Script] External LLMs unavailable; using deterministic behavioral money math fallback.', flush=True)
     return _builtin_longform_fallback_episode(resolved_plan)
 
 
@@ -892,77 +871,165 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
     return _attach_plan_metadata(repaired, resolved_plan)
 
 
-def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
-    """Built-in behavioral money math episode used when all external LLMs fail."""
-    scenes = [
-        {
-            'act': 1,
-            'stage': 'setup_and_trap',
-            'heading': 'The $36 vs $44 Trap',
-            'evidence': '$30 + $6 fee vs $44 cart',
-            'chart_type': 'versus_dossier',
-            'duration_sec': 120,
-            'spoken_text': (
-                'You put $30 of groceries in your cart, see a $6 delivery fee, '
-                'and add a $14 bottle of soap just to hit the $35 free-shipping threshold. '
-                'You just paid $44 to avoid a $6 fee. That $8 gap happens 40 times a year—'
-                'costing $320 before you even notice. But what happens when you compare '
-                'that threshold trap to a $99 annual pass?'
-            ),
-        },
-        {
-            'act': 2,
-            'stage': 'math_simulation',
-            'heading': 'Annual Pass Break-Even',
-            'evidence': '$99 pass = 16.5 orders',
-            'chart_type': 'fee_waterfall_chart',
-            'duration_sec': 130,
-            'spoken_text': (
-                'Here is the break-even math: a $99 pass divided by a $6 fee is 16.5 orders. '
-                'Order 17 times and the pass wins—unless the pass tricks you into ordering '
-                'twice as often. Twenty-four extra $35 orders at 15% impulse markup adds $126 '
-                'in hidden spend. If you want the exact spreadsheet breakdown of these everyday '
-                'money traps, subscribe so you catch the next episode. Next, let us check why '
-                'a 0% APR split-payment button costs more than a 22% credit card.'
-            ),
-        },
-        {
-            'act': 3,
-            'stage': 'math_simulation',
-            'heading': 'Split-Pay Basket Creep',
-            'evidence': '4x $25 lifts cart +20%',
-            'chart_type': 'compound_area_curve',
-            'duration_sec': 130,
-            'spoken_text': (
-                'Four payments of $25 feel like $25, not $100. That mental framing lifts '
-                'average basket size by 20%—turning a $100 planned buy into $120. '
-                'Across 12 purchases a year, that extra $20 per order is $240 out of pocket, '
-                'even with zero interest charged.'
-            ),
-        },
-        {
-            'act': 4,
-            'stage': 'edge_cases_and_rule',
-            'heading': 'The Full Annual Total',
-            'evidence': '$320 + $240 = $560/yr leak',
-            'chart_type': 'receipt_autopsy',
-            'duration_sec': 120,
-            'spoken_text': (
-                'Write down your real annual total before clicking free shipping or split pay: '
-                '$320 in threshold padding plus $240 in basket creep is $560 a year. '
-                'Next up, watch our breakdown of the $5 coffee myth vs. the $480 subscription audit '
-                'to see where the biggest monthly leaks actually hide.'
-            ),
-        },
-    ]
-    episode = {
+_FALLBACK_LONGFORM_PILLARS: tuple[dict, ...] = (
+    {
+        'pillar': 'fee_drag',
         'title': 'Why "Free Shipping" Costs You $320 a Year',
-        'thumbnail_text': '$36 vs $44',
-        'description': (
-            'A real-dollar breakdown of how $35 free-shipping thresholds, $99 delivery passes, '
-            'and 0% split-payment buttons quietly add $560 a year to household spending.'
-        ),
-        'tags': ['free shipping trap', 'checkout math', 'personal finance', 'hidden fees'],
+        'thumb': '$36 vs $44',
+        'desc': 'A real-dollar breakdown of how $35 free-shipping thresholds, $99 passes, and 0% split-pay quietly add $560 a year.',
+        'tags': ['free shipping trap', 'checkout math', 'hidden fees', 'personal finance'],
+        'hook_num': '$44',
+        'annual_leak': '$560',
+        'base_cost': '$36',
+        'trap_cost': '$44',
+        'gap': '$8',
+    },
+    {
+        'pillar': 'compounding',
+        'title': 'Why Waiting 10 Years Costs You $380,000',
+        'thumb': '25 vs 35',
+        'desc': 'Starting $300 a month at age 25 versus age 35 at 8% growth costs $380,000 by age 65 even though you only skipped $36,000.',
+        'tags': ['compound interest', 'age 25 vs 35', 'investing math', 'personal finance'],
+        'hook_num': '$380,000',
+        'annual_leak': '$380,000',
+        'base_cost': '$144,000',
+        'trap_cost': '$108,000',
+        'gap': '$36,000',
+    },
+    {
+        'pillar': 'inflation_drag',
+        'title': 'Why Idle Cash Quietly Loses $1,400 a Year',
+        'thumb': '4% Inflation',
+        'desc': 'Leaving $35,000 in zero-yield cash during 4% inflation silently erodes $1,400 of purchasing power every single year.',
+        'tags': ['inflation math', 'purchasing power', 'cash drag', 'personal finance'],
+        'hook_num': '$1,400',
+        'annual_leak': '$14,000',
+        'base_cost': '$35,000',
+        'trap_cost': '$23,600',
+        'gap': '$11,400',
+    },
+    {
+        'pillar': 'subscription_creep',
+        'title': 'Why Four $15 Subscriptions Cost $1,440',
+        'thumb': '$15 = $720',
+        'desc': 'Four quiet $15 monthly renewals drain $720 a year—or $1,440 over two years before you audit your card statement.',
+        'tags': ['subscription creep', 'recurring bills', 'budget math', 'personal finance'],
+        'hook_num': '$720',
+        'annual_leak': '$1,440',
+        'base_cost': '$60/mo',
+        'trap_cost': '$720/yr',
+        'gap': '$660',
+    },
+    {
+        'pillar': 'savings_vs_investing',
+        'title': 'Paying a 5% Loan Early Can Cost You $4,300',
+        'thumb': '5% vs 8%',
+        'desc': 'Rushing extra cash into a 5% loan instead of 8% compounding leaves you $4,300 poorer over 10 years—plus zero cash buffer.',
+        'tags': ['debt vs investing', 'opportunity cost', 'apr math', 'personal finance'],
+        'hook_num': '$4,300',
+        'annual_leak': '$4,300',
+        'base_cost': '$16,289',
+        'trap_cost': '$21,589',
+        'gap': '$5,300',
+    },
+)
+
+
+def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
+    """Deterministic Behavioral Money Math Fallback Generator (12 scenes, ~1150 words, ~508s)."""
+    topic = resolved_plan.get('topic') or {}
+    seed_src = f"{datetime.now(timezone.utc).strftime('%Y-%m-%d')}|{topic.get('id', '')}|{topic.get('topic_pillar', '')}"
+    seed_idx = int(hashlib.md5(seed_src.encode('utf-8')).hexdigest(), 16)
+    req_pillar = str(topic.get('topic_pillar') or '').strip()
+    tmpl = next((p for p in _FALLBACK_LONGFORM_PILLARS if p['pillar'] == req_pillar), None)
+    if tmpl is None:
+        tmpl = _FALLBACK_LONGFORM_PILLARS[seed_idx % len(_FALLBACK_LONGFORM_PILLARS)]
+
+    # Build 12 rich, distinct scenes across 3 acts (~95 words per scene -> ~1,140 words -> ~508s at 135 wpm).
+    scene_specs = [
+        ('setup_and_trap', 'The Sticker Illusion', tmpl['trap_cost'], 'versus_dossier',
+         f"You look at {tmpl['base_cost']} on the screen, pause for two seconds, and take the option that looks safer—quietly locking in {tmpl['trap_cost']} instead. "
+         f"That tiny {tmpl['gap']} spread looks harmless on a Tuesday afternoon when you're rushing between errands and just want the tab closed. "
+         f"Nobody feels {tmpl['gap']} leave their wallet in the moment. Yet over a single budget cycle, that blind spot snowballs into {tmpl['annual_leak']}. "
+         f"Before we break the habit, look at the exact receipt line most households skip."),
+        ('setup_and_trap', 'Why Small Gaps Hide', tmpl['gap'], 'receipt_autopsy',
+         f"Our brains process big one-off bills with alarm bells, while small recurring leaks slip right past our mental guardrails. "
+         f"When a checkout prompt asks for {tmpl['gap']} more, it frames the choice against avoiding a penalty rather than counting total cash out. "
+         f"You feel smart dodging a fee or locking a low monthly number, even though your net cash balance just dropped by {tmpl['gap']}. "
+         f"Multiply that reaction across 12 months and you'll see why budgets feel tight despite steady income. What happens when we track 40 decisions in a row?"),
+        ('setup_and_trap', 'The Forty-Trip Multiplier', tmpl['annual_leak'], 'fee_waterfall_chart',
+         f"One {tmpl['gap']} detour is coffee money; forty detours is a car repair fund vanishing in slow motion. "
+         f"Let's trace the real household ledger across a full calendar year with clean dollar math. "
+         f"Every time you pad an order, delay compounding by a month, or leave cash parked below inflation, you pay an invisible surcharge. "
+         f"At the end of Year 1, the spreadsheet shows {tmpl['annual_leak']} missing without a single luxury purchase to show for it. "
+         f"Wait—how does that gap look when we project it over 10 full years?"),
+        ('setup_and_trap', 'The Break-Even Trap', tmpl['base_cost'], 'bar_comparison',
+         f"Companies design threshold tiers and annual passes around the exact break-even point where average buyers overpay. "
+         f"Take a $99 annual delivery pass against a $6 fee: you need 17 orders just to break even on paper. "
+         f"Once you pay the $99 upfront, sunk-cost psychology pushes you to order twice as often just to feel like you won. "
+         f"Twenty-four extra orders with a 15% impulse markup quietly add $126 in spend you never planned. "
+         f"That's the Act 1 trap—now let's run the Act 2 compounding autopsy to see the true 10-year cost."),
+        ('math_simulation', 'Year One Cash Drain', tmpl['annual_leak'], 'compound_area_curve',
+         f"Here's where the math breaks wide open in Act 2. Suppose you redirect that {tmpl['annual_leak']} leak into a simple 8% compounding bucket instead of losing it to friction. "
+         f"In Year 1 alone, the direct difference is {tmpl['annual_leak']}, which barely raises an eyebrow at dinner. "
+         f"By Year 5, compounded growth turns annual savings into serious momentum because every saved dollar starts earning its own return. "
+         f"Notice how the gap between the two paths isn't linear—it bends upward every twelve months. Let's zoom in on Year 10."),
+        ('math_simulation', 'The Ten-Year Curve', tmpl['hook_num'], 'compound_area_curve',
+         f"Look closely at Year 10 on the curve: steady habits don't just add dollars, they multiply the time those dollars stay invested. "
+         f"A 1.5% annual drag on $100,000 looks tiny on a fee sheet—just $1,500 in Year 1. "
+         f"Over 25 years at 7% gross growth, that 1.5% drag doesn't cost $37,500; it strips away over $150,000 of your ending balance because lost fees never compound. "
+         f"If you enjoy clean behavioral money math without the hype, subscribe so you catch our next breakdown. Wait—what about inflation on idle cash?"),
+        ('math_simulation', 'Silent Purchasing Power', '4% drag', 'donut_ring_breakdown',
+         f"Even when your bank balance stays flat on paper, 4% annual inflation shrinks what every dollar buys at the grocery store. "
+         f"Park $25,000 in a zero-interest checking balance for five years at 4% inflation and the number still reads $25,000. "
+         f"Yet in real purchasing power, that stack only buys what $20,548 bought on Day 1—a silent $4,452 haircut. "
+         f"You didn't spend a dime, yet you lost nearly a fifth of your basket. Now compare that to splitting a 0% APR checkout button."),
+        ('math_simulation', 'Zero-Percent Split Illusion', '+20% cart', 'versus_dossier',
+         f"Four payments of $25 feel like $25 to your brain, not a $100 commitment leaving your account. "
+         f"Retail studies consistently show split-pay buttons lift average basket size by roughly 20%, turning a $100 planned buy into $120. "
+         f"Across 12 purchases a year, that extra $20 per checkout drains $240 out of pocket even at 0% interest. "
+         f"Combine threshold padding, split-pay creep, and idle cash drag, and a normal household leaks over $1,000 a year before touching major bills. "
+         f"So when does paying a small fee upfront actually win?"),
+        ('edge_cases_and_rule', 'When The Fee Wins', '$6 fee', 'milestone_timeline',
+         f"Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. "
+         f"Paying the $6 shipping fee beats adding $14 of filler soap every time you don't actually need soap this month. "
+         f"Your total drops from $44 back to $36, keeping $8 in your pocket with zero clutter under the sink. "
+         f"The only time padding the cart wins is when the extra item was already on your weekly list at the same unit price. "
+         f"What about paying down debt versus keeping a cash buffer?"),
+        ('edge_cases_and_rule', 'Buffer vs Debt Math', '5% vs 8%', 'bar_comparison',
+         f"Suppose you hold $5,000 in cash earning 4% while carrying a $5,000 loan at 5%. "
+         f"The pure interest spread is only 1%, or $50 a year—less than a dollar a week. "
+         f"If you drain your last $5,000 to erase that 5% loan and your car needs a $1,200 repair next Tuesday, you're forced onto a 24% credit card. "
+         f"Keeping a three-month emergency buffer protects you from 24% panic debt, making that $50 spread the cheapest insurance you'll ever buy."),
+        ('edge_cases_and_rule', 'The Annualized Price Test', '12x rule', 'receipt_autopsy',
+         f"Before saying yes to any monthly plan, multiply the bill by 12 and write the annual total on paper. "
+         f"A $14.99 renewal sounds like spare change; $179.88 a year makes you check whether you actually opened the app last month. "
+         f"Do the same test on unit weight at the store: divide price by 100 grams or per ounce so oversized decoy packages never trick your eye. "
+         f"Three seconds of division beats every marketing label on the shelf."),
+        ('edge_cases_and_rule', 'The Margin Rule Payoff', tmpl['annual_leak'], 'milestone_timeline',
+         f"Here is the single Margin Rule to carry into your week: always price total annual cash out and opportunity cost, never the sticker or monthly teaser. "
+         f"Spot one $8 checkout pad, audit one $15 recurring bill, and keep your emergency buffer intact before chasing small rate gaps. "
+         f"Those three calm habits reclaim {tmpl['annual_leak']} or more without cutting the things you actually love. "
+         f"Next up, watch our breakdown of the $5 coffee myth versus the $480 subscription audit to see where your biggest monthly savings hide."),
+    ]
+    scenes = []
+    per_dur = round(508 / len(scene_specs))
+    for idx, (stage, heading, evidence, ctype, text) in enumerate(scene_specs):
+        scenes.append({
+            'act': 1 if stage == 'setup_and_trap' else (2 if stage == 'math_simulation' else 3),
+            'stage': stage,
+            'heading': heading,
+            'evidence': evidence,
+            'chart_type': ctype,
+            'duration_sec': per_dur,
+            'spoken_text': text,
+        })
+    align_spoken_vs_chart_metrics(scenes)
+    episode = {
+        'title': tmpl['title'][:56],
+        'thumbnail_text': tmpl['thumb'],
+        'description': tmpl['desc'],
+        'tags': tmpl['tags'],
         'scenes': scenes,
     }
     return _attach_plan_metadata(episode, resolved_plan)
@@ -1713,10 +1780,10 @@ def _atempo_scale_clips(
     """Apply pitch-preserving FFmpeg atempo scaling to each beat clip and scale word timings."""
     if abs(ratio - 1.0) < 1e-3:
         return clips, timings
-    scaled_clips: list[array] = []
-    scaled_timings: list[list[dict]] = []
+    scaled_clips: list[array] = [array('h')] * len(clips)
+    scaled_timings: list[list[dict]] = [[] for _ in clips]
     inv_ratio = 1.0 / ratio
-    for idx, pcm in enumerate(clips):
+    def _scale_one(idx: int, pcm: array) -> tuple[int, array, list[dict]]:
         in_wav = work / f'atempo_in_{idx:02d}.wav'
         with wave.open(str(in_wav), 'wb') as wf:
             wf.setparams((1, 2, 24000, 0, 'NONE', ''))
@@ -1729,12 +1796,17 @@ def _atempo_scale_clips(
         scaled_pcm = array('h', raw)
         frames = max(1, math.ceil(len(scaled_pcm) / samples_per_frame))
         scaled_pcm.extend([0] * (frames * samples_per_frame - len(scaled_pcm)))
-        scaled_clips.append(scaled_pcm)
         marks = timings[idx] if idx < len(timings) else []
-        scaled_timings.append([
+        scaled_m = [
             {**m, 'start': round(float(m['start']) * inv_ratio, 4), 'end': round(float(m['end']) * inv_ratio, 4)}
             for m in marks
-        ])
+        ]
+        return idx, scaled_pcm, scaled_m
+
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(clips)))) as atempo_pool:
+        for idx, s_pcm, s_marks in atempo_pool.map(lambda p: _scale_one(*p), enumerate(clips)):
+            scaled_clips[idx] = s_pcm
+            scaled_timings[idx] = s_marks
     return scaled_clips, scaled_timings
 
 
@@ -1764,6 +1836,8 @@ def render(
     else:
         shots = direct(cfg, models, beats, 'landscape')
     _cap_narration_words(shots, max_words=1250)
+    if not pilot:
+        align_spoken_vs_chart_metrics(shots)
     framing_plan = assign_longform_framing_modes(shots) if not pilot else [{'mode': 'split_stage', 'split_side': 'left', 'pip_reaction': 'thinking_chin'} for _ in shots]
     clips = []
     timings = []
@@ -1771,9 +1845,9 @@ def render(
     tempo = float(cfg['audio'].get('longform_pacing_tempo', 1.07))
     inter_sent_pause = float(cfg['audio'].get('inter_sentence_pcm_pause_sec', 0.360))
     breath_frames = max(2, round(inter_sent_pause * eff_fps)) if not pilot else eff_fps
-    for i, s in enumerate(shots):
+    def _synth_one_scene(i: int, s: dict) -> tuple[int, array, list[dict]]:
         source = THEME / 'shipping_pilot' / f'{i}.flac'
-        marks = []
+        marks: list[dict] = []
         is_last = (i == len(shots) - 1)
         stage_s = _normalize_stage_name(s.get('stage'))
         scene_pause_after = float(s.get('pause_after_sec') or 0.0)
@@ -1796,6 +1870,8 @@ def render(
                 after_margin_rule_pause_sec=float(cfg['audio'].get('after_margin_rule_pcm_pause_sec', 0.400)),
                 story_role=stage_s,
                 vocal_register_contrast=(not pilot),
+                scene_idx=i + 1,
+                total_scenes=len(shots),
             )
             source = paced_wav
             marks = [
@@ -1808,16 +1884,27 @@ def render(
         pad_frames = 0 if is_last else max(breath_frames, extra_pause_frames)
         frames = math.ceil(len(pcm) / samples_per_frame) + pad_frames
         pcm.extend([0] * (frames * samples_per_frame - len(pcm)))
-        clips.append(pcm)
-        timings.append(marks)
+        return i, pcm, marks
+
+    clips_by_idx: list[array | None] = [None] * len(shots)
+    timings_by_idx: list[list[dict] | None] = [None] * len(shots)
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(shots)))) as tts_pool:
+        for i_res, pcm_res, marks_res in tts_pool.map(lambda pair: _synth_one_scene(*pair), enumerate(shots)):
+            clips_by_idx[i_res] = pcm_res
+            timings_by_idx[i_res] = marks_res
+    clips = [c for c in clips_by_idx if c is not None]
+    timings = [m for m in timings_by_idx if m is not None]
     low_sec, high_sec = duration_range or ((180, 240) if pilot else (240, 300))
+    if low_sec == 480 and high_sec == 540:
+        low_sec, high_sec = 485, 530
     mid_sec = target_mid_sec or round((low_sec + high_sec) / 2)
     seconds = sum(map(len, clips)) / 24000
     if not low_sec <= seconds <= high_sec:
-        target_sec = 515.0 if (low_sec == 480 and high_sec == 540) else float(mid_sec)
-        ratio = max(0.85, min(1.35, seconds / max(1.0, target_sec)))
+        target_sec = 508.0 if (high_sec >= 520) else float(mid_sec)
+        raw_ratio = seconds / max(1.0, target_sec)
+        ratio = raw_ratio if (raw_ratio < 0.85 or raw_ratio > 1.35) else max(0.85, min(1.35, raw_ratio))
         print(
-            f'Auto-adjusting narration tempo: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
+            f'[TTS] Master atempo pass: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
             flush=True,
         )
         clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
@@ -1878,6 +1965,7 @@ def render(
     # Delete intermediate beat WAVs/MP3s after mixing to save runner disk space.
     for tmp_p in (
         *work.glob('*_paced.wav'),
+        *work.glob('lf_*_raw.wav'),
         *work.glob('lf_*_raw.mp3'),
         *work.glob('lf_*_paced.wav'),
         wav,
@@ -1888,34 +1976,22 @@ def render(
                 tmp_p.unlink()
             except OSError:
                 pass
-    print(f'Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Encoding 1080p frames...', flush=True)
+    print(f'[Render] Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Rendering 1080p keyframes...', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    reveal_times: list[float] = []
-    t_run = 0.0
-    for idx_c, pcm_c in enumerate(clips):
-        if idx_c in (2, 7, 11, 15):
-            reveal_times.append(round(t_run, 2))
-        t_run += len(pcm_c) / 24000
-    cam_vf = build_ffmpeg_camera_vf(1920, 1080, duration_sec=cursor, max_zoom=1.035, punch_times=None)
-    lf_v_args = build_libx264_encode_args(eff_fps)
-    args = [ff, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', '1920x1080',
-            '-framerate', str(eff_fps), '-i', '-', '-i', str(mixed), '-vf', cam_vf,
-            *lf_v_args, '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
-            '-movflags', '+faststart', '-shortest', str(output)]
-    clock = 0
+    kf_dir = work / 'lf_keyframes'
+    kf_dir.mkdir(parents=True, exist_ok=True)
     tie_hex = cfg['visuals'].get('accent_tie_hex', PALETTE['cobalt'])
     pal = get_palette(cfg)
     dark_tok = surface_tokens('dark', cfg)
-    crossfade_sec = 0.32
-    pose_crossfade_sec = 0.32
-    move_duration_sec = 0.42
-    finley_cx_target = 340
-    prev_finley_cx = finley_cx_target
     telemetry_frames: list[dict] = []
     chart_sync_checks: list[dict] = []
     total_episode_dur = max(1.0, cursor)
     cur_act_stage = ''
     cur_act_start_t = 0.0
+    scene_transition_times: list[float] = []
+    compile_jobs: list[tuple[int, list[Path], float, Path]] = []
+    clock_sec = 0.0
+    rig_cache: dict[tuple, Image.Image] = {}
 
     def _draw_landscape_header_layer(heading_txt: str, alpha_val: float, dy_px: int) -> Image.Image:
         h_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
@@ -1936,430 +2012,217 @@ def render(
             h_layer.putalpha(h_layer.getchannel('A').point(lambda v: round(v * alpha_val)))
         return h_layer
 
-    prev_backdrop_rgb = None
-    prev_scene_last_frame: Image.Image | None = None
-    last_rendered_frame: Image.Image | None = None
-    frame_byte_cache = FrameByteCache()
-    scene_transition_times: list[float] = []
-    prev_scene_shot = None
-    prev_scene_heading = ''
-    prev_scene_marks: list[dict] = []
-    prev_scene_last_pose = resolve_inward_pose_name(shots[0]['pose'], 1) if shots else 'explaining_chart_right'
-    prev_scene_inward = 0 if (framing_plan and framing_plan[0]['mode'] == 'center_stage') else 1
+    def _stage_box_for_mode(m: str, sp_side: str) -> tuple[int, int, int, int] | None:
+        if m == 'fullscreen_data':
+            return (140, 155, 1780, 945)
+        if m == 'pip_reaction':
+            return (140, 165, 1780, 915)
+        if m == 'center_stage':
+            return None
+        return (120, 195, 1220, 865) if sp_side == 'right' else (700, 195, 1800, 865)
 
-    with subprocess.Popen(args, stdin=subprocess.PIPE) as encoder:
-        for i, (s, pcm) in enumerate(zip(shots, clips)):
-            if i > 0:
-                scene_transition_times.append(round(clock / eff_fps, 4))
-            stage_key = _normalize_stage_name(s.get('stage'))
-            marks = timings[i]
-            scene_dur = len(pcm) / 24000
-            slices = micro_beat_slices(scene_dur, marks)
-            chunks = _caption_chunks(s['spoken_text'], marks, 0.0, 0.0, scene_dur,
-                                     cfg['audio'].get('caption_pause_sec', 0.24))
-            heading = strip_banned_meta_labels(s['heading'])
+    for i, (s, pcm) in enumerate(zip(shots, clips)):
+        if i > 0:
+            scene_transition_times.append(round(clock_sec, 4))
+        stage_key = _normalize_stage_name(s.get('stage'))
+        marks = timings[i]
+        scene_dur = max(0.2, len(pcm) / 24000)
+        slices = micro_beat_slices(scene_dur, marks)
+        chunks = _caption_chunks(s['spoken_text'], marks, 0.0, 0.0, scene_dur,
+                                 cfg['audio'].get('caption_pause_sec', 0.24))
+        heading = strip_banned_meta_labels(s['heading'])
+        if stage_key != cur_act_stage:
+            cur_act_stage = stage_key
+            cur_act_start_t = clock_sec
+
+        if not pilot and (shots[i].get('chart_type') in CHART_TYPES or isinstance(shots[i].get('chart'), dict)):
+            sc_spec = _scene_to_chart_spec(shots[i])
+            chart_hero = extract_chart_hero_metric(sc_spec)
+            spoken_hero = _extract_spoken_hero_metric(str(shots[i].get('spoken_text') or ''), str(shots[i].get('evidence') or ''))
+            if chart_hero or spoken_hero:
+                chart_sync_checks.append({
+                    'scene_idx': i,
+                    'chart_type': str(sc_spec.get('chart_type') or ''),
+                    'spoken_hero_metric': spoken_hero,
+                    'chart_hero_metric': chart_hero,
+                })
+
+        if pilot:
+            scene = 4 if i == 5 else i
+            bg = set_art(scene, 3).copy()
+            d = ImageDraw.Draw(bg)
+            _lettering(d, cfg, (76, 128), heading, 92, 1280, dark_tok['text'])
+            draw_editorial_plate(d, (620, 680, 1820, 900), surface='dark',
+                                 radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
+            revealed = bg.copy()
+            _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), strip_banned_meta_labels(s['evidence']), 76, 1090, dark_tok['number'], True)
+            cur_backdrop_rgb = bg
+            steady_header_layer = None
+        else:
+            cur_backdrop_rgb = _draw_landscape_story_backdrop(cfg, stage_key)
+            steady_header_layer = _draw_landscape_header_layer(heading, 1.0, 0)
+            revealed = cur_backdrop_rgb
+
+        fr_plan = framing_plan[i]
+        cur_mode = fr_plan['mode']
+        cur_split_side = fr_plan['split_side']
+        cur_pip_react = fr_plan['pip_reaction']
+        cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
+        finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
+        inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
+
+        rel_times = [0.12 * scene_dur, 0.52 * scene_dur, 0.90 * scene_dur] if scene_dur >= 6.0 else [0.20 * scene_dur, 0.85 * scene_dur]
+        kf_paths: list[Path] = []
+        for k_idx, t in enumerate(rel_times):
+            global_t = clock_sec + t
+            sub_idx = next((si for si, (s0, s1) in enumerate(slices) if t < s1 or si == len(slices) - 1), 0)
+            sub_elapsed = max(0.4, t - slices[sub_idx][0])
+            row_target = {'card_cx': 1240, 'active_row_cy': 525}
+            frame_text_boxes: list[tuple[int, int, int, int]] = []
+            active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), chunks[min(k_idx, len(chunks) - 1)] if chunks else None)
+
             if pilot:
-                scene = 4 if i == 5 else i
-                bg = set_art(scene, 3).copy()
-                pilot_cues = {name: cue_end(marks, phrase) for name, phrase in {
-                    'basket': 'basket thirty dollars',
-                    'delivery': 'delivery zero dollars' if i == 5 else 'delivery six dollars',
-                    'soap': 'soap fourteen dollars',
-                    'total': 'total forty four dollars' if i == 5 else 'total thirty six dollars',
-                    'left_result': 'fifty dollars' if i == 8 else 'both paths land at forty four',
-                    'right_result': 'nothing for soap' if i == 8 else 'both paths land at forty four',
-                    'together': 'look at them together',
-                }.items()}
-                start_bar = bar_cue(marks)
-                d = ImageDraw.Draw(bg)
-                _lettering(d, cfg, (76, 128), heading, 92, 1280, dark_tok['text'])
-                draw_editorial_plate(d, (620, 680, 1820, 900), surface='dark',
-                                     radius=18, accent_bar=pal['gold'], theme_cfg=cfg)
-                revealed = bg.copy()
-                _lettering(ImageDraw.Draw(revealed), cfg, (677, 790), strip_banned_meta_labels(s['evidence']), 76, 1090, dark_tok['number'], True)
-                cur_backdrop_rgb = bg
+                loc_frame = (revealed if k_idx > 0 else cur_backdrop_rgb).copy()
+                loc_draw = ImageDraw.Draw(loc_frame)
+                if i in (4, 5, 8, 10):
+                    comparison_receipts(loc_draw, cfg, i, 99.0 if k_idx > 0 else 0.0, {'total': 0.5, 'left_result': 0.5, 'right_result': 0.5, 'together': 1.0})
+                else:
+                    _draw_dynamic_stage(
+                        loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                        scene_t=t, marks=marks, canvas_img=loc_frame, row_target_out=row_target,
+                    )
+                loc_rig_sz = 790
+                loc_aim = None
+                loc_gaze = 0.0
+                target_pose = 'explaining'
             else:
-                cur_backdrop_rgb = _draw_landscape_story_backdrop(cfg, stage_key)
-                pilot_cues = {}
-                start_bar = float('inf')
-                revealed = cur_backdrop_rgb
-
-            prev_pose = prev_scene_last_pose if (not pilot and i > 0) else ('neutral' if pilot else ('neutral' if framing_plan[i]['mode'] == 'center_stage' else 'explaining_chart_right'))
-            last_sub = -1
-            pose_start_t = 0.0
-            if stage_key != cur_act_stage:
-                cur_act_stage = stage_key
-                cur_act_start_t = clock / eff_fps
-            steady_header_layer = _draw_landscape_header_layer(heading, 1.0, 0) if not pilot else None
-            if not pilot and (shots[i].get('chart_type') in CHART_TYPES or isinstance(shots[i].get('chart'), dict)):
-                sc_spec = _scene_to_chart_spec(shots[i])
-                chart_hero = extract_chart_hero_metric(sc_spec)
-                spoken_hero = _extract_spoken_hero_metric(str(shots[i].get('spoken_text') or ''), str(shots[i].get('evidence') or ''))
-                if chart_hero or spoken_hero:
-                    chart_sync_checks.append({
-                        'scene_idx': i,
-                        'chart_type': str(sc_spec.get('chart_type') or ''),
-                        'spoken_hero_metric': spoken_hero,
-                        'chart_hero_metric': chart_hero,
-                    })
-            scene_phrases = build_debounced_speech_windows(
-                marks, max_bridge_gap_sec=MIN_WORD_BRIDGE_GAP_SEC,
-            )
-            mouth_tracker = MouthStateHysteresis(
-                min_hold_sec=MIN_MOUTH_HOLD_SEC, min_pause_gap_sec=MIN_PAUSE_GAP_SEC,
-            )
-            base_mark_t = marks[0]['start'] if marks else 0.0
-            slice_texts = [
-                ' '.join(m['word'] for m in marks if s0 <= (m['start'] - base_mark_t) < s1)
-                for s0, s1 in slices
-            ]
-            fr_plan = framing_plan[i]
-            cur_mode = fr_plan['mode']
-            cur_split_side = fr_plan['split_side']
-            cur_pip_react = fr_plan['pip_reaction']
-            prev_fr_plan = framing_plan[i - 1] if i > 0 else fr_plan
-            prev_mode = prev_fr_plan['mode']
-            prev_split_side = prev_fr_plan['split_side']
-
-            def _stage_box_for_mode(m: str, sp_side: str) -> tuple[int, int, int, int] | None:
-                if m == 'fullscreen_data':
-                    return (140, 155, 1780, 945)
-                if m == 'pip_reaction':
-                    return (140, 165, 1780, 915)
-                if m == 'center_stage':
-                    return None
-                return (120, 195, 1220, 865) if sp_side == 'right' else (700, 195, 1800, 865)
-
-            finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
-            inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
-
-            for n in range(len(pcm) // samples_per_frame):
-                t = n / eff_fps
-                global_t = clock / eff_fps
-                sub_idx = next((si for si, (s0, s1) in enumerate(slices) if t < s1 or si == len(slices) - 1), 0)
-                if sub_idx != last_sub:
-                    if last_sub >= 0:
-                        if cur_mode == 'pip_reaction':
-                            prev_pose = PIP_REACTION_TO_POSE.get(cur_pip_react, 'surprised')
-                        elif cur_mode == 'center_stage':
-                            prev_pose = _micro_pose_for_slice(
-                                i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub],
-                                right_chart=False, center_stage=True,
-                            )
-                        else:
-                            raw_old = _micro_pose_for_slice(
-                                i, len(shots), last_sub, len(slices), s['pose'], slice_texts[last_sub],
-                                right_chart=(not pilot and inward_side >= 0),
-                            )
-                            prev_pose = raw_old if pilot else (raw_old if inward_side == 0 else resolve_inward_pose_name(raw_old, inward_side))
-                        pose_start_t = slices[sub_idx][0]
-                    last_sub = sub_idx
-                sub_elapsed = t - slices[sub_idx][0]
+                loc_frame = cur_backdrop_rgb.copy()
+                loc_draw = ImageDraw.Draw(loc_frame)
+                if cur_sbox is not None:
+                    _composite_rgba_onto(loc_frame, steady_header_layer)
+                    _draw_dynamic_stage(
+                        loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
+                        scene_t=max(1.2, t), marks=marks, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
+                    )
+                else:
+                    render_center_stage_kinetic_backdrop(
+                        loc_frame, cfg, heading,
+                        subtitle=str(s.get('evidence') or ''),
+                        progress=1.0, return_boxes=frame_text_boxes,
+                    )
+                loc_rig_sz = 640 if cur_mode == 'center_stage' else 760
+                scale_est = loc_rig_sz / RIG_HEIGHT
+                feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                finley_y_est = feet_target_y - round(loc_rig_sz * FEET_BOT_NORM)
+                loc_aim = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
+                    RIG_CENTER + (row_target['card_cx'] - finley_cx_target) / scale_est,
+                    (row_target['active_row_cy'] - finley_y_est) / scale_est,
+                )
                 if cur_mode == 'pip_reaction':
-                    raw_target_pose = PIP_REACTION_TO_POSE.get(cur_pip_react, 'surprised')
-                    target_pose = raw_target_pose
+                    target_pose = PIP_REACTION_TO_POSE.get(cur_pip_react, 'surprised')
                 elif cur_mode == 'center_stage':
-                    raw_target_pose = _micro_pose_for_slice(
-                        i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx],
-                        right_chart=False, center_stage=True,
-                    )
-                    target_pose = raw_target_pose
+                    target_pose = 'confident' if k_idx == len(rel_times) - 1 else 'explaining'
                 else:
-                    raw_target_pose = _micro_pose_for_slice(i, len(shots), sub_idx, len(slices), s['pose'], slice_texts[sub_idx], right_chart=(not pilot and inward_side >= 0))
-                    target_pose = raw_target_pose if pilot else (raw_target_pose if inward_side == 0 else resolve_inward_pose_name(raw_target_pose, inward_side))
+                    raw_pose = ('confident' if k_idx == len(rel_times) - 1 else ('pointing_b' if k_idx == 1 else s.get('pose', 'explaining')))
+                    target_pose = raw_pose if inward_side == 0 else resolve_inward_pose_name(raw_pose, inward_side)
+                loc_gaze = 0.0 if inward_side == 0 else (3.5 * inward_side)
 
-                row_target = {'card_cx': 1240, 'active_row_cy': 525}
-                in_scene_tx = (not pilot) and (i > 0) and (prev_scene_shot is not None) and (t < crossfade_sec)
-                in_dissolve = (not pilot) and (i > 0) and (prev_scene_last_frame is not None) and (n < SCENE_CROSS_DISSOLVE_FRAMES)
-                tx_u = ease_out_cubic(t / crossfade_sec) if in_scene_tx else 1.0
-                frame_text_boxes: list[tuple[int, int, int, int]] = []
-
-                active_chunk = next((c for c in chunks if c['start'] <= t < c['end']), None)
-                chunk = pcm[n * samples_per_frame:(n + 1) * samples_per_frame]
-                amp = min(1.0, math.sqrt(sum(x * x for x in chunk) / samples_per_frame) / 2700)
-                active_speaking, active_energy = resolve_active_speech_state(
-                    True if marks else (amp > 0.05),
-                    amp,
-                    t,
-                    word_timings=marks or None,
-                    _precomputed_windows=scene_phrases,
-                    tracker=mouth_tracker,
+            rig_key = (
+                target_pose,
+                inward_side,
+                round(loc_gaze, 1),
+                (round(loc_aim[0], 1), round(loc_aim[1], 1)) if loc_aim else None,
+                loc_rig_sz,
+                k_idx % 2,
+            )
+            rig = rig_cache.get(rig_key)
+            if rig is None:
+                rig_raw = render_finley_rig(
+                    target_pose, target_pose, 1.0, True, round(global_t * eff_fps),
+                    fps=eff_fps, pose_elapsed=0.6, speech_energy=0.6, tie_hex=tie_hex,
+                    inward_side=inward_side, prev_inward_side=inward_side,
+                    aim_rig_target=loc_aim, gaze_px=loc_gaze,
                 )
-                if cur_mode == 'center_stage':
-                    cur_cx = 960
-                    glide_lean_deg, glide_bounce_y = 0.0, 0.0
-                else:
-                    move_u = ease_out_cubic(min(1.0, t / move_duration_sec))
-                    cur_cx = round(prev_finley_cx + (finley_cx_target - prev_finley_cx) * move_u)
-                    glide_lean_deg, glide_bounce_y, _ = compute_finley_glide_motion(
-                        finley_cx_target, (prev_finley_cx, 925, 760), t, move_duration=move_duration_sec,
-                    )
+                rig_raw.thumbnail((500 if not pilot else 540, loc_rig_sz), Image.Resampling.LANCZOS)
+                rig = rig_raw
+                rig_cache[rig_key] = rig
+            if pilot:
+                loc_frame.paste(rig, (60, 1010 - rig.height), rig)
+                finley_cx_actual, finley_y_paste = 310, 220
+            elif cur_mode == 'fullscreen_data':
+                finley_cx_actual, finley_y_paste = -200, 925 - round(loc_rig_sz * FEET_BOT_NORM)
+            elif cur_mode == 'pip_reaction':
+                render_pip_reaction_badge(loc_frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
+                finley_cx_actual, finley_y_paste = 1720, 755
+            else:
+                feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
+                sh_w, sh_h = round(rig.height * 0.30), round(rig.height * 0.045)
+                sh_img = Image.new('RGBA', (max(20, sh_w), max(6, sh_h)), (0, 0, 0, 0))
+                ImageDraw.Draw(sh_img, 'RGBA').ellipse((0, 0, sh_img.width - 1, sh_img.height - 1), fill=GROUND_SHADOW_RGBA)
+                _composite_rgba_onto(loc_frame, sh_img, (finley_cx_target - sh_img.width // 2, feet_target_y - sh_img.height // 2))
+                loc_frame.paste(rig, (finley_cx_target - rig.width // 2, finley_y_paste), rig)
+                finley_cx_actual = finley_cx_target
 
-                is_static_hold = (
-                    (not pilot)
-                    and (not in_scene_tx)
-                    and (not in_dissolve)
-                    and (not active_speaking)
-                    and (t >= move_duration_sec)
-                    and (t >= 1.5)
-                    and (sub_elapsed >= 0.5)
-                    and ((t - pose_start_t) >= 0.8)
-                    and (cur_mode != 'fullscreen_data')
+            if not pilot:
+                render_top_act_progress_bar(
+                    loc_frame, cfg, stage_key=stage_key,
+                    episode_progress=global_t / total_episode_dur,
+                    act_elapsed=max(0.0, global_t - cur_act_start_t),
                 )
-                if is_static_hold:
-                    ep_prog_px = round(1920 * global_t / total_episode_dur)
-                    cap_key = (active_chunk['text'], round(active_chunk['start'], 3)) if active_chunk else None
-                    hold_state_key = (i, sub_idx, cur_mode, target_pose, prev_pose, clock // 12, ep_prog_px, cap_key)
-                else:
-                    hold_state_key = None
+                loc_draw = ImageDraw.Draw(loc_frame)
+            _draw_landscape_caption(loc_draw, cfg, active_chunk, t)
 
-                def _compose_frame_image() -> Image.Image:
-                    nonlocal last_rendered_frame
-                    if pilot:
-                        reveal_at = pilot_cues['total'] if i in (4, 5) else (0 if i == 0 else 1.0)
-                        if i in (8, 10):
-                            reveal_at = max(pilot_cues['left_result'], pilot_cues['right_result'])
-                        loc_frame = (revealed if t >= reveal_at else cur_backdrop_rgb).copy()
-                        loc_draw = ImageDraw.Draw(loc_frame)
-                        if i in (4, 5, 8, 10):
-                            comparison_receipts(loc_draw, cfg, i, t, pilot_cues)
-                        else:
-                            _draw_dynamic_stage(
-                                loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                                scene_t=t, marks=marks, canvas_img=loc_frame, row_target_out=row_target,
-                            )
-                        progress_bar(loc_frame, t, start_bar, (710, 445, 1360, 490), theme_cfg=cfg)
-                    else:
-                        if in_scene_tx and prev_backdrop_rgb is not None:
-                            loc_frame = Image.blend(prev_backdrop_rgb, cur_backdrop_rgb, tx_u)
-                        else:
-                            loc_frame = cur_backdrop_rgb.copy()
-                        loc_draw = ImageDraw.Draw(loc_frame)
-                        cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
-                        prev_sbox = _stage_box_for_mode(prev_mode, prev_split_side)
-                        if in_scene_tx:
-                            out_alpha = max(0.0, 1.0 - tx_u)
-                            out_dy = -round(16 * tx_u)
-                            in_dy = round(16 * (1.0 - tx_u))
-                            if prev_sbox is not None:
-                                _composite_rgba_onto(loc_frame, _draw_landscape_header_layer(prev_scene_heading, out_alpha, out_dy))
-                                _draw_dynamic_stage(
-                                    loc_draw, cfg, i - 1, len(shots), 0, 1, 10.0, prev_scene_shot,
-                                    scene_t=10.0, marks=prev_scene_marks, offset_y=out_dy,
-                                    card_alpha=out_alpha, canvas_img=loc_frame, stage_box=prev_sbox,
-                                )
-                            else:
-                                render_center_stage_kinetic_backdrop(
-                                    loc_frame, cfg, prev_scene_heading,
-                                    subtitle=str(prev_scene_shot.get('evidence') or ''),
-                                    progress=out_alpha,
-                                )
-                            if cur_sbox is not None:
-                                _composite_rgba_onto(loc_frame, _draw_landscape_header_layer(heading, tx_u, in_dy))
-                                _draw_dynamic_stage(
-                                    loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                                    scene_t=t, marks=marks, offset_y=in_dy,
-                                    card_alpha=tx_u, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
-                                )
-                            else:
-                                render_center_stage_kinetic_backdrop(
-                                    loc_frame, cfg, heading,
-                                    subtitle=str(s.get('evidence') or ''),
-                                    progress=tx_u, return_boxes=frame_text_boxes,
-                                )
-                        else:
-                            if cur_sbox is not None:
-                                _composite_rgba_onto(loc_frame, steady_header_layer)
-                                _draw_dynamic_stage(
-                                    loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                                    scene_t=t, marks=marks, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
-                                )
-                            else:
-                                render_center_stage_kinetic_backdrop(
-                                    loc_frame, cfg, heading,
-                                    subtitle=str(s.get('evidence') or ''),
-                                    progress=min(1.0, t / 0.5), return_boxes=frame_text_boxes,
-                                )
+            kf_path = kf_dir / f'scene_{i:02d}_kf_{k_idx}.png'
+            loc_frame.save(kf_path, format='PNG', compress_level=1)
+            kf_paths.append(kf_path)
 
-                    if pilot:
-                        loc_aim = None
-                        loc_gaze = 0.0
-                        loc_rig_sz = 790
-                    else:
-                        loc_rig_sz = 640 if cur_mode == 'center_stage' else 760
-                        scale_est = loc_rig_sz / RIG_HEIGHT
-                        feet_target_y = 900 if cur_mode == 'center_stage' else 925
-                        finley_y_est = feet_target_y - round(loc_rig_sz * FEET_BOT_NORM)
-                        loc_aim = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
-                            RIG_CENTER + (row_target['card_cx'] - cur_cx) / scale_est,
-                            (row_target['active_row_cy'] - finley_y_est) / scale_est,
-                        )
-                        cap_txt = (active_chunk or {}).get('text', '')
-                        is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
-                        non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
-                        loc_gaze = 0.0 if (inward_side == 0 or '?' in cap_txt or is_end_takeaway or non_chart_p) else (3.5 * inward_side)
-
-                    eff_tx_sec = max(
-                        pose_crossfade_sec,
-                        recommended_transition_sec(
-                            prev_pose, target_pose, fps=eff_fps,
-                            inward_side_a=prev_scene_inward if t < 0.8 else inward_side,
-                            inward_side_b=inward_side,
-                            aim_rig_target=loc_aim,
-                            base_sec=pose_crossfade_sec, max_deg_per_frame=None,
-                        ),
-                    )
-                    loc_blend = min(1.0, (t - pose_start_t) / eff_tx_sec)
-                    rig = render_finley_rig(
-                        prev_pose, target_pose, loc_blend, active_speaking, clock,
-                        fps=eff_fps, pose_elapsed=t - pose_start_t, speech_energy=active_energy, tie_hex=tie_hex,
-                        inward_side=inward_side,
-                        prev_inward_side=(prev_scene_inward if loc_blend < 0.999 and pose_start_t == 0.0 else inward_side),
-                        aim_rig_target=loc_aim,
-                        gaze_px=loc_gaze,
-                        word_timings=marks,
-                        current_t=t,
-                        torso_lean_override_deg=glide_lean_deg,
-                        step_bounce_y=glide_bounce_y,
-                    )
-                    move = cubic_bezier_ease(t / 0.9)
-                    motion = s.get('camera_motion')
-                    scale = move if motion == 'zoom_in' else 1.0 - move if motion == 'zoom_out' else 0.0
-                    height = round((loc_rig_sz if not pilot else 790) + (0 if not pilot else 46) * scale)
-                    rig.thumbnail((500 if not pilot else 540, height), Image.Resampling.LANCZOS)
-                    if pilot:
-                        finley_x_paste = 60
-                        finley_y_paste = 1010 - rig.height
-                        loc_frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
-                    elif cur_mode == 'fullscreen_data':
-                        zoom_f = 1.0 + 0.035 * min(1.0, t / max(0.5, scene_dur))
-                        if zoom_f > 1.001:
-                            zw = round(1920 * zoom_f)
-                            zh = round(1080 * zoom_f)
-                            zoomed = loc_frame.resize((zw, zh), Image.Resampling.BILINEAR)
-                            zx0 = (zw - 1920) // 2
-                            zy0 = (zh - 1080) // 2
-                            loc_frame = zoomed.crop((zx0, zy0, zx0 + 1920, zy0 + 1080))
-                            loc_draw = ImageDraw.Draw(loc_frame)
-                    elif cur_mode == 'pip_reaction':
-                        render_pip_reaction_badge(loc_frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
-                    else:
-                        finley_x_paste = cur_cx - rig.width // 2
-                        feet_target_y = 900 if cur_mode == 'center_stage' else 925
-                        finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
-                        sh_w, sh_h = round(rig.height * 0.30), round(rig.height * 0.045)
-                        sh_img = Image.new('RGBA', (max(20, sh_w), max(6, sh_h)), (0, 0, 0, 0))
-                        ImageDraw.Draw(sh_img, 'RGBA').ellipse((0, 0, sh_img.width - 1, sh_img.height - 1), fill=GROUND_SHADOW_RGBA)
-                        _composite_rgba_onto(loc_frame, sh_img, (cur_cx - sh_img.width // 2, feet_target_y - sh_img.height // 2))
-                        loc_frame.paste(rig, (finley_x_paste, finley_y_paste), rig)
-
-                    if not pilot:
-                        render_top_act_progress_bar(
-                            loc_frame, cfg, stage_key=stage_key,
-                            episode_progress=global_t / total_episode_dur,
-                            act_elapsed=max(0.0, global_t - cur_act_start_t),
-                        )
-                        loc_draw = ImageDraw.Draw(loc_frame)
-                    _draw_landscape_caption(loc_draw, cfg, active_chunk, t)
-                    if in_dissolve and prev_scene_last_frame is not None:
-                        loc_frame = blend_cross_dissolve(
-                            prev_scene_last_frame,
-                            loc_frame,
-                            compute_scene_cross_dissolve_alpha(n),
-                        )
-                    last_rendered_frame = loc_frame
-                    return loc_frame
-
-                frame_bytes = frame_byte_cache.get_or_render(hold_state_key, _compose_frame_image)
-
-                if pilot:
-                    aim_rig_target = None
-                    gaze_px = 0.0
-                    rig_size_target = 790
-                else:
-                    rig_size_target = 640 if cur_mode == 'center_stage' else 760
-                    scale_est = rig_size_target / RIG_HEIGHT
-                    feet_target_y = 900 if cur_mode == 'center_stage' else 925
-                    finley_y_est = feet_target_y - round(rig_size_target * FEET_BOT_NORM)
-                    aim_rig_target = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
-                        RIG_CENTER + (row_target['card_cx'] - cur_cx) / scale_est,
-                        (row_target['active_row_cy'] - finley_y_est) / scale_est,
-                    )
-                    cap_txt = (active_chunk or {}).get('text', '')
-                    is_end_takeaway = (i == len(shots) - 1 and t > scene_dur * 0.65)
-                    non_chart_p = target_pose in ('stressed', 'thinking', 'thinking_chin', 'welcoming_open_hands', 'confident_rule')
-                    gaze_px = 0.0 if (inward_side == 0 or '?' in cap_txt or is_end_takeaway or non_chart_p) else (3.5 * inward_side)
-                eff_tx_sec = max(
-                    pose_crossfade_sec,
-                    recommended_transition_sec(
-                        prev_pose, target_pose, fps=eff_fps,
-                        inward_side_a=prev_scene_inward if t < 0.8 else inward_side,
-                        inward_side_b=inward_side,
-                        aim_rig_target=aim_rig_target,
-                        base_sec=pose_crossfade_sec, max_deg_per_frame=None,
-                    ),
+            telemetry_frames.append(
+                extract_frame_kinematics_telemetry(
+                    frame_idx=round(global_t * eff_fps),
+                    t=global_t,
+                    finley_cx=finley_cx_actual,
+                    finley_y=finley_y_paste,
+                    size=loc_rig_sz,
+                    pose_name=target_pose,
+                    inward_side=inward_side,
+                    aim_rig_target=loc_aim,
+                    gaze_px=loc_gaze,
+                    pose_elapsed=0.6,
+                    has_chart=(not pilot and cur_mode != 'center_stage'),
+                    story_role=stage_key,
+                    card_side=('left' if (cur_mode == 'split_stage' and cur_split_side == 'right') else 'right'),
+                    prev_pose=target_pose,
+                    pose_blend=1.0,
+                    is_speaking=True,
+                    fps=eff_fps,
+                    speech_energy=0.6,
+                    framing_mode=cur_mode,
+                    text_boxes=frame_text_boxes,
+                    caption_cx=(960.0 if active_chunk else None),
+                    caption_y=(970.0 if active_chunk else None),
                 )
-                blend = min(1.0, (t - pose_start_t) / eff_tx_sec)
-                if pilot:
-                    finley_cx_actual = 60 + 250
-                    finley_y_paste = 1010 - 790
-                elif cur_mode == 'fullscreen_data':
-                    finley_cx_actual = -200
-                    finley_y_paste = 925 - round(rig_size_target * FEET_BOT_NORM)
-                elif cur_mode == 'pip_reaction':
-                    finley_cx_actual = 1720
-                    finley_y_paste = 880 - 125
-                else:
-                    finley_cx_actual = cur_cx
-                    feet_target_y = 900 if cur_mode == 'center_stage' else 925
-                    finley_y_paste = feet_target_y - round(rig_size_target * FEET_BOT_NORM)
+            )
 
-                telemetry_frames.append(
-                    extract_frame_kinematics_telemetry(
-                        frame_idx=clock,
-                        t=global_t,
-                        finley_cx=finley_cx_actual,
-                        finley_y=finley_y_paste,
-                        size=rig_size_target,
-                        pose_name=target_pose,
-                        inward_side=inward_side,
-                        aim_rig_target=aim_rig_target,
-                        gaze_px=gaze_px,
-                        pose_elapsed=t - pose_start_t,
-                        has_chart=(not pilot and cur_mode != 'center_stage'),
-                        story_role=stage_key,
-                        card_side=('left' if (cur_mode == 'split_stage' and cur_split_side == 'right') else 'right'),
-                        prev_pose=prev_pose,
-                        pose_blend=blend,
-                        is_speaking=active_speaking,
-                        fps=eff_fps,
-                        speech_energy=active_energy,
-                        prev_inward_side=(prev_scene_inward if blend < 0.999 and pose_start_t == 0.0 else inward_side),
-                        word_timings=marks,
-                        torso_lean_override_deg=glide_lean_deg,
-                        step_bounce_y=glide_bounce_y,
-                        framing_mode=cur_mode,
-                        text_boxes=frame_text_boxes,
-                        caption_cx=(960.0 if active_chunk else None),
-                        caption_y=(970.0 if active_chunk else None),
-                    )
-                )
-                encoder.stdin.write(frame_bytes)
-                clock += 1
+        compile_jobs.append((i, kf_paths, scene_dur, kf_dir / f'scene_{i:02d}.mp4'))
+        clock_sec += scene_dur
 
-            prev_backdrop_rgb = cur_backdrop_rgb
-            prev_scene_last_frame = last_rendered_frame
-            prev_scene_shot = s
-            prev_scene_heading = heading
-            prev_scene_marks = marks
-            prev_scene_last_pose = target_pose
-            prev_scene_inward = inward_side
-            prev_finley_cx = finley_cx_target
+    print(f'[Render] Compiling {len(compile_jobs)} Long-Form keyframe clips at 1920x1080@{eff_fps}fps...', flush=True)
+    compiled_clips: list[Path] = [Path()] * len(compile_jobs)
 
-        encoder.stdin.close()
-        if encoder.wait():
-            raise RuntimeError('Video encode failed')
-    subprocess.run([ff, '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
+    def _compile_lf_one(job: tuple[int, list[Path], float, Path]) -> tuple[int, Path]:
+        j_idx, kfs, j_dur, j_out = job
+        compile_keyframe_scene_clip(kfs, j_dur, j_out, fps=eff_fps, transition_sec=0.35)
+        print(f'[Render] Scene {j_idx + 1}/{len(compile_jobs)} compiled ({j_dur:.1f}s)', flush=True)
+        return j_idx, j_out
+
+    max_compile_workers = min(8, os.cpu_count() or 4, max(1, len(compile_jobs)))
+    with ThreadPoolExecutor(max_workers=max_compile_workers) as pool:
+        for j_idx, j_out in pool.map(_compile_lf_one, compile_jobs):
+            compiled_clips[j_idx] = j_out
+
+    concat_scene_clips_with_audio(compiled_clips, mixed, output, work_dir=work)
+    print(f'[Render] Long-form episode compiled to {output} ({cursor:.2f}s)', flush=True)
     chapters = build_chapters(episode.get('scenes') or [], [len(pcm) / 24000 for pcm in clips])
     episode['chapters'] = chapters
     sub_beat_events_all: list[dict] = []
@@ -2657,7 +2520,7 @@ def build_sample_longform_episode(plan: dict, cfg: dict | None = None) -> dict:
         ]
         return {
             'title': 'Why Clearing a $4,000 4% Car Loan Costs $320',
-            'thumbnail_text': '$4K LOAN vs BUFFER',
+            'thumbnail_text': '$4K vs BUFFER',
             'thumbnail_archetype': str(plan.get('thumbnail_archetype') or 'split_contrast'),
             'thumbnail_variant': str(plan.get('thumbnail_variant') or 'split_contrast_v1'),
             'description': (

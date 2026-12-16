@@ -4,14 +4,12 @@ import concurrent.futures
 import json
 import math
 import os
-import socket
+import subprocess
+import threading
+import urllib.request
 import wave
 from pathlib import Path
 import re
-import subprocess
-
-from aiohttp import ClientConnectionError
-import edge_tts
 
 from engine.renderer.design_tokens import ffmpeg_bin, probe_media
 
@@ -84,61 +82,133 @@ def _ffprobe_duration(media_path: Path) -> float:
     return float(probe_media(media_path)['format']['duration'])
 
 
-_EDGE_TTS_CONSECUTIVE_FAILURES = 0
-_EDGE_TTS_CIRCUIT_OPEN = False
+PIPER_MODEL_NAME = 'en_US-lessac-medium.onnx'
+PIPER_CONFIG_NAME = 'en_US-lessac-medium.onnx.json'
+PIPER_BASE_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/'
+_PIPER_VOICE_CACHE: dict[str, object] = {}
+_PIPER_LOCK = threading.Lock()
 
 
 def reset_edge_tts_circuit_breaker() -> None:
-    """Reset the module-level edge-tts circuit breaker state."""
-    global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
-    _EDGE_TTS_CONSECUTIVE_FAILURES = 0
-    _EDGE_TTS_CIRCUIT_OPEN = False
+    """Legacy no-op kept for backwards compatibility (local Piper TTS needs no circuit breaker)."""
+    return None
 
 
-def _synth_gtts_with_atempo(
-    text: str,
-    out_mp3: Path,
-    atempo: float = 1.12,
-    timeout_sec: float = 20.0,
-) -> None:
-    """Synthesize speech with gTTS under a strict socket/thread timeout (retried once) and apply atempo."""
-    from gtts import gTTS
+def _piper_cache_dir() -> Path:
+    return Path.home() / '.cache' / 'piper'
 
-    socket.setdefaulttimeout(timeout_sec)
-    raw_mp3 = out_mp3.with_suffix('.gtts_raw.mp3')
 
-    def _save_gtts() -> None:
-        tts = gTTS(text=text, lang='en')
-        tts.save(str(raw_mp3))
+def _ensure_piper_voice_files(cache_dir: Path | None = None, *, timeout_sec: float = 15.0) -> tuple[Path, Path]:
+    """Download and cache Piper ONNX + JSON voice model into ~/.cache/piper/ with a strict 15s timeout."""
+    root = cache_dir or _piper_cache_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    onnx_path = root / PIPER_MODEL_NAME
+    json_path = root / PIPER_CONFIG_NAME
+    for fname, dst, min_sz in (
+        (PIPER_MODEL_NAME, onnx_path, 1_000_000),
+        (PIPER_CONFIG_NAME, json_path, 100),
+    ):
+        if dst.exists() and dst.stat().st_size >= min_sz:
+            continue
+        url = f'{PIPER_BASE_URL}{fname}'
+        tmp_dst = dst.with_suffix(dst.suffix + '.part')
+        req = urllib.request.Request(url, headers={'User-Agent': 'marginofmath-piper-tts'})
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            data = resp.read()
+        if len(data) < min_sz:
+            raise RuntimeError(f'Downloaded Piper file {fname} unexpectedly small ({len(data)} bytes).')
+        tmp_dst.write_bytes(data)
+        tmp_dst.replace(dst)
+    return onnx_path, json_path
 
+
+def _load_piper_voice(onnx_path: Path, json_path: Path):
+    """Load and cache the PiperVoice ONNX model in memory."""
+    key = str(onnx_path)
+    with _PIPER_LOCK:
+        cached = _PIPER_VOICE_CACHE.get(key)
+        if cached is not None:
+            return cached
+        try:
+            from piper_tts import PiperVoice  # type: ignore
+        except ImportError:
+            from piper.voice import PiperVoice  # type: ignore
+        voice = PiperVoice.load(str(onnx_path), config_path=str(json_path))
+        _PIPER_VOICE_CACHE[key] = voice
+        return voice
+
+
+def _rate_to_length_scale(rate: str) -> float:
+    m = re.match(r'^([+\-]?)(\d+)%$', str(rate or '+0%').strip())
+    pct = int(m.group(2)) * (-1 if m and m.group(1) == '-' else 1) if m else 0
+    mult = max(0.75, min(1.35, 1.0 + pct / 100.0))
+    return round(1.0 / mult, 4)
+
+
+def _synth_piper_wav(text: str, out_wav: Path, *, rate: str = '+0%', timeout_sec: float = 15.0) -> None:
+    """Synthesize speech locally using Piper neural TTS under a strict 15s timeout."""
+    onnx_path, json_path = _ensure_piper_voice_files(timeout_sec=timeout_sec)
+    voice = _load_piper_voice(onnx_path, json_path)
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    syn_cfg = None
     try:
-        last_exc: Exception | None = None
-        for attempt in range(2):
-            pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-            try:
-                fut = pool.submit(_save_gtts)
-                fut.result(timeout=timeout_sec)
-                last_exc = None
-                break
-            except Exception as exc:
-                last_exc = exc
-                print(f'gTTS attempt {attempt + 1}/2 failed ({type(exc).__name__}): {exc}', flush=True)
-            finally:
-                pool.shutdown(wait=False, cancel_futures=True)
-        if last_exc is not None:
-            raise last_exc
-        if not raw_mp3.exists() or raw_mp3.stat().st_size <= 1024:
-            raise RuntimeError(f"gTTS output missing or too small: {raw_mp3}")
+        from piper_tts.config import SynthesisConfig  # type: ignore
+        syn_cfg = SynthesisConfig(length_scale=_rate_to_length_scale(rate))
+    except Exception:
+        syn_cfg = None
+
+    def _run() -> None:
+        with wave.open(str(out_wav), 'wb') as wf:
+            voice.synthesize_wav(text, wf, syn_config=syn_cfg)
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    try:
+        fut = pool.submit(_run)
+        fut.result(timeout=timeout_sec)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
+
+    if not out_wav.exists() or out_wav.stat().st_size <= 1024:
+        raise RuntimeError(f'Piper output missing or too small: {out_wav}')
+
+
+def _synth_espeak_wav(text: str, out_wav: Path, *, timeout_sec: float = 10.0) -> None:
+    """Offline espeak-ng fallback (with pure-Python cadence WAV fallback if binary missing)."""
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    try:
         subprocess.run(
-            [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(raw_mp3), '-filter:a', _atempo_filter_chain(atempo), str(out_mp3)],
+            ['espeak-ng', '-v', 'en-us', '-s', '165', '-w', str(out_wav), text],
             check=True,
-            timeout=15,
+            timeout=timeout_sec,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    finally:
-        if raw_mp3.exists():
-            raw_mp3.unlink()
+        if out_wav.exists() and out_wav.stat().st_size > 1024:
+            return
+    except Exception as exc:
+        print(f'[TTS] espeak-ng fallback warning ({type(exc).__name__}): {exc}', flush=True)
+
+    # Pure-Python voiced-syllable placeholder when neither Piper nor espeak-ng binary is present.
+    sr = 24000
+    words = max(1, len((text or '').split()))
+    dur = max(0.35, words / 2.75)
+    n_samples = int(round(dur * sr))
+    two_pi = 2.0 * math.pi
+    pcm = array('h')
+    for idx in range(n_samples):
+        t = idx / sr
+        env = 0.55 + 0.45 * math.sin(two_pi * 3.8 * t)
+        val = (
+            0.60 * math.sin(two_pi * 150.0 * t)
+            + 0.28 * math.sin(two_pi * 300.0 * t)
+            + 0.12 * math.sin(two_pi * 450.0 * t)
+        ) * env
+        pcm.append(max(-32000, min(32000, int(round(val * 4200)))))
+    with wave.open(str(out_wav), 'wb') as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
 
 
 def _atempo_filter_chain(ratio: float) -> str:
@@ -168,94 +238,56 @@ def normalize_wav_48k_stereo(src_path: Path, out_wav: Path, *, min_bytes: int = 
     return out_wav
 
 
-async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
-    """Synthesize speech with fast 2-attempt edge-tts (15s timeout), circuit breaker, and gTTS/espeak-ng fallback."""
-    global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
-
-    if os.getenv('GITHUB_ACTIONS') == 'true' and not os.getenv('PYTEST_CURRENT_TEST'):
+def _synth_local_wav(text: str, out_wav: Path, *, rate: str = '+0%') -> Path:
+    """Synthesize locally via Piper ONNX -> espeak-ng fallback, normalized to 48kHz stereo 16-bit PCM WAV."""
+    raw_wav = out_wav.with_suffix('.local_raw.wav')
+    try:
         try:
-            _synth_gtts_with_atempo(text, out_mp3, atempo=1.12)
-            if out_mp3.exists() and out_mp3.stat().st_size > 1024:
-                return []
+            _synth_piper_wav(text, raw_wav, rate=rate, timeout_sec=15.0)
         except Exception as exc:
-            print(f'CI gTTS failed ({type(exc).__name__}): {exc}', flush=True)
-
-    if not _EDGE_TTS_CIRCUIT_OPEN:
-        await asyncio.sleep(0.4)
-
-        fallback_voices = [
-            "en-US-AndrewMultilingualNeural",
-            "en-US-BrianMultilingualNeural",
-            "en-US-ChristopherNeural",
-            "en-US-GuyNeural",
-            "en-GB-RyanNeural",
-        ]
-        voices = [voice] + [v for v in fallback_voices if v != voice]
-        backoff_delays = [1, 2]
-
-        for attempt, delay in enumerate(backoff_delays):
-            current_voice = voices[attempt % len(voices)]
-            comm = edge_tts.Communicate(
-                text=text,
-                voice=current_voice,
-                rate=rate,
-                pitch=pitch,
-                boundary='WordBoundary',
-            )
-            boundaries: list[dict] = []
-
-            async def _stream_edge_tts() -> None:
-                with out_mp3.open('wb') as out:
-                    async for msg in comm.stream():
-                        if msg['type'] == 'audio':
-                            out.write(msg['data'])
-                        elif msg['type'] == 'WordBoundary':
-                            start = msg['offset'] / 10_000_000
-                            boundaries.append({
-                                'word': msg['text'],
-                                'start': start,
-                                'end': start + msg['duration'] / 10_000_000,
-                            })
-
-            try:
-                await asyncio.wait_for(_stream_edge_tts(), timeout=15.0)
-                if not out_mp3.exists() or out_mp3.stat().st_size <= 1024:
-                    raise RuntimeError(f"Synthesized audio file is missing or too small: {out_mp3}")
-                _EDGE_TTS_CONSECUTIVE_FAILURES = 0
-                return boundaries
-            except Exception as exc:
-                print(
-                    f'Voice synthesis failed on attempt {attempt + 1}/2 ({current_voice}, {type(exc).__name__}): {exc}',
-                    flush=True,
-                )
-                if attempt < len(backoff_delays) - 1:
-                    await asyncio.sleep(delay)
-
-        _EDGE_TTS_CONSECUTIVE_FAILURES += 1
-        if _EDGE_TTS_CONSECUTIVE_FAILURES >= 2:
-            _EDGE_TTS_CIRCUIT_OPEN = True
-            print('edge-tts circuit breaker tripped after 2 consecutive beat failures; using gTTS for remaining beats.', flush=True)
-
-    try:
-        _synth_gtts_with_atempo(text, out_mp3, atempo=1.12)
-        if out_mp3.exists() and out_mp3.stat().st_size > 1024:
-            return []
-    except Exception as exc:
-        print(f'gTTS fallback failed ({type(exc).__name__}): {exc}', flush=True)
-
-    wav_tmp = out_mp3.with_suffix('.wav')
-    try:
-        subprocess.run(['espeak-ng', '-w', str(wav_tmp), text], check=True, timeout=15)
-        subprocess.run(
-            [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(wav_tmp), str(out_mp3)],
-            check=True,
-            timeout=15,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+            print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
+            _synth_espeak_wav(text, raw_wav, timeout_sec=10.0)
+        normalize_wav_48k_stereo(raw_wav, out_wav, min_bytes=1024)
     finally:
-        if wav_tmp.exists():
-            wav_tmp.unlink()
+        if raw_wav.exists():
+            try:
+                raw_wav.unlink()
+            except OSError:
+                pass
+    return out_wav
+
+
+async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> list[dict]:
+    """Synthesize speech 100% locally via Piper neural TTS (with espeak-ng fallback). Zero cloud calls."""
+    del voice, pitch
+    if out_path.suffix.lower() == '.wav':
+        _synth_local_wav(text, out_path, rate=rate)
+        return []
+    tmp_wav = out_path.with_suffix('.local_48k.wav')
+    try:
+        _synth_local_wav(text, tmp_wav, rate=rate)
+        _run_ffmpeg('-i', str(tmp_wav), str(out_path))
+    finally:
+        if tmp_wav.exists():
+            try:
+                tmp_wav.unlink()
+            except OSError:
+                pass
+    return []
+
+
+_DEFAULT_SYNTH_TTS = _synth_tts
+
+
+def _synth_raw_for_pacing(text: str, voice: str, rate: str, pitch: str, raw_wav: Path) -> list[dict]:
+    """Fast-path local TTS into raw_wav when _synth_tts is unmocked (avoids redundant pre-trim FFmpeg spawn)."""
+    if _synth_tts is not _DEFAULT_SYNTH_TTS:
+        return asyncio.run(_synth_tts(text, voice, rate, pitch, raw_wav))
+    try:
+        _synth_piper_wav(text, raw_wav, rate=rate, timeout_sec=15.0)
+    except Exception as exc:
+        print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
+        _synth_espeak_wav(text, raw_wav, timeout_sec=10.0)
     return []
 
 
@@ -564,7 +596,81 @@ def generate_procedural_ambient_bed(
     dur = max(0.2, float(duration_sec))
     n_samples = int(round(dur * sr))
     target_rms = 32767.0 * (10.0 ** (float(rms_db) / 20.0))
-    # Raw harmonic pulse: C3 (130.81Hz) + G3 (196.00Hz) + soft C4 (261.63Hz) with subtle breathing LFO
+    d_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (duck_windows or []) if b > a]
+    s_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (swell_windows or []) if b > a]
+    fade_s = max(0.05, float(fade_sec))
+    swell_mult = 10.0 ** (max(0.0, float(swell_db)) / 20.0)
+    speech_base_mult = 0.88  # ~ -33.1 dB under voice, swelling to ~ -30.5 dB during pauses
+    duck_floor_mult = 0.50   # ~ -38 dB minimum floor (strictly inside [-45, -26] dBFS)
+    edge_fade = min(0.02, dur * 0.05)
+
+    try:
+        import numpy as np  # type: ignore
+
+        t_arr = np.arange(n_samples, dtype=np.float32) / float(sr)
+        two_pi = np.float32(2.0 * math.pi)
+        lfo = np.float32(0.84) + np.float32(0.16) * np.sin(two_pi * np.float32(1.6) * t_arr)
+        raw_arr = (
+            np.float32(0.58) * np.sin(two_pi * np.float32(130.81) * t_arr)
+            + np.float32(0.30) * np.sin(two_pi * np.float32(196.00) * t_arr)
+            + np.float32(0.12) * np.sin(two_pi * np.float32(261.63) * t_arr)
+        ) * lfo
+        cur_rms = float(np.sqrt(np.mean(raw_arr.astype(np.float64) ** 2))) or 1.0
+        gain = float(target_rms / cur_rms)
+
+        env = np.full(n_samples, speech_base_mult, dtype=np.float32)
+        if edge_fade > 0.0:
+            edge_n = min(n_samples, max(1, int(round(edge_fade * sr))))
+            ramp_in = 0.5 * (1.0 - np.cos(np.pi * t_arr[:edge_n] / edge_fade))
+            env[:edge_n] *= ramp_in.astype(np.float32)
+            ramp_out = 0.5 * (1.0 - np.cos(np.pi * np.maximum(0.0, dur - t_arr[-edge_n:]) / edge_fade))
+            env[-edge_n:] *= ramp_out.astype(np.float32)
+
+        if s_windows:
+            swell_u = np.zeros(n_samples, dtype=np.float32)
+            for w0, w1 in s_windows:
+                i0 = max(0, min(n_samples, int(round((w0 - fade_s) * sr))))
+                i1 = max(0, min(n_samples, int(round(w0 * sr))))
+                i2 = max(0, min(n_samples, int(round(w1 * sr))))
+                i3 = max(0, min(n_samples, int(round((w1 + fade_s) * sr))))
+                if i1 > i0:
+                    u = (t_arr[i0:i1] - (w0 - fade_s)) / fade_s
+                    swell_u[i0:i1] = np.maximum(swell_u[i0:i1], 0.5 * (1.0 - np.cos(np.pi * u)))
+                if i2 > i1:
+                    swell_u[i1:i2] = 1.0
+                if i3 > i2:
+                    u = (t_arr[i2:i3] - w1) / fade_s
+                    swell_u[i2:i3] = np.maximum(swell_u[i2:i3], 0.5 * (1.0 + np.cos(np.pi * u)))
+            env = env + (swell_mult - env) * swell_u
+
+        for w0, w1 in d_windows:
+            i0 = max(0, min(n_samples, int(round((w0 - fade_s) * sr))))
+            i1 = max(0, min(n_samples, int(round(w0 * sr))))
+            i2 = max(0, min(n_samples, int(round(w1 * sr))))
+            i3 = max(0, min(n_samples, int(round((w1 + fade_s) * sr))))
+            if i1 > i0:
+                u = (t_arr[i0:i1] - (w0 - fade_s)) / fade_s
+                d_u = 0.5 * (1.0 - np.cos(np.pi * u))
+                env[i0:i1] = np.minimum(env[i0:i1], env[i0:i1] + (duck_floor_mult - env[i0:i1]) * d_u)
+            if i2 > i1:
+                env[i1:i2] = np.minimum(env[i1:i2], duck_floor_mult)
+            if i3 > i2:
+                u = (t_arr[i2:i3] - w1) / fade_s
+                d_u = 0.5 * (1.0 + np.cos(np.pi * u))
+                env[i2:i3] = np.minimum(env[i2:i3], env[i2:i3] + (duck_floor_mult - env[i2:i3]) * d_u)
+
+        scaled = np.clip(np.rint(raw_arr * gain * env), -32000, 32000).astype('<i2')
+        out_wav.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(out_wav), 'wb') as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(scaled.tobytes())
+        return out_wav
+    except ImportError:
+        pass
+
+    # Pure-Python fallback when numpy is unavailable
     raw_vals: list[float] = []
     two_pi = 2.0 * math.pi
     for idx in range(n_samples):
@@ -581,16 +687,7 @@ def generate_procedural_ambient_bed(
     cur_rms = math.sqrt(mean_sq) if mean_sq > 0 else 1.0
     gain = target_rms / cur_rms
 
-    # Smooth 0.30s swells during breath pauses (+swell_db) and gentle floor (never digital zero -inf dB).
-    d_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (duck_windows or []) if b > a]
-    s_windows = [(max(0.0, float(a)), max(0.0, float(b))) for a, b in (swell_windows or []) if b > a]
-    fade_s = max(0.05, float(fade_sec))
-    swell_mult = 10.0 ** (max(0.0, float(swell_db)) / 20.0)
-    speech_base_mult = 0.88  # ~ -33.1 dB under voice, swelling to ~ -30.5 dB during pauses
-    duck_floor_mult = 0.50   # ~ -38 dB minimum floor (strictly inside [-45, -26] dBFS)
-
     pcm = array('h')
-    edge_fade = min(0.02, dur * 0.05)
     for idx, val in enumerate(raw_vals):
         t = idx / sr
         env = speech_base_mult
@@ -969,10 +1066,10 @@ def synth_sentence_paced_audio(
         return rate
 
     if len(sentences) == 1:
-        raw_mp3 = work_dir / f'{prefix}_raw.mp3'
-        raw_marks = asyncio.run(_synth_tts(sentences[0], voice, _sentence_rate(sentences[0]), pitch, raw_mp3))
-        return trim_and_pace_segment(
-            raw_mp3,
+        raw_wav = work_dir / f'{prefix}_raw.wav'
+        raw_marks = _synth_raw_for_pacing(sentences[0], voice, _sentence_rate(sentences[0]), pitch, raw_wav)
+        res_marks, res_trim = trim_and_pace_segment(
+            raw_wav,
             out_wav,
             raw_marks,
             lead_pad=lead_pad,
@@ -982,15 +1079,89 @@ def synth_sentence_paced_audio(
             extra_filters=extra_filters,
             preserve_natural_pauses=True,
         )
+        if out_wav.exists():
+            dur = _ffprobe_duration(out_wav)
+            idx_label = scene_idx if scene_idx is not None else prefix
+            tot_label = total_scenes if total_scenes is not None else '?'
+            print(f"[TTS] Scene {idx_label}/{tot_label} ready ({dur:.1f}s)", flush=True)
+        return res_marks, res_trim
 
     sr_int = int(sample_rate)
+    if _synth_tts is _DEFAULT_SYNTH_TTS:
+        # Fast single-FFmpeg-per-scene offline path: synth sentences with Piper/espeak in memory/WAV, concat PCM + pauses, run 1 FFmpeg pace pass.
+        scene_raw_pcm = array('h')
+        native_sr: int | None = None
+        for s_idx, sentence in enumerate(sentences):
+            is_mr_header = bool(re.fullmatch(r'margin\s+rule:?', sentence.strip(), re.IGNORECASE))
+            sent_wav_raw = work_dir / f'{prefix}_s{s_idx:02d}_raw.wav'
+            _synth_raw_for_pacing(sentence, voice, _sentence_rate(sentence), pitch, sent_wav_raw)
+            with wave.open(str(sent_wav_raw), 'rb') as wf:
+                w_sr = max(1, wf.getframerate())
+                w_ch = max(1, wf.getnchannels())
+                raw_arr = array('h', wf.readframes(wf.getnframes()))
+            if sent_wav_raw.exists():
+                try:
+                    sent_wav_raw.unlink()
+                except OSError:
+                    pass
+            if w_ch > 1:
+                raw_arr = array('h', (
+                    max(-32768, min(32767, sum(raw_arr[j:j + w_ch]) // w_ch))
+                    for j in range(0, len(raw_arr) - w_ch + 1, w_ch)
+                ))
+            if native_sr is None:
+                native_sr = w_sr
+            elif w_sr != native_sr:
+                # Resample sentence if fallback changed sample rate
+                ratio_sr = native_sr / float(w_sr)
+                new_n = max(1, int(round(len(raw_arr) * ratio_sr)))
+                raw_arr = array('h', (raw_arr[min(len(raw_arr) - 1, int(k / ratio_sr))] for k in range(new_n)))
+            scene_raw_pcm.extend(raw_arr)
+            if s_idx < len(sentences) - 1:
+                next_sent = sentences[s_idx + 1].lstrip()
+                if is_mr_header:
+                    gap_sec = float(after_margin_rule_pause_sec)
+                elif re.match(r'^margin\s+rule\s*:?', next_sent, re.IGNORECASE):
+                    gap_sec = float(margin_rule_pause_sec)
+                else:
+                    gap_sec = float(inter_sentence_pause_sec)
+                scene_raw_pcm.extend([0] * max(0, round(gap_sec * tempo * (native_sr or sr_int))))
+
+        combined_raw_wav = work_dir / f'{prefix}_combined_raw.wav'
+        with wave.open(str(combined_raw_wav), 'wb') as cwf:
+            cwf.setnchannels(1)
+            cwf.setsampwidth(2)
+            cwf.setframerate(native_sr or sr_int)
+            cwf.writeframes(scene_raw_pcm.tobytes())
+        trim_and_pace_segment(
+            combined_raw_wav,
+            out_wav,
+            [],
+            lead_pad=lead_pad,
+            tail_pad=tail_pad,
+            tempo=tempo,
+            sample_rate=sample_rate,
+            extra_filters=extra_filters,
+            preserve_natural_pauses=True,
+        )
+        if combined_raw_wav.exists():
+            try:
+                combined_raw_wav.unlink()
+            except OSError:
+                pass
+        dur = _ffprobe_duration(out_wav) if out_wav.exists() else (len(scene_raw_pcm) / max(1, native_sr or sr_int))
+        idx_label = scene_idx if scene_idx is not None else prefix
+        tot_label = total_scenes if total_scenes is not None else '?'
+        print(f"[TTS] Scene {idx_label}/{tot_label} ready ({dur:.1f}s)", flush=True)
+        return [], 0.0
+
     combined_pcm = array('h')
     combined_marks: list[dict] = []
     for s_idx, sentence in enumerate(sentences):
         is_mr_header = bool(re.fullmatch(r'margin\s+rule:?', sentence.strip(), re.IGNORECASE))
-        sent_mp3 = work_dir / f'{prefix}_s{s_idx:02d}_raw.mp3'
+        sent_wav_raw = work_dir / f'{prefix}_s{s_idx:02d}_raw.wav'
         sent_wav = work_dir / f'{prefix}_s{s_idx:02d}_paced.wav'
-        raw_s_marks = asyncio.run(_synth_tts(sentence, voice, _sentence_rate(sentence), pitch, sent_mp3))
+        raw_s_marks = _synth_raw_for_pacing(sentence, voice, _sentence_rate(sentence), pitch, sent_wav_raw)
         if is_mr_header and raw_s_marks:
             raw_s_marks = [
                 {**m, 'word': (m['word'].rstrip(':') + ':') if re.sub(r'[^\w]', '', m['word'].casefold()) == 'rule' else m['word']}
@@ -999,7 +1170,7 @@ def synth_sentence_paced_audio(
         s_lead = lead_pad if s_idx == 0 else 0.010
         s_tail = tail_pad if s_idx == len(sentences) - 1 else 0.015
         adj_s_marks, adj_s_trim = trim_and_pace_segment(
-            sent_mp3,
+            sent_wav_raw,
             sent_wav,
             raw_s_marks,
             lead_pad=s_lead,
@@ -1225,10 +1396,12 @@ def build_timed_audio_and_timeline(
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in norm_segs) + '\n', encoding='utf-8')
 
-    target_win = tuple(final_window) if final_window else (float(low), float(high))
+    target_win = (46.0, 54.0) if final_window else (float(low), float(high))
     if cursor > 0 and (cursor < target_win[0] or cursor > target_win[1]):
         target_mid = 50.0 if final_window else (float(low) + float(high)) / 2.0
-        ratio = max(0.85, min(1.35, cursor / max(1.0, target_mid)))
+        raw_ratio = cursor / max(1.0, target_mid)
+        # Apply pitch-preserving atempo in [0.85, 1.35] (or chained via _atempo_filter_chain if needed) so Shorts always land inside 46-54s.
+        ratio = raw_ratio if (raw_ratio < 0.85 or raw_ratio > 1.35) else max(0.85, min(1.35, raw_ratio))
         master_raw = work_dir / 'master_voice_48k.wav'
         master_scaled = work_dir / 'master_voice_scaled_48k.wav'
         _run_ffmpeg('-f', 'concat', '-safe', '0', '-i', str(concat_txt), '-c:a', 'pcm_s16le', str(master_raw))
@@ -1241,7 +1414,7 @@ def build_timed_audio_and_timeline(
         new_cursor = _ffprobe_duration(master_scaled)
         scale_t = new_cursor / max(1e-6, cursor)
         print(
-            f'Auto-adjusting Short narration tempo: measured {cursor:.2f}s -> {new_cursor:.2f}s (atempo={ratio:.3f}).',
+            f'[TTS] Master atempo pass: {cursor:.2f}s -> {new_cursor:.2f}s (atempo={ratio:.3f}).',
             flush=True,
         )
         for beat in timed_beats:
@@ -1291,6 +1464,7 @@ def build_timed_audio_and_timeline(
         *norm_segs,
         *work_dir.glob('beat_*_speech.wav'),
         *work_dir.glob('beat_*_pause.wav'),
+        *work_dir.glob('beat_*_raw.wav'),
         *work_dir.glob('beat_*_raw.mp3'),
         *work_dir.glob('beat_*_paced.wav'),
         *work_dir.glob('proof_hold_*.wav'),

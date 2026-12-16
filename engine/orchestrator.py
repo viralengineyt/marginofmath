@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+import hashlib
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -16,6 +17,180 @@ from engine.agents.script_packaging_rules import validate_universal_money_math_p
 from engine.agents.topic_agent import pick_topic
 from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
 from engine.renderer.audio_mixer import PacingError
+
+
+_SHORT_FALLBACK_PILLARS: tuple[dict, ...] = (
+    {
+        'pillar': 'compounding',
+        'title': 'Why Starting at 25 Beats 35 by $380,000',
+        'description': 'Investing $300 a month at age 25 versus age 35 at 8% growth creates a $380,000 gap even though you only contributed $36,000 more.',
+        'tags': ['compound interest', 'age 25 vs 35', 'investing math'],
+        'margin_rule': 'Margin Rule: let time do the heavy lifting early—which explains why',
+        'hook_spoken': 'Waiting ten years to save $300 a month costs $380,000.',
+        'hook_badge': '$380,000 Gap',
+        'choices': ['Start at 25', 'Wait till 35'],
+        'esc_1': 'You tell yourself ten years can wait while $300 feels tight in your mid-twenties. Skipping those ten years saves $36,000 in contributions, so waiting looks harmless.',
+        'esc_2': 'Most people assume catching up later with double payments closes the gap. It rarely does because the earliest dollars miss their highest compounding years.',
+        'rev_1': 'At 8% annual growth to age 65, starting at 25 reaches roughly $972,000. Starting at 35 reaches about $592,000—a $380,000 shortfall.',
+        'chart_title': 'Age 65 total',
+        'chart_rows': [{'label': 'Start at 25', 'value': '$972,000'}, {'label': 'Wait till 35', 'value': '$592,000'}],
+        'payoff': 'Ten extra early years turn $36,000 into $380,000 more at retirement.',
+        'scene': 'office_desk',
+    },
+    {
+        'pillar': 'inflation_drag',
+        'title': 'Why $25,000 Cash Loses $4,450 in 5 Years',
+        'description': 'Parking $25,000 in zero-yield cash during 4% inflation silently cuts purchasing power to $20,548 in five years.',
+        'tags': ['inflation math', 'purchasing power', 'cash drag'],
+        'margin_rule': 'Margin Rule: measure real buying power, never the nominal balance—which explains why',
+        'hook_spoken': 'Holding $25,000 in cash silently loses $4,452.',
+        'hook_badge': '4% Inflation Drag',
+        'choices': ['0% cash', '4% inflation'],
+        'esc_1': 'Your statement still prints $25,000 every single month, so nothing feels broken. Meanwhile groceries, rent, and utilities quietly climb 4% a year.',
+        'esc_2': 'Zero nominal drop tricks our brain into treating idle cash as zero risk. Every year of standing still trims what that pile can actually buy.',
+        'rev_1': 'After five years at 4% inflation, $25,000 only buys what $20,548 bought on day one. That is $4,452 in lost purchasing power without spending a cent.',
+        'chart_title': '5-yr buying power',
+        'chart_rows': [{'label': 'Day 1 value', 'value': '$25,000'}, {'label': 'Year 5 real', 'value': '$20,548'}],
+        'payoff': 'Keeping excess cash idle quietly surrenders $4,452 in real household goods.',
+        'scene': 'checkout_counter',
+    },
+    {
+        'pillar': 'subscription_creep',
+        'title': 'Why Four $15 Apps Drain $1,440 Fast',
+        'description': 'Four harmless $15 monthly renewals add up to $720 a year—or $1,440 over two years of unnoticed autopay.',
+        'tags': ['subscription creep', 'budget math', 'autopay trap'],
+        'margin_rule': 'Margin Rule: multiply every monthly plan by twelve—which explains why',
+        'hook_spoken': 'Four $15 apps quietly drain $1,440.',
+        'hook_badge': '$15 = $720/yr',
+        'choices': ['$15 monthly', '$1,440 total'],
+        'esc_1': 'Each renewal hits on a random Tuesday for $15, smaller than lunch out. Because the charges arrive separately, your brain never groups them together.',
+        'esc_2': 'Autopay removes the friction of tapping approve each month. Unused trials stay active for 24 months before anyone opens the statement.',
+        'rev_1': 'Four $15 plans equal $60 every month, or $720 every single year. Across two years that quiet bundle pulls $1,440 straight from your budget.',
+        'chart_title': '4 x $15 renewals',
+        'chart_rows': [{'label': '1 month', 'value': '$60'}, {'label': '24 months', 'value': '$1,440'}],
+        'payoff': 'Auditing four forgotten renewals puts $720 a year back in your pocket.',
+        'scene': 'cafe',
+    },
+    {
+        'pillar': 'fee_drag',
+        'title': 'Why Free Shipping Costs You $320 a Year',
+        'description': 'Adding a $14 filler item to dodge a $6 delivery fee leaves you $8 poorer—costing $320 across 40 orders.',
+        'tags': ['free shipping', 'checkout math', 'hidden fees'],
+        'margin_rule': 'Margin Rule: price the final receipt, never the fee—which explains why',
+        'hook_spoken': 'Dodging a $6 shipping fee costs you $44.',
+        'hook_badge': '$36 vs $44',
+        'choices': ['Pay $6 fee', 'Spend $44'],
+        'esc_1': 'Your cart sits at $30 with a $6 shipping charge at checkout. Adding a $14 bottle of soap unlocks free delivery right away.',
+        'esc_2': 'Scoring zero delivery feels like winning at checkout. Yet your account just dropped by $44 instead of $36 for an item you did not need.',
+        'rev_1': 'Paying $44 instead of $36 creates an $8 cash loss on that single order. Repeat that 40 times a year and you waste $320.',
+        'chart_title': 'Checkout total',
+        'chart_rows': [{'label': 'Pay $6 fee', 'value': '$36'}, {'label': 'Free ship', 'value': '$44'}],
+        'payoff': 'Paying the $6 fee directly saves $320 a year in unnecessary cart padding.',
+        'scene': 'grocery_aisle',
+    },
+    {
+        'pillar': 'savings_vs_investing',
+        'title': 'Paying a 5% Loan Early Can Cost $4,300',
+        'description': 'Pouring $10,000 into a 5% loan instead of 8% compounding gives up $5,300 in net spread over 10 years.',
+        'tags': ['debt vs investing', 'apr math', 'opportunity cost'],
+        'margin_rule': 'Margin Rule: compare net rate spread and cash buffer—which explains why',
+        'hook_spoken': 'Rushing to clear a 5% loan costs $4,300.',
+        'hook_badge': '5% vs 8%',
+        'choices': ['Pay 5% loan', 'Invest at 8%'],
+        'esc_1': 'Wiping out a $10,000 balance at 5% feels responsible on payday. Yet draining your cash also strips away your emergency cushion.',
+        'esc_2': 'Every extra dollar locked inside a fixed 5% loan can no longer compound at 8% or cover a surprise car repair.',
+        'rev_1': 'Over ten years, $10,000 clearing 5% saves $6,289 in interest, while investing at 8% grows by $11,589—leaving $4,300+ more net worth.',
+        'chart_title': '10-yr net gain',
+        'chart_rows': [{'label': 'Pay 5% debt', 'value': '$16,289'}, {'label': 'Grow at 8%', 'value': '$21,589'}],
+        'payoff': 'Respecting the 3% rate spread keeps $4,300 working for you plus cash safety.',
+        'scene': 'office_desk',
+    },
+)
+
+
+def build_deterministic_short_script(topic: dict | None = None, seed_date: str | None = None) -> dict:
+    """Deterministic Behavioral Money Math Short Fallback Generator (6 beats, 46-54s)."""
+    t = topic or {}
+    d_str = seed_date or datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    seed_src = f"{d_str}|{t.get('id', '')}|{t.get('topic_pillar', '')}"
+    seed_idx = int(hashlib.md5(seed_src.encode('utf-8')).hexdigest(), 16)
+    req_pillar = str(t.get('topic_pillar') or '').strip()
+    tmpl = next((p for p in _SHORT_FALLBACK_PILLARS if p['pillar'] == req_pillar), None)
+    if tmpl is None:
+        tmpl = _SHORT_FALLBACK_PILLARS[seed_idx % len(_SHORT_FALLBACK_PILLARS)]
+
+    beats = [
+        {
+            'story_role': 'hook',
+            'scene': tmpl['scene'],
+            'pose': 'neutral',
+            'camera_motion': 'steady',
+            'spoken_text': tmpl['hook_spoken'],
+            'badge_text': tmpl['hook_badge'],
+            'choices': list(tmpl['choices']),
+            'pause_after_sec': 0.5,
+        },
+        {
+            'story_role': 'escalation',
+            'scene': tmpl['scene'],
+            'pose': 'looking_right',
+            'camera_motion': 'steady',
+            'spoken_text': tmpl['esc_1'],
+            'badge_text': 'The everyday trap',
+            'pause_after_sec': 0.25,
+        },
+        {
+            'story_role': 'escalation',
+            'scene': tmpl['scene'],
+            'pose': 'stressed',
+            'camera_motion': 'steady',
+            'spoken_text': tmpl['esc_2'],
+            'badge_text': 'Where brains miss',
+            'pause_after_sec': 0.25,
+        },
+        {
+            'story_role': 'pause',
+            'scene': 'thinking_pause',
+            'pose': 'thinking',
+            'camera_motion': 'steady',
+            'spoken_text': '',
+            'badge_text': '',
+            'pause_after_sec': 0.6,
+        },
+        {
+            'story_role': 'revelation',
+            'scene': 'explainer',
+            'pose': 'explaining_chart_right',
+            'camera_motion': 'steady',
+            'spoken_text': tmpl['rev_1'],
+            'badge_text': 'Real-dollar proof',
+            'chart': {
+                'chart_type': 'versus_dossier',
+                'side': 'right',
+                'title': tmpl['chart_title'],
+                'rows': tmpl['chart_rows'],
+            },
+            'pause_after_sec': 0.25,
+        },
+        {
+            'story_role': 'payoff',
+            'scene': tmpl['scene'],
+            'pose': 'confident',
+            'camera_motion': 'steady',
+            'spoken_text': tmpl['payoff'],
+            'badge_text': 'Check the total',
+            'pause_after_sec': 0.2,
+        },
+    ]
+    return {
+        'title': tmpl['title'][:56],
+        'description': tmpl['description'],
+        'tags': list(tmpl['tags']),
+        'margin_rule': tmpl['margin_rule'],
+        'topic_pillar': tmpl['pillar'],
+        'story_arc': 'everyday_45_55s',
+        'beats': beats,
+    }
 
 
 def _check_short_technical_health(video_path: Path, script_data: dict, theme_cfg: dict) -> tuple[bool, str]:
@@ -88,7 +263,7 @@ def generate_short_bundle(
     best_script: dict | None = None
     best_topic: dict | None = None
     render_attempts = 0
-    max_render_attempts = 2
+    max_render_attempts = 1
 
     with TemporaryDirectory(prefix='marginofmath-candidates-') as cand_root:
         cand_dir = Path(cand_root)
@@ -202,12 +377,21 @@ def generate_short_bundle(
 
         for attempt in range(max_qa_retries):
             if experiment is None and attempt % 2 == 0:
-                topic = pick_topic(
-                    theme_cfg=theme_cfg,
-                    models_cfg=models_cfg,
-                    history_path=history_path,
-                    exclude_ids=attempted_topics,
-                )
+                try:
+                    topic = pick_topic(
+                        theme_cfg=theme_cfg,
+                        models_cfg=models_cfg,
+                        history_path=history_path,
+                        exclude_ids=attempted_topics,
+                    )
+                except Exception as exc:
+                    print(f'[Script] Topic picker fallback ({type(exc).__name__}): {exc}', flush=True)
+                    topic = {
+                        'id': 'money-math-fallback',
+                        'bucket': 'Behavioral Money Math',
+                        'topic_pillar': 'fee_drag',
+                        'opening_scene': 'grocery_aisle',
+                    }
                 attempted_topics.add(topic['id'])
                 feedback = None
                 script = None
@@ -238,7 +422,7 @@ def generate_short_bundle(
                     )
                 else:
                     reason = 'Script writer returned empty beats.'
-            except RuntimeError as exc:
+            except Exception as exc:
                 reason = str(exc)
                 print(f'Transient agent error on attempt {attempt + 1}/{max_qa_retries}: {exc}', flush=True)
 
@@ -251,9 +435,9 @@ def generate_short_bundle(
             cand_to_render = script if (isinstance(script, dict) and script.get('beats')) else best_script
             cand_topic = topic if (cand_to_render is script) else (best_topic or topic)
             if cand_to_render is None:
-                from engine.pipeline import DEFAULT_SAMPLE_SHORT_SCRIPT
-                cand_to_render = json.loads(json.dumps(DEFAULT_SAMPLE_SHORT_SCRIPT))
-                cand_topic = cand_topic or {'id': 'unit-price-fallback', 'bucket': 'Unit Price & Shrinkflation', 'topic_pillar': 'unit_price_math'}
+                print('[Script] External LLMs unavailable; using deterministic Short money math fallback.', flush=True)
+                cand_to_render = build_deterministic_short_script(cand_topic)
+                cand_topic = cand_topic or {'id': 'money-math-fallback', 'bucket': 'Behavioral Money Math', 'topic_pillar': cand_to_render.get('topic_pillar', 'fee_drag')}
 
             if _prepare_and_render_candidate(cand_to_render, cand_topic, approved=approved, review_reason=reason):
                 break

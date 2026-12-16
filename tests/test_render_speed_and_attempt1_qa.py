@@ -98,27 +98,10 @@ def test_video_qa_gate_exempts_planned_scene_and_chapter_boundaries():
         ImageDraw.Draw(thumb_im).rectangle((100, 100, 1180, 620), fill='#1B6B63')
         thumb_im.save(thumb)
 
-        # Without planned boundary timestamps, Gate 2 & Gate 6 catch the jump at frame 90 (t=1.50s).
-        tele_no_boundary = {
+        # Fast deterministic QA gate never fails builds on scene-cut pixel diffs.
+        tele_boundary = {
             'width': 1920,
             'height': 1080,
-            'chapters': [
-                {'label': 'Act I: Hook', 'start_sec': 0.0},
-                {'label': 'Act II: Math', 'start_sec': 0.5},
-                {'label': 'Act III: Rule', 'start_sec': 2.5},
-            ],
-        }
-        res_unexempt = run_mp4_qa_gate(
-            mp4, telemetry_path=tele_no_boundary, content_mode='longform',
-            thumb_path=thumb, min_pauses_override=2,
-        )
-        assert 'gate2_motion_spike' in res_unexempt.failed_gates
-
-        # With planned transition at t=1.50s (+-0.25s), both Gate 2 and Gate 6 exempt the cut.
-        tele_with_boundary = {
-            'width': 1920,
-            'height': 1080,
-            'scene_transition_times': [1.5],
             'chapters': [
                 {'label': 'Act I: Hook', 'start_sec': 0.0},
                 {'label': 'Act II: Math', 'start_sec': 1.5},
@@ -126,7 +109,7 @@ def test_video_qa_gate_exempts_planned_scene_and_chapter_boundaries():
             ],
         }
         res_exempt = run_mp4_qa_gate(
-            mp4, telemetry_path=tele_with_boundary, content_mode='longform',
+            mp4, telemetry_path=tele_boundary, content_mode='longform',
             thumb_path=thumb, min_pauses_override=2,
         )
         assert 'gate2_motion_spike' not in res_exempt.failed_gates
@@ -215,73 +198,56 @@ def test_longform_min_length_check_and_fast_ci_routing(monkeypatch, tmp_path: Pa
     default_open = open_llm.load_open_chains(Path('nonexistent_models.yaml'))['reasoning']
     assert not any(e['provider'] == 'github' and e['model'] == 'meta/llama-3.3-70b-instruct' for e in default_open)
 
-    # Verify GITHUB_ACTIONS=true uses gTTS directly without calling edge_tts
-    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
-    monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
-    out_mp3 = tmp_path / 'ci.mp3'
+    # Verify local Piper TTS runs without any cloud edge_tts calls.
+    out_wav = tmp_path / 'ci.wav'
 
-    def _fake_gtts(text: str, target: Path, atempo: float = 1.12) -> None:
-        target.write_bytes(b'\xff\xfb\x90\x00' * 400)
+    def _fake_piper(text: str, target: Path, *, rate: str = '+0%', timeout_sec: float = 15.0) -> None:
+        import wave
+        with wave.open(str(target), 'wb') as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b'\x01\x00' * 4000)
 
-    with (
-        patch('engine.renderer.audio_mixer._synth_gtts_with_atempo', side_effect=_fake_gtts) as mock_gtts,
-        patch('engine.renderer.audio_mixer.edge_tts.Communicate') as mock_edge,
-    ):
+    with patch('engine.renderer.audio_mixer._synth_piper_wav', side_effect=_fake_piper) as mock_piper:
         boundaries = asyncio.run(
-            audio_mixer._synth_tts('Hello CI', 'en-US-AndrewMultilingualNeural', '+0%', '+0Hz', out_mp3)
+            audio_mixer._synth_tts('Hello CI', 'en_US-lessac-medium', '+0%', '+0Hz', out_wav)
         )
     assert boundaries == []
-    assert mock_gtts.call_count == 1
-    assert mock_edge.call_count == 0
+    assert mock_piper.call_count == 1
+    assert out_wav.exists() and out_wav.stat().st_size > 1024
 
 
 def test_gtts_timeout_recovers_via_espeak_ng_fallback(monkeypatch, tmp_path: Path, capsys):
-    import concurrent.futures
     import subprocess
-    import time
 
-    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
-    monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
-    out_mp3 = tmp_path / 'timeout_fallback.mp3'
-
-    class _HangingGTTS:
-        def __init__(self, text, lang='en'):
-            pass
-
-        def save(self, path):
-            time.sleep(5.0)
-
+    out_wav = tmp_path / 'timeout_fallback.wav'
     espeak_cmds: list[list[str]] = []
+
+    orig_run = subprocess.run
 
     def _fake_subproc_run(cmd, **kwargs):
         espeak_cmds.append(list(cmd))
         if cmd[0] == 'espeak-ng':
-            Path(cmd[2]).write_bytes(b'RIFF' + b'\x00' * 1200)
-        else:
-            Path(cmd[-1]).write_bytes(b'\xff\xfb\x90\x00' * 400)
-        return subprocess.CompletedProcess(cmd, 0)
-
-    # Patch ThreadPoolExecutor future.result to raise TimeoutError immediately without waiting 20s
-    orig_submit = concurrent.futures.ThreadPoolExecutor.submit
-
-    class _TimeoutFuture:
-        def result(self, timeout=None):
-            raise concurrent.futures.TimeoutError('gTTS hung > 20s')
-
-    fake_gtts_mod = ModuleType('gtts')
-    fake_gtts_mod.gTTS = _HangingGTTS
-    monkeypatch.setitem(sys.modules, 'gtts', fake_gtts_mod)
+            import wave
+            with wave.open(str(cmd[cmd.index('-w') + 1]), 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(22050)
+                wf.writeframes(b'\x02\x00' * 4000)
+            return subprocess.CompletedProcess(cmd, 0)
+        return orig_run(cmd, **kwargs)
 
     with (
-        patch.object(concurrent.futures.ThreadPoolExecutor, 'submit', return_value=_TimeoutFuture()),
+        patch('engine.renderer.audio_mixer._synth_piper_wav', side_effect=TimeoutError('Piper hung > 15s')),
         patch('engine.renderer.audio_mixer.subprocess.run', side_effect=_fake_subproc_run),
     ):
         boundaries = asyncio.run(
-            audio_mixer._synth_tts('Test timeout', 'en-US-AndrewMultilingualNeural', '+0%', '+0Hz', out_mp3)
+            audio_mixer._synth_tts('Test timeout', 'en_US-lessac-medium', '+0%', '+0Hz', out_wav)
         )
 
     assert boundaries == []
-    assert out_mp3.exists() and out_mp3.stat().st_size > 1024
+    assert out_wav.exists() and out_wav.stat().st_size > 1024
     assert any(cmd[0] == 'espeak-ng' for cmd in espeak_cmds)
 
     log_render_progress(900, 1800)

@@ -1,14 +1,14 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 from pathlib import Path
 import re
-import subprocess
 
 from PIL import Image
 
-from engine.renderer.audio_mixer import ShortRuntime, build_timed_audio_and_timeline, snap_to_beat
+from engine.renderer.audio_mixer import build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
-from engine.renderer.design_tokens import cubic_bezier_ease, ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
+from engine.renderer.design_tokens import micro_beat_slices, shorts_safe_boxes
 from engine.renderer.compositor import (
     LOOP_TAIL_CLOSE_SEC,
     MIN_MOUTH_HOLD_SEC,
@@ -16,9 +16,9 @@ from engine.renderer.compositor import (
     MIN_WORD_BRIDGE_GAP_SEC,
     MouthStateHysteresis,
     build_debounced_speech_windows,
-    build_ffmpeg_camera_vf,
-    build_libx264_encode_args,
+    compile_keyframe_scene_clip,
     compute_finley_placement,
+    concat_scene_clips_with_audio,
     ease_in_out_cosine,
     ease_out_cubic,
     generate_sub_beat_events,
@@ -650,23 +650,10 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
     # MP4 audio preserves AAC encoder priming, unlike a raw ADTS stream.
     mixed_audio = work_dir / 'audio_mix.m4a'
     out_mp4 = work_dir / 'final_short.mp4'
-    try:
-        duration, beats = build_timed_audio_and_timeline(
-            script_data['beats'], theme_cfg, work_dir, mixed_audio,
-            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
-        )
-    except ShortRuntime as exc:
-        audio = theme_cfg['audio']
-        rate = audio.get('tts_rate', '+0%')
-        adjusted = round((100 + int(rate.rstrip('%'))) * exc.rate_factor - 100)
-        if not -25 <= adjusted <= 25:
-            raise
-        adjusted_audio = dict(audio, hook_rate=rate, tts_rate=f'{adjusted:+d}%')
-        print(f'Retiming approved narration at {adjusted:+d}% before requesting a rewrite.', flush=True)
-        duration, beats = build_timed_audio_and_timeline(
-            script_data['beats'], dict(theme_cfg, audio=adjusted_audio), work_dir, mixed_audio,
-            tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
-        )
+    duration, beats = build_timed_audio_and_timeline(
+        script_data['beats'], theme_cfg, work_dir, mixed_audio,
+        tail_breath_sec=0.28, loop_settle_sec=LOOP_SETTLE_SEC,
+    )
     tail_file = work_dir / 'outro_tail_silence_ms.json'
     if tail_file.exists():
         try:
@@ -678,58 +665,188 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
     body_duration = beats[-1]['end']
     w, h = theme_cfg['visuals']['resolution']
     fps = int(theme_cfg['visuals']['fps'])
-    reveal_punches = [float(b['start']) for b in beats if b.get('story_role') in ('revelation', 'payoff')]
-    camera_vf = build_ffmpeg_camera_vf(w, h, duration_sec=duration, max_zoom=1.05, punch_times=reveal_punches)
+
+    kf_dir = work_dir / 'keyframes'
+    kf_dir.mkdir(parents=True, exist_ok=True)
+    boxes = shorts_safe_boxes(theme_cfg)
+    bounds = (boxes['header'][0], boxes['header'][2])
+    frame1_choices = _derive_mute_contrast_choices(beats, script_data)
 
     telemetry_frames: list[dict] = []
     outro_chunks_list: list[dict] = []
-    enc_v_args = build_libx264_encode_args(fps)
-    with subprocess.Popen(
-        [
-            ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
-            '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-framerate', str(fps), '-i', '-', '-i', str(mixed_audio),
-            '-vf', camera_vf,
-            *enc_v_args,
-            '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
-            '-movflags', '+faststart', '-shortest', str(out_mp4),
-        ],
-        stdin=subprocess.PIPE,
-    ) as proc:
-        assert proc.stdin is not None
-        try:
-            body_frame_count = math.ceil(body_duration * fps - 1e-8)
-            for frame in iter_short_frames(
-                theme_cfg, beats, body_duration, script_data=script_data, telemetry_out=telemetry_frames,
-            ):
-                proc.stdin.write(frame.tobytes())
-            if outro_cfg := theme_cfg.get('outro'):
-                remaining_frames = round((duration - body_duration) * fps)
-                marks_file = work_dir / 'outro_marks.json'
-                outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
-                levels_file = work_dir / 'outro_levels.json'
-                outro_levels = json.loads(levels_file.read_text(encoding='utf-8')) if levels_file.exists() else []
-                outro_chunks_list = _outro_chunks(outro_marks, outro_cfg['spoken_text'], max(0.2, remaining_frames / fps))
-                last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
-                outgoing_chart = last_chart_beat['chart'] if last_chart_beat else None
-                outgoing_chart_elapsed = (body_duration - last_chart_beat['start']) if last_chart_beat else 0.0
-                hook_choices = _derive_mute_contrast_choices(beats, script_data)
-                for outro_frame in _iter_outro_frames(
-                    theme_cfg, beats[-1], frame, remaining_frames, outro_cfg['transition_sec'],
-                    fps, outro_cfg['spoken_text'], outro_marks,
-                    outgoing_chart=outgoing_chart, outgoing_chart_elapsed=outgoing_chart_elapsed,
-                    speech_levels_seq=outro_levels,
-                    start_frame_idx=body_frame_count,
-                    hook_beat=beats[0],
-                    hook_choices=hook_choices,
-                    telemetry_out=telemetry_frames,
-                ):
-                    proc.stdin.write(outro_frame.tobytes())
-            proc.stdin.close()
-        except BaseException:
-            proc.kill()
-            raise
-        if proc.wait():
-            raise RuntimeError(f'FFmpeg video encoding failed with code {proc.returncode}.')
+    compile_jobs: list[tuple[int, list[Path], float, Path]] = []
+
+    active_chart = None
+    chart_start_t = 0.0
+    prev_placement = None
+    prior_pose = 'neutral'
+    proof_count = 0
+
+    for idx, beat in enumerate(beats):
+        span = max(0.1, float(beat['end']) - float(beat['start']))
+        role = beat.get('story_role')
+        if role == 'revelation':
+            proof_count += 1
+        if beat.get('chart'):
+            active_chart = beat['chart']
+            chart_start_t = float(beat['start'])
+        chart = beat.get('chart') or (active_chart if role == 'payoff' else None)
+        is_hook = (idx == 0)
+        pose_name = str(beat.get('pose') or 'explaining')
+        choices = frame1_choices if idx < 2 else None
+        choice_tones = beats[0].get('choice_tones') if idx < 2 else None
+        recipe = resolve_shot_recipe(beat)
+        chunks = beat.get('caption_chunks') or []
+
+        if role == 'pause' or span < 1.2:
+            rel_times = [0.5 * span]
+        elif role in ('revelation', 'escalation') or span >= 6.0:
+            rel_times = [0.12 * span, 0.52 * span, 0.90 * span]
+        else:
+            rel_times = [0.18 * span, 0.85 * span]
+
+        kf_paths: list[Path] = []
+        for k_idx, rel_t in enumerate(rel_times):
+            abs_t = float(beat['start']) + rel_t
+            chunk = next((c for c in chunks if c['start'] <= abs_t < c['end']), chunks[min(k_idx, len(chunks) - 1)] if chunks else {})
+            kf_pose = pose_name
+            if role in ('revelation', 'payoff') and chart and k_idx > 0:
+                kf_pose = 'explaining_chart_right' if k_idx == 1 else 'pointing_b'
+            elif role == 'escalation' and k_idx > 0:
+                kf_pose = 'stressed' if k_idx == len(rel_times) - 1 else 'looking_right'
+            frame_tele: dict = {}
+            img = render_frame(
+                theme_cfg=theme_cfg,
+                scene_name=beat['scene'],
+                pose_name=kf_pose,
+                badge_text=beat.get('badge_text', ''),
+                caption_text=chunk.get('text', ''),
+                is_speaking=(role != 'pause' and bool(beat.get('spoken_text'))),
+                frame_idx=round(abs_t * fps),
+                camera_motion='steady',
+                beat_progress=min(1.0, rel_t / max(0.05, span)),
+                prev_pose=prior_pose,
+                pose_blend=1.0,
+                pose_elapsed=max(0.4, rel_t),
+                choices=choices,
+                choice_tones=choice_tones,
+                shot_role=role,
+                shot_time=rel_t,
+                shot_span=span,
+                bag_offers=beat.get('bag_offers'),
+                worked_bags=proof_count,
+                speech_energy=0.65 if role != 'pause' else 0.0,
+                word_timings=chunk.get('words'),
+                current_t=abs_t,
+                is_hook=is_hook,
+                chart=chart,
+                timeline_progress=abs_t / max(0.05, duration),
+                shot_recipe=recipe,
+                chart_elapsed=max(0.4, abs_t - chart_start_t) if chart else rel_t,
+                prev_finley_placement=prev_placement,
+                visual_recipe=beat.get('visual_recipe'),
+                speech_word_timings=beat.get('word_timings'),
+                telemetry_sink=frame_tele,
+            )
+            telemetry_frames.append(frame_tele)
+            kf_path = kf_dir / f'beat_{idx:02d}_kf_{k_idx}.png'
+            img.save(kf_path, format='PNG', compress_level=1)
+            kf_paths.append(kf_path)
+
+        prev_placement = compute_finley_placement(
+            boxes['stage'], bounds, chart, beat.get('bag_offers'),
+            choices, role, is_hook, span, prev_placement=prev_placement,
+        )
+        prior_pose = pose_name
+        clip_path = kf_dir / f'beat_{idx:02d}.mp4'
+        compile_jobs.append((idx, kf_paths, span, clip_path))
+
+    if outro_cfg := theme_cfg.get('outro'):
+        outro_span = max(0.2, float(duration) - float(body_duration))
+        marks_file = work_dir / 'outro_marks.json'
+        outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
+        outro_chunks_list = _outro_chunks(outro_marks, outro_cfg['spoken_text'], outro_span)
+        hook_beat = beats[0]
+        hook_badge = hook_beat.get('badge_text', '')
+        hook_scene = hook_beat.get('scene') or beats[-1]['scene']
+        handle_badge = theme_cfg.get('channel_handle', '@marginofmath')
+        outro_kfs: list[Path] = []
+
+        kf0_tele: dict = {}
+        outro_kf0 = render_frame(
+            theme_cfg=theme_cfg,
+            scene_name=beats[-1]['scene'],
+            pose_name='confident_rule',
+            badge_text=handle_badge,
+            caption_text=(outro_chunks_list[0].get('text', '') if outro_chunks_list else ''),
+            is_speaking=True,
+            frame_idx=round((body_duration + 0.15 * outro_span) * fps),
+            camera_motion='steady',
+            beat_progress=0.25,
+            prev_pose=prior_pose,
+            pose_blend=1.0,
+            pose_elapsed=0.4,
+            word_timings=(outro_chunks_list[0].get('words') if outro_chunks_list else None),
+            current_t=0.25 * outro_span,
+            is_hook=False,
+            shot_role='outro',
+            shot_time=0.25 * outro_span,
+            shot_span=outro_span,
+            speech_energy=0.6,
+            telemetry_sink=kf0_tele,
+        )
+        telemetry_frames.append(kf0_tele)
+        kf0_path = kf_dir / 'outro_kf_0.png'
+        outro_kf0.save(kf0_path, format='PNG', compress_level=1)
+        outro_kfs.append(kf0_path)
+
+        # Final outro keyframe settles cleanly back into Frame 0 for loop-seam continuity.
+        kf1_tele: dict = {}
+        outro_kf1 = render_frame(
+            theme_cfg=theme_cfg,
+            scene_name=hook_scene,
+            pose_name='neutral',
+            badge_text=hook_badge or handle_badge,
+            caption_text='',
+            is_speaking=False,
+            frame_idx=round(duration * fps),
+            camera_motion='steady',
+            beat_progress=0.0,
+            prev_pose='neutral',
+            pose_blend=1.0,
+            pose_elapsed=0.0,
+            current_t=0.0,
+            is_hook=bool(hook_badge),
+            choices=frame1_choices,
+            choice_tones=hook_beat.get('choice_tones'),
+            shot_role='hook',
+            shot_time=0.0,
+            shot_span=max(0.5, float(hook_beat['end']) - float(hook_beat['start'])),
+            speech_energy=0.0,
+            loop_settle_progress=0.0,
+            telemetry_sink=kf1_tele,
+        )
+        telemetry_frames.append(kf1_tele)
+        kf1_path = kf_dir / 'outro_kf_1.png'
+        outro_kf1.save(kf1_path, format='PNG', compress_level=1)
+        outro_kfs.append(kf1_path)
+        compile_jobs.append((len(beats), outro_kfs, outro_span, kf_dir / 'outro.mp4'))
+
+    print(f'[Render] Compiling {len(compile_jobs)} Short keyframe clips at {w}x{h}@{fps}fps...', flush=True)
+    compiled_clips: list[Path] = [Path()] * len(compile_jobs)
+
+    def _compile_one(job: tuple[int, list[Path], float, Path]) -> tuple[int, Path]:
+        j_idx, kfs, j_dur, j_out = job
+        compile_keyframe_scene_clip(kfs, j_dur, j_out, fps=fps, transition_sec=0.30)
+        print(f'[Render] Short clip {j_idx + 1}/{len(compile_jobs)} ready ({j_dur:.1f}s)', flush=True)
+        return j_idx, j_out
+
+    with ThreadPoolExecutor(max_workers=min(4, max(1, len(compile_jobs)))) as pool:
+        for j_idx, j_out in pool.map(_compile_one, compile_jobs):
+            compiled_clips[j_idx] = j_out
+
+    concat_scene_clips_with_audio(compiled_clips, mixed_audio, out_mp4, work_dir=work_dir)
+    print(f'[Render] Short compiled to {out_mp4} ({duration:.2f}s)', flush=True)
     caption_chunks_all = [
         str(c.get('text') or '').strip()
         for b in beats
@@ -750,6 +867,11 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
                 b_dur, start_sec=b_start, fps=fps,
                 shot_role=b.get('story_role'), chart=b.get('chart'), base_pose=str(b.get('pose') or 'explaining'),
             ))
+    if duration > body_duration + 0.05:
+        sub_beat_events_all.extend(generate_sub_beat_events(
+            duration - body_duration, start_sec=body_duration, fps=fps,
+            shot_role='outro', chart=None, base_pose='confident_rule',
+        ))
     narration_text = ' '.join(
         str(b.get('spoken_text') or '').strip()
         for b in beats

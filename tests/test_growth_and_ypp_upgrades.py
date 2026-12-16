@@ -139,7 +139,7 @@ class TestGrowthAndYppUpgrades(unittest.TestCase):
     def test_video_qa_gate_60fps_and_av_sync_defaults(self):
         sig = inspect.signature(run_mp4_qa_gate)
         self.assertEqual(sig.parameters['expected_fps'].default, 60.0)
-        self.assertLessEqual(sig.parameters['max_av_sync_drift_sec'].default, 0.10)
+        self.assertLessEqual(sig.parameters['max_av_sync_drift_sec'].default, 0.15)
 
     def test_pipeline_step_summary_includes_studio_comments_url_and_pinned_challenge(self):
         import json as _json

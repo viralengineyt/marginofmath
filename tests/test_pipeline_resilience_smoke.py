@@ -9,7 +9,6 @@ import types
 from unittest.mock import AsyncMock, patch
 import wave
 
-import edge_tts.exceptions
 import yaml
 
 for _mod in (
@@ -91,36 +90,20 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
         _write_silence_wav(Path(out_wav), 208.6667, sr=24000, channels=1)
         return [{"word": "math", "start": 0.1, "end": 0.4}], 0.0
 
-    # Mock FFmpeg subprocess calls so we verify render()'s atempo + chapter + frame sync logic without rendering 9m MP4.
-    recorded_popen_args = []
+    compiled_clips = []
 
-    class FakeStdin:
-        def __init__(self):
-            self.bytes_written = 0
+    def fake_compile_kf(kfs, dur, out_clip, **kwargs):
+        assert len(kfs) >= 2
+        compiled_clips.append((len(kfs), dur))
+        Path(out_clip).write_bytes(b"MP4" * 100)
+        return Path(out_clip)
 
-        def write(self, data):
-            self.bytes_written += len(data)
-
-        def close(self):
-            pass
-
-    class FakePopen:
-        def __init__(self, args, **kwargs):
-            recorded_popen_args.append(args)
-            self.stdin = FakeStdin()
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def wait(self):
-            return 0
+    def fake_concat_mux(clips_in, audio_in, out_file, **kwargs):
+        Path(out_file).write_bytes(b"MP4" * 400)
+        return Path(out_file)
 
     def fake_check_output(cmd):
         if "-filter:a" in cmd:
-            # _atempo_scale_clips: parse ratio and return scaled 24kHz mono PCM
             filt = cmd[cmd.index("-filter:a") + 1]
             ratio_str = filt.split("atempo=")[-1].split(",")[0]
             ratio = float(ratio_str)
@@ -129,7 +112,6 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
                 n = wf.getnframes()
             scaled_n = int(round(n / ratio))
             return b"\x00\x00" * scaled_n
-        # Initial scene read: 208.6667s at 24kHz mono
         in_wav = Path(cmd[cmd.index("-i") + 1])
         with wave.open(str(in_wav), "rb") as wf:
             return wf.readframes(wf.getnframes())
@@ -153,8 +135,8 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
         patch("engine.weekly_episode.subprocess.check_output", side_effect=fake_check_output),
         patch("engine.weekly_episode.normalize_wav_48k_stereo", side_effect=lambda src, dst, **kw: dst.write_bytes(b"RIFF" * 400) or dst),
         patch("engine.weekly_episode.mix_soundtrack", side_effect=fake_mix),
-        patch("engine.weekly_episode.subprocess.Popen", side_effect=FakePopen),
-        patch("engine.weekly_episode.subprocess.run"),
+        patch("engine.weekly_episode.compile_keyframe_scene_clip", side_effect=fake_compile_kf),
+        patch("engine.weekly_episode.concat_scene_clips_with_audio", side_effect=fake_concat_mux),
         patch("engine.weekly_episode._draw_landscape_story_backdrop", return_value=tiny_rgb),
         patch("engine.weekly_episode.render_finley_rig", return_value=tiny_rgba),
         patch("engine.weekly_episode.render_top_act_progress_bar"),
@@ -169,55 +151,30 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
             out_mp4,
             False,
             duration_range=(480, 540),
-            target_mid_sec=515,
+            target_mid_sec=508,
             offline_director=True,
             telemetry_path=tele_json,
-            fps=1,
+            fps=60,
         )
 
     tele = json.loads(tele_json.read_text(encoding="utf-8"))
-    assert 480.0 <= tele["duration_sec"] <= 540.0
-    assert len(tele["frames"]) == round(tele["duration_sec"] * 1)
-    assert abs(len(tele["frames"]) / 1.0 - tele["duration_sec"]) <= 0.08
+    assert 485.0 <= tele["duration_sec"] <= 530.0
+    assert len(compiled_clips) == 3
+    assert out_mp4.exists()
 
 
 def test_edge_tts_circuit_breaker_and_48khz_stereo_normalization(tmp_path: Path):
     reset_edge_tts_circuit_breaker()
-    err_cls = getattr(
-        edge_tts.exceptions,
-        "ConnectionClosedBeforeAudio",
-        edge_tts.exceptions.NoAudioReceived,
-    )
 
-    edge_calls = {"count": 0}
-
-    class BrokenCommunicate:
-        def __init__(self, *args, **kwargs):
-            edge_calls["count"] += 1
-
-        async def stream(self):
-            if False:
-                yield {}
-            raise err_cls("close code 1006")
-
-    def fake_gtts(text: str, out_mp3: Path, atempo: float = 1.12):
-        # Write a mono 22.05kHz WAV as simulated gTTS decode input, then verify normalize_wav_48k_stereo converts it.
-        _write_silence_wav(out_mp3, 1.0, sr=22050, channels=1)
+    def fake_espeak(text: str, out_wav: Path, *, timeout_sec: float = 10.0):
+        _write_silence_wav(out_wav, 1.0, sr=22050, channels=1)
 
     with (
-        patch("engine.renderer.audio_mixer.edge_tts.Communicate", BrokenCommunicate),
-        patch("engine.renderer.audio_mixer.asyncio.sleep", new=AsyncMock()),
-        patch("engine.renderer.audio_mixer._synth_gtts_with_atempo", side_effect=fake_gtts),
+        patch("engine.renderer.audio_mixer._synth_piper_wav", side_effect=RuntimeError("no piper model")),
+        patch("engine.renderer.audio_mixer._synth_espeak_wav", side_effect=fake_espeak),
     ):
-        b1 = tmp_path / "b1.mp3"
-        b2 = tmp_path / "b2.mp3"
-        b3 = tmp_path / "b3.mp3"
-        asyncio.run(_synth_tts("Beat 1", "en-US-AndrewNeural", "+0%", "+0Hz", b1))
-        asyncio.run(_synth_tts("Beat 2", "en-US-AndrewNeural", "+0%", "+0Hz", b2))
-        assert edge_calls["count"] == 4
-        # Circuit breaker open: beat 3 skips edge-tts completely
-        asyncio.run(_synth_tts("Beat 3", "en-US-AndrewNeural", "+0%", "+0Hz", b3))
-        assert edge_calls["count"] == 4
+        b3 = tmp_path / "b3.wav"
+        asyncio.run(_synth_tts("Beat 3", "en_US-lessac-medium", "+0%", "+0Hz", b3))
 
     norm_wav = tmp_path / "b3_48k.wav"
     normalize_wav_48k_stereo(b3, norm_wav, min_bytes=1024)

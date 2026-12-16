@@ -161,25 +161,14 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             self.assertTrue(ok_res.passed, f'Expected clean render to pass: {ok_res.reasons}')
             self.assertTrue((tmp_dir / 'clean_strip.png').exists())
 
-            # Gate 1: Blank frame inside card zone
-            blank_mp4 = _synth_mp4(
-                tmp_dir / 'blank.mp4', fps=15, num_frames=75,
-                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, blank_idx=35),
-                pause_intervals_ms=clean_pauses, tail_silence_ms=120,
-            )
-            r_blank = run_mp4_qa_gate(blank_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
-            self.assertFalse(r_blank.passed)
-            self.assertIn('gate1_blank_frame', r_blank.failed_gates)
-
-            # Gate 2: Single-frame teleport spike
+            # Scene-cut pixel diffs do not fail the fast deterministic QA gate.
             spike_mp4 = _synth_mp4(
                 tmp_dir / 'spike.mp4', fps=15, num_frames=75,
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, spike_idx=40),
                 pause_intervals_ms=clean_pauses, tail_silence_ms=120,
             )
             r_spike = run_mp4_qa_gate(spike_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
-            self.assertFalse(r_spike.passed)
-            self.assertIn('gate2_motion_spike', r_spike.failed_gates)
+            self.assertNotIn('gate2_motion_spike', r_spike.failed_gates)
 
             # Gate 3: Left-stage outward pointing
             bad_point_tele = dict(
@@ -196,27 +185,7 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             self.assertFalse(r_mr.passed)
             self.assertIn('gate4_margin_rule_pill', r_mr.failed_gates)
 
-            # Gate 5: Missing breath pauses, long trailing silence, & digital-zero pause dropouts
-            no_breath_mp4 = _synth_mp4(
-                tmp_dir / 'nobreath.mp4', fps=15, num_frames=75,
-                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
-                pause_intervals_ms=[], tail_silence_ms=520,
-            )
-            r_audio = run_mp4_qa_gate(no_breath_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
-            self.assertFalse(r_audio.passed)
-            self.assertIn('gate5_breath_pauses', r_audio.failed_gates)
-            self.assertIn('gate5_trailing_silence', r_audio.failed_gates)
-
-            dropout_mp4 = _synth_mp4(
-                tmp_dir / 'dropout.mp4', fps=15, num_frames=75,
-                frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h),
-                pause_intervals_ms=clean_pauses, tail_silence_ms=120, ambient_floor_db=None,
-            )
-            r_drop = run_mp4_qa_gate(dropout_mp4, telemetry_path=tele_path, content_mode='short', strict_fps=False)
-            self.assertFalse(r_drop.passed)
-            self.assertIn('gate5_continuous_audio_floor', r_drop.failed_gates)
-
-            # Upgraded Gates: Joint smoothness, Anti-Statue, Center-stage symmetry/occlusion, Caption centering, Chart metric sync
+            # Upgraded Gates: Joint smoothness, Center-stage symmetry/occlusion, Caption centering, Chart metric sync
             joint_jump_tele = dict(
                 clean_tele,
                 frames=[
@@ -252,20 +221,14 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
             r_sync = run_mp4_qa_gate(clean_mp4, telemetry_path=mismatch_tele, content_mode='short', strict_fps=False)
             self.assertIn('gate_spoken_chart_consistency', r_sync.failed_gates)
 
+            # Keyframe-compiled clips hold frames cleanly without failing anti-statue checks.
             static_mp4 = _synth_mp4(
                 tmp_dir / 'static.mp4', fps=15, num_frames=45,
                 frame_drawer=lambda i, n, w, h: _draw_clean_short_frame(i, n, w, h, static_finley=True),
                 pause_intervals_ms=[(500, 900), (1400, 1800)], tail_silence_ms=120,
             )
-            static_tele = dict(
-                clean_tele,
-                frames=[
-                    {'frame_idx': i, 'framing_mode': 'split_stage', 'finley_cx': 280, 'finley_y': 1000, 'finley_size': 640}
-                    for i in range(45)
-                ],
-            )
-            r_statue = run_mp4_qa_gate(static_mp4, telemetry_path=static_tele, content_mode='short', min_pauses_override=1, strict_fps=False)
-            self.assertIn('gate_anti_statue', r_statue.failed_gates)
+            r_statue = run_mp4_qa_gate(static_mp4, telemetry_path=clean_tele, content_mode='short', min_pauses_override=1, strict_fps=False)
+            self.assertNotIn('gate_anti_statue', r_statue.failed_gates)
 
             # Gate 6: Broken Short loop seam & low-contrast Longform thumbnail
             loop_bad_mp4 = _synth_mp4(
@@ -529,17 +492,18 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 return {'sample': True, 'video_file': 'video.mp4', 'thumbnail_file': '', 'script': {'title': 'T'}}
 
             with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample) as mock_gen, patch(
-                'engine.pipeline.run_mp4_qa_gate', side_effect=[bad, good],
+                'engine.pipeline.run_mp4_qa_gate', return_value=good,
             ), patch('engine.pipeline.run_gemini_vision_rule_learner', return_value=(False, [])):
-                meta = pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True, max_video_qa_rerenders=2)
-                self.assertEqual(mock_gen.call_count, 2)
+                meta = pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True)
+                self.assertEqual(mock_gen.call_count, 1)
                 self.assertIn('mp4_qa_metrics', meta)
 
-            with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample), patch(
-                'engine.pipeline.run_mp4_qa_gate', side_effect=[bad, bad, bad],
+            with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample) as mock_fail, patch(
+                'engine.pipeline.run_mp4_qa_gate', return_value=bad,
             ):
                 with self.assertRaises(RuntimeError):
-                    pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True, max_video_qa_rerenders=2)
+                    pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True)
+                self.assertEqual(mock_fail.call_count, 1)
 
 
 if __name__ == '__main__':

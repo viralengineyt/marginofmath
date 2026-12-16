@@ -722,6 +722,7 @@ def render_thumbnail_variant_kit(
     recent_archetypes: list[str] | None = None,
 ) -> dict[str, Any]:
     """Generate 3 distinct thumbnail variants (versus, autopsy, curve) and set variant_a as primary."""
+    from concurrent.futures import ThreadPoolExecutor
     from shutil import copyfile
 
     out_dir = Path(out_dir)
@@ -731,8 +732,9 @@ def render_thumbnail_variant_kit(
         ('variant_b', 'thumb_variant_b_autopsy.png', 'bold_number_prop'),
         ('variant_c', 'thumb_variant_c_curve.png', 'triptych_arc'),
     )
-    variants: dict[str, dict[str, Any]] = {}
-    for key, fname, arch in specs:
+
+    def _build_variant(item: tuple[str, str, str]) -> tuple[str, dict[str, Any]]:
+        key, fname, arch = item
         v_path = out_dir / fname
         meta = render_thumbnail_archetype(
             episode,
@@ -744,7 +746,12 @@ def render_thumbnail_variant_kit(
             use_art_director=(not sample),
         )
         meta['variant_key'] = key
-        variants[key] = meta
+        return key, meta
+
+    variants: dict[str, dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for key, meta in pool.map(_build_variant, specs):
+            variants[key] = meta
 
     primary_path = out_dir / 'thumbnail.png'
     copyfile(out_dir / 'thumb_variant_a_versus.png', primary_path)
