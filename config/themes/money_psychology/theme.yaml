@@ -58,7 +58,7 @@ visuals:
 
 audio:
   tts_voice: "en-US-AndrewNeural"
-  tts_rate: "+0%"
+  tts_rate: "+2%"
   pacing_tempo: 1.06
   inter_sentence_breath_sec: 0.11
   hook_gain_db: 1.0

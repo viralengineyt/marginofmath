@@ -194,3 +194,48 @@ def test_synth_sentence_paced_audio_allows_gtts_empty_word_timings(tmp_path: Pat
     assert trim == 0.0
     assert out_wav.exists()
     assert out_wav.stat().st_size > 44
+
+
+def test_normalize_tts_text_natural_currency_and_percent():
+    from engine.renderer.audio_mixer import normalize_tts_text
+
+    assert normalize_tts_text("$12,000") == "twelve thousand dollars"
+    assert normalize_tts_text("$2.50") == "two dollars fifty"
+    assert normalize_tts_text("25%") == "twenty-five percent"
+
+
+def test_locked_camera_scale_and_calm_head_posture():
+    from PIL import Image
+    from engine.renderer.compositor import _apply_camera_motion
+    from engine.renderer.finley_rig import POSE_PARAMS, get_finley_joint_state
+
+    img = Image.new("RGB", (64, 64), (244, 241, 234))
+    for motion in ("steady", "zoom_in", "zoom_out", "punch_in", "pan_right"):
+        out = _apply_camera_motion(img, motion, 0.5, 64, 64)
+        assert out is img
+
+    for pose_name in POSE_PARAMS:
+        st = get_finley_joint_state(pose_name, pose_name, 1.0, True, 12, fps=60.0, pose_elapsed=0.3, speech_energy=0.9)
+        assert abs(st["head_tilt_deg"]) <= 1.5, f"{pose_name} head_tilt_deg={st['head_tilt_deg']} exceeded 1.5"
+
+
+def test_edge_tts_primary_falls_back_to_piper_on_error(tmp_path: Path):
+    reset_edge_tts_circuit_breaker()
+    out_wav = tmp_path / "fallback_edge.wav"
+
+    def fake_piper(text: str, dst: Path, *, rate: str = "+0%", timeout_sec: float = 15.0):
+        with wave.open(str(dst), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(22050)
+            wf.writeframes(b"\x01\x00" * 4000)
+
+    with (
+        patch("engine.renderer.audio_mixer._synth_edge_tts", side_effect=TimeoutError("12s timeout")),
+        patch("engine.renderer.audio_mixer._synth_piper_wav", side_effect=fake_piper) as mock_piper,
+    ):
+        asyncio.run(_synth_tts("Check $2.50", "en-US-AndrewNeural", "+2%", "+0Hz", out_wav))
+
+    assert mock_piper.call_count == 1
+    assert out_wav.exists() and out_wav.stat().st_size > 1024
+    reset_edge_tts_circuit_breaker()

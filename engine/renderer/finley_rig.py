@@ -588,7 +588,7 @@ def _resolve_active_joint_pose(
         if stress_pulse <= 0.01 and energy > 0.35:
             stress_pulse = max(0.0, sin(t * 9.5)) * energy
 
-    nod_deg = 3.5 * stress_pulse * env_damp
+    nod_deg = 1.0 * stress_pulse * env_damp
     nod_y = (1.6 * energy + 2.0 * stress_pulse) * env_damp
     wrist_pulse_deg = 4.0 * stress_pulse * env_damp
 
@@ -600,9 +600,11 @@ def _resolve_active_joint_pose(
         14.0,
     )
     eff_pupil_dx = float(gaze_px) if gaze_px is not None else pose.pupil_dx
+    # Calm, steady head posture: 75% less face wobble, max angle <= +/-1.5 degrees.
+    eff_head_tilt = _clamp(pose.head_tilt_deg * 0.25 + nod_deg, -1.5, 1.5)
     eff_pose = replace(
         pose,
-        head_tilt_deg=pose.head_tilt_deg + nod_deg,
+        head_tilt_deg=eff_head_tilt,
         head_nod_y=pose.head_nod_y + nod_y,
         torso_bob_y=pose.torso_bob_y + breath_bob + float(step_bounce_y) * env_damp,
         torso_lean_deg=eff_lean,

@@ -90,7 +90,7 @@ _SHORT_FALLBACK_PILLARS: tuple[dict, ...] = (
     },
     {
         'pillar': 'savings_vs_investing',
-        'title': 'Paying a 5% Loan Early Can Cost $4,300',
+        'title': 'Paying a 5% Loan Early Can Cost $5,300',
         'description': 'Pouring $10,000 into a 5% loan instead of 8% compounding gives up $5,300 in net spread over 10 years.',
         'tags': ['debt vs investing', 'apr math', 'opportunity cost'],
         'margin_rule': 'Margin Rule: compare net rate spread and cash buffer—which explains why',
@@ -99,10 +99,10 @@ _SHORT_FALLBACK_PILLARS: tuple[dict, ...] = (
         'choices': ['Pay 5% Loan', 'Invest @ 8%?'],
         'esc_1': 'Wiping out a $10,000 balance at 5% feels responsible on payday. Yet draining your cash also strips away your emergency cushion.',
         'esc_2': 'Every extra dollar locked inside a fixed 5% loan can no longer compound at 8% or cover a surprise car repair.',
-        'rev_1': 'Over ten years, $10,000 clearing 5% saves $6,289 in interest, while investing at 8% grows by $11,589—leaving $4,300+ more net worth.',
+        'rev_1': 'Over ten years, $10,000 clearing 5% saves $6,289 in interest, while investing at 8% grows by $11,589—leaving $5,300 more net worth.',
         'chart_title': '10-yr net gain',
         'chart_rows': [{'label': 'Pay 5% debt', 'value': '$16,289'}, {'label': 'Grow at 8%', 'value': '$21,589'}],
-        'payoff': 'Respecting the 3% rate spread keeps $4,300 working for you plus cash safety.',
+        'payoff': 'Respecting the 3% rate spread keeps $5,300 working for you plus cash safety.',
         'scene': 'office_desk',
     },
 )

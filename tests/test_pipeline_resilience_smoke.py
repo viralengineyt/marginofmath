@@ -303,10 +303,10 @@ def test_currency_and_percent_tts_normalization():
 
     out = normalize_tts_text("Paying $12,000 at 3% vs $1,025.38 or $6/mo costs 15.5%.")
     assert "twelve thousand dollars" in out
-    assert "3 percent" in out
-    assert "one thousand twenty five dollars and thirty eight cents" in out
+    assert "three percent" in out
+    assert "one thousand twenty five dollars thirty-eight" in out
     assert "six dollars per month" in out
-    assert "15.5 percent" in out
+    assert "fifteen point five percent" in out
     assert "$" not in out
     assert "%" not in out
 

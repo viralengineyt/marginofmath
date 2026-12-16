@@ -137,7 +137,7 @@ def test_compositor_frame_byte_cache_encoding_and_cross_dissolve():
     assert b3 == b1
 
     args_60 = build_libx264_encode_args(60)
-    assert '-preset' in args_60 and args_60[args_60.index('-preset') + 1] == 'veryfast'
+    assert '-preset' in args_60 and args_60[args_60.index('-preset') + 1] == 'faster'
     assert '-crf' in args_60 and args_60[args_60.index('-crf') + 1] == '20'
     assert '-tune' in args_60 and args_60[args_60.index('-tune') + 1] == 'animation'
 

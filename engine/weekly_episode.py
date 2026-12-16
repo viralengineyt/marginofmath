@@ -806,7 +806,7 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
 
     repaired = dict(episode)
     topic = resolved_plan.get('topic') or {}
-    vague_title_re = re.compile(r'\b(?:stormy\s+tuesday|rainy\s+day|monday\s+morning|quiet\s+friday)\b', re.I)
+    vague_title_re = re.compile(r'\b(?:stormy\s+tuesday|stormy\s+living\s+room|rainy\s+day|monday\s+morning|quiet\s+friday)\b', re.I)
     if not repaired.get('title') or vague_title_re.search(str(repaired.get('title') or '')):
         repaired['title'] = str(topic.get('title') or 'Why Paying $14 to Dodge a $6 Fee Costs You $8')[:56]
     repaired['title'] = sanitize_universal_money_math_text(str(repaired['title']))[:56]
@@ -1101,9 +1101,18 @@ def _draw_landscape_story_backdrop(cfg, stage_key: str = '') -> Image.Image:
         b = round(top_rgb[2] + (bot_rgb[2] - top_rgb[2]) * ratio)
         draw.rectangle((0, band, w, band + 16), fill=(r, g, b, 255))
 
-    floor_y = 870
+    floor_y = 886  # 82% of 1080px
     draw.rectangle((0, floor_y, w, h), fill=pal['surface'])
     draw.line((0, floor_y, w, floor_y), fill=pal['border'], width=1)
+    # Subtle contextual low-contrast background line-art (12-16% contrast)
+    line_col = '#E5E0D5'
+    if stage_key in ('math_simulation', 'edge_cases_and_rule'):
+        for gy in range(220, floor_y, 160):
+            draw.line((96, gy, w - 96, gy), fill=line_col, width=1)
+    else:
+        for sx in (160, 340, 1520, 1710):
+            draw.rounded_rectangle((sx, floor_y - 96, sx + 74, floor_y), radius=8, fill='#ECE8DC', outline=line_col, width=1)
+            draw.rectangle((sx + 1, floor_y - 82, sx + 73, floor_y - 76), fill=line_col)
     return canvas.convert('RGB')
 
 
@@ -1638,17 +1647,17 @@ def _draw_landscape_caption(draw, cfg, chunk, t):
         paired = chosen
 
     tokens = [w for w, _ in paired]
-    font = load_sans_font(cfg, 40)
-    gap = 15
+    font = load_sans_font(cfg, 36)
+    gap = 14
     widths = [tabular_text_length(draw, w, font) for w in tokens]
     total_w = sum(widths) + gap * max(0, len(tokens) - 1)
     canvas_w = getattr(getattr(draw, '_image', None), 'width', 1920) or 1920
     canvas_h = getattr(getattr(draw, '_image', None), 'height', 1080) or 1080
     cx = canvas_w // 2
     x = cx - total_w / 2.0
-    y = canvas_h - 110
-    draw_editorial_plate(draw, (round(x - 30), y - 36, round(x + total_w + 30), y + 36),
-                         surface='dark', radius=18, theme_cfg=cfg)
+    y = round(canvas_h * 0.86)
+    draw_editorial_plate(draw, (round(x - 28), y - 32, round(x + total_w + 28), y + 32),
+                         surface='dark', radius=16, theme_cfg=cfg)
 
     n_words = len(paired)
     if timings and any(tm is not None for _, tm in paired):
@@ -2028,30 +2037,31 @@ def render(
     def _draw_landscape_header_layer(heading_txt: str, alpha_val: float, dy_px: int) -> Image.Image:
         h_layer = Image.new('RGBA', (1920, 1080), (0, 0, 0, 0))
         hd = ImageDraw.Draw(h_layer, 'RGBA')
-        draw_tracked_text(
-            hd, (88, 62 + dy_px), '@MARGINOFMATH',
-            load_sans_font(cfg, 20), pal['muted'], tracking=0.08, anchor='lm', uppercase=True,
-        )
+        # Top-Right Header (x = 31%..95% -> 595..1824, y = 7%..16% -> 76..173)
+        hx0, hx1 = 595, 1824
+        hcx = (hx0 + hx1) // 2
+        hd.rounded_rectangle((hcx - 24, 78 + dy_px, hcx + 24, 82 + dy_px), radius=2, fill='#C84B31')
         hd.text(
-            (88, 118 + dy_px),
+            (hcx, 126 + dy_px),
             heading_txt,
-            font=fit_font(hd, cfg, heading_txt, 56, 1380, serif=True),
-            fill=pal['ink'],
-            anchor='lm',
+            font=fit_font(hd, cfg, heading_txt, 52, hx1 - hx0 - 32, serif=True),
+            fill='#16202A',
+            anchor='mm',
         )
-        hd.line((88, 168 + dy_px, 1832, 168 + dy_px), fill=pal['border'], width=1)
+        hd.line((hx0, 168 + dy_px, hx1, 168 + dy_px), fill=pal['border'], width=1)
         if alpha_val < 0.99:
             h_layer.putalpha(h_layer.getchannel('A').point(lambda v: round(v * alpha_val)))
         return h_layer
 
     def _stage_box_for_mode(m: str, sp_side: str) -> tuple[int, int, int, int] | None:
         if m == 'fullscreen_data':
-            return (140, 155, 1780, 945)
+            return (140, 195, 1780, 865)
         if m == 'pip_reaction':
-            return (140, 165, 1780, 915)
+            return (140, 195, 1780, 865)
         if m == 'center_stage':
             return None
-        return (120, 195, 1220, 865) if sp_side == 'right' else (700, 195, 1800, 865)
+        # Main Right Stage: x = 31%..95% (595..1824), y = 19%..79% (205..853)
+        return (120, 205, 1320, 853) if sp_side == 'right' else (595, 205, 1824, 853)
 
     for i, (s, pcm) in enumerate(zip(shots, clips)):
         if i > 0:
@@ -2100,7 +2110,7 @@ def render(
         cur_split_side = fr_plan['split_side']
         cur_pip_react = fr_plan['pip_reaction']
         cur_sbox = _stage_box_for_mode(cur_mode, cur_split_side)
-        finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
+        finley_cx_target = 960 if cur_mode == 'center_stage' else (1613 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 307)
         inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
 
         n_kfs = max(2, min(10, math.ceil(scene_dur / 5.0) + 1))
@@ -2146,7 +2156,7 @@ def render(
                     )
                 loc_rig_sz = 640 if cur_mode == 'center_stage' else 760
                 scale_est = loc_rig_sz / RIG_HEIGHT
-                feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                feet_target_y = 886
                 finley_y_est = feet_target_y - round(loc_rig_sz * FEET_BOT_NORM)
                 loc_aim = None if cur_mode in ('center_stage', 'fullscreen_data', 'pip_reaction') else (
                     RIG_CENTER + (row_target['card_cx'] - finley_cx_target) / scale_est,
@@ -2189,7 +2199,7 @@ def render(
                 render_pip_reaction_badge(loc_frame, rig, cx=1720, cy=880, radius=125, border_hex='#1B6B63', border_px=3)
                 finley_cx_actual, finley_y_paste = 1720, 755
             else:
-                feet_target_y = 900 if cur_mode == 'center_stage' else 925
+                feet_target_y = 886
                 finley_y_paste = feet_target_y - round(rig.height * FEET_BOT_NORM)
                 sh_w, sh_h = round(rig.height * 0.30), round(rig.height * 0.045)
                 sh_img = Image.new('RGBA', (max(20, sh_w), max(6, sh_h)), (0, 0, 0, 0))

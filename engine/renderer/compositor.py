@@ -177,8 +177,8 @@ def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None, c
         return
 
     if not is_hook:
-        # Clean editorial headline with thin 1px hairline divider instead of a heavy banner pill.
-        draw.rounded_rectangle((center - 28, top_y + 4, center + 28, top_y + 7), radius=2, fill=pal['accent'])
+        # Clean editorial headline with centered 48x4 terracotta dash and 1px hairline divider.
+        draw.rounded_rectangle((center - 24, top_y + 4, center + 24, top_y + 8), radius=2, fill='#C84B31')
         font = fit_font(draw, theme_cfg, text, 46, max_width, serif=True)
         draw_tabular_text(draw, (center, top_y + 48), text, font, pal['ink'], anchor='mm')
         draw.line((left, top_y + 88, right, top_y + 88), fill=pal['border'], width=1)
@@ -193,7 +193,7 @@ def _draw_headline(draw, theme_cfg, text, header_box, is_hook, micro_tag=None, c
         lines = min(pairs, key=lambda pair: max(draw.textlength(line, font=font) for line in pair))
     widest = max(lines, key=lambda line: draw.textlength(line, font=font))
     font = fit_font(draw, theme_cfg, widest, 62 if len(lines) == 1 else 46, max_width, serif=True)
-    draw.rounded_rectangle((center - 36, top_y, center + 36, top_y + 4), radius=2, fill=pal['accent'])
+    draw.rounded_rectangle((center - 24, top_y, center + 24, top_y + 4), radius=2, fill='#C84B31')
     line_start_y = top_y + (44 if len(lines) == 1 else 38)
     line_step_y = 48 if len(lines) > 1 else 56
     for i, line in enumerate(lines):
@@ -1235,24 +1235,9 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas
 
 
 def _apply_camera_motion(canvas, motion_name, beat_progress, target_w, target_h):
-    ease = cubic_bezier_ease(beat_progress)
-    if motion_name == 'steady':
-        return canvas
-    if motion_name == 'zoom_in':
-        zoom, bias = 1.0 + 0.05 * ease, 0.5
-    elif motion_name == 'zoom_out':
-        zoom, bias = 1.05 - 0.05 * ease, 0.5
-    elif motion_name == 'punch_in':
-        snap = cubic_bezier_ease(min(1.0, max(0.0, beat_progress) * 4.2))
-        zoom, bias = 1.0 + 0.035 * snap + 0.015 * ease, 0.5
-    else:
-        zoom = 1.05
-        bias = ease if motion_name == 'pan_right' else 1.0 - ease
-    crop_w, crop_h = round(target_w / zoom), round(target_h / zoom)
-    left = round((target_w - crop_w) * bias)
-    top = (target_h - crop_h) // 2
-    return canvas.resize((target_w, target_h), Image.Resampling.BICUBIC,
-                         box=(left, top, left + crop_w, top + crop_h))
+    """Strictly locked 1.000 camera scale across every frame, act transition, and loop bridge."""
+    del motion_name, beat_progress, target_w, target_h
+    return canvas
 
 
 def build_ffmpeg_camera_vf(
@@ -1260,34 +1245,15 @@ def build_ffmpeg_camera_vf(
     h: int,
     *,
     duration_sec: float = 10.0,
-    max_zoom: float = 1.05,
+    max_zoom: float = 1.0,
     punch_times: list[float] | None = None,
     loop_return_sec: float = 0.45,
 ) -> str:
-    """Return a deterministic FFmpeg crop+scale push-in (1.00x -> max_zoom) returning smoothly to 1.00x for loop match."""
-    dur = max(0.5, float(duration_sec))
-    z_max = max(1.0, min(1.06, float(max_zoom)))
-    base_span = max(0.0, min(0.035, z_max - 1.0))
-    punch_amp = max(0.0, z_max - 1.0 - base_span)
-    ret_sec = min(dur * 0.4, max(0.1, float(loop_return_sec)))
-    ret_end = max(0.2, dur - 0.04)
-    ret_start = max(0.1, ret_end - ret_sec)
-    # Smoothly ease push-in back to exact 1.000x by Frame N-1 (ret_end) so Frame N-1 == Frame 0.
-    loop_env = f"if(lt(t\\,{ret_start:.2f})\\,1\\,max(0\\,({ret_end:.2f}-t)/{max(0.05, ret_end - ret_start):.2f}))"
-    terms = [f'1+{base_span:.4f}*min(1\\,t/{ret_start:.2f})*{loop_env}']
-    if punch_times and punch_amp > 0.001:
-        # Capped snap punch-ins at key reveal timestamps (e.g. +0.025 ease over 0.35s, decaying smoothly).
-        for pt in list(punch_times)[:6]:
-            t0 = max(0.0, float(pt))
-            if t0 >= ret_start:
-                continue
-            terms.append(
-                f"{punch_amp:.4f}*between(t\\,{t0:.2f}\\,{min(ret_start, t0 + 2.40):.2f})*min(1\\,(t-{t0:.2f})/0.25)*max(0\\,1-(t-{t0:.2f})/2.40)*{loop_env}"
-            )
-    z_expr = '+'.join(terms)
+    """Return a strictly locked 1.000x FFmpeg scale+crop filter (zero zoom-ins or zoom-outs)."""
+    del duration_sec, max_zoom, punch_times, loop_return_sec
     iw, ih = int(w), int(h)
     return (
-        f"scale=w='trunc(iw*({z_expr})/2)*2':h='trunc(ih*({z_expr})/2)*2':eval=frame:flags=bilinear,"
+        f"scale=w='trunc(iw*(1.0000)/2)*2':h='trunc(ih*(1.0000)/2)*2':eval=frame:flags=bilinear,"
         f"crop=w={iw}:h={ih}:x='(iw-{iw})/2':y='(ih-{ih})/2'"
     )
 
@@ -2252,10 +2218,16 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         prev_placement=prev_finley_placement, move_duration=move_duration,
     )
     sync_words = speech_word_timings if speech_word_timings is not None else word_timings
+    aim_chart = chart or (outgoing_chart if float(outgoing_card_alpha or 0.0) > 0.01 else None)
+    aim_col_box = col_box or (
+        stage_card_bounds(boxes['stage'], bounds, aim_chart, None, None, is_hook=False, wide_upper=wide_card)
+        if aim_chart else None
+    )
+    aim_role = (outgoing_shot_role or 'payoff') if (aim_chart and not chart) else shot_role
     inward_side, aim_rig_target, gaze_px = _resolve_card_aim_and_gaze(
-        col_box, finley_x, finley_y, size, center_x,
-        chart=chart, bag_offers=bag_offers, choices=choices,
-        is_hook=is_hook, shot_role=shot_role, eff_pose=eff_pose,
+        aim_col_box, finley_x, finley_y, size, center_x,
+        chart=aim_chart, bag_offers=bag_offers, choices=choices,
+        is_hook=is_hook, shot_role=aim_role, eff_pose=eff_pose,
         caption_text=caption_text, speech_word_timings=sync_words, current_t=current_t,
     )
     # Only use prev_finley_placement's inward side if this pose transition began at the beat boundary while gliding.
@@ -2441,10 +2413,10 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 shot_role=shot_role,
             )
 
-    # Overlapping 0.35s header crossfade (outgoing dy: 0 -> -14px, incoming dy: +16px -> 0)
+    # Overlapping 0.35s header crossfade (outgoing dy: 0 -> -24px, incoming dy: +24px -> 0)
     out_b_alpha = max(0.0, min(1.0, float(outgoing_badge_alpha)))
     if outgoing_badge_text and out_b_alpha > 0.01:
-        ob_dy = -round(14 * (1.0 - out_b_alpha))
+        ob_dy = -round(24 * (1.0 - out_b_alpha))
         hb = boxes['header']
         ob_box = (hb[0], hb[1] + ob_dy, hb[2], hb[3] + ob_dy)
         ob_layer = Image.new('RGBA', (w, h))
@@ -2455,7 +2427,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     in_b_alpha = max(0.0, min(1.0, float(badge_alpha)))
     if badge_text and in_b_alpha > 0.01:
         if in_b_alpha < 0.99:
-            ib_dy = round(16 * (1.0 - in_b_alpha))
+            ib_dy = round(24 * (1.0 - in_b_alpha))
             hb = boxes['header']
             ib_box = (hb[0], hb[1] + ib_dy, hb[2], hb[3] + ib_dy)
             ib_layer = Image.new('RGBA', (w, h))
@@ -2496,7 +2468,7 @@ def build_libx264_encode_args(fps: int) -> list[str]:
             '-r', str(fps), '-fps_mode', 'cfr',
             '-c:v', 'libx264', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
             '-g', '300', '-keyint_min', '150', '-sc_threshold', '0',
-            '-preset', 'veryfast', '-crf', '20', '-tune', 'animation',
+            '-preset', 'faster', '-crf', '20', '-tune', 'animation',
         ]
     return [
         '-r', str(fps), '-fps_mode', 'cfr',

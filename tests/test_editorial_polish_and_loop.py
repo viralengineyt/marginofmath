@@ -231,9 +231,9 @@ class TestEditorialPolishAndLoop(unittest.TestCase):
         norm_diff_pct = (sum(val * cnt for val, cnt in enumerate(diff)) / (1080 * 1920 * 255.0)) * 100.0
         self.assertLess(norm_diff_pct, 1.5, f'Expected seamless loop match < 1.5%, got {norm_diff_pct:.3f}%')
 
-        # FFmpeg camera VF returns zoom smoothly back to 1.000x by end of clip
-        vf = build_ffmpeg_camera_vf(1080, 1920, duration_sec=46.0, max_zoom=1.05, punch_times=[18.0, 35.0])
-        self.assertIn('45.96', vf)
+        # FFmpeg camera VF stays locked at 1.000x across every frame (no zoom-ins or zoom-outs)
+        vf = build_ffmpeg_camera_vf(1080, 1920, duration_sec=46.0, max_zoom=1.0, punch_times=[18.0, 35.0])
+        self.assertIn('1.0000', vf)
 
         # _build_outro_audio with tail_breath_sec=0.28 and loop_settle_sec=0.45 adds 0.45s settle after last word
         with TemporaryDirectory() as tmp:

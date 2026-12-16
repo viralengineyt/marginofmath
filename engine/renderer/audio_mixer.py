@@ -6,6 +6,7 @@ import math
 import os
 import subprocess
 import threading
+import time
 import urllib.request
 import wave
 from pathlib import Path
@@ -82,16 +83,30 @@ def _ffprobe_duration(media_path: Path) -> float:
     return float(probe_media(media_path)['format']['duration'])
 
 
-PIPER_MODEL_NAME = 'en_US-lessac-medium.onnx'
-PIPER_CONFIG_NAME = 'en_US-lessac-medium.onnx.json'
-PIPER_BASE_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/'
+PIPER_MODEL_NAME = 'en_US-ryan-high.onnx'
+PIPER_CONFIG_NAME = 'en_US-ryan-high.onnx.json'
+PIPER_BASE_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/'
+_PIPER_VOICES = (
+    (
+        'en_US-ryan-high.onnx',
+        'en_US-ryan-high.onnx.json',
+        'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/ryan/high/',
+    ),
+    (
+        'en_US-lessac-medium.onnx',
+        'en_US-lessac-medium.onnx.json',
+        'https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_US/lessac/medium/',
+    ),
+)
 _PIPER_VOICE_CACHE: dict[str, object] = {}
 _PIPER_LOCK = threading.Lock()
+_EDGE_TTS_CIRCUIT_OPEN = False
 
 
 def reset_edge_tts_circuit_breaker() -> None:
-    """Legacy no-op kept for backwards compatibility (local Piper TTS needs no circuit breaker)."""
-    return None
+    """Reset the edge-tts circuit breaker so en-US-AndrewNeural is attempted again."""
+    global _EDGE_TTS_CIRCUIT_OPEN
+    _EDGE_TTS_CIRCUIT_OPEN = False
 
 
 def _piper_cache_dir() -> Path:
@@ -99,27 +114,34 @@ def _piper_cache_dir() -> Path:
 
 
 def _ensure_piper_voice_files(cache_dir: Path | None = None, *, timeout_sec: float = 15.0) -> tuple[Path, Path]:
-    """Download and cache Piper ONNX + JSON voice model into ~/.cache/piper/ with a strict 15s timeout."""
+    """Download and cache Piper ONNX + JSON voice model (en_US-ryan-high preferred, lessac-medium fallback)."""
     root = cache_dir or _piper_cache_dir()
     root.mkdir(parents=True, exist_ok=True)
-    onnx_path = root / PIPER_MODEL_NAME
-    json_path = root / PIPER_CONFIG_NAME
-    for fname, dst, min_sz in (
-        (PIPER_MODEL_NAME, onnx_path, 1_000_000),
-        (PIPER_CONFIG_NAME, json_path, 100),
-    ):
-        if dst.exists() and dst.stat().st_size >= min_sz:
+    last_exc: Exception | None = None
+    for model_name, cfg_name, base_url in _PIPER_VOICES:
+        onnx_path = root / model_name
+        json_path = root / cfg_name
+        try:
+            for fname, dst, min_sz in (
+                (model_name, onnx_path, 1_000_000),
+                (cfg_name, json_path, 100),
+            ):
+                if dst.exists() and dst.stat().st_size >= min_sz:
+                    continue
+                url = f'{base_url}{fname}'
+                tmp_dst = dst.with_suffix(dst.suffix + '.part')
+                req = urllib.request.Request(url, headers={'User-Agent': 'marginofmath-piper-tts'})
+                with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+                    data = resp.read()
+                if len(data) < min_sz:
+                    raise RuntimeError(f'Downloaded Piper file {fname} unexpectedly small ({len(data)} bytes).')
+                tmp_dst.write_bytes(data)
+                tmp_dst.replace(dst)
+            return onnx_path, json_path
+        except Exception as exc:
+            last_exc = exc
             continue
-        url = f'{PIPER_BASE_URL}{fname}'
-        tmp_dst = dst.with_suffix(dst.suffix + '.part')
-        req = urllib.request.Request(url, headers={'User-Agent': 'marginofmath-piper-tts'})
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
-            data = resp.read()
-        if len(data) < min_sz:
-            raise RuntimeError(f'Downloaded Piper file {fname} unexpectedly small ({len(data)} bytes).')
-        tmp_dst.write_bytes(data)
-        tmp_dst.replace(dst)
-    return onnx_path, json_path
+    raise RuntimeError(f'All Piper voice downloads failed: {last_exc}')
 
 
 def _load_piper_voice(onnx_path: Path, json_path: Path):
@@ -248,29 +270,30 @@ _TENS_WORDS = (
 )
 
 
-def _int_to_words(n: int) -> str:
+def _int_to_words(n: int, *, hyphenate: bool = False) -> str:
     """Convert a non-negative integer (< 1 billion) into clean spoken English words."""
     if n < 0:
-        return f'minus {_int_to_words(-n)}'
+        return f'minus {_int_to_words(-n, hyphenate=hyphenate)}'
     if n < 20:
         return _ONES_WORDS[n]
     if n < 100:
         t, r = divmod(n, 10)
-        return _TENS_WORDS[t] if r == 0 else f'{_TENS_WORDS[t]} {_ONES_WORDS[r]}'
+        sep = '-' if hyphenate else ' '
+        return _TENS_WORDS[t] if r == 0 else f'{_TENS_WORDS[t]}{sep}{_ONES_WORDS[r]}'
     if n < 1000:
         h, r = divmod(n, 100)
-        return f'{_ONES_WORDS[h]} hundred' if r == 0 else f'{_ONES_WORDS[h]} hundred {_int_to_words(r)}'
+        return f'{_ONES_WORDS[h]} hundred' if r == 0 else f'{_ONES_WORDS[h]} hundred {_int_to_words(r, hyphenate=hyphenate)}'
     if n < 1_000_000:
         th, r = divmod(n, 1000)
-        return f'{_int_to_words(th)} thousand' if r == 0 else f'{_int_to_words(th)} thousand {_int_to_words(r)}'
+        return f'{_int_to_words(th, hyphenate=hyphenate)} thousand' if r == 0 else f'{_int_to_words(th, hyphenate=hyphenate)} thousand {_int_to_words(r, hyphenate=hyphenate)}'
     if n < 1_000_000_000:
         m, r = divmod(n, 1_000_000)
-        return f'{_int_to_words(m)} million' if r == 0 else f'{_int_to_words(m)} million {_int_to_words(r)}'
+        return f'{_int_to_words(m, hyphenate=hyphenate)} million' if r == 0 else f'{_int_to_words(m, hyphenate=hyphenate)} million {_int_to_words(r, hyphenate=hyphenate)}'
     return str(n)
 
 
 def normalize_tts_text(text: str) -> str:
-    """Normalize currency ($12,000 -> twelve thousand dollars) and percentages (3% -> 3 percent) for Piper TTS."""
+    """Normalize currency ($12,000 -> twelve thousand dollars, $2.50 -> two dollars fifty) and percentages (25% -> twenty-five percent)."""
     s = str(text or '')
     if not s:
         return s
@@ -289,12 +312,15 @@ def normalize_tts_text(text: str) -> str:
         if cents >= 100:
             dollars += 1
             cents = 0
-        d_word = _int_to_words(dollars)
-        d_unit = 'dollar' if dollars == 1 and cents == 0 else 'dollars'
-        out = f'{d_word} {d_unit}'
-        if cents > 0:
+        if dollars == 0 and cents > 0:
             c_unit = 'cent' if cents == 1 else 'cents'
-            out += f' and {_int_to_words(cents)} {c_unit}'
+            out = f'{_int_to_words(cents, hyphenate=True)} {c_unit}'
+        else:
+            d_word = _int_to_words(dollars)
+            d_unit = 'dollar' if dollars == 1 and cents == 0 else 'dollars'
+            out = f'{d_word} {d_unit}'
+            if cents > 0:
+                out += f' {_int_to_words(cents, hyphenate=True)}'
         if unit_per in ('/yr', '/year'):
             out += ' per year'
         elif unit_per in ('/mo', '/month'):
@@ -305,12 +331,21 @@ def normalize_tts_text(text: str) -> str:
             out += ' per day'
         return out
 
+    def _repl_pct(m: re.Match[str]) -> str:
+        raw = m.group(1)
+        if '.' in raw:
+            whole, frac = raw.split('.', 1)
+            w_txt = _int_to_words(int(whole), hyphenate=True)
+            f_txt = ' '.join(_ONES_WORDS[int(ch)] for ch in frac if ch.isdigit())
+            return f'{w_txt} point {f_txt} percent'
+        return f'{_int_to_words(int(raw), hyphenate=True)} percent'
+
     s = re.sub(
         r'\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)([kKmM])?(/(?:yr|year|mo|month|wk|week|day))?\b',
         _repl_currency,
         s,
     )
-    s = re.sub(r'(\d+(?:\.\d+)?)\s*%', r'\1 percent', s)
+    s = re.sub(r'(\d+(?:\.\d+)?)\s*%', _repl_pct, s)
     return re.sub(r'\s{2,}', ' ', s).strip()
 
 
@@ -334,9 +369,67 @@ def _synth_local_wav(text: str, out_wav: Path, *, rate: str = '+0%') -> Path:
     return out_wav
 
 
+async def _synth_edge_tts(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> list[dict]:
+    """Synthesize via edge-tts (en-US-AndrewNeural) with strict 12s timeout and 2 fast attempts (1s backoff)."""
+    import edge_tts  # type: ignore
+
+    spoken = normalize_tts_text(text)
+    tmp_mp3 = out_path.with_suffix('.edge.mp3')
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            comm = edge_tts.Communicate(spoken, voice=voice, rate=rate or '+2%', pitch=pitch or '+0Hz')
+            boundaries: list[dict] = []
+            audio_chunks = bytearray()
+
+            async def _collect() -> None:
+                async for chunk in comm.stream():
+                    ctype = chunk.get('type')
+                    if ctype == 'audio':
+                        audio_chunks.extend(chunk.get('data') or b'')
+                    elif ctype == 'WordBoundary':
+                        off_s = float(chunk.get('offset', 0)) / 10_000_000.0
+                        dur_s = float(chunk.get('duration', 0)) / 10_000_000.0
+                        boundaries.append({
+                            'word': str(chunk.get('text') or ''),
+                            'start': round(off_s, 4),
+                            'end': round(off_s + dur_s, 4),
+                        })
+
+            await asyncio.wait_for(_collect(), timeout=12.0)
+            if len(audio_chunks) < 512:
+                raise RuntimeError(f'edge-tts returned empty audio ({len(audio_chunks)} bytes).')
+            tmp_mp3.parent.mkdir(parents=True, exist_ok=True)
+            tmp_mp3.write_bytes(bytes(audio_chunks))
+            if out_path.suffix.lower() == '.wav':
+                normalize_wav_48k_stereo(tmp_mp3, out_path, min_bytes=1024)
+            else:
+                _run_ffmpeg('-i', str(tmp_mp3), str(out_path))
+            return boundaries
+        except Exception as exc:
+            last_exc = exc
+            if attempt == 0:
+                await asyncio.sleep(1.0)
+        finally:
+            if tmp_mp3.exists():
+                try:
+                    tmp_mp3.unlink()
+                except OSError:
+                    pass
+    raise RuntimeError(f'edge-tts failed after 2 attempts: {last_exc}')
+
+
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_path: Path) -> list[dict]:
-    """Synthesize speech 100% locally via Piper neural TTS (with espeak-ng fallback). Zero cloud calls."""
-    del voice, pitch
+    """Synthesize speech via en-US-AndrewNeural primary (12s timeout) with instant offline Piper fallback."""
+    global _EDGE_TTS_CIRCUIT_OPEN
+    use_edge = bool(voice and str(voice).startswith('en-US-') and not _EDGE_TTS_CIRCUIT_OPEN)
+    if use_edge:
+        try:
+            return await _synth_edge_tts(text, voice, rate, pitch, out_path)
+        except Exception as exc:
+            _EDGE_TTS_CIRCUIT_OPEN = True
+            print(f'[TTS] edge-tts unavailable ({type(exc).__name__}: {exc}); switching to local Piper neural TTS.', flush=True)
+
     if out_path.suffix.lower() == '.wav':
         _synth_local_wav(text, out_path, rate=rate)
         return []
@@ -357,8 +450,8 @@ _DEFAULT_SYNTH_TTS = _synth_tts
 
 
 def _synth_raw_for_pacing(text: str, voice: str, rate: str, pitch: str, raw_wav: Path) -> list[dict]:
-    """Fast-path local TTS into raw_wav when _synth_tts is unmocked (avoids redundant pre-trim FFmpeg spawn)."""
-    if _synth_tts is not _DEFAULT_SYNTH_TTS:
+    """Synthesize raw WAV for pacing: uses edge-tts primary when active, or fast local Piper fallback."""
+    if _synth_tts is not _DEFAULT_SYNTH_TTS or (voice and str(voice).startswith('en-US-') and not _EDGE_TTS_CIRCUIT_OPEN):
         return asyncio.run(_synth_tts(text, voice, rate, pitch, raw_wav))
     spoken = normalize_tts_text(text)
     try:
