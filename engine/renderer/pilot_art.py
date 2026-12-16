@@ -11,7 +11,18 @@ SLATE_EDGE = '#324556'
 
 @lru_cache(None)
 def font(size):
-    return ImageFont.load_default(size=size)
+    for cand in (
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    ):
+        try:
+            return ImageFont.truetype(cand, size=size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def bottle(canvas, x, base, size, scale=1):

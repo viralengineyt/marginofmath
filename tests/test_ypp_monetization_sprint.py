@@ -308,10 +308,11 @@ class TestYppMonetizationSprint(unittest.TestCase):
         for wc in w_on['schedule']:
             self.assertNotIn(int(wc['cron'].split()[1]), short_hours)
 
-        # Serialized concurrency groups share a single state-sync lock on schedule while keeping run_id on manual dispatch
+        # Serialized concurrency groups share a single state-sync lock on schedule in caller workflows;
+        # reusable video_pipeline.yml omits concurrency to prevent parent-child deadlock.
         self.assertIn('marginofmath-state-sync', str(daily['concurrency']['group']))
         self.assertIn('marginofmath-state-sync', str(weekly['concurrency']['group']))
-        self.assertIn('marginofmath-state-sync', str(unified['concurrency']['group']))
+        self.assertNotIn('concurrency', unified)
 
     def test_script_agent_synthesizes_save_worthy_margin_rule_without_subscribe_begging(self):
         draft_no_rule = _sample_short_script()

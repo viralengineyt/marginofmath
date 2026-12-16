@@ -1,8 +1,11 @@
 import json
 import math
 from pathlib import Path
+import re
 
 from engine.agents.script_packaging_rules import (
+    _BANK_AND_COUNTRY_RULE_RE,
+    _AI_RE,
     classify_opening_structure,
     classify_title_pattern,
     strip_banned_meta_labels,
@@ -11,6 +14,7 @@ from engine.agents.script_packaging_rules import (
     validate_spoken_cadence,
     validate_title_variety,
     validate_universal_money_math_purity,
+    validate_us_or_neutral_currency,
 )
 from engine.agents.strategy_store import (
     HOOK_PATTERNS,
@@ -45,6 +49,139 @@ def validate_short_ai_slop_and_purity(script_data: dict) -> str:
             parts.append(str(b.get('badge_text') or ''))
     full_blob = ' '.join(p for p in parts if p)
     return validate_human_voice(full_blob) or validate_universal_money_math_purity(full_blob)
+
+
+_TAX_RETIREMENT_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r'\b401\s*\(?k\)?\b', re.I), 'retirement account'),
+    (re.compile(r'\b(?:roth|traditional|sep|simple)\s+ira\b', re.I), 'tax-advantaged account'),
+    (re.compile(r'\b(?:stocks?\s+(?:and|&)\s+shares\s+|lifetime\s+|cash\s+|junior\s+)?(?:isa|lisa)\b', re.I), 'investment account'),
+    (re.compile(r'\b(?:hsa|529\s+plan)\b', re.I), 'savings account'),
+    (re.compile(r'\b(?:irs|hmrc|fdic|fscs|ecb)\b', re.I), 'financial regulators'),
+    (re.compile(r'\b(?:social\s+security|national\s+insurance|medicare|nhs|state\s+pension)\b', re.I), 'public benefits'),
+    (re.compile(r'\b(?:help\s+to\s+buy|stamp\s+duty|council\s+tax|capital\s+gains\s+tax|inheritance\s+tax|federal\s+tax|tax\s+bracket)\b', re.I), 'tax costs'),
+    (re.compile(r'\b(?:federal\s+reserve|bank\s+of\s+england|bank\s+of\s+america|chase\s+bank|jpmorgan|jp\s+morgan|wells\s+fargo|citibank|citi\s+bank|capital\s+one|goldman\s+sachs|barclays|hsbc|lloyds|natwest|santander|monzo|revolut|charles\s+schwab|fidelity|vanguard|robinhood|american\s+express|amex)\b', re.I), 'a major lender'),
+)
+_DANGLING_TAIL_WORD_RE = re.compile(
+    r'(?:[,;:\s—–-]+)?\b(?:because|and|so|which|that|with|to|for|or|but)\s*[,;:\s—–-]*$',
+    re.IGNORECASE,
+)
+
+
+def sanitize_universal_money_math_text(text: str) -> str:
+    """Strip banned AI filler phrases, bank names, and country-specific tax rules."""
+    cleaned = strip_banned_meta_labels(str(text or ''))
+    cleaned = _AI_RE.sub('', cleaned)
+    for pat, repl in _TAX_RETIREMENT_REPLACEMENTS:
+        cleaned = pat.sub(repl, cleaned)
+    if _BANK_AND_COUNTRY_RULE_RE.search(cleaned):
+        cleaned = _BANK_AND_COUNTRY_RULE_RE.sub('your account', cleaned)
+    cleaned = re.sub(r'\s+([,.;!?])', r'\1', cleaned)
+    cleaned = re.sub(r'([.!?]\s*)([,;:])\s*', r'\1', cleaned)
+    cleaned = re.sub(r'\s{2,}', ' ', cleaned).strip(' ,;:-')
+    return cleaned
+
+
+def clean_dangling_loop_bridge(text: str, hook_text: str = '') -> str:
+    """Trim/rewrite trailing conjunctions, prepositions, or open commas on the final beat's closing text."""
+    del hook_text
+    cleaned = re.sub(r'\s+', ' ', str(text or '')).strip()
+    if not cleaned:
+        return 'Compare the full receipt before your next trade-off.'
+    # Iteratively strip trailing dangling words or hanging commas/dashes.
+    while cleaned and (_DANGLING_TAIL_WORD_RE.search(cleaned) or cleaned.endswith((',', ';', ':', '—', '–', '-'))):
+        nxt = _DANGLING_TAIL_WORD_RE.sub('', cleaned).rstrip(' ,;:—–-')
+        if nxt == cleaned:
+            nxt = cleaned.rstrip(' ,;:—–-')
+        cleaned = nxt
+        if not cleaned:
+            break
+    if not cleaned:
+        return 'Compare the full receipt before your next trade-off.'
+    if cleaned[-1] not in '.!?':
+        cleaned += '.'
+    return cleaned
+
+
+def repair_short_script(
+    script_data: dict,
+    theme_cfg: dict | None = None,
+    *,
+    experiment: dict | None = None,
+) -> dict:
+    """Deterministically repair AI filler, bank/country terms, dangling loop bridges, and packaging before TTS/render."""
+    if not isinstance(script_data, dict):
+        return {}
+    repaired = json.loads(json.dumps(script_data))
+    if isinstance(repaired.get('title'), str):
+        title_clean = sanitize_universal_money_math_text(repaired['title'])
+        title_clean = re.sub(r'\s*\|\s*Margin\s+of\s+Math.*$', '', title_clean, flags=re.I).strip()
+        if len(title_clean) > 58:
+            title_clean = title_clean[:58].rsplit(' ', 1)[0].strip() or title_clean[:58]
+        repaired['title'] = title_clean or 'The Hidden Cost Behind Everyday Money Choices'
+    else:
+        repaired['title'] = 'The Hidden Cost Behind Everyday Money Choices'
+
+    if isinstance(repaired.get('description'), str) and repaired['description'].strip():
+        repaired['description'] = sanitize_universal_money_math_text(repaired['description'])[:490]
+    else:
+        repaired['description'] = 'A quick everyday money math breakdown comparing sticker prices against real out-of-pocket totals.'
+
+    if not isinstance(repaired.get('tags'), list) or len(repaired['tags']) < 3:
+        repaired['tags'] = ['personal finance', 'money math', 'everyday spending']
+
+    beats = repaired.get('beats')
+    if isinstance(beats, list):
+        for idx, b in enumerate(beats):
+            if not isinstance(b, dict):
+                continue
+            if b.get('story_role') == 'pause':
+                b['spoken_text'] = ''
+                b['badge_text'] = ''
+                continue
+            if isinstance(b.get('spoken_text'), str):
+                b['spoken_text'] = sanitize_universal_money_math_text(b['spoken_text'])
+            if isinstance(b.get('badge_text'), str):
+                b['badge_text'] = sanitize_universal_money_math_text(b['badge_text'])[:34]
+            chart = b.get('chart')
+            if isinstance(chart, dict):
+                if isinstance(chart.get('title'), str):
+                    chart['title'] = sanitize_universal_money_math_text(chart['title'])[:22]
+                for row in chart.get('rows') or []:
+                    if isinstance(row, dict):
+                        if isinstance(row.get('label'), str):
+                            row['label'] = sanitize_universal_money_math_text(row['label'])[:15]
+                        if isinstance(row.get('value'), str):
+                            row['value'] = sanitize_universal_money_math_text(row['value'])[:12]
+
+        if beats and isinstance(beats[-1], dict) and beats[-1].get('story_role') != 'pause':
+            hook_spoken = str(beats[0].get('spoken_text') or '') if isinstance(beats[0], dict) else ''
+            beats[-1]['spoken_text'] = clean_dangling_loop_bridge(
+                str(beats[-1].get('spoken_text') or ''),
+                hook_text=hook_spoken,
+            )
+
+        hook_spoken = str(beats[0].get('spoken_text') or '') if (beats and isinstance(beats[0], dict)) else ''
+        raw_mr = str(repaired.get('margin_rule') or '').strip()
+        if raw_mr:
+            mr_clean = sanitize_universal_money_math_text(raw_mr)
+            # Strip bare dangling prepositions/commas if they aren't a deliberate bridge phrase.
+            if re.search(r'(?:,\s*$|\b(?:and|with|to|for|or|but|that)\s*$)', mr_clean, re.I) and not re.search(
+                r'\b(?:whether\s+to|explains?\s+why|because)\s*$', mr_clean, re.I
+            ):
+                mr_clean = _DANGLING_TAIL_WORD_RE.sub('', mr_clean).rstrip(' ,;:—–-')
+            if not mr_clean.casefold().startswith('margin rule'):
+                mr_clean = f'Margin Rule: {mr_clean}'
+            mr_clean = ensure_margin_rule_colon(mr_clean)
+            repaired['margin_rule'] = bridge_margin_rule_to_hook(mr_clean, hook_spoken) or mr_clean
+        elif not experiment:
+            full_spoken = ' '.join(str(b.get('spoken_text') or '') for b in beats if isinstance(b, dict))
+            repaired['margin_rule'] = closing_line(
+                (theme_cfg or {}).get('outro', {}),
+                full_spoken,
+                video_format='short',
+                script_data=repaired,
+            )
+    return repaired
 
 
 def generate_pinned_math_challenge(script_data: dict, topic: dict | None = None) -> str:
@@ -306,7 +443,7 @@ def write_script(
                     ct = next((c for c in CHART_TYPES if c != prev_ctype), 'versus_dossier')
                     b['chart']['chart_type'] = ct
                 prev_ctype = ct
-        return raw_obj
+        return repair_short_script(raw_obj, theme_cfg, experiment=experiment)
 
     from engine.agents.critic_agent import validate_script
 

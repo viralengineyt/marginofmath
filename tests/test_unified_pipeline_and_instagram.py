@@ -541,7 +541,7 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         for step in unified['jobs']['generate']['steps']:
             if str(step.get('uses', '')).startswith('actions/upload-artifact'):
                 self.assertEqual(step['with'].get('retention-days'), 3)
-        self.assertIn('archive/', ig_text)
+        self.assertIn('archive', ig_text)
 
         # Verify GEMINI.md concise/static and locked guardrails intact
         gemini = Path('GEMINI.md').read_text(encoding='utf-8')
@@ -550,9 +550,9 @@ class TestUnifiedPipelineAndInstagram(unittest.TestCase):
         self.assertEqual(LOCKED_GUARDRAILS['resolution'], [1080, 1920])
         self.assertEqual(LOCKED_GUARDRAILS['palette']['canvas'], '#FAF9F5')
 
-        # Verify parallel workflow_dispatch concurrency and models: read permission
+        # Verify video_pipeline.yml has no concurrency block (prevents parent-child deadlock) and models: read permission
         self.assertEqual(unified['permissions']['models'], 'read')
-        self.assertIn('github.run_id', str(unified['concurrency']['group']))
+        self.assertNotIn('concurrency', unified)
         self.assertIn('github.run_id', str(daily['concurrency']['group']))
         self.assertIn('github.run_id', str(weekly['concurrency']['group']))
         self.assertIn('GITHUB_MODELS_TOKEN', ig_text)

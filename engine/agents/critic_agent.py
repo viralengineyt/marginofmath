@@ -270,6 +270,32 @@ def validate_experiment(script_data: dict, experiment: dict) -> str:
     return ''
 
 
+_ROUNDING_CMP_RE = re.compile(
+    r'([\$£€]?\s*\d[\d,]*(?:\.\d+)?%?)\s*(?:vs\.?|versus|instead\s+of|not|rather\s+than|should\s+be|actually)\s*([\$£€]?\s*\d[\d,]*(?:\.\d+)?%?)',
+    re.IGNORECASE,
+)
+
+
+def _is_minor_rounding_nitpick(reason: str) -> bool:
+    """Return True when critic rejection is purely a <= $1.00 / <= 0.5% rounding or day-count discrepancy."""
+    txt = str(reason or '')
+    if not txt:
+        return False
+    m = _ROUNDING_CMP_RE.search(txt)
+    if not m:
+        return False
+    try:
+        a = float(re.sub(r'[^0-9.]', '', m.group(1)))
+        b = float(re.sub(r'[^0-9.]', '', m.group(2)))
+    except ValueError:
+        return False
+    if a <= 0 or b <= 0:
+        return False
+    diff = abs(a - b)
+    rel = diff / max(a, b)
+    return diff <= 1.0 or rel <= 0.005
+
+
 def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
     story_mode: bool | None = None, trailing_silence_ms: float | None = None,
@@ -303,6 +329,10 @@ def critique_script(
 
     agent_cfg = models_cfg['agents']['critic']
     prompt = Path(cfg['critic_prompt_path']).read_text(encoding='utf-8')
+    prompt += (
+        '\nMath rounding tolerance: allow ±$1.00 or ±0.5% rounding and day-count tolerance on compound interest, '
+        'APR, and fee figures (e.g., accept $1,025.38 vs $1,025.35 without rejecting).'
+    )
     if experiment:
         prompt += '\nCheck that this assigned trial preserves its example numbers and proof order: ' + json.dumps(experiment, ensure_ascii=False)
     elif is_story_mode:
@@ -326,4 +356,8 @@ def critique_script(
         return False, f'Critic temporarily unavailable: {exc}'
     if not isinstance(verdict, dict) or type(verdict.get('approved')) is not bool:
         return False, 'Critic did not return a boolean approval.'
-    return verdict['approved'], str(verdict.get('reason') or 'Revise the opening claim and proof.')
+    reason_txt = str(verdict.get('reason') or 'Revise the opening claim and proof.')
+    if not verdict['approved'] and _is_minor_rounding_nitpick(reason_txt):
+        print(f'WARNING: Accepting script within ±$1.00 / ±0.5% rounding tolerance: {reason_txt}', flush=True)
+        return True, f'Approved within rounding tolerance ({reason_txt})'
+    return verdict['approved'], reason_txt

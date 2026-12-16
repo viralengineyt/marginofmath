@@ -608,6 +608,7 @@ def upload_video(
         client_secret=os.environ['YOUTUBE_CLIENT_SECRET'],
     )
     youtube = build('youtube', 'v3', credentials=creds, cache_discovery=False)
+    title = re.sub(r'[<>]', '', str(title or '')).strip()[:98]
     body = {
         'snippet': {
             'title': title,
@@ -622,7 +623,6 @@ def upload_video(
     if meta_err := validate_youtube_educational_metadata(body):
         raise ValueError(meta_err)
     media = MediaFileUpload(str(video_path), mimetype='video/mp4', chunksize=4 * 1024 * 1024, resumable=True)
-    title = re.sub(r'[<>]', '', str(title or '')).strip()[:98]
     request = youtube.videos().insert(part='snippet,status', body=body, media_body=media)
     response = None
     try:

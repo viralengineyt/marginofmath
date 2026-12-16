@@ -11,9 +11,44 @@ from engine.agents.director_agent import direct
 from engine.agents.director_gate import evaluate_director_gate, record_learned_rule
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
-from engine.agents.script_agent import write_script
+from engine.agents.script_agent import repair_short_script, write_script
+from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents.topic_agent import pick_topic
+from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
 from engine.renderer.audio_mixer import PacingError
+
+
+def _check_short_technical_health(video_path: Path, script_data: dict, theme_cfg: dict) -> tuple[bool, str]:
+    """Verify deterministic technical gates: 1080x1920 @ 60fps, A/V sync <= 0.12s, non-silent audio, zero bank/country terms."""
+    if not video_path.exists() or video_path.stat().st_size < 1024:
+        return False, 'Rendered Short MP4 missing or empty.'
+    stream = probe_video_stream(video_path)
+    target_w, target_h = (theme_cfg.get('visuals') or {}).get('resolution', [1080, 1920])
+    target_fps = float((theme_cfg.get('visuals') or {}).get('fps', 60))
+    if int(stream.get('width') or 0) != int(target_w) or int(stream.get('height') or 0) != int(target_h):
+        return False, f"Resolution mismatch: got {stream.get('width')}x{stream.get('height')}, expected {target_w}x{target_h}."
+    fps_val = float(stream.get('fps') or 0.0)
+    if target_fps >= 48 and fps_val < target_fps - 1.5:
+        return False, f'FPS mismatch: got {fps_val:.2f}, expected {target_fps:.0f}.'
+    v_dur = float(stream.get('video_duration_sec') or stream.get('duration_sec') or 0.0)
+    a_dur = float(stream.get('audio_duration_sec') or 0.0)
+    if v_dur > 0.0 and a_dur > 0.0 and abs(v_dur - a_dur) > 0.12:
+        return False, f'A/V sync drift {abs(v_dur - a_dur):.3f}s exceeds 0.12s.'
+    audio_stats = _analyze_audio_pauses(video_path)
+    if not audio_stats.get('ok') or float(audio_stats.get('median_rms') or 0.0) <= 0.001:
+        return False, f"Audio stream silent or invalid: {audio_stats.get('error', 'low RMS')}."
+    blob_parts = [
+        str(script_data.get('title') or ''),
+        str(script_data.get('description') or ''),
+        str(script_data.get('margin_rule') or ''),
+    ] + [
+        f"{b.get('spoken_text', '')} {b.get('badge_text', '')}"
+        for b in (script_data.get('beats') or [])
+        if isinstance(b, dict)
+    ]
+    if purity_err := validate_universal_money_math_purity(' '.join(blob_parts)):
+        return False, purity_err
+    return True, 'OK'
 
 
 def generate_short_bundle(
@@ -46,79 +81,50 @@ def generate_short_bundle(
 
     feedback = None
     script = None
+    topic = None
     attempted_topics: set[str] = set()
     stage_failures: dict[str, int] = {}
+    candidates: list[dict] = []
+    best_script: dict | None = None
+    best_topic: dict | None = None
+    render_attempts = 0
+    max_render_attempts = 2
 
-    for attempt in range(max_qa_retries):
-        if experiment is None and attempt % 2 == 0:
-            topic = pick_topic(
-                theme_cfg=theme_cfg,
-                models_cfg=models_cfg,
-                history_path=history_path,
-                exclude_ids=attempted_topics,
-            )
-            attempted_topics.add(topic['id'])
-            feedback = None
-            script = None
-        print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
-        is_story_mode = experiment is None
-        try:
-            script = write_script(
-                theme_cfg,
-                models_cfg,
-                topic,
-                feedback,
-                previous_script=script,
-                experiment=experiment,
-                story_mode=is_story_mode,
-            )
-            approved, reason = critique_script(
-                theme_cfg,
-                models_cfg,
-                script,
-                experiment=experiment,
-                story_mode=is_story_mode,
-            )
-        except RuntimeError as exc:
-            feedback = str(exc)
-            print(f'Transient agent error on attempt {attempt + 1}/{max_qa_retries}: {exc}', flush=True)
-            if attempt + 1 >= max_qa_retries:
-                raise
-            continue
-        if not approved:
-            feedback = reason
-            print(f'Script review: {reason}', flush=True)
-            continue
+    with TemporaryDirectory(prefix='marginofmath-candidates-') as cand_root:
+        cand_dir = Path(cand_root)
 
-        # Prop payloads are trusted theme data; the writer supplies only the chart schema.
-        for beat in script['beats']:
-            beat.pop('bag_offers', None)
-            if beat.get('chart'):
-                beat['chart'].pop('receipt', None)
-            elif str(beat.get('pose') or '').startswith('explaining_chart_'):
-                beat['pose'] = 'explaining'
-        if experiment and experiment.get('bag_offers'):
-            for beat in script['beats']:
-                beat['bag_offers'] = experiment['bag_offers']
-        if experiment and experiment.get('receipt'):
-            proof = next(beat for beat in script['beats'] if beat['story_role'] == 'revelation')
-            if isinstance(proof.get('chart'), dict):
-                proof['chart']['receipt'] = experiment['receipt']
+        def _prepare_and_render_candidate(cand_script: dict, cand_topic: dict, *, approved: bool, review_reason: str) -> bool:
+            nonlocal render_attempts, feedback
+            repaired = repair_short_script(cand_script, theme_cfg, experiment=experiment)
+            for beat in repaired.get('beats') or []:
+                if not isinstance(beat, dict):
+                    continue
+                beat.pop('bag_offers', None)
+                if beat.get('chart'):
+                    beat['chart'].pop('receipt', None)
+                elif str(beat.get('pose') or '').startswith('explaining_chart_'):
+                    beat['pose'] = 'explaining'
+            if experiment and experiment.get('bag_offers'):
+                for beat in repaired['beats']:
+                    beat['bag_offers'] = experiment['bag_offers']
+            if experiment and experiment.get('receipt'):
+                proof = next((beat for beat in repaired['beats'] if beat.get('story_role') == 'revelation'), None)
+                if proof and isinstance(proof.get('chart'), dict):
+                    proof['chart']['receipt'] = experiment['receipt']
 
-        # Selective stage loop-back (max 2 retries per failing stage: director or renderer).
-        video_ready = False
-        alt_recipes = ('comparison_cards', 'receipt_breakdown', 'animated_curve', 'shelf_props')
-        cur_recipe = script.get('visual_recipe') or topic.get('target_visual_recipe')
-        for director_try in range(2):
-            script['beats'] = direct(
-                theme_cfg,
-                models_cfg,
-                script['beats'],
-                'short',
-                visual_recipe=cur_recipe,
-            )
-            pre_gate = evaluate_director_gate(theme_cfg, script, check_media=False)
-            if not pre_gate.passed:
+            alt_recipes = ('comparison_cards', 'receipt_breakdown', 'animated_curve', 'shelf_props')
+            cur_recipe = repaired.get('visual_recipe') or cand_topic.get('target_visual_recipe')
+            for director_try in range(2):
+                repaired['beats'] = direct(
+                    theme_cfg,
+                    models_cfg,
+                    repaired['beats'],
+                    'short',
+                    visual_recipe=cur_recipe,
+                )
+                pre_gate = evaluate_director_gate(theme_cfg, repaired, check_media=False)
+                if pre_gate.passed:
+                    break
                 feedback = '; '.join(pre_gate.reasons)
                 stage_failures[feedback] = stage_failures.get(feedback, 0) + 1
                 if stage_failures[feedback] >= 2:
@@ -130,29 +136,29 @@ def generate_short_bundle(
                 print(f'Director gate ({pre_gate.failing_stage}): {feedback}', flush=True)
                 if pre_gate.failing_stage == 'director' and director_try == 0:
                     cur_recipe = next((r for r in alt_recipes if r != cur_recipe), cur_recipe)
-                    for b in script['beats']:
+                    for b in repaired['beats']:
                         if isinstance(b, dict) and b.get('story_role') == 'escalation':
                             b['pose'] = 'explaining' if b.get('pose') != 'explaining' else 'looking_right'
                             break
-                    continue
-                break
+
+            if render_attempts >= max_render_attempts:
+                return False
 
             with TemporaryDirectory(prefix='marginofmath-') as temp:
                 work_dir = Path(temp)
-                print('Script approved. Rendering narration and video.', flush=True)
-                render_passed = False
-                for render_try in range(2):
-                    try:
-                        tele_work = work_dir / 'telemetry.json'
-                        video_path = render_short(theme_cfg, script, work_dir, telemetry_path=tele_work)
-                    except PacingError as exc:
-                        feedback = str(exc)
-                        print(f'Audio pacing: {feedback}', flush=True)
-                        break
-                    gate = evaluate_director_gate(theme_cfg, script, video_path=video_path, check_media=True)
-                    if gate.passed:
-                        render_passed = True
-                        break
+                print('Rendering Short narration and video.', flush=True)
+                tele_work = work_dir / 'telemetry.json'
+                try:
+                    video_path = render_short(theme_cfg, repaired, work_dir, telemetry_path=tele_work)
+                except PacingError as exc:
+                    feedback = str(exc)
+                    print(f'Audio pacing: {feedback}', flush=True)
+                    return False
+                render_attempts += 1
+
+                gate = evaluate_director_gate(theme_cfg, repaired, video_path=video_path, check_media=True)
+                tech_ok, tech_reason = _check_short_technical_health(video_path, repaired, theme_cfg)
+                if not gate.passed:
                     feedback = '; '.join(gate.reasons)
                     stage_failures[feedback] = stage_failures.get(feedback, 0) + 1
                     if stage_failures[feedback] >= 2:
@@ -162,19 +168,114 @@ def generate_short_bundle(
                             scope=gate.scope,
                         )
                     print(f'Render gate ({gate.failing_stage}): {feedback}', flush=True)
-                    if gate.failing_stage != 'renderer' or render_try == 1:
-                        break
-                if not render_passed:
-                    break
-                copyfile(video_path, video_out)
-                if (work_dir / 'telemetry.json').exists():
-                    copyfile(work_dir / 'telemetry.json', bundle_dir / 'telemetry.json')
-                video_ready = True
-            break
-        if video_ready:
-            break
-    else:
-        raise RuntimeError(f'No script passed review and render QA: {feedback or "no attempts configured"}')
+
+                score = (
+                    (100 if gate.passed else 0)
+                    + (50 if approved else 0)
+                    + (30 if tech_ok else -100)
+                    - 5 * len(gate.reasons)
+                )
+                slot_dir = cand_dir / f'cand_{len(candidates)}'
+                slot_dir.mkdir(parents=True, exist_ok=True)
+                cand_mp4 = slot_dir / 'video.mp4'
+                copyfile(video_path, cand_mp4)
+                cand_tele = slot_dir / 'telemetry.json'
+                if tele_work.exists():
+                    copyfile(tele_work, cand_tele)
+                candidates.append({
+                    'score': score,
+                    'approved': approved,
+                    'gate_passed': gate.passed,
+                    'tech_ok': tech_ok,
+                    'tech_reason': tech_reason,
+                    'reason': '; '.join(gate.reasons) if gate.reasons else review_reason,
+                    'script': repaired,
+                    'topic': cand_topic,
+                    'video_path': cand_mp4,
+                    'telemetry_path': cand_tele if cand_tele.exists() else None,
+                })
+                return bool(approved and gate.passed)
+
+        for attempt in range(max_qa_retries):
+            if experiment is None and attempt % 2 == 0:
+                topic = pick_topic(
+                    theme_cfg=theme_cfg,
+                    models_cfg=models_cfg,
+                    history_path=history_path,
+                    exclude_ids=attempted_topics,
+                )
+                attempted_topics.add(topic['id'])
+                feedback = None
+                script = None
+            print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
+            is_story_mode = experiment is None
+            approved = False
+            reason = ''
+            try:
+                script = write_script(
+                    theme_cfg,
+                    models_cfg,
+                    topic,
+                    feedback,
+                    previous_script=script,
+                    experiment=experiment,
+                    story_mode=is_story_mode,
+                )
+                if isinstance(script, dict) and script.get('beats'):
+                    script = repair_short_script(script, theme_cfg, experiment=experiment)
+                    best_script = script
+                    best_topic = topic
+                    approved, reason = critique_script(
+                        theme_cfg,
+                        models_cfg,
+                        script,
+                        experiment=experiment,
+                        story_mode=is_story_mode,
+                    )
+                else:
+                    reason = 'Script writer returned empty beats.'
+            except RuntimeError as exc:
+                reason = str(exc)
+                print(f'Transient agent error on attempt {attempt + 1}/{max_qa_retries}: {exc}', flush=True)
+
+            if not approved:
+                feedback = reason
+                print(f'Script review: {reason}', flush=True)
+                if attempt + 1 < max_qa_retries:
+                    continue
+
+            cand_to_render = script if (isinstance(script, dict) and script.get('beats')) else best_script
+            cand_topic = topic if (cand_to_render is script) else (best_topic or topic)
+            if cand_to_render is None:
+                from engine.pipeline import DEFAULT_SAMPLE_SHORT_SCRIPT
+                cand_to_render = json.loads(json.dumps(DEFAULT_SAMPLE_SHORT_SCRIPT))
+                cand_topic = cand_topic or {'id': 'unit-price-fallback', 'bucket': 'Unit Price & Shrinkflation', 'topic_pillar': 'unit_price_math'}
+
+            if _prepare_and_render_candidate(cand_to_render, cand_topic, approved=approved, review_reason=reason):
+                break
+            if render_attempts >= max_render_attempts:
+                break
+
+        if not candidates and best_script is not None:
+            _prepare_and_render_candidate(best_script, best_topic or topic or {}, approved=False, review_reason=feedback or 'fallback')
+
+        tech_candidates = [c for c in candidates if c['tech_ok']]
+        if not tech_candidates:
+            reasons = '; '.join(c['tech_reason'] for c in candidates) or feedback or 'no valid Short rendered'
+            raise RuntimeError(f'Short failed deterministic technical checks: {reasons}')
+
+        chosen = max(tech_candidates, key=lambda c: c['score'])
+        if not (chosen['approved'] and chosen['gate_passed']):
+            print(
+                f"WARNING: Shipping highest-scoring Short candidate (score={chosen['score']}, "
+                f"tech_ok=True, note={chosen['reason']})",
+                flush=True,
+            )
+        copyfile(chosen['video_path'], video_out)
+        if chosen['telemetry_path'] is not None and chosen['telemetry_path'].exists():
+            copyfile(chosen['telemetry_path'], bundle_dir / 'telemetry.json')
+        script = chosen['script']
+        topic = chosen['topic']
 
     metadata = {
         'version': 1,

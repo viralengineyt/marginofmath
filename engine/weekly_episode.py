@@ -5,6 +5,7 @@ from array import array
 from datetime import datetime, timezone
 import json
 import math
+import os
 from pathlib import Path
 import re
 from shutil import copyfile
@@ -49,9 +50,11 @@ from engine.agents.strategy_store import (
 from engine.agents.topic_agent import load_retention_context
 from engine.llm_client import generate_json
 from engine.renderer.audio_mixer import (
+    _atempo_filter_chain,
     _caption_chunks,
     _synth_tts,
     mix_soundtrack,
+    normalize_wav_48k_stereo,
     PacingError,
     synth_sentence_paced_audio,
     trim_and_pace_segment,
@@ -725,10 +728,24 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         prompt += '\nRetention insights: ' + json.dumps(retention_ctx, ensure_ascii=False)
     prompt += pacing_feedback
     timeout = 150 if resolved_plan['min_stages'] >= 3 else 120
+    primary_model = model['primary']
+    fallback_models: list[str] = []
+    if os.environ.get('GEMINI_API_KEY'):
+        primary_model = 'gemini-3.8-flash'
+        fallback_models.append('gemini-3-flash')
+    if os.environ.get('GITHUB_MODELS_TOKEN'):
+        if primary_model == model['primary']:
+            primary_model = 'github:meta/llama-3.3-70b-instruct'
+        else:
+            fallback_models.append('github:meta/llama-3.3-70b-instruct')
+    for m_cand in (model['primary'], model['fallback']):
+        if m_cand and m_cand != primary_model and m_cand not in fallback_models:
+            fallback_models.append(m_cand)
+
     best_candidate: dict | None = None
     for _ in range(3):
         try:
-            episode = generate_json(prompt=prompt, model=model['primary'], fallback_model=model['fallback'], timeout_sec=timeout)
+            episode = generate_json(prompt=prompt, model=primary_model, fallback_model=fallback_models, timeout_sec=timeout)
         except Exception as exc:
             prompt += f'\nPrevious generation error ({type(exc).__name__}): {exc}'
             continue
@@ -800,21 +817,37 @@ def _attach_plan_metadata(episode: dict, resolved_plan: dict) -> dict:
 
 def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
     """Deterministically repair soft review/schema issues so draft() never fails."""
+    from engine.agents.script_agent import sanitize_universal_money_math_text
+
     repaired = dict(episode)
     topic = resolved_plan.get('topic') or {}
     if not repaired.get('title'):
         repaired['title'] = str(topic.get('title') or 'The $36 vs $44 Delivery Math Trap')[:56]
+    repaired['title'] = sanitize_universal_money_math_text(str(repaired['title']))[:56]
     if not repaired.get('description'):
         repaired['description'] = (
             'A real-dollar breakdown of how small threshold fees and impulse add-ons '
             'quietly cost households hundreds of dollars a year.'
         )
+    repaired['description'] = sanitize_universal_money_math_text(str(repaired['description']))
+    if not isinstance(repaired.get('tags'), list) or not repaired['tags']:
+        repaired['tags'] = ['money math', 'household budget', 'hidden fees']
+    if not repaired.get('thumbnail_text'):
+        repaired['thumbnail_text'] = '$36 vs $44'
     scenes = [dict(s) for s in (repaired.get('scenes') or []) if isinstance(s, dict)]
     if not scenes:
         return _builtin_longform_fallback_episode(resolved_plan)
 
-    for scene in scenes:
-        text = str(scene.get('spoken_text') or '').strip()
+    default_stages = ('setup_and_trap', 'math_simulation', 'edge_cases_and_rule')
+    for idx, scene in enumerate(scenes):
+        if not str(scene.get('stage') or '').strip():
+            stage_idx = min(2, (idx * 3) // max(1, len(scenes)))
+            scene['stage'] = default_stages[stage_idx]
+        if not str(scene.get('heading') or '').strip():
+            scene['heading'] = f'Scene {idx + 1} Breakdown'
+        if not str(scene.get('evidence') or '').strip():
+            scene['evidence'] = '$36 vs $44 receipt'
+        text = sanitize_universal_money_math_text(str(scene.get('spoken_text') or '').strip())
         for phrase in _BANNED_FILLER_PHRASES:
             text = re.sub(rf'(?i)\b{re.escape(phrase)}\b', '', text)
         text = re.sub(r'\s{2,}', ' ', text).strip(' ,;:-')
@@ -843,6 +876,10 @@ def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
     scenes = [
         {
             'act': 1,
+            'stage': 'setup_and_trap',
+            'heading': 'The $36 vs $44 Trap',
+            'evidence': '$30 + $6 fee vs $44 cart',
+            'chart_type': 'versus_dossier',
             'duration_sec': 120,
             'spoken_text': (
                 'You put $30 of groceries in your cart, see a $6 delivery fee, '
@@ -854,6 +891,10 @@ def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
         },
         {
             'act': 2,
+            'stage': 'math_simulation',
+            'heading': 'Annual Pass Break-Even',
+            'evidence': '$99 pass = 16.5 orders',
+            'chart_type': 'fee_waterfall_chart',
             'duration_sec': 130,
             'spoken_text': (
                 'Here is the break-even math: a $99 pass divided by a $6 fee is 16.5 orders. '
@@ -866,6 +907,10 @@ def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
         },
         {
             'act': 3,
+            'stage': 'math_simulation',
+            'heading': 'Split-Pay Basket Creep',
+            'evidence': '4x $25 lifts cart +20%',
+            'chart_type': 'compound_area_curve',
             'duration_sec': 130,
             'spoken_text': (
                 'Four payments of $25 feel like $25, not $100. That mental framing lifts '
@@ -876,6 +921,10 @@ def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
         },
         {
             'act': 4,
+            'stage': 'edge_cases_and_rule',
+            'heading': 'The Full Annual Total',
+            'evidence': '$320 + $240 = $560/yr leak',
+            'chart_type': 'receipt_autopsy',
             'duration_sec': 120,
             'spoken_text': (
                 'Write down your real annual total before clicking free shipping or split pay: '
@@ -887,10 +936,12 @@ def _builtin_longform_fallback_episode(resolved_plan: dict) -> dict:
     ]
     episode = {
         'title': 'Why "Free Shipping" Costs You $320 a Year',
+        'thumbnail_text': '$36 vs $44',
         'description': (
             'A real-dollar breakdown of how $35 free-shipping thresholds, $99 delivery passes, '
             'and 0% split-payment buttons quietly add $560 a year to household spending.'
         ),
+        'tags': ['free shipping trap', 'checkout math', 'personal finance', 'hidden fees'],
         'scenes': scenes,
     }
     return _attach_plan_metadata(episode, resolved_plan)
@@ -1605,7 +1656,7 @@ def _atempo_scale_clips(
             wf.setparams((1, 2, 24000, 0, 'NONE', ''))
             wf.writeframes(pcm.tobytes())
         raw = subprocess.check_output(
-            [ff, '-v', 'error', '-i', str(in_wav), '-filter:a', f'atempo={ratio:.6f}', '-ar', '24000', '-ac', '1', '-f', 's16le', '-']
+            [ff, '-v', 'error', '-i', str(in_wav), '-filter:a', _atempo_filter_chain(ratio), '-ar', '24000', '-ac', '1', '-f', 's16le', '-']
         )
         if in_wav.exists():
             in_wav.unlink()
@@ -1693,29 +1744,30 @@ def render(
         timings.append(marks)
     low_sec, high_sec = duration_range or ((180, 240) if pilot else (240, 300))
     mid_sec = target_mid_sec or round((low_sec + high_sec) / 2)
-    if not low_sec * 24000 <= sum(map(len, clips)) <= high_sec * 24000:
-        seconds = sum(map(len, clips)) / 24000
-        if 360.0 <= seconds <= 800.0:
-            target_sec = 515.0 if (low_sec == 480 and high_sec == 540) else float(mid_sec)
-            ratio = max(0.85, min(1.35, seconds / target_sec))
-            print(
-                f'Auto-adjusting narration tempo: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
-                flush=True,
-            )
-            clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
-        else:
-            words = sum(len(s['spoken_text'].split()) for s in shots)
-            raise PacingError(
-                f'Last narration measured {seconds:.1f}s (expected {low_sec}-{high_sec}s). '
-                f'Target about {round(words * mid_sec / max(1.0, seconds))} words, including closing.'
-            )
+    seconds = sum(map(len, clips)) / 24000
+    if not low_sec <= seconds <= high_sec:
+        target_sec = 515.0 if (low_sec == 480 and high_sec == 540) else float(mid_sec)
+        ratio = max(0.85, min(1.35, seconds / max(1.0, target_sec)))
+        print(
+            f'Auto-adjusting narration tempo: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
+            flush=True,
+        )
+        clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
+    for idx_s, pcm_s in enumerate(clips):
+        if idx_s < len(shots):
+            scaled_dur = round(len(pcm_s) / 24000, 4)
+            shots[idx_s]['duration_sec'] = scaled_dur
+            if 'duration' in shots[idx_s]:
+                shots[idx_s]['duration'] = scaled_dur
     wav = work / 'voice.wav'
     with wave.open(str(wav), 'wb') as audio:
         audio.setparams((1, 2, 24000, 0, 'NONE', ''))
         for pcm in clips:
             audio.writeframes(pcm.tobytes())
+    voice_48k = work / 'voice_48k.wav'
+    normalize_wav_48k_stereo(wav, voice_48k, min_bytes=1024)
     concat = work / 'weekly-concat.txt'
-    concat.write_text("file 'voice.wav'\n", encoding='utf8')
+    concat.write_text("file 'voice_48k.wav'\n", encoding='utf8')
     cues = []
     swell_windows: list[tuple[float, float]] = []
     whoosh_times: list[float] = []
@@ -1755,6 +1807,19 @@ def render(
         chime_times=chime_times if not pilot else None,
         procedural_bed=(not pilot),
     )
+    # Delete intermediate beat WAVs/MP3s after mixing to save runner disk space.
+    for tmp_p in (
+        *work.glob('*_paced.wav'),
+        *work.glob('lf_*_raw.mp3'),
+        *work.glob('lf_*_paced.wav'),
+        wav,
+        voice_48k,
+    ):
+        if tmp_p.exists():
+            try:
+                tmp_p.unlink()
+            except OSError:
+                pass
     print(f'Long-form audio ready: {cursor:.2f}s across {len(clips)} scenes. Encoding 1080p frames...', flush=True)
     output.parent.mkdir(parents=True, exist_ok=True)
     reveal_times: list[float] = []
@@ -2771,10 +2836,6 @@ def generate_longform_bundle(
         r.get('slot_key') == slot_key or (r.get('week') == week and r.get('slot', 'weekend') == resolved_slot)
         for r in history
     ):
-        tele_src = Path(info['telemetry_path']) if info.get('telemetry_path') else None
-        if tele_src and tele_src.exists() and tele_src != (bundle_dir / 'telemetry.json'):
-            copyfile(tele_src, bundle_dir / 'telemetry.json')
-            episode['_telemetry_path'] = str(bundle_dir / 'telemetry.json')
         metadata = {
             'version': 1,
             'content_mode': 'longform',

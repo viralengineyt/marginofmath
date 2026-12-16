@@ -284,7 +284,12 @@ def generate_bundle(
     video_file = bundle_dir / (metadata.get('video_file') or 'video.mp4')
     if preview_copy_path is not None and video_file.exists():
         preview_copy_path.parent.mkdir(parents=True, exist_ok=True)
-        copyfile(video_file, preview_copy_path)
+        if preview_copy_path.exists():
+            preview_copy_path.unlink()
+        try:
+            os.link(video_file, preview_copy_path)
+        except OSError:
+            copyfile(video_file, preview_copy_path)
         thumb_name = metadata.get('thumbnail_file')
         if thumb_name and (bundle_dir / thumb_name).exists():
             copyfile(

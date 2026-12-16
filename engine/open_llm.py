@@ -280,7 +280,7 @@ def resolve_model_entries(
 
 
 def parse_json_object(raw: str) -> dict[str, Any]:
-    """Extract and parse one JSON object from raw model output (stripping <think> & fences)."""
+    """Extract and parse one JSON object from raw model output (stripping <think>, fences, trailing commas)."""
     cleaned = re.sub(r'<think>.*?</think>', '', raw or '', flags=re.S).strip()
     cleaned = re.sub(r'^```(?:json)?\s*|\s*```$', '', cleaned, flags=re.S).strip()
     try:
@@ -292,7 +292,8 @@ def parse_json_object(raw: str) -> dict[str, Any]:
     start = cleaned.find('{')
     end = cleaned.rfind('}')
     if start != -1 and end > start:
-        data = json.loads(cleaned[start:end + 1])
+        snippet = re.sub(r',\s*([}\]])', r'\1', cleaned[start:end + 1])
+        data = json.loads(snippet)
         if isinstance(data, dict):
             return data
     raise json.JSONDecodeError('Expected a JSON object', cleaned, 0)
@@ -445,7 +446,9 @@ def generate_open_text(
         if prov in _exhausted_providers or (prov, mid) in _retired_models or not _provider_token(prov):
             continue
         # Bypass low-TPM (8k TPM) models on long-form prompts to avoid rate-limit stalls.
-        if len(prompt) > 6000 and (prov, mid) == ('groq', 'openai/gpt-oss-20b'):
+        if (prov, mid) == ('groq', 'openai/gpt-oss-20b') and (
+            len(prompt) > 3500 or 'longform' in prompt.lower() or 'long-form' in prompt.lower()
+        ):
             continue
 
         messages: list[dict[str, str]] = []

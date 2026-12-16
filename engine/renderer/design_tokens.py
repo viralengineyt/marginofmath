@@ -145,6 +145,7 @@ DEFAULT_SERIF_FONTS = (
     '/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
 )
 
 DEFAULT_SANS_FONTS = (
@@ -159,6 +160,7 @@ DEFAULT_SANS_FONTS = (
     '/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
 )
 
 DEFAULT_MONO_FONTS = (
@@ -167,6 +169,7 @@ DEFAULT_MONO_FONTS = (
     '/usr/share/fonts/truetype/liberation2/LiberationMono-Bold.ttf',
     '/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',
 )
 
 
@@ -204,7 +207,10 @@ def _cached_font(candidates: tuple[str, ...], size: int) -> ImageFont.FreeTypeFo
             return ImageFont.truetype(raw, size=size)
         except OSError:
             continue
-    return ImageFont.load_default(size=size)
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 def load_serif_font(theme_cfg: dict | None, size: int):

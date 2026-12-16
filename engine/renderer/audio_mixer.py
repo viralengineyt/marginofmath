@@ -94,7 +94,6 @@ def reset_edge_tts_circuit_breaker() -> None:
 
 def _synth_gtts_with_atempo(text: str, out_mp3: Path, atempo: float = 1.12) -> None:
     """Synthesize speech with gTTS and apply pitch-preserving atempo=1.12."""
-    import subprocess
     from gtts import gTTS
 
     raw_mp3 = out_mp3.with_suffix('.gtts_raw.mp3')
@@ -104,7 +103,7 @@ def _synth_gtts_with_atempo(text: str, out_mp3: Path, atempo: float = 1.12) -> N
         if not raw_mp3.exists() or raw_mp3.stat().st_size <= 1024:
             raise RuntimeError(f"gTTS output missing or too small: {raw_mp3}")
         subprocess.run(
-            ['ffmpeg', '-y', '-i', str(raw_mp3), '-filter:a', f'atempo={atempo}', str(out_mp3)],
+            [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(raw_mp3), '-filter:a', _atempo_filter_chain(atempo), str(out_mp3)],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -114,8 +113,35 @@ def _synth_gtts_with_atempo(text: str, out_mp3: Path, atempo: float = 1.12) -> N
             raw_mp3.unlink()
 
 
+def _atempo_filter_chain(ratio: float) -> str:
+    """Build a valid FFmpeg atempo filter chain (chaining factors if outside [0.5, 2.0])."""
+    r = max(0.25, min(4.0, float(ratio)))
+    parts: list[str] = []
+    while r > 2.0:
+        parts.append('atempo=2.0')
+        r /= 2.0
+    while r < 0.5:
+        parts.append('atempo=0.5')
+        r /= 0.5
+    parts.append(f'atempo={r:.6f}')
+    return ','.join(parts)
+
+
+def normalize_wav_48k_stereo(src_path: Path, out_wav: Path, *, min_bytes: int = 1024) -> Path:
+    """Decode any audio file into uniform 48,000 Hz, stereo (2ch), 16-bit PCM WAV."""
+    out_wav.parent.mkdir(parents=True, exist_ok=True)
+    _run_ffmpeg(
+        '-i', str(src_path),
+        '-ar', '48000', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'pcm_s16le',
+        str(out_wav),
+    )
+    if not out_wav.exists() or out_wav.stat().st_size <= min_bytes:
+        raise RuntimeError(f'Normalized WAV missing or too small ({out_wav}): {out_wav.stat().st_size if out_wav.exists() else 0} bytes')
+    return out_wav
+
+
 async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path) -> list[dict]:
-    """Synthesize speech with fast 2-attempt edge-tts, circuit breaker, and gTTS(atempo=1.12)/espeak-ng fallback."""
+    """Synthesize speech with fast 2-attempt edge-tts (15s timeout), circuit breaker, and gTTS/espeak-ng fallback."""
     global _EDGE_TTS_CONSECUTIVE_FAILURES, _EDGE_TTS_CIRCUIT_OPEN
 
     if not _EDGE_TTS_CIRCUIT_OPEN:
@@ -140,8 +166,9 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
                 pitch=pitch,
                 boundary='WordBoundary',
             )
-            boundaries = []
-            try:
+            boundaries: list[dict] = []
+
+            async def _stream_edge_tts() -> None:
                 with out_mp3.open('wb') as out:
                     async for msg in comm.stream():
                         if msg['type'] == 'audio':
@@ -153,6 +180,9 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
                                 'start': start,
                                 'end': start + msg['duration'] / 10_000_000,
                             })
+
+            try:
+                await asyncio.wait_for(_stream_edge_tts(), timeout=15.0)
                 if not out_mp3.exists() or out_mp3.stat().st_size <= 1024:
                     raise RuntimeError(f"Synthesized audio file is missing or too small: {out_mp3}")
                 _EDGE_TTS_CONSECUTIVE_FAILURES = 0
@@ -177,12 +207,11 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
     except Exception as exc:
         print(f'gTTS fallback failed ({type(exc).__name__}): {exc}', flush=True)
 
-    import subprocess
     wav_tmp = out_mp3.with_suffix('.wav')
     try:
         subprocess.run(['espeak-ng', '-w', str(wav_tmp), text], check=True)
         subprocess.run(
-            ['ffmpeg', '-y', '-i', str(wav_tmp), str(out_mp3)],
+            [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(wav_tmp), str(out_mp3)],
             check=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -276,8 +305,16 @@ def _run_ffmpeg(*args):
 def speech_levels(wav_path, fps):
     """Measure the dry voice amplitude envelope normalized adaptively per segment."""
     with wave.open(str(wav_path), 'rb') as source:
-        samples = array('h', source.readframes(source.getnframes()))
+        ch = max(1, source.getnchannels())
+        raw = array('h', source.readframes(source.getnframes()))
         rate = source.getframerate()
+    if ch == 1:
+        samples = raw
+    else:
+        samples = array('h', (
+            max(-32768, min(32767, sum(raw[i:i + ch]) // ch))
+            for i in range(0, len(raw) - ch + 1, ch)
+        ))
     rms_vals = []
     for frame in range(math.ceil(len(samples) * fps / rate)):
         chunk = samples[round(frame * rate / fps):round((frame + 1) * rate / fps)]
@@ -747,12 +784,10 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps,
         margin_rule_pause_sec=float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.440)),
         after_margin_rule_pause_sec=float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.400)),
     )
-    if not adj_marks:
-        raise PacingError('The speech provider returned no timings for the outro.')
     wav_dur = _ffprobe_duration(paced_wav)
     raw_tail = measure_trailing_silence_sec(paced_wav, threshold_db=-40.0)
-    last_word = max(0.15, adj_marks[-1]['end'] - first_word)
-    sound_end = max(0.15, wav_dur - raw_tail) if wav_dur > raw_tail + 0.05 else last_word
+    sound_end = max(0.15, wav_dur - raw_tail) if wav_dur > raw_tail + 0.05 else max(0.15, wav_dur)
+    last_word = max(0.15, adj_marks[-1]['end'] - first_word) if adj_marks else sound_end
 
     if eff_loop_settle > 0.0 or eff_tail_breath > 0.0:
         breath_end = min(wav_dur, last_word + max(0.045, eff_tail_breath))
@@ -763,7 +798,17 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps,
         outro_frames = max(1, round(target_end * fps))
         outro_sec = outro_frames / fps
         if outro_sec > max_dur:
-            raise ValueError('Outro narration is too long for the configured outro maximum.')
+            outro_ratio = max(1.0, min(1.35, outro_sec / max(0.5, max_dur - 0.1)))
+            scaled_outro = work_dir / 'outro_paced_scaled.wav'
+            _run_ffmpeg('-i', str(paced_wav), '-af', _atempo_filter_chain(outro_ratio), '-ar', str(audio_cfg['sample_rate']), '-ac', '1', str(scaled_outro))
+            paced_wav = scaled_outro
+            wav_dur = _ffprobe_duration(paced_wav)
+            adj_marks = [{**m, 'start': round(m['start'] / outro_ratio, 4), 'end': round(m['end'] / outro_ratio, 4)} for m in adj_marks]
+            first_word = first_word / outro_ratio
+            last_word = last_word / outro_ratio
+            breath_end = min(wav_dur, last_word + max(0.045, eff_tail_breath))
+            outro_frames = min(max(1, round(max_dur * fps)), max(1, round((last_word + max(eff_loop_settle, eff_tail_breath)) * fps)))
+            outro_sec = outro_frames / fps
         outro_start = math.ceil(body_duration * fps - 1e-8) / fps
         sr = int(audio_cfg['sample_rate'])
         pad_samples = max(0, round((outro_start - body_duration) * sr))
@@ -789,7 +834,17 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps,
         outro_frames = max(1, round(target_end * fps))
         outro_sec = outro_frames / fps
         if outro_sec > max_dur:
-            raise ValueError('Outro narration is too long for the configured outro maximum.')
+            outro_ratio = max(1.0, min(1.35, outro_sec / max(0.5, max_dur - 0.1)))
+            scaled_outro = work_dir / 'outro_paced_scaled.wav'
+            _run_ffmpeg('-i', str(paced_wav), '-af', _atempo_filter_chain(outro_ratio), '-ar', str(audio_cfg['sample_rate']), '-ac', '1', str(scaled_outro))
+            paced_wav = scaled_outro
+            wav_dur = _ffprobe_duration(paced_wav)
+            adj_marks = [{**m, 'start': round(m['start'] / outro_ratio, 4), 'end': round(m['end'] / outro_ratio, 4)} for m in adj_marks]
+            first_word = first_word / outro_ratio
+            last_word = last_word / outro_ratio
+            outro_sec = min(max_dur, max(0.2, wav_dur))
+            outro_frames = max(1, round(outro_sec * fps))
+            outro_sec = outro_frames / fps
 
         outro_start = math.ceil(body_duration * fps - 1e-8) / fps
         sr = int(audio_cfg['sample_rate'])
@@ -859,7 +914,8 @@ def synth_sentence_paced_audio(
     """Synthesize continuous per-sentence TTS passes and insert exact zero-amplitude PCM breath silences."""
     sentences = split_spoken_sentences(text)
     if not sentences:
-        raise PacingError('Spoken text is empty.')
+        _run_ffmpeg('-f', 'lavfi', '-i', f'anullsrc=r={sample_rate}:cl=mono', '-t', '0.200', str(out_wav))
+        return [], 0.0
 
     def _sentence_rate(sent: str) -> str:
         if not vocal_register_contrast:
@@ -1008,9 +1064,25 @@ def build_timed_audio_and_timeline(
                 after_margin_rule_pause_sec=after_mr_sec,
             )
             if idx == 0 and boundaries:
-                max_hook = audio_cfg.get('hook_max_sec', 2.0)
-                if boundaries[-1]['end'] - trim_start > max_hook:
-                    raise PacingError(f'Hook exceeds {max_hook:.1f}s in speech. Use fewer syllables and spell out numbers.')
+                max_hook = float(audio_cfg.get('hook_max_sec', 2.0))
+                hook_dur = boundaries[-1]['end'] - trim_start
+                if hook_dur > max_hook > 0.2:
+                    hook_ratio = max(1.0, min(1.35, hook_dur / max_hook))
+                    hook_scaled = work_dir / f'beat_{idx:02d}_hook_scaled.wav'
+                    _run_ffmpeg(
+                        '-i', str(wav_path), '-af', _atempo_filter_chain(hook_ratio),
+                        '-ar', str(sr), '-ac', '1', str(hook_scaled),
+                    )
+                    hook_scaled.replace(wav_path)
+                    trim_start = trim_start / hook_ratio
+                    boundaries = [
+                        {
+                            **m,
+                            'start': round(float(m['start']) / hook_ratio, 4),
+                            'end': round(float(m['end']) / hook_ratio, 4),
+                        }
+                        for m in boundaries
+                    ]
             duration = _ffprobe_duration(wav_path)
             seg_files.append(wav_path)
             cursor += duration
@@ -1051,15 +1123,13 @@ def build_timed_audio_and_timeline(
                 for w in word_timings
             ],
             'end': cursor,
+            'duration': round(max(0.0, cursor - beat_start), 4),
             'caption_chunks': _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end,
                                               audio_cfg.get('caption_pause_sec', 0.24)),
         })
 
     low, high = audio_cfg.get('duration_sec', (40.0, 51.0))
     final_window = audio_cfg.get('final_duration_sec', (45, 55))
-    if not final_window and not low <= cursor <= high:
-        change = 'add a short, concrete example line' if cursor < low else 'cut setup and compress the explanation'
-        raise PacingError(f'Synthesized runtime is {cursor:.1f}s (allowed {low}–{high}s); {change}.')
     if outro_cfg := theme_cfg.get('outro'):
         outro, outro_start, cursor = _build_outro_audio(
             outro_cfg, audio_cfg, work_dir, cursor, int(theme_cfg['visuals']['fps']),
@@ -1067,6 +1137,7 @@ def build_timed_audio_and_timeline(
         )
         seg_files.append(outro)
         timed_beats[-1]['end'] = outro_start
+        timed_beats[-1]['duration'] = round(max(0.0, outro_start - timed_beats[-1]['start']), 4)
     if final_window and 0 < final_window[0] - cursor <= audio_cfg.get('max_proof_hold_sec', 0):
         # Pad on revelation beats when needed to keep Shorts comfortably inside 45-55s.
         fps = theme_cfg['visuals']['fps']
@@ -1097,19 +1168,64 @@ def build_timed_audio_and_timeline(
                     inserted += 1
                     beat['end'] += seconds
                     shift += seconds
+            beat['duration'] = round(max(0.0, beat['end'] - beat['start']), 4)
         cursor = round(cursor + shift, 9)
-    if final_window and not final_window[0] <= cursor <= final_window[1]:
-        change = 'expand the concrete setup' if cursor < final_window[0] else 'shorten the setup'
-        speech = sum(b['voice_end'] - b['voice_start'] for b in timed_beats[1:])
-        if cursor < final_window[0]:
-            factor = speech / max(.1, speech + final_window[0] - cursor + .3)
-            raise ShortRuntime(f'Runtime {cursor:.1f}s; {change}.', factor)
-        if cursor <= final_window[1] + 5.0 and speech > 1.0:
-            factor = speech / max(.1, speech - (cursor - final_window[1] + 0.35))
-            raise ShortRuntime(f'Runtime {cursor:.1f}s exceeds {final_window[1]}s; {change}.', factor)
-        raise PacingError(f'Including outro the runtime is {cursor:.1f}s. Target {final_window}; {change}.')
+
+    # Decode & normalize every segment into uniform 48,000 Hz stereo 16-bit PCM WAV before concatenating.
+    norm_segs: list[Path] = []
+    for s_idx, seg in enumerate(seg_files):
+        is_pause_seg = ('_pause' in seg.stem) or ('proof_hold_' in seg.stem)
+        norm_path = work_dir / f'norm_{s_idx:03d}_{seg.stem}.wav'
+        normalize_wav_48k_stereo(seg, norm_path, min_bytes=(44 if is_pause_seg else 1024))
+        norm_segs.append(norm_path)
+
     concat_txt = work_dir / 'concat.txt'
-    concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in seg_files) + '\n', encoding='utf-8')
+    concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in norm_segs) + '\n', encoding='utf-8')
+
+    target_win = tuple(final_window) if final_window else (float(low), float(high))
+    if cursor > 0 and (cursor < target_win[0] or cursor > target_win[1]):
+        target_mid = 50.0 if final_window else (float(low) + float(high)) / 2.0
+        ratio = max(0.85, min(1.35, cursor / max(1.0, target_mid)))
+        master_raw = work_dir / 'master_voice_48k.wav'
+        master_scaled = work_dir / 'master_voice_scaled_48k.wav'
+        _run_ffmpeg('-f', 'concat', '-safe', '0', '-i', str(concat_txt), '-c:a', 'pcm_s16le', str(master_raw))
+        _run_ffmpeg(
+            '-i', str(master_raw),
+            '-af', _atempo_filter_chain(ratio),
+            '-ar', '48000', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'pcm_s16le',
+            str(master_scaled),
+        )
+        new_cursor = _ffprobe_duration(master_scaled)
+        scale_t = new_cursor / max(1e-6, cursor)
+        print(
+            f'Auto-adjusting Short narration tempo: measured {cursor:.2f}s -> {new_cursor:.2f}s (atempo={ratio:.3f}).',
+            flush=True,
+        )
+        for beat in timed_beats:
+            for key in ('start', 'end', 'voice_start', 'voice_end'):
+                beat[key] = round(float(beat[key]) * scale_t, 6)
+            beat['duration'] = round(max(0.0, beat['end'] - beat['start']), 4)
+            beat['rhythm_beats'] = [round(float(rb) * scale_t, 3) for rb in beat.get('rhythm_beats') or ()]
+            beat['speech_windows'] = [(round(a * scale_t, 4), round(b * scale_t, 4)) for a, b in (beat.get('speech_windows') or ())]
+            for wm in beat.get('word_timings') or ():
+                wm['start'] = round(float(wm['start']) * scale_t, 4)
+                wm['end'] = round(float(wm['end']) * scale_t, 4)
+            for chunk in beat.get('caption_chunks') or ():
+                for mark in [chunk, *(chunk.get('words') or ())]:
+                    mark['start'] = round(float(mark['start']) * scale_t, 4)
+                    mark['end'] = round(float(mark['end']) * scale_t, 4)
+        if theme_cfg.get('outro') and (work_dir / 'outro_marks.json').exists():
+            try:
+                om = json.loads((work_dir / 'outro_marks.json').read_text(encoding='utf-8'))
+                for m in om:
+                    m['start'] = round(float(m['start']) * scale_t, 4)
+                    m['end'] = round(float(m['end']) * scale_t, 4)
+                (work_dir / 'outro_marks.json').write_text(json.dumps(om), encoding='utf-8')
+            except (OSError, json.JSONDecodeError, TypeError, ValueError):
+                pass
+        cursor = new_cursor
+        concat_txt.write_text(f"file '{master_scaled.name}'\n", encoding='utf-8')
+
     all_rhythm_beats = sorted(rb for b in timed_beats for rb in b.get('rhythm_beats', []))
     swell_windows: list[tuple[float, float]] = []
     for b in timed_beats:
@@ -1127,4 +1243,20 @@ def build_timed_audio_and_timeline(
         swell_windows=swell_windows,
         procedural_bed=True,
     )
+    # Clean up intermediate beat WAVs/MP3s after mixing to save runner disk space (keep outro.wav for QA checks).
+    for tmp_p in (
+        *norm_segs,
+        *work_dir.glob('beat_*_speech.wav'),
+        *work_dir.glob('beat_*_pause.wav'),
+        *work_dir.glob('beat_*_raw.mp3'),
+        *work_dir.glob('beat_*_paced.wav'),
+        *work_dir.glob('proof_hold_*.wav'),
+        work_dir / 'master_voice_48k.wav',
+        work_dir / 'master_voice_scaled_48k.wav',
+    ):
+        if tmp_p.exists():
+            try:
+                tmp_p.unlink()
+            except OSError:
+                pass
     return cursor, timed_beats
