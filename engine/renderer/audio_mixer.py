@@ -1,8 +1,10 @@
 import asyncio
 from array import array
+import concurrent.futures
 import json
 import math
 import os
+import socket
 import wave
 from pathlib import Path
 import re
@@ -93,19 +95,44 @@ def reset_edge_tts_circuit_breaker() -> None:
     _EDGE_TTS_CIRCUIT_OPEN = False
 
 
-def _synth_gtts_with_atempo(text: str, out_mp3: Path, atempo: float = 1.12) -> None:
-    """Synthesize speech with gTTS and apply pitch-preserving atempo=1.12."""
+def _synth_gtts_with_atempo(
+    text: str,
+    out_mp3: Path,
+    atempo: float = 1.12,
+    timeout_sec: float = 20.0,
+) -> None:
+    """Synthesize speech with gTTS under a strict socket/thread timeout (retried once) and apply atempo."""
     from gtts import gTTS
 
+    socket.setdefaulttimeout(timeout_sec)
     raw_mp3 = out_mp3.with_suffix('.gtts_raw.mp3')
-    try:
+
+    def _save_gtts() -> None:
         tts = gTTS(text=text, lang='en')
         tts.save(str(raw_mp3))
+
+    try:
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+            try:
+                fut = pool.submit(_save_gtts)
+                fut.result(timeout=timeout_sec)
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                print(f'gTTS attempt {attempt + 1}/2 failed ({type(exc).__name__}): {exc}', flush=True)
+            finally:
+                pool.shutdown(wait=False, cancel_futures=True)
+        if last_exc is not None:
+            raise last_exc
         if not raw_mp3.exists() or raw_mp3.stat().st_size <= 1024:
             raise RuntimeError(f"gTTS output missing or too small: {raw_mp3}")
         subprocess.run(
             [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(raw_mp3), '-filter:a', _atempo_filter_chain(atempo), str(out_mp3)],
             check=True,
+            timeout=15,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -218,10 +245,11 @@ async def _synth_tts(text: str, voice: str, rate: str, pitch: str, out_mp3: Path
 
     wav_tmp = out_mp3.with_suffix('.wav')
     try:
-        subprocess.run(['espeak-ng', '-w', str(wav_tmp), text], check=True)
+        subprocess.run(['espeak-ng', '-w', str(wav_tmp), text], check=True, timeout=15)
         subprocess.run(
             [ffmpeg_bin(), '-hide_banner', '-loglevel', 'error', '-y', '-i', str(wav_tmp), str(out_mp3)],
             check=True,
+            timeout=15,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -919,6 +947,8 @@ def synth_sentence_paced_audio(
     after_margin_rule_pause_sec: float = 0.400,
     story_role: str | None = None,
     vocal_register_contrast: bool = False,
+    scene_idx: int | None = None,
+    total_scenes: int | None = None,
 ) -> tuple[list[dict], float]:
     """Synthesize continuous per-sentence TTS passes and insert exact zero-amplitude PCM breath silences."""
     sentences = split_spoken_sentences(text)
@@ -1007,6 +1037,10 @@ def synth_sentence_paced_audio(
         out_wf.setsampwidth(2)
         out_wf.setframerate(sr_int)
         out_wf.writeframes(combined_pcm.tobytes())
+    dur = len(combined_pcm) / max(1, sr_int)
+    idx_label = scene_idx if scene_idx is not None else prefix
+    tot_label = total_scenes if total_scenes is not None else '?'
+    print(f"[TTS] Scene {idx_label}/{tot_label} ready ({dur:.1f}s)", flush=True)
     return combined_marks, 0.0
 
 

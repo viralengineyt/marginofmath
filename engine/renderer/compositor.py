@@ -2545,13 +2545,24 @@ class FrameByteCache:
         return raw
 
 
+def log_render_progress(frame_idx: int, total_frames: int) -> None:
+    """Print a live progress heartbeat every 900 frames (15s at 60fps)."""
+    if frame_idx > 0 and frame_idx % 900 == 0:
+        pct = (frame_idx / max(1, total_frames)) * 100.0
+        print(f"[Render] Encoded {frame_idx}/{total_frames} frames ({pct:.0f}%)", flush=True)
+
+
 def render_frame_bytes(
     *args,
     frame_cache: FrameByteCache | None = None,
     state_key: Any = None,
+    frame_idx_progress: int | None = None,
+    total_frames_progress: int | None = None,
     **kwargs,
 ) -> bytes:
     """Render a frame to raw RGB bytes, reusing the cached buffer when visual state is unchanged."""
+    if frame_idx_progress is not None and total_frames_progress is not None:
+        log_render_progress(frame_idx_progress, total_frames_progress)
     if frame_cache is None:
         return render_frame(*args, **kwargs).tobytes()
     return frame_cache.get_or_render(state_key, lambda: render_frame(*args, **kwargs))

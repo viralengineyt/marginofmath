@@ -17,6 +17,7 @@ from engine.renderer.compositor import (
     blend_cross_dissolve,
     build_libx264_encode_args,
     compute_scene_cross_dissolve_alpha,
+    log_render_progress,
     render_frame_bytes,
 )
 from engine.weekly_episode import (
@@ -232,3 +233,57 @@ def test_longform_min_length_check_and_fast_ci_routing(monkeypatch, tmp_path: Pa
     assert boundaries == []
     assert mock_gtts.call_count == 1
     assert mock_edge.call_count == 0
+
+
+def test_gtts_timeout_recovers_via_espeak_ng_fallback(monkeypatch, tmp_path: Path, capsys):
+    import concurrent.futures
+    import subprocess
+    import time
+
+    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
+    monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
+    out_mp3 = tmp_path / 'timeout_fallback.mp3'
+
+    class _HangingGTTS:
+        def __init__(self, text, lang='en'):
+            pass
+
+        def save(self, path):
+            time.sleep(5.0)
+
+    espeak_cmds: list[list[str]] = []
+
+    def _fake_subproc_run(cmd, **kwargs):
+        espeak_cmds.append(list(cmd))
+        if cmd[0] == 'espeak-ng':
+            Path(cmd[2]).write_bytes(b'RIFF' + b'\x00' * 1200)
+        else:
+            Path(cmd[-1]).write_bytes(b'\xff\xfb\x90\x00' * 400)
+        return subprocess.CompletedProcess(cmd, 0)
+
+    # Patch ThreadPoolExecutor future.result to raise TimeoutError immediately without waiting 20s
+    orig_submit = concurrent.futures.ThreadPoolExecutor.submit
+
+    class _TimeoutFuture:
+        def result(self, timeout=None):
+            raise concurrent.futures.TimeoutError('gTTS hung > 20s')
+
+    fake_gtts_mod = ModuleType('gtts')
+    fake_gtts_mod.gTTS = _HangingGTTS
+    monkeypatch.setitem(sys.modules, 'gtts', fake_gtts_mod)
+
+    with (
+        patch.object(concurrent.futures.ThreadPoolExecutor, 'submit', return_value=_TimeoutFuture()),
+        patch('engine.renderer.audio_mixer.subprocess.run', side_effect=_fake_subproc_run),
+    ):
+        boundaries = asyncio.run(
+            audio_mixer._synth_tts('Test timeout', 'en-US-AndrewMultilingualNeural', '+0%', '+0Hz', out_mp3)
+        )
+
+    assert boundaries == []
+    assert out_mp3.exists() and out_mp3.stat().st_size > 1024
+    assert any(cmd[0] == 'espeak-ng' for cmd in espeak_cmds)
+
+    log_render_progress(900, 1800)
+    captured = capsys.readouterr().out
+    assert '[Render] Encoded 900/1800 frames (50%)' in captured
