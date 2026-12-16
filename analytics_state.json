@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-16T02:28:49+00:00",
+  "updated_at": "2026-12-16T14:41:23+00:00",
   "last_sync_status": "ok",
   "videos": [
     {
@@ -400,6 +400,23 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "8rx-tYq4nOo"
+    },
+    {
+      "video_id": "ir5DZFoltIo",
+      "publish_timestamp": "2026-12-16T14:59:25Z",
+      "format": "long",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 519.62,
+      "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "topic_id": "money-01",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "duration_tier": "pilot_8_9m",
+      "pilot_id": "pilot-8-9m-2026-12",
+      "thumbnail_archetype": "split_contrast",
+      "thumbnail_variant": "variant_a"
     }
   ]
 }
