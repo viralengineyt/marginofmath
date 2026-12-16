@@ -876,8 +876,6 @@ def synth_sentence_paced_audio(
     if len(sentences) == 1:
         raw_mp3 = work_dir / f'{prefix}_raw.mp3'
         raw_marks = asyncio.run(_synth_tts(sentences[0], voice, _sentence_rate(sentences[0]), pitch, raw_mp3))
-        if not raw_marks:
-            raise PacingError('The speech provider returned no word timings; retry narration.')
         return trim_and_pace_segment(
             raw_mp3,
             out_wav,
@@ -898,9 +896,7 @@ def synth_sentence_paced_audio(
         sent_mp3 = work_dir / f'{prefix}_s{s_idx:02d}_raw.mp3'
         sent_wav = work_dir / f'{prefix}_s{s_idx:02d}_paced.wav'
         raw_s_marks = asyncio.run(_synth_tts(sentence, voice, _sentence_rate(sentence), pitch, sent_mp3))
-        if not raw_s_marks:
-            raise PacingError('The speech provider returned no word timings; retry narration.')
-        if is_mr_header:
+        if is_mr_header and raw_s_marks:
             raw_s_marks = [
                 {**m, 'word': (m['word'].rstrip(':') + ':') if re.sub(r'[^\w]', '', m['word'].casefold()) == 'rule' else m['word']}
                 for m in raw_s_marks
@@ -1011,15 +1007,15 @@ def build_timed_audio_and_timeline(
                 margin_rule_pause_sec=margin_pause_sec,
                 after_margin_rule_pause_sec=after_mr_sec,
             )
-            if idx == 0:
+            if idx == 0 and boundaries:
                 max_hook = audio_cfg.get('hook_max_sec', 2.0)
                 if boundaries[-1]['end'] - trim_start > max_hook:
                     raise PacingError(f'Hook exceeds {max_hook:.1f}s in speech. Use fewer syllables and spell out numbers.')
             duration = _ffprobe_duration(wav_path)
             seg_files.append(wav_path)
             cursor += duration
-            voice_start = beat_start + boundaries[0]['start'] - trim_start
-            voice_end = min(cursor, beat_start + boundaries[-1]['end'] - trim_start)
+            voice_start = beat_start + boundaries[0]['start'] - trim_start if boundaries else beat_start
+            voice_end = min(cursor, beat_start + boundaries[-1]['end'] - trim_start) if boundaries else cursor
 
         speech_end = cursor
         if is_last_before_margin_rule and spoken:

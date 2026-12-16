@@ -194,3 +194,38 @@ def test_extract_json_object_handles_fences_and_trailing_commas():
     parsed = _extract_json_object(raw)
     assert parsed["title"] == "Test Episode"
     assert parsed["scenes"][0]["heading"] == "Hook"
+
+
+def test_synth_sentence_paced_audio_allows_gtts_empty_word_timings(tmp_path: Path):
+    import wave
+    from engine.renderer.audio_mixer import synth_sentence_paced_audio
+
+    out_wav = tmp_path / "paced.wav"
+
+    def fake_run_ffmpeg(*args):
+        target = Path(args[-1])
+        with wave.open(str(target), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(b"\x00\x00" * 2400)
+
+    with (
+        patch("engine.renderer.audio_mixer._synth_tts", new=AsyncMock(return_value=[])),
+        patch("engine.renderer.audio_mixer._run_ffmpeg", side_effect=fake_run_ffmpeg),
+    ):
+        marks, trim = synth_sentence_paced_audio(
+            "First sentence. Second sentence.",
+            out_wav,
+            voice="en-US-AndrewMultilingualNeural",
+            rate="+0%",
+            pitch="+0Hz",
+            work_dir=tmp_path,
+            prefix="test_gtts",
+            sample_rate="24000",
+        )
+
+    assert marks == []
+    assert trim == 0.0
+    assert out_wav.exists()
+    assert out_wav.stat().st_size > 44
