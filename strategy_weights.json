@@ -44,10 +44,10 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 48,
+      "days_remaining": 47,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 83.33,
+      "required_daily_watch_hours": 85.11,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
@@ -60,17 +60,6 @@
       "hidden_fees": 0.42,
       "savings_vs_investing": 0.36,
       "behavioral_trap": 0.16
-    },
-    "semantic_cluster": {
-      "name": "hidden_fee_and_compounding_traps",
-      "focus_topics": [
-        "percentage_fee_drag",
-        "compounding_timing_gaps",
-        "minimum_payment_debt_traps",
-        "unit_price_shrinkflation_illusions",
-        "subscription_creep"
-      ],
-      "upload_window": "33-50"
     },
     "hook_pattern": {
       "binary_choice_question": 0.3,
@@ -239,7 +228,17 @@
     "shorts_median_engaged_views": null,
     "longform_median_engaged_views": 2.0,
     "queue": [],
-    "cross_format_queue": []
+    "cross_format_queue": [
+      {
+        "source_video_id": "8rx-tYq4nOo",
+        "source_format": "long",
+        "source_title": "Would You Spend $14 to Save $6 on Shipping?",
+        "target_format": "short",
+        "topic_pillar": "hidden_fees",
+        "reason": "longform_reveal_to_short_clip",
+        "enqueued_at": "2026-12-16T02:28:39.266258+00:00"
+      }
+    ]
   },
   "outlier_packaging_lock": {
     "active": false,
