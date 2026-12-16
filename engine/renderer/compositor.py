@@ -360,8 +360,12 @@ def stage_card_bounds(stage_box, bounds, chart, bag_offers, choices, *, is_hook:
         hook_top = stage_top
         return (80, hook_top, 1000, hook_top + 340)
     if wide_upper:
-        # 82% of 1080px width (97..983 = 886px) in the upper-middle zone above Finley.
-        return (97, stage_top, 983, min(stage_top + 420, stage_bot - 560))
+        # Acts 2-4: place vertical COMPARE OPTIONS / breakdown card beside Finley (x=36%..95%, y=25%..66%).
+        col_left = 389 if bounds[0] <= 120 else max(bounds[0] + 300, 389)
+        col_right = 1026
+        top = max(stage_top, 480)
+        bot = min(stage_bot - 16, max(top + 520, 1267))
+        return (col_left, top, col_right, bot)
     col_left = 390 if bounds[0] <= 120 else max(bounds[0] + 300, 390)
     col_right = 1030 if col_left == 390 else bounds[1]
     top = stage_top
@@ -1642,22 +1646,22 @@ def _draw_choices_cards(
             cdraw.line((rx0 + 24, ry0 + 44, rx1 - 24, ry0 + 44), fill=dark['border'], width=1)
             inner_w = (rx1 - rx0) - 52
             cx = (rx0 + rx1) // 2
-            bar_h = 18
-            bar_y0 = ry1 - 16 - bar_h
-            avail_mid = max(44, bar_y0 - (ry0 + 44) - 16)
+            bar_h = 16
+            bar_y0 = ry1 - 14 - bar_h
+            avail_mid = max(44, bar_y0 - (ry0 + 44) - 12)
             if _ctx:
-                ctx_y = ry0 + 44 + round(avail_mid * 0.28)
-                anc_y = ry0 + 44 + round(avail_mid * 0.72)
-                max_anc_sz = min(46, max(24, round(avail_mid * 0.44)))
+                ctx_y = ry0 + 44 + 12 + round((avail_mid - 24) * 0.24)
+                anc_y = ry0 + 44 + 12 + round((avail_mid - 24) * 0.76)
+                max_anc_sz = min(44, max(22, round((avail_mid - 24) * 0.42)))
                 cdraw.text((cx, ctx_y), _ctx,
-                           font=fit_font(cdraw, theme_cfg, _ctx, 22, inner_w),
+                           font=fit_font(cdraw, theme_cfg, _ctx, 21, inner_w),
                            fill=pal['light_ink'], anchor='mm')
                 draw_tabular_text(cdraw, (cx, anc_y), _anc,
                                   fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
             else:
-                anc_y = ry0 + 44 + avail_mid // 2 + 4
-                max_anc_sz = min(44, max(24, round(avail_mid * 0.50)))
+                anc_y = ry0 + 44 + avail_mid // 2 + 2
+                max_anc_sz = min(44, max(22, round(avail_mid * 0.48)))
                 draw_tabular_text(cdraw, (cx, anc_y), _anc,
                                   fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
@@ -2277,8 +2281,8 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         inward_side_a=(prev_inward_side if eff_blend < 0.999 else inward_side),
         inward_side_b=inward_side,
         aim_rig_target=aim_rig_target,
-        base_sec=0.32,
-        max_deg_per_frame=None,
+        base_sec=(0.32 if shot_role == 'pause' else 0.42),
+        max_deg_per_frame=(None if shot_role == 'pause' else 8.5),
     )
     if eff_prev_pose and eff_prev_pose != eff_pose and eff_pose_elapsed > 0.0 and (rec_tx_sec > 0.325 or (arm_lag_sec > 0.0 and eff_blend < 0.999)):
         arm_blend_t = max(0.0, min(1.0, max(0.0, eff_pose_elapsed - arm_lag_sec) / rec_tx_sec))
@@ -2370,10 +2374,10 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
 
     frame = canvas.convert('RGB')
 
-    # Seamless 0.35s outgoing card crossfade (alpha: 1.0 -> 0.0, dy: 0 -> -14px) overlapping incoming card.
+    # Clean 0.20s outgoing card crossfade (alpha: 1.0 -> 0.0) without ghosting behind incoming card.
     out_alpha = max(0.0, min(1.0, float(outgoing_card_alpha)))
     out_role = outgoing_shot_role or shot_role
-    if out_alpha > 0.01:
+    if out_alpha > 0.01 and effective_chart_t < 0.20:
         out_slide_y = -round(14 * (1.0 - out_alpha))
         if outgoing_chart:
             out_box = stage_card_bounds(boxes['stage'], bounds, outgoing_chart, None, None, is_hook=False)
@@ -2399,7 +2403,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 frame.paste(out_layer, (0, 0), out_layer)
 
     if col_box and chart and card_opacity > 0.01:
-        fade_in = 1.0 if is_hook else ease_out_cubic(min(1.0, effective_chart_t / 0.35))
+        fade_in = 1.0 if is_hook else ease_out_cubic(min(1.0, effective_chart_t / 0.20))
         alpha = fade_in * card_opacity
         if alpha < 0.99:
             slide_dy = round(16 * (1.0 - alpha)) if fade_in < 0.99 else -round(14 * (1.0 - card_opacity))
