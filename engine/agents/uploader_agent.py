@@ -565,17 +565,68 @@ def validate_youtube_educational_metadata(body: dict) -> str:
     return ''
 
 
+MASTER_PLAYLIST_TITLE = 'The Margin Audit — Complete Money Math Library'
+
+
+def _ensure_master_playlist_and_insert(
+    youtube: Any,
+    video_id: str,
+    *,
+    playlist_title: str = MASTER_PLAYLIST_TITLE,
+) -> tuple[str, str, bool]:
+    """Find or create the unified master playlist and insert video_id into it."""
+    if not hasattr(youtube, 'playlists') or not hasattr(youtube, 'playlistItems'):
+        return '', '', False
+    playlist_id = ''
+    try:
+        listed = youtube.playlists().list(part='snippet,status', mine=True, maxResults=50).execute()
+        for item in (listed or {}).get('items') or []:
+            if not isinstance(item, dict):
+                continue
+            snip = item.get('snippet') or {}
+            if str(snip.get('title') or '').strip().casefold() == playlist_title.casefold():
+                playlist_id = str(item.get('id') or '').strip()
+                break
+        if not playlist_id:
+            created = youtube.playlists().insert(
+                part='snippet,status',
+                body={
+                    'snippet': {
+                        'title': playlist_title,
+                        'description': 'Every episode and Short in The Margin Audit behavioral money math library.',
+                    },
+                    'status': {'privacyStatus': 'public'},
+                },
+            ).execute()
+            playlist_id = str((created or {}).get('id') or '').strip()
+        if not playlist_id:
+            return '', '', False
+        youtube.playlistItems().insert(
+            part='snippet',
+            body={
+                'snippet': {
+                    'playlistId': playlist_id,
+                    'resourceId': {'kind': 'youtube#video', 'videoId': video_id},
+                }
+            },
+        ).execute()
+        return playlist_id, f'https://www.youtube.com/playlist?list={playlist_id}', True
+    except Exception as exc:
+        print(f'[Upload] Master playlist insertion skipped for {video_id}: {exc}', flush=True)
+        return playlist_id, (f'https://www.youtube.com/playlist?list={playlist_id}' if playlist_id else ''), False
+
+
 def _post_top_level_comment(
     youtube: Any,
     video_id: str,
     comment_text: str,
     *,
-    index_wait_sec: float = 10.0,
+    index_wait_sec: float = 12.0,
     retry_backoff_sec: float = 5.0,
     max_retries: int = 2,
     sleep_fn: Any = None,
 ) -> tuple[str, bool]:
-    """Wait 10s for YouTube video indexing, insert top-level comment with 2x 5s retries, and verify via list()."""
+    """Wait 12s for YouTube video indexing, insert top-level comment with 2x 5s retries, and verify via list()."""
     if not hasattr(youtube, 'commentThreads') or not str(comment_text or '').strip():
         return '', False
     sleeper = sleep_fn or time.sleep
@@ -703,6 +754,11 @@ def upload_video(
     if not response.get('id'):
         raise RuntimeError('YouTube upload returned no video ID.')
     result: dict = {'video_id': response['id'], 'title': title}
+    playlist_id, playlist_url, playlist_added = _ensure_master_playlist_and_insert(youtube, response['id'])
+    if playlist_id:
+        result['playlist_id'] = playlist_id
+        result['playlist_url'] = playlist_url
+    result['playlist_added'] = playlist_added
     if thumbnail_path is not None and thumbnail_path.exists() and fmt == 'long':
         try:
             from engine.renderer.thumbnail import ensure_thumbnail_under_limit
@@ -757,6 +813,8 @@ def upload_video(
     result['pinned_math_challenge'] = challenge_text
 
     top_comment_text = str(result.get('pinned_comment') or '').strip() or challenge_text
+    if playlist_url and playlist_url not in top_comment_text:
+        top_comment_text = f'{top_comment_text}\nFull series playlist: {playlist_url}'
     comment_id, comment_posted = _post_top_level_comment(youtube, response['id'], top_comment_text)
     result['comment_id'] = comment_id
     result['comment_posted'] = comment_posted

@@ -696,11 +696,13 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"(target_words={resolved_plan['target_words']}, word_count={resolved_plan['word_count']}, "
         f"scene_count={resolved_plan['scene_count']}, duration_sec={resolved_plan['duration_sec']}, "
         f"required_stages={resolved_plan['stages']}).\n"
-        f"Series continuity (Episode #{series_ep_num} of the @marginofmath Household Money Math Series): "
-        f"open scene 0 in media res in 0–3s with a counterintuitive real-dollar contradiction and exact numbers "
-        f"(zero channel introductions, greetings, or warm-up filler) and frame the episode as an organic sequel/companion case study to drive multi-video session watch hours; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
-        f"Title & voice requirements: punchy, high-stakes loss/paradox statement title strictly under 58 characters "
-        f"with US '$' or '%' numbers (avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
+        f"Series continuity (Episode #{series_ep_num} of The Margin Audit — @marginofmath Anthology): "
+        f"frame this episode as a standalone investigation in The Margin Audit anthology, open scene 0 in media res in 0–3s "
+        f"with a counterintuitive real-dollar contradiction and exact numbers (zero channel introductions, greetings, or warm-up filler), "
+        f"and close with a bridge to the next episode in The Margin Audit playlist; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
+        f"Title & voice requirements: punchy, high-stakes curiosity-gap dollar-math title strictly under 58 characters "
+        f"with US '$' or '%' numbers (BAN vague story titles like 'The Stormy Tuesday' or 'A Rainy Day', "
+        f"avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
         f"NO '£' in title/hook/thumbnail, NO 'X vs Y: The Truth!' or colon-heavy SEO templates); "
         f"write Finley for the ear with natural contractions, crisp spoken clauses (8–15 words average sentence length), "
         f"natural investigative reactions ('Wait—look closely at Year 12.', 'Here is where the math breaks.'), subtle dry wit, and grounded universal everyday details; "
@@ -804,8 +806,9 @@ def _auto_repair_longform_episode(episode: dict, resolved_plan: dict) -> dict:
 
     repaired = dict(episode)
     topic = resolved_plan.get('topic') or {}
-    if not repaired.get('title'):
-        repaired['title'] = str(topic.get('title') or 'The $36 vs $44 Delivery Math Trap')[:56]
+    vague_title_re = re.compile(r'\b(?:stormy\s+tuesday|rainy\s+day|monday\s+morning|quiet\s+friday)\b', re.I)
+    if not repaired.get('title') or vague_title_re.search(str(repaired.get('title') or '')):
+        repaired['title'] = str(topic.get('title') or 'Why Paying $14 to Dodge a $6 Fee Costs You $8')[:56]
     repaired['title'] = sanitize_universal_money_math_text(str(repaired['title']))[:56]
     if not repaired.get('description'):
         repaired['description'] = (
@@ -1265,8 +1268,35 @@ def _extract_spoken_hero_metric(spoken_text: str, evidence: str = '') -> str:
     return ''
 
 
+def derive_scene_math_model(spoken_text: str, evidence: str = '', heading: str = '') -> dict:
+    """Derive Principal %, Interest %, and dollar totals from ONE single-source math dict."""
+    blob = f'{spoken_text or ""} {evidence or ""} {heading or ""}'
+    pct_vals = [float(x) for x in re.findall(r'(\d+(?:\.\d+)?)\s*%', blob)]
+    dollar_vals = [float(x.replace(',', '')) for x in re.findall(r'\$\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)', blob)]
+    v0 = dollar_vals[0] if len(dollar_vals) >= 1 else 4000.0
+    v1 = dollar_vals[1] if len(dollar_vals) >= 2 else max(160.0, round(v0 * 0.25, 2))
+    hero_pct = pct_vals[0] if pct_vals else None
+    if hero_pct is not None:
+        interest_pct = max(1, min(95, round(hero_pct)))
+        principal_pct = max(1, 100 - interest_pct)
+        hero_metric = f'{int(hero_pct)}%' if float(hero_pct).is_integer() else f'{hero_pct}%'
+    else:
+        tot = max(1.0, v0 + v1)
+        interest_pct = max(5, min(95, round(min(v0, v1) / tot * 100)))
+        principal_pct = 100 - interest_pct
+        hero_metric = _extract_spoken_hero_metric(spoken_text, evidence) or f'${round(v0):,}'
+    return {
+        'principal_val': v0,
+        'interest_val': v1,
+        'total_val': v0 + v1,
+        'principal_pct': principal_pct,
+        'interest_pct': interest_pct,
+        'hero_metric': hero_metric,
+    }
+
+
 def align_spoken_vs_chart_metrics(scenes_or_beats: list[dict]) -> list[dict]:
-    """Align every scene/beat's chart_hero_metric with the headline dollar/percentage spoken in narration."""
+    """Align every scene/beat's chart_hero_metric and slice percentages with a single math dict."""
     from engine.agents.video_qa_gate import _normalize_metric_str
 
     for item in scenes_or_beats:
@@ -1274,7 +1304,10 @@ def align_spoken_vs_chart_metrics(scenes_or_beats: list[dict]) -> list[dict]:
             continue
         spoken = str(item.get('spoken_text') or '')
         ev = str(item.get('evidence') or '')
-        spoken_hero = _extract_spoken_hero_metric(spoken, ev)
+        heading = str(item.get('heading') or '')
+        math_model = derive_scene_math_model(spoken, ev, heading)
+        item['_math_model'] = math_model
+        spoken_hero = _extract_spoken_hero_metric(spoken, ev) or math_model['hero_metric']
         if not spoken_hero:
             continue
         has_chart_dict = isinstance(item.get('chart'), dict)
@@ -1292,12 +1325,11 @@ def align_spoken_vs_chart_metrics(scenes_or_beats: list[dict]) -> list[dict]:
             ctype = str(sc_spec.get('chart_type') or 'versus_dossier')
             if ctype == 'donut_ring_breakdown':
                 if '%' in spoken_hero:
-                    sc_spec['center_value'] = spoken_hero
-                    pct_val = max(5, min(95, round(float(spoken_hero.rstrip('%')))))
+                    sc_spec['center_value'] = f"{math_model['interest_pct']}%"
                     slices = sc_spec.get('slices')
                     if isinstance(slices, list) and len(slices) >= 2:
-                        slices[0]['value'] = pct_val
-                        slices[1]['value'] = 100 - pct_val
+                        slices[0]['value'] = math_model['interest_pct']
+                        slices[1]['value'] = math_model['principal_pct']
                 else:
                     sc_spec['chart_type'] = 'versus_dossier'
                     sc_spec['hero_metric'] = spoken_hero
@@ -1321,10 +1353,9 @@ def _scene_to_chart_spec(s: dict) -> dict:
     heading = strip_banned_meta_labels(str(s.get('heading') or 'COST COMPARISON'))
     ev = strip_banned_meta_labels(str(s.get('evidence') or ''))
     spoken = str(s.get('spoken_text') or '')
-    spoken_hero = _extract_spoken_hero_metric(spoken, ev)
-    nums = [float(m.replace(',', '')) for m in re.findall(r'\d+(?:,\d{3})*(?:\.\d+)?', ev)]
-    v0 = nums[0] if len(nums) >= 1 else 4000.0
-    v1 = nums[1] if len(nums) >= 2 else max(160.0, v0 * 0.25)
+    math_model = s.get('_math_model') if isinstance(s.get('_math_model'), dict) else derive_scene_math_model(spoken, ev, heading)
+    v0 = float(math_model['principal_val'])
+    v1 = float(math_model['interest_val'])
     base: dict = {'chart_type': ct, 'title': heading, 'subtitle': ev[:36]}
     if ct == 'compound_area_curve':
         base['series_a'] = [v0, v0 * 1.18, v0 * 1.42, v0 * 1.75, v0 * 2.2]
@@ -1339,16 +1370,12 @@ def _scene_to_chart_spec(s: dict) -> dict:
             {'label': 'Net', 'delta': max(100.0, max(v0, 1000.0) - abs(v1) * 1.35), 'kind': 'net'},
         ]
     elif ct == 'donut_ring_breakdown':
-        pct_match = re.match(r'^(\d+(?:\.\d+)?)%$', spoken_hero)
-        if pct_match:
-            p0 = max(5, min(95, round(float(pct_match.group(1)))))
-        else:
-            tot = max(1.0, v0 + v1)
-            p0 = max(15, min(85, round(max(v0, v1) / tot * 100) if v0 + v1 > 0 else 64))
+        p0 = int(math_model['interest_pct'])
+        p1 = int(math_model['principal_pct'])
         primary_lbl = 'Interest' if 'interest' in f'{spoken} {ev}'.casefold() else 'Cost Share'
         base['slices'] = [
             {'label': primary_lbl, 'value': p0, 'color': '#C84B31', 'highlight': True},
-            {'label': 'Principal', 'value': 100 - p0, 'color': '#1B6B63'},
+            {'label': 'Principal', 'value': p1, 'color': '#1B6B63'},
         ]
         base['center_value'] = f'{p0}%'
         base['center_label'] = primary_lbl
@@ -2076,7 +2103,9 @@ def render(
         finley_cx_target = 960 if cur_mode == 'center_stage' else (1580 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 340)
         inward_side = 0 if (pilot or cur_mode == 'center_stage') else (-1 if (cur_mode == 'split_stage' and cur_split_side == 'right') else 1)
 
-        rel_times = [0.12 * scene_dur, 0.52 * scene_dur, 0.90 * scene_dur] if scene_dur >= 6.0 else [0.20 * scene_dur, 0.85 * scene_dur]
+        n_kfs = max(2, min(10, math.ceil(scene_dur / 5.0) + 1))
+        rel_times = [round(scene_dur * (k + 0.35) / n_kfs, 3) for k in range(n_kfs)]
+        pose_cycle = ('explaining', 'pointing_b', 'thinking', 'confident', 'stressed_pointing')
         kf_paths: list[Path] = []
         for k_idx, t in enumerate(rel_times):
             global_t = clock_sec + t
@@ -2107,13 +2136,13 @@ def render(
                     _composite_rgba_onto(loc_frame, steady_header_layer)
                     _draw_dynamic_stage(
                         loc_draw, cfg, i, len(shots), sub_idx, len(slices), sub_elapsed, s,
-                        scene_t=max(1.2, t), marks=marks, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
+                        scene_t=max(0.25, t), marks=marks, canvas_img=loc_frame, row_target_out=row_target, stage_box=cur_sbox,
                     )
                 else:
                     render_center_stage_kinetic_backdrop(
                         loc_frame, cfg, heading,
                         subtitle=str(s.get('evidence') or ''),
-                        progress=1.0, return_boxes=frame_text_boxes,
+                        progress=min(1.0, (k_idx + 1) / max(1, len(rel_times))), return_boxes=frame_text_boxes,
                     )
                 loc_rig_sz = 640 if cur_mode == 'center_stage' else 760
                 scale_est = loc_rig_sz / RIG_HEIGHT
@@ -2126,9 +2155,9 @@ def render(
                 if cur_mode == 'pip_reaction':
                     target_pose = PIP_REACTION_TO_POSE.get(cur_pip_react, 'surprised')
                 elif cur_mode == 'center_stage':
-                    target_pose = 'confident' if k_idx == len(rel_times) - 1 else 'explaining'
+                    target_pose = ('confident' if k_idx == len(rel_times) - 1 else ('thinking' if k_idx % 2 == 1 else 'explaining'))
                 else:
-                    raw_pose = ('confident' if k_idx == len(rel_times) - 1 else ('pointing_b' if k_idx == 1 else s.get('pose', 'explaining')))
+                    raw_pose = ('confident' if k_idx == len(rel_times) - 1 else pose_cycle[(i + k_idx) % len(pose_cycle)])
                     target_pose = raw_pose if inward_side == 0 else resolve_inward_pose_name(raw_pose, inward_side)
                 loc_gaze = 0.0 if inward_side == 0 else (3.5 * inward_side)
 
@@ -2175,6 +2204,11 @@ def render(
                     episode_progress=global_t / total_episode_dur,
                     act_elapsed=max(0.0, global_t - cur_act_start_t),
                 )
+                if 0.65 <= (global_t / total_episode_dur) <= 0.80:
+                    ic_draw = ImageDraw.Draw(loc_frame, 'RGBA')
+                    ic_box = (1380, 92, 1840, 140)
+                    ic_draw.rounded_rectangle(ic_box, radius=14, fill=(22, 32, 42, 232), outline=pal['gold'], width=2)
+                    ic_draw.text((1610, 116), 'NEXT IN THE MARGIN AUDIT ↗', font=load_sans_font(cfg, 19), fill='#FAF9F5', anchor='mm')
                 loc_draw = ImageDraw.Draw(loc_frame)
             _draw_landscape_caption(loc_draw, cfg, active_chunk, t)
 
@@ -2225,6 +2259,36 @@ def render(
     with ThreadPoolExecutor(max_workers=max_compile_workers) as pool:
         for j_idx, j_out in pool.map(_compile_lf_one, compile_jobs):
             compiled_clips[j_idx] = j_out
+
+    if not pilot and cursor >= 60.0:
+        # Append 12-second End-Screen Outro Slate (NEXT EPISODE + FULL PLAYLIST boxes)
+        slate_img = _draw_landscape_story_backdrop(cfg, 'edge_cases_and_rule')
+        s_draw = ImageDraw.Draw(slate_img, 'RGBA')
+        draw_tracked_text(s_draw, (960, 110), 'THE MARGIN AUDIT — CONTINUE WATCHING', load_sans_font(cfg, 24), pal['muted'], tracking=0.08, anchor='mm', uppercase=True)
+        s_draw.text((960, 175), 'Keep Auditing the Numbers', font=load_serif_font(cfg, 54), fill=pal['ink'], anchor='mm')
+        draw_editorial_plate(s_draw, (220, 340, 860, 720), surface='dark', radius=22, accent_bar=pal['teal'], theme_cfg=cfg)
+        s_draw.text((540, 415), 'NEXT EPISODE', font=load_sans_font(cfg, 26), fill=pal['gold'], anchor='mm')
+        s_draw.text((540, 520), 'Next Behavioral Money Audit', font=load_sans_font(cfg, 32), fill='#FAF9F5', anchor='mm')
+        draw_editorial_plate(s_draw, (1060, 340, 1700, 720), surface='dark', radius=22, accent_bar=pal['gold'], theme_cfg=cfg)
+        s_draw.text((1380, 415), 'FULL PLAYLIST', font=load_sans_font(cfg, 26), fill=pal['gold'], anchor='mm')
+        s_draw.text((1380, 520), 'Complete Money Math Library', font=load_sans_font(cfg, 30), fill='#FAF9F5', anchor='mm')
+        slate_kf = kf_dir / 'outro_slate.png'
+        slate_img.save(slate_kf, format='PNG', compress_level=1)
+        outro_mp4 = kf_dir / 'outro_slate.mp4'
+        compile_keyframe_scene_clip([slate_kf], 12.0, outro_mp4, fps=eff_fps)
+        compiled_clips.append(outro_mp4)
+        padded_mixed = work / 'weekly_with_outro.m4a'
+        subprocess.run(
+            [
+                ff, '-y', '-v', 'error', '-i', str(mixed),
+                '-af', f'apad=pad_dur=12,afade=t=out:st={cursor + 10.5:.3f}:d=1.5',
+                '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+                str(padded_mixed),
+            ],
+            check=True,
+        )
+        mixed = padded_mixed
+        cursor += 12.0
 
     concat_scene_clips_with_audio(compiled_clips, mixed, output, work_dir=work)
     print(f'[Render] Long-form episode compiled to {output} ({cursor:.2f}s)', flush=True)

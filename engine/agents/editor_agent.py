@@ -55,8 +55,9 @@ def _derive_mute_contrast_choices(beats: list[dict], script_data: dict | None = 
     if rev_chart and isinstance(rev_chart.get('rows'), list) and len(rev_chart['rows']) >= 2:
         r0, r1 = rev_chart['rows'][0], rev_chart['rows'][1]
         if isinstance(r0, dict) and isinstance(r1, dict):
-            l0 = f"{str(r0.get('label', '')).strip()} {str(r0.get('value', '')).strip()}".strip()
-            l1 = f"{str(r1.get('label', '')).strip()} {str(r1.get('value', '')).strip()}".strip()
+            # Hide the final answer value at t=0.0s: show only the two competing options/labels.
+            l0 = str(r0.get('label', '')).strip()
+            l1 = str(r1.get('label', '')).strip()
             if l0 and l1:
                 return [l0[:30], l1[:30]]
     pool_text = ' '.join(

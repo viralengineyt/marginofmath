@@ -423,6 +423,7 @@ def publish_bundle_platform(
         )
         vid = str((yt_res or {}).get('video_id') or '').strip()
         studio_edit_url = f'https://studio.youtube.com/video/{vid}/edit' if vid else ''
+        studio_editor_url = f'https://studio.youtube.com/video/{vid}/editor' if vid else ''
         studio_comments_url = f'https://studio.youtube.com/video/{vid}/comments' if vid else ''
         pinned_challenge = str((yt_res or {}).get('pinned_math_challenge') or '').strip() or generate_pinned_math_challenge(script_data, topic=topic)
         res = {
@@ -432,6 +433,7 @@ def publish_bundle_platform(
             'comment_id': str((yt_res or {}).get('comment_id') or ''),
             'comment_posted': bool((yt_res or {}).get('comment_posted')),
             'studio_edit_url': studio_edit_url,
+            'studio_editor_url': studio_editor_url,
             'studio_comments_url': studio_comments_url,
             'pinned_math_challenge': pinned_challenge,
         }
@@ -439,11 +441,14 @@ def publish_bundle_platform(
         if summary_path and vid:
             try:
                 comp = yt_res.get('companion_explainer') if isinstance(yt_res.get('companion_explainer'), dict) else None
+                playlist_url = str((yt_res or {}).get('playlist_url') or '').strip()
                 with Path(summary_path).open('a', encoding='utf-8') as sf:
                     sf.write(
                         f"\n### YouTube Upload Summary (`{vid}`)\n"
+                        f"- **Studio Editor Link:** {studio_editor_url}\n"
                         f"- **Studio Edit Link:** {studio_edit_url}\n"
                         f"- **Studio Comments Link (One-Click Pin):** {studio_comments_url}\n"
+                        + (f"- **Unified Playlist:** {playlist_url}\n" if playlist_url else '')
                         + (f"- **Parent 8–9m Explainer:** {comp.get('title', '')}\n" if comp else '')
                         + f"- **Pinned Math Challenge:** {pinned_challenge}\n"
                         + "- **20-Hour Seed-Delay Guardrail:** Do NOT delete or double-post during YouTube's normal 10–20 hour indexing window.\n"

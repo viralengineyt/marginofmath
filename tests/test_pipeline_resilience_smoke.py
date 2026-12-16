@@ -93,7 +93,8 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
     compiled_clips = []
 
     def fake_compile_kf(kfs, dur, out_clip, **kwargs):
-        assert len(kfs) >= 2
+        if Path(out_clip).name != "outro_slate.mp4":
+            assert len(kfs) >= 2
         compiled_clips.append((len(kfs), dur))
         Path(out_clip).write_bytes(b"MP4" * 100)
         return Path(out_clip)
@@ -137,6 +138,7 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
         patch("engine.weekly_episode.mix_soundtrack", side_effect=fake_mix),
         patch("engine.weekly_episode.compile_keyframe_scene_clip", side_effect=fake_compile_kf),
         patch("engine.weekly_episode.concat_scene_clips_with_audio", side_effect=fake_concat_mux),
+        patch("engine.weekly_episode.subprocess.run"),
         patch("engine.weekly_episode._draw_landscape_story_backdrop", return_value=tiny_rgb),
         patch("engine.weekly_episode.render_finley_rig", return_value=tiny_rgba),
         patch("engine.weekly_episode.render_top_act_progress_bar"),
@@ -158,8 +160,9 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
         )
 
     tele = json.loads(tele_json.read_text(encoding="utf-8"))
-    assert 485.0 <= tele["duration_sec"] <= 530.0
-    assert len(compiled_clips) == 3
+    assert 485.0 <= tele["duration_sec"] <= 540.0
+    assert len(compiled_clips) == 4
+    assert compiled_clips[-1][1] == 12.0
     assert out_mp4.exists()
 
 
@@ -272,3 +275,146 @@ def test_orchestrator_repairs_dangling_because_and_ships_rounding_nitpick_candid
     assert render_calls["n"] <= 2
     assert (tmp_path / "bundle" / "video.mp4").exists()
     assert not meta["script"]["beats"][-1]["spoken_text"].lower().endswith("because")
+
+
+def test_finalize_cli_parsing_never_raises_attribute_error(tmp_path: Path, monkeypatch):
+    import sys
+    import engine.pipeline as pipeline_mod
+
+    bundle_dir = tmp_path / "bundle"
+    results_dir = tmp_path / "results"
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    results_dir.mkdir(parents=True, exist_ok=True)
+    (bundle_dir / "metadata.json").write_text(
+        json.dumps({"version": 1, "content_mode": "short", "sample": True, "video_file": "video.mp4"}),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["engine.pipeline", "finalize", "--bundle-dir", str(bundle_dir), "--results-dir", str(results_dir)],
+    )
+    pipeline_mod.main()
+
+
+def test_currency_and_percent_tts_normalization():
+    from engine.renderer.audio_mixer import normalize_tts_text
+
+    out = normalize_tts_text("Paying $12,000 at 3% vs $1,025.38 or $6/mo costs 15.5%.")
+    assert "twelve thousand dollars" in out
+    assert "3 percent" in out
+    assert "one thousand twenty five dollars and thirty eight cents" in out
+    assert "six dollars per month" in out
+    assert "15.5 percent" in out
+    assert "$" not in out
+    assert "%" not in out
+
+
+def test_single_source_chart_math_consistency():
+    from engine.weekly_episode import _scene_to_chart_spec, align_spoken_vs_chart_metrics, derive_scene_math_model
+
+    scenes = [
+        {
+            "heading": "Interest Share",
+            "evidence": "3% interest rate",
+            "chart_type": "donut_ring_breakdown",
+            "spoken_text": "At 3% interest on $12,000, the math is clear.",
+            "chart": {
+                "chart_type": "donut_ring_breakdown",
+                "center_value": "5%",
+                "slices": [
+                    {"label": "Interest", "value": 5},
+                    {"label": "Principal", "value": 95},
+                ],
+            },
+        }
+    ]
+    model = derive_scene_math_model(scenes[0]["spoken_text"], scenes[0]["evidence"], scenes[0]["heading"])
+    assert model["interest_pct"] == 3
+    assert model["principal_pct"] == 97
+    aligned = align_spoken_vs_chart_metrics(scenes)
+    chart = _scene_to_chart_spec(aligned[0])
+    assert chart["center_value"] == "3%"
+    assert chart["slices"][0]["value"] == 3
+    assert chart["slices"][1]["value"] == 97
+    assert chart["slices"][0]["value"] + chart["slices"][1]["value"] == 100
+
+
+def test_unified_playlist_and_12s_comment_posting():
+    from engine.agents.uploader_agent import (
+        MASTER_PLAYLIST_TITLE,
+        _ensure_master_playlist_and_insert,
+        _post_top_level_comment,
+    )
+
+    calls = {"playlists_insert": 0, "playlist_items_insert": 0, "comment_insert": 0, "sleeps": []}
+
+    class FakeExec:
+        def __init__(self, payload):
+            self._p = payload
+
+        def execute(self):
+            return self._p
+
+    class FakePlaylists:
+        def list(self, **kw):
+            return FakeExec({"items": []})
+
+        def insert(self, **kw):
+            calls["playlists_insert"] += 1
+            assert kw["body"]["snippet"]["title"] == MASTER_PLAYLIST_TITLE
+            return FakeExec({"id": "PL_MASTER_123"})
+
+    class FakePlaylistItems:
+        def insert(self, **kw):
+            calls["playlist_items_insert"] += 1
+            assert kw["body"]["snippet"]["playlistId"] == "PL_MASTER_123"
+            assert kw["body"]["snippet"]["resourceId"]["videoId"] == "VID_ABC"
+            return FakeExec({"id": "PLI_1"})
+
+    class FakeCommentThreads:
+        def insert(self, **kw):
+            calls["comment_insert"] += 1
+            return FakeExec({"id": "CMT_1"})
+
+        def list(self, **kw):
+            return FakeExec({"items": [{"id": "CMT_1"}]})
+
+    class FakeYT:
+        def playlists(self):
+            return FakePlaylists()
+
+        def playlistItems(self):
+            return FakePlaylistItems()
+
+        def commentThreads(self):
+            return FakeCommentThreads()
+
+    yt = FakeYT()
+    pl_id, pl_url, added = _ensure_master_playlist_and_insert(yt, "VID_ABC")
+    assert added is True
+    assert pl_id == "PL_MASTER_123"
+    assert "PL_MASTER_123" in pl_url
+    assert calls["playlists_insert"] == 1
+    assert calls["playlist_items_insert"] == 1
+
+    cmt_id, posted = _post_top_level_comment(
+        yt, "VID_ABC", f"Math check!\n{pl_url}", sleep_fn=lambda s: calls["sleeps"].append(s)
+    )
+    assert posted is True
+    assert cmt_id == "CMT_1"
+    assert calls["sleeps"] == [12.0]
+
+
+def test_thumbnail_copy_clamped_to_three_words():
+    from engine.renderer.thumbnail import extract_thumbnail_copy
+
+    ep = {
+        "title": "Why Paying $14 to Dodge a $6 Fee Costs You $8",
+        "thumbnail_text": "Spending $44 Extra Dollars Every Single Week",
+        "scenes": [{"evidence": "$36 vs $44"}],
+    }
+    copy = extract_thumbnail_copy(ep)
+    assert copy["word_count"] <= 3
+    assert not copy["repeats_title"]

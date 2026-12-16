@@ -238,15 +238,92 @@ def normalize_wav_48k_stereo(src_path: Path, out_wav: Path, *, min_bytes: int = 
     return out_wav
 
 
+_ONES_WORDS = (
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+    'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen',
+    'seventeen', 'eighteen', 'nineteen',
+)
+_TENS_WORDS = (
+    '', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety',
+)
+
+
+def _int_to_words(n: int) -> str:
+    """Convert a non-negative integer (< 1 billion) into clean spoken English words."""
+    if n < 0:
+        return f'minus {_int_to_words(-n)}'
+    if n < 20:
+        return _ONES_WORDS[n]
+    if n < 100:
+        t, r = divmod(n, 10)
+        return _TENS_WORDS[t] if r == 0 else f'{_TENS_WORDS[t]} {_ONES_WORDS[r]}'
+    if n < 1000:
+        h, r = divmod(n, 100)
+        return f'{_ONES_WORDS[h]} hundred' if r == 0 else f'{_ONES_WORDS[h]} hundred {_int_to_words(r)}'
+    if n < 1_000_000:
+        th, r = divmod(n, 1000)
+        return f'{_int_to_words(th)} thousand' if r == 0 else f'{_int_to_words(th)} thousand {_int_to_words(r)}'
+    if n < 1_000_000_000:
+        m, r = divmod(n, 1_000_000)
+        return f'{_int_to_words(m)} million' if r == 0 else f'{_int_to_words(m)} million {_int_to_words(r)}'
+    return str(n)
+
+
+def normalize_tts_text(text: str) -> str:
+    """Normalize currency ($12,000 -> twelve thousand dollars) and percentages (3% -> 3 percent) for Piper TTS."""
+    s = str(text or '')
+    if not s:
+        return s
+
+    def _repl_currency(m: re.Match[str]) -> str:
+        num_raw = m.group(1).replace(',', '')
+        suffix = (m.group(2) or '').lower()
+        unit_per = (m.group(3) or '').lower()
+        mult = 1000 if suffix == 'k' else (1_000_000 if suffix == 'm' else 1)
+        try:
+            val = float(num_raw) * mult
+        except ValueError:
+            return m.group(0)
+        dollars = int(val)
+        cents = round((val - dollars) * 100) if mult == 1 and '.' in num_raw else 0
+        if cents >= 100:
+            dollars += 1
+            cents = 0
+        d_word = _int_to_words(dollars)
+        d_unit = 'dollar' if dollars == 1 and cents == 0 else 'dollars'
+        out = f'{d_word} {d_unit}'
+        if cents > 0:
+            c_unit = 'cent' if cents == 1 else 'cents'
+            out += f' and {_int_to_words(cents)} {c_unit}'
+        if unit_per in ('/yr', '/year'):
+            out += ' per year'
+        elif unit_per in ('/mo', '/month'):
+            out += ' per month'
+        elif unit_per in ('/wk', '/week'):
+            out += ' per week'
+        elif unit_per in ('/day',):
+            out += ' per day'
+        return out
+
+    s = re.sub(
+        r'\$\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)([kKmM])?(/(?:yr|year|mo|month|wk|week|day))?\b',
+        _repl_currency,
+        s,
+    )
+    s = re.sub(r'(\d+(?:\.\d+)?)\s*%', r'\1 percent', s)
+    return re.sub(r'\s{2,}', ' ', s).strip()
+
+
 def _synth_local_wav(text: str, out_wav: Path, *, rate: str = '+0%') -> Path:
     """Synthesize locally via Piper ONNX -> espeak-ng fallback, normalized to 48kHz stereo 16-bit PCM WAV."""
+    spoken = normalize_tts_text(text)
     raw_wav = out_wav.with_suffix('.local_raw.wav')
     try:
         try:
-            _synth_piper_wav(text, raw_wav, rate=rate, timeout_sec=15.0)
+            _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=15.0)
         except Exception as exc:
             print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
-            _synth_espeak_wav(text, raw_wav, timeout_sec=10.0)
+            _synth_espeak_wav(spoken, raw_wav, timeout_sec=10.0)
         normalize_wav_48k_stereo(raw_wav, out_wav, min_bytes=1024)
     finally:
         if raw_wav.exists():
@@ -283,11 +360,12 @@ def _synth_raw_for_pacing(text: str, voice: str, rate: str, pitch: str, raw_wav:
     """Fast-path local TTS into raw_wav when _synth_tts is unmocked (avoids redundant pre-trim FFmpeg spawn)."""
     if _synth_tts is not _DEFAULT_SYNTH_TTS:
         return asyncio.run(_synth_tts(text, voice, rate, pitch, raw_wav))
+    spoken = normalize_tts_text(text)
     try:
-        _synth_piper_wav(text, raw_wav, rate=rate, timeout_sec=15.0)
+        _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=15.0)
     except Exception as exc:
         print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
-        _synth_espeak_wav(text, raw_wav, timeout_sec=10.0)
+        _synth_espeak_wav(spoken, raw_wav, timeout_sec=10.0)
     return []
 
 

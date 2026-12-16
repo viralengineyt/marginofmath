@@ -220,6 +220,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
+      - name: Preload and verify Piper neural TTS voice
+        run: |
+          mkdir -p ~/.cache/piper
+          python -c "from engine.renderer.audio_mixer import _ensure_piper_voice_files; onnx, cfg = _ensure_piper_voice_files(timeout_sec=60.0); print('Piper verified:', onnx, onnx.stat().st_size, cfg, cfg.stat().st_size)"
+
       - name: Generate unified video bundle
         id: render
         env:
@@ -347,6 +352,11 @@ jobs:
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
 
+      - name: Preload and verify Piper neural TTS voice
+        run: |
+          mkdir -p ~/.cache/piper
+          python -c "from engine.renderer.audio_mixer import _ensure_piper_voice_files; onnx, cfg = _ensure_piper_voice_files(timeout_sec=60.0); print('Piper verified:', onnx, onnx.stat().st_size, cfg, cfg.stat().st_size)"
+
       - name: Download bundle from current run
         if: needs.prepare.outputs.source_run_id == ''
         uses: actions/download-artifact@v4
@@ -407,6 +417,11 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
           pip install -r requirements.txt
+
+      - name: Preload and verify Piper neural TTS voice
+        run: |
+          mkdir -p ~/.cache/piper
+          python -c "from engine.renderer.audio_mixer import _ensure_piper_voice_files; onnx, cfg = _ensure_piper_voice_files(timeout_sec=60.0); print('Piper verified:', onnx, onnx.stat().st_size, cfg, cfg.stat().st_size)"
 
       - name: Download bundle from current run
         if: needs.prepare.outputs.source_run_id == ''

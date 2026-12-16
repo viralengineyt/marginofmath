@@ -2501,7 +2501,7 @@ def build_libx264_encode_args(fps: int) -> list[str]:
     return [
         '-r', str(fps), '-fps_mode', 'cfr',
         '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-        '-preset', 'veryfast', '-crf', '20', '-tune', 'animation',
+        '-preset', 'faster', '-crf', '20', '-tune', 'animation',
     ]
 
 
@@ -2610,12 +2610,12 @@ def compile_keyframe_scene_clip(
         subprocess.run(cmd, check=True)
         return out_mp4
 
-    # Use up to 3 keyframes with 15fps xfade -> 60fps CFR output for ~4x faster software encode.
-    kfs = valid[:3]
+    # Chain xfade across all k keyframes with 15fps intermediate -> target 60fps CFR output.
+    kfs = valid
     k = len(kfs)
     fade_d = min(float(transition_sec), exact_dur / (k + 0.5))
     seg = (exact_dur + (k - 1) * fade_d) / k
-    xfade_fps = min(4, eff_fps)
+    xfade_fps = min(15, eff_fps)
 
     cmd = [ff, '-y', '-v', 'error']
     for kf in kfs:
@@ -2628,13 +2628,17 @@ def compile_keyframe_scene_clip(
             f'fps={eff_fps},format=yuv420p[v]'
         )
     else:
-        off1 = max(0.05, seg - fade_d)
-        off2 = max(off1 + 0.05, 2.0 * seg - 2.0 * fade_d)
-        vf = (
-            f'[0:v][1:v]xfade=transition=fade:duration={fade_d:.4f}:offset={off1:.4f}[v01];'
-            f'[v01][2:v]xfade=transition=fade:duration={fade_d:.4f}:offset={off2:.4f},'
-            f'fps={eff_fps},format=yuv420p[v]'
-        )
+        parts: list[str] = []
+        prev_lbl = '[0:v]'
+        for idx_k in range(1, k):
+            off_k = max(0.05 * idx_k, idx_k * seg - idx_k * fade_d)
+            out_lbl = f'[v{idx_k:02d}]' if idx_k < k - 1 else '[v]'
+            tail_fps = f',fps={eff_fps},format=yuv420p' if idx_k == k - 1 else ''
+            parts.append(
+                f'{prev_lbl}[{idx_k}:v]xfade=transition=fade:duration={fade_d:.4f}:offset={off_k:.4f}{tail_fps}{out_lbl}'
+            )
+            prev_lbl = out_lbl
+        vf = ';'.join(parts)
 
     cmd.extend([
         '-filter_complex', vf,
