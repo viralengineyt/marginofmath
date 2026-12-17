@@ -155,6 +155,13 @@ _BANK_AND_COUNTRY_RULE_RE = re.compile(
     r'\blisa\b|'
     r'\b(?:hsa|529\s+plan|irs|hmrc|fdic|fscs|ecb|social\s+security|national\s+insurance|medicare|nhs)\b|'
     r'\b(?:help\s+to\s+buy|stamp\s+duty|council\s+tax|capital\s+gains\s+tax|inheritance\s+tax|state\s+pension|federal\s+tax|tax\s+bracket)\b|'
+    r'\b(?:ppf|epf|epfo|nps|elss|tds|itr|gst|rrsp|tfsa|resp|cra|ato|superannuation|kiwisaver|cpf|mpf)\b|'
+    r'\b(?:section|sec\.?|u\/s)\s*\d{2,3}[a-z]{0,3}\b|'
+    r'\b80\s*(?:c|ccd|d|e|g|tta|ttb)\b|'
+    r'\b(?:income\s+tax\s+act|old\s+tax\s+regime|new\s+tax\s+regime|tax\s+code|tax\s+section)\b|'
+    r'\b(?:rbi|sebi|irdai|pfrda|npci|reserve\s+bank(?:\s+of\s+\w+)?|securities\s+and\s+exchange\s+commission|finra|cfpb|fca|asic|osfi|bank\s+of\s+canada|bank\s+of\s+japan|people\'s\s+bank\s+of\s+china)\b|'
+    r'\b(?:sbi|state\s+bank\s+of\s+india|hdfc|icici|axis\s+bank|kotak|yes\s+bank|pnb|punjab\s+national\s+bank|bank\s+of\s+baroda|canara\s+bank|union\s+bank|indusind|idfc|bajaj\s+finance|paytm|phonepe|zerodha|groww|upstox|lic)\b|'
+    r'\b(?:td\s+bank|rbc|royal\s+bank|scotiabank|bmo|cibc|commonwealth\s+bank|westpac|anz\s+bank|national\s+australia\s+bank|dbs|ocbc|uob|standard\s+chartered|deutsche\s+bank|bnp\s+paribas|ubs|credit\s+suisse|ing\s+bank|morgan\s+stanley|discover\s+bank|ally\s+bank|sofi|paypal|klarna|afterpay)\b|'
     r'\b(?:federal\s+reserve|bank\s+of\s+england|bank\s+of\s+america|chase\s+bank|jpmorgan|jp\s+morgan|wells\s+fargo|citibank|citi\s+bank|capital\s+one|goldman\s+sachs|barclays|hsbc|lloyds|natwest|santander|monzo|revolut|charles\s+schwab|fidelity|vanguard|robinhood|american\s+express|amex)\b'
     r')',
     re.IGNORECASE,

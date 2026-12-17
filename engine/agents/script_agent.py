@@ -60,6 +60,13 @@ _TAX_RETIREMENT_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'\b(?:irs|hmrc|fdic|fscs|ecb)\b', re.I), 'financial regulators'),
     (re.compile(r'\b(?:social\s+security|national\s+insurance|medicare|nhs|state\s+pension)\b', re.I), 'public benefits'),
     (re.compile(r'\b(?:help\s+to\s+buy|stamp\s+duty|council\s+tax|capital\s+gains\s+tax|inheritance\s+tax|federal\s+tax|tax\s+bracket)\b', re.I), 'tax costs'),
+    (re.compile(r'\b(?:ppf|epf|epfo|nps|elss|rrsp|tfsa|resp|superannuation|kiwisaver|cpf|mpf)\b', re.I), 'retirement account'),
+    (re.compile(r'\b(?:tds|itr|gst)\b', re.I), 'tax'),
+    (re.compile(r'\b(?:section|sec\.?|u\/s)\s*\d{2,3}[a-z]{0,3}\b', re.I), 'tax rules'),
+    (re.compile(r'\b80\s*(?:c|ccd|d|e|g|tta|ttb)\b', re.I), 'tax rules'),
+    (re.compile(r'\b(?:income\s+tax\s+act|old\s+tax\s+regime|new\s+tax\s+regime|tax\s+code|tax\s+section)\b', re.I), 'tax rules'),
+    (re.compile(r'\b(?:cra|ato|rbi|sebi|irdai|pfrda|npci|reserve\s+bank(?:\s+of\s+\w+)?|securities\s+and\s+exchange\s+commission|finra|cfpb|fca|asic|osfi|bank\s+of\s+canada|bank\s+of\s+japan|people\'s\s+bank\s+of\s+china)\b', re.I), 'financial regulators'),
+    (re.compile(r'\b(?:sbi|state\s+bank\s+of\s+india|hdfc|icici|axis\s+bank|kotak|yes\s+bank|pnb|punjab\s+national\s+bank|bank\s+of\s+baroda|canara\s+bank|union\s+bank|indusind|idfc|bajaj\s+finance|paytm|phonepe|zerodha|groww|upstox|lic|td\s+bank|rbc|royal\s+bank|scotiabank|bmo|cibc|commonwealth\s+bank|westpac|anz\s+bank|national\s+australia\s+bank|dbs|ocbc|uob|standard\s+chartered|deutsche\s+bank|bnp\s+paribas|ubs|credit\s+suisse|ing\s+bank|morgan\s+stanley|discover\s+bank|ally\s+bank|sofi|paypal|klarna|afterpay)\b', re.I), 'a major lender'),
     (re.compile(r'\b(?:federal\s+reserve|bank\s+of\s+england|bank\s+of\s+america|chase\s+bank|jpmorgan|jp\s+morgan|wells\s+fargo|citibank|citi\s+bank|capital\s+one|goldman\s+sachs|barclays|hsbc|lloyds|natwest|santander|monzo|revolut|charles\s+schwab|fidelity|vanguard|robinhood|american\s+express|amex)\b', re.I), 'a major lender'),
 )
 _DANGLING_TAIL_WORD_RE = re.compile(
@@ -247,7 +254,7 @@ def write_script(
         insights_note += (
             f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
             '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
-            'putting Finley inside a real US/UK life-stage dilemma (first salary after rent/commute, 0% APR car '
+            'putting Finley inside a real universal life-stage dilemma (first salary after rent/commute, 0% APR car '
             'deal trap, daily habit vs. house deposit, or debt vs. cash buffer) with Frame-1 Mute Contrast & Cover '
             'Frame legibility (2–3 bold numbers/words + Finley reaction visible at 0.0s before audio registers). '
             'Structure the arc around EITHER exponential escalation rungs (1 yr -> 5 yr -> 10 yr -> 20 yr / '
@@ -312,10 +319,10 @@ def write_script(
         '"In conclusion", "Let\'s dive in", "Today we are going to", "In this video", "In today\'s video", '
         '"Here\'s the catch", "Imagine this", "Crucially", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
         '- Return a JSON object with:\n'
-        '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real US/UK everyday money angle with genuine curiosity using US "$" or currency-neutral framing ("%", hours, ratios—never UK-only "£" in title or Frame-1 hook; NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
+        '  * title: conversational, curiosity-driven human title strictly under 58 characters pairing a real universal everyday money angle with genuine curiosity using US "$" or currency-neutral framing ("%", hours, ratios—never UK-only "£" in title or Frame-1 hook; NO "X vs Y: The Truth!" or colon-heavy SEO templates)\n'
         '  * description: 2–3 short, natural, human sentences summarizing the everyday dilemma and math takeaway in plain English (zero keyword stuffing, zero hashtags, zero boilerplate)\n'
         '  * instagram_caption: optional 1–2 tight, save-worthy human reflection/rule sentences tailored to Instagram (zero YouTube wording or subscribe CTAs)\n'
-        '  * tags: 3–5 specific US/UK personal finance search strings\n'
+        '  * tags: 3–5 specific universal personal finance search strings\n'
         '  * margin_rule: 7–15 words (~2.5s) ALWAYS starting with "Margin Rule: " (including the colon for a crisp pause), landing one memorable, save-worthy named rule or concrete series callback (e.g., "Margin Rule: price the unit weight, never the bag") with numbers spelled naturally and ending on an open forward-leading loop bridge (e.g., "—which explains why", "—before deciding whether to", or ", because") with NO terminal dead-stop period, passive question, verbal "subscribe"/"like"/"comment"/"follow for more" begging, or meta-stamp so it grammatically leads directly back into Beat 1\'s opening contradiction at t=0.0s\n'
         '  * beats: 5–6 objects (payoff beat lands the concrete dollar/time outcome plus a save-worthy series callback to the Margin Rule with ZERO subscribe/like/comment begging). Each beat has:\n'
         '- story_role, spoken_text, badge_text (max 34 chars; optional / empty "" if unused)\n'
