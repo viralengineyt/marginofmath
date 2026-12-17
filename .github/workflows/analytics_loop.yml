@@ -45,6 +45,9 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          WINDSOR_API_KEY: ${{ secrets.WINDSOR_API_KEY }}
+          WINDSOR_DATA_SOURCES: ${{ vars.WINDSOR_DATA_SOURCES || 'youtube' }}
+          WINDSOR_ACCOUNTS_YOUTUBE: ${{ vars.WINDSOR_ACCOUNTS_YOUTUBE }}
         run: |
           if [ "${DRY_RUN}" = "true" ]; then
             python analytics_loop.py --dry-run

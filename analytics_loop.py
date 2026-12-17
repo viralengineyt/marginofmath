@@ -123,6 +123,59 @@ def _build_youtube_analytics_client() -> Any:
     return build('youtubeAnalytics', 'v2', credentials=creds, cache_discovery=False)
 
 
+def _fetch_windsor_metrics(
+    short_ids: list[str],
+    long_ids: list[str],
+    *,
+    days: int,
+    mcp_manager: Any = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], str]:
+    """Per-video metrics from Windsor.ai (YouTube connector) when the Analytics API is unavailable.
+
+    Windsor reports all traffic sources together, so Shorts metrics here are channel-wide
+    for the video rather than Shorts-feed-only. Returns (shorts, longs, note).
+    """
+    if mcp_manager is None:
+        if not os.environ.get('WINDSOR_API_KEY', '').strip():
+            return {}, {}, 'windsor_not_configured'
+        try:
+            from engine.mcp.client import MCPConnectorManager
+
+            mcp_manager = MCPConnectorManager()
+        except Exception as exc:  # optional connector
+            return {}, {}, f'windsor_unavailable:{type(exc).__name__}'
+    try:
+        from engine.mcp.connectors import WindsorAnalyticsConnector
+
+        windsor = WindsorAnalyticsConnector(mcp_manager)
+        if not windsor.is_configured():
+            return {}, {}, 'windsor_not_configured'
+        rows = windsor.fetch_account_metrics(date_preset=f'last_{max(1, int(days))}d')
+    except Exception as exc:  # never fail the loop on a connector error
+        return {}, {}, f'windsor_error:{type(exc).__name__}'
+    by_id = {str(r.get('video_id')): r for r in rows if str(r.get('platform') or 'youtube') == 'youtube'}
+    shorts: dict[str, dict[str, Any]] = {}
+    longs: dict[str, dict[str, Any]] = {}
+    for ids, target, source in ((short_ids, shorts, 'SHORTS_FEED'), (long_ids, longs, 'LONGFORM')):
+        for vid in ids:
+            r = by_id.get(vid)
+            if not r:
+                continue
+            metric = _normalize_metric_row(
+                {
+                    'views': r.get('views'),
+                    'averageViewDuration': r.get('average_view_duration_sec'),
+                    'averageViewPercentage': r.get('average_view_percentage'),
+                    'subscribersGained': r.get('subscribers_gained'),
+                    'estimatedMinutesWatched': r.get('estimated_minutes_watched'),
+                },
+                source=source,
+            )
+            metric['data_source'] = 'windsor_ai'
+            target[vid] = metric
+    return shorts, longs, f'windsor_rows={len(by_id)}'
+
+
 def filter_mature_videos(
     videos: list[dict[str, Any]],
     *,
@@ -1641,6 +1694,18 @@ def run_analytics_loop(
                     flush=True,
                 )
 
+    windsor_note = ''
+    if fetch_status.startswith('fallback_') and analytics_client is None:
+        w_shorts, w_longs, windsor_note = _fetch_windsor_metrics(
+            [v['video_id'] for v in mature_shorts],
+            [v['video_id'] for v in mature_longs],
+            days=days,
+        )
+        print(f'Windsor.ai fallback: {windsor_note}, matched {len(w_shorts)} Shorts / {len(w_longs)} long-form.', flush=True)
+        if w_shorts or w_longs:
+            fetched_shorts, fetched_longs = w_shorts, w_longs
+            fetch_status = 'windsor_seeded'
+
     fetch_iso = ref_now.isoformat(timespec='seconds')
     updated_state = json.loads(json.dumps(state))
     csv_matched = 0
@@ -1743,6 +1808,7 @@ def run_analytics_loop(
         'dry_run': dry_run,
         'status': fetch_status,
         'csv_matched_count': csv_matched,
+        'windsor': windsor_note,
         'mature_shorts_count': len(mature_shorts),
         'mature_longform_count': len(mature_longs),
         'fetched_shorts_count': len(fetched_shorts),
