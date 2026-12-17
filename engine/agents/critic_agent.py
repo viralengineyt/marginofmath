@@ -212,7 +212,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     if is_story_arc and cfg.get('story_word_count'):
         sw_low, sw_high = cfg['story_word_count']
         if not sw_low <= words <= sw_high:
-            return f'Narration has {words} words. Target {sw_low}–{sw_high} words for a 45–55s everyday story-arc Short.'
+            return f'Narration has {words} words. Target {sw_low}–{sw_high} words for a 35–50s everyday story-arc Short.'
     elif not cfg['word_count'][0] <= words <= cfg['word_count'][1]:
         return f'Narration has {words} words. Target the configured range {cfg["word_count"]}.'
 
@@ -339,7 +339,7 @@ def critique_script(
         prompt += '\nCheck that this assigned trial preserves its example numbers and proof order: ' + json.dumps(experiment, ensure_ascii=False)
     elif is_story_mode:
         prompt += (
-            '\nStory-mode guidance: do NOT reject a 45–55s everyday story Short solely for omitting `choices` or a '
+            '\nStory-mode guidance: do NOT reject a 35–50s everyday story Short solely for omitting `choices` or a '
             '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake. '
             'DO reject abrupt dead-stop endings and require `margin_rule` to bridge grammatically and rhythmically back into Beat 1.'
         )

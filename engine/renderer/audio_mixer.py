@@ -26,6 +26,10 @@ class ShortRuntime(PacingError):
         self.rate_factor = rate_factor
 
 
+
+SHORT_ATEMPO_MIN = 0.94
+SHORT_ATEMPO_MAX = 1.10
+
 def _read_pcm_mono_samples(media_path: Path, sample_rate: int = 16000) -> tuple[array, int]:
     """Load mono 16-bit PCM samples from WAV directly or from MP4/M4A/MP3 via FFmpeg."""
     if media_path.suffix.lower() == '.wav':
@@ -1612,12 +1616,20 @@ def build_timed_audio_and_timeline(
     concat_txt = work_dir / 'concat.txt'
     concat_txt.write_text('\n'.join(f"file '{p.name}'" for p in norm_segs) + '\n', encoding='utf-8')
 
-    target_win = (46.0, 54.0) if final_window else (float(low), float(high))
+    if final_window:
+        target_win = (float(final_window[0]) + 1.0, float(final_window[1]) - 1.0)
+    else:
+        target_win = (float(low), float(high))
+    raw_ratio = 1.0
     if cursor > 0 and (cursor < target_win[0] or cursor > target_win[1]):
-        target_mid = 50.0 if final_window else (float(low) + float(high)) / 2.0
-        raw_ratio = cursor / max(1.0, target_mid)
-        # Apply pitch-preserving atempo in [0.85, 1.35] (or chained via _atempo_filter_chain if needed) so Shorts always land inside 46-54s.
-        ratio = raw_ratio if (raw_ratio < 0.85 or raw_ratio > 1.35) else max(0.85, min(1.35, raw_ratio))
+        target_edge = target_win[0] if cursor < target_win[0] else target_win[1]
+        raw_ratio = cursor / max(1.0, target_edge)
+    # Nudge speed only within a natural range so the voice never sounds slowed or rushed;
+    # a Short that is naturally shorter stays shorter instead of being stretched.
+    ratio = max(SHORT_ATEMPO_MIN, min(SHORT_ATEMPO_MAX, raw_ratio))
+    if cursor > 0 and abs(ratio - 1.0) >= 0.005:
+        if abs(raw_ratio - ratio) > 1e-6:
+            print(f'[TTS] Wanted atempo {raw_ratio:.3f}, applying {ratio:.3f} to keep a natural voice.', flush=True)
         master_raw = work_dir / 'master_voice_48k.wav'
         master_scaled = work_dir / 'master_voice_scaled_48k.wav'
         _run_ffmpeg('-f', 'concat', '-safe', '0', '-i', str(concat_txt), '-c:a', 'pcm_s16le', str(master_raw))

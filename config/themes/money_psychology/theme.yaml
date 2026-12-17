@@ -65,9 +65,9 @@ audio:
   hook_max_sec: 2.0
   story_hook_max_sec: 3.5
   caption_pause_sec: 0.24
-  duration_sec: [40.0, 51.0]
-  final_duration_sec: [45, 55]
-  story_final_duration_sec: [45, 55]
+  duration_sec: [30.0, 51.0]
+  final_duration_sec: [30, 55]
+  story_final_duration_sec: [30, 55]
   max_proof_hold_sec: 3
   sound_design: true
   rhythmic_bed_db: -28
@@ -172,7 +172,7 @@ script:
   hook_words: [4, 7]
   story_hook_words: [4, 13]
   word_count: [68, 142]
-  story_word_count: [108, 142]
+  story_word_count: [88, 132]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]

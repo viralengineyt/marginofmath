@@ -169,7 +169,7 @@ class TestBatch4SprintRollout(unittest.TestCase):
         short_copy = _story_arc_short_script()
         short_copy['beats'][1]['spoken_text'] = 'You owe four thousand dollars at four percent interest and want it gone.'
         err = validate_script(self.theme_cfg['script'], short_copy, story_mode=True)
-        self.assertIn('45–55s', err)
+        self.assertIn('35–50s', err)
 
     def test_longform_3_act_case_study_chapters_thumbnail_and_cadence_slots(self):
         history = [{'video_id': '8rx-tYq4nOo', 'title': 'Would You Spend $14 to Save $6 on Shipping?'}]
