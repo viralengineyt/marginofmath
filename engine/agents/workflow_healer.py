@@ -95,6 +95,7 @@ def classify_failure(
     log_text: str,
     has_bundle_artifact: bool,
     already_recovered: bool = False,
+    youtube_already_published: bool = False,
 ) -> RecoveryPlan:
     """Classify a failed workflow run into a safe, bounded recovery action."""
     content_mode = infer_content_mode(workflow_name)
@@ -102,6 +103,15 @@ def classify_failure(
         return RecoveryPlan(
             action="skip",
             reason="Recovery already attempted for this run/chain; skipping to prevent loops.",
+            run_id=run_id,
+            workflow_name=workflow_name,
+            content_mode=content_mode,
+        )
+
+    if youtube_already_published:
+        return RecoveryPlan(
+            action="skip",
+            reason="publish_youtube succeeded in this run; failure came later. Not re-publishing to avoid a duplicate upload.",
             run_id=run_id,
             workflow_name=workflow_name,
             content_mode=content_mode,
@@ -192,6 +202,30 @@ def _deterministic_diagnosis(workflow_name: str, run_id: str, tail: str) -> dict
     }
 
 
+_FAILED_LINE = re.compile(r"^(?:FAILED|ERROR) (\S+)", re.M)
+
+
+def _run_pytest(repo_root: Path, timeout_sec: int = 420) -> tuple[bool, set[str] | None, str]:
+    """Run pytest; return (passed, failed node ids or None if pytest could not run, output)."""
+    try:
+        proc = subprocess.run(
+            ["python", "-m", "pytest", "-q", "-rfE", "-p", "no:cacheprovider"],
+            cwd=str(repo_root),
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=timeout_sec,
+        )
+    except subprocess.TimeoutExpired as exc:
+        return False, None, f"pytest timed out after {timeout_sec}s: {exc}"
+    output = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    if proc.returncode == 0:
+        return True, set(), output
+    if proc.returncode in (1,):  # tests ran, some failed
+        return False, set(_FAILED_LINE.findall(output)), output
+    return False, None, output  # usage error / no tests / pytest missing
+
+
 def apply_and_verify_fix(
     diagnosis: dict[str, Any],
     *,
@@ -213,24 +247,26 @@ def apply_and_verify_fix(
     if search not in original:
         return {"applied": False, "pytest_passed": False, "reason": f"Search snippet not found in {rel_file}"}
 
+    baseline_failures: set[str] | None = None
+    if run_tests:
+        baseline_ok, baseline_failures, _ = _run_pytest(repo_root)
+        if baseline_failures is None and not baseline_ok:
+            return {"applied": False, "pytest_passed": False, "reason": "pytest could not run (is it installed?)."}
+
     updated = original.replace(search, replace, 1)
     target.write_text(updated, encoding="utf-8")
 
     if run_tests:
-        proc = subprocess.run(
-            ["python", "-m", "pytest", "-q"],
-            cwd=str(repo_root),
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        if proc.returncode != 0:
+        ok, failures, output = _run_pytest(repo_root)
+        new_failures = (failures or set()) - (baseline_failures or set())
+        if failures is None or (not ok and (new_failures or not baseline_failures)):
             target.write_text(original, encoding="utf-8")
             return {
                 "applied": False,
                 "pytest_passed": False,
-                "reason": "Proposed fix failed pytest; reverted.",
-                "test_output": (proc.stdout + "\n" + proc.stderr)[-1200:],
+                "reason": "Proposed fix failed pytest (new failures vs. main); reverted.",
+                "new_failures": sorted(new_failures)[:20],
+                "test_output": output[-1200:],
             }
 
     return {
@@ -295,9 +331,9 @@ def management_review_pr(
             pass
 
     return {
-        "approved": True,
+        "approved": False,
         "reviewer": "management_supervisor_deterministic",
-        "reason": f"Verified root cause, safe scope ({rel_file}), and passing pytest suite.",
+        "reason": f"LLM review unavailable; tests pass and scope ({rel_file}) is safe, but a human must review this PR.",
     }
 
 
@@ -307,6 +343,14 @@ def _run_gh(args: list[str], *, check: bool = True) -> subprocess.CompletedProce
 
 def _run_git(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["git", *args], text=True, capture_output=True, check=check)
+
+
+HEALER_ACTORS = ("github-actions[bot]",)
+
+
+def is_healer_retry(run_info: dict[str, Any]) -> bool:
+    """A run the healer itself dispatched (workflow_dispatch by the Actions bot) is never retried again."""
+    return str(run_info.get("event") or "") == "workflow_dispatch" and str(run_info.get("actor") or "") in HEALER_ACTORS
 
 
 def fetch_run_context(run_id: str) -> dict[str, Any]:
@@ -323,9 +367,37 @@ def fetch_run_context(run_id: str) -> dict[str, Any]:
     )
     artifacts = [a.strip() for a in (art_proc.stdout or "").splitlines() if a.strip()]
 
+    run_proc = _run_gh(
+        [
+            "api",
+            f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}",
+            "--jq",
+            "{event: .event, actor: .triggering_actor.login, attempt: .run_attempt}",
+        ],
+        check=False,
+    )
+    run_info = json.loads(run_proc.stdout) if run_proc.returncode == 0 and run_proc.stdout.strip() else {}
+
+    jobs_proc = _run_gh(
+        [
+            "api",
+            f"repos/{{owner}}/{{repo}}/actions/runs/{run_id}/jobs?per_page=100",
+            "--jq",
+            ".jobs[] | [.name, (.conclusion // \"\")] | @tsv",
+        ],
+        check=False,
+    )
+    youtube_published = False
+    for line in (jobs_proc.stdout or "").splitlines():
+        name, _, conclusion = line.partition("\t")
+        if "publish_youtube" in name and conclusion.strip() == "success":
+            youtube_published = True
+
     log_proc = _run_gh(["run", "view", str(run_id), "--log-failed"], check=False)
     log_text = log_proc.stdout or log_proc.stderr or ""
     return {
+        "already_recovered": is_healer_retry(run_info),
+        "youtube_already_published": youtube_published,
         "run_id": str(run_id),
         "workflow_name": meta.get("workflowName", "Daily Automated Short"),
         "conclusion": meta.get("conclusion", ""),
@@ -361,15 +433,18 @@ def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False, repo_root: Pa
                 "platforms=youtube",
                 "-f",
                 f"source_run_id={plan.run_id}",
-            ]
+            ],
+            check=False,
         )
         result["dispatched"] = "video_pipeline.yml"
         return result
 
     if plan.action == "retry_transient":
         wf_file = WORKFLOW_TO_FILE.get(plan.workflow_name, "daily_short.yml")
-        _run_gh(["workflow", "run", wf_file, "-f", "platforms=youtube"])
-        result["dispatched"] = wf_file
+        proc = _run_gh(["workflow", "run", wf_file, "-f", "platforms=youtube"], check=False)
+        result["dispatched"] = wf_file if proc.returncode == 0 else ""
+        if proc.returncode != 0:
+            result["dispatch_error"] = (proc.stderr or proc.stdout or "").strip()[-500:]
         return result
 
     if plan.action == "diagnose_and_pr":
@@ -400,12 +475,16 @@ def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False, repo_root: Pa
                 f"- **Resolution:** {diag.get('suggested_fix', '')}\n"
                 f"- **Verification:** `pytest -q` passed\n"
                 f"- **Management Review ({review.get('reviewer')}):** "
-                f"`approved={review.get('approved')}` — {review.get('reason')}\n"
+                f"`approved={review.get('approved')}` — {review.get('reason')}\n\n"
+                "This patch was written by an LLM from failed-run logs. Please review the diff before merging"
+                " (auto-merge is only used when the repo variable HEALER_AUTO_MERGE is 'true').\n"
             )
             pr_proc = _run_gh(["pr", "create", "--base", "main", "--head", branch, "--title", pr_title, "--body", pr_body], check=False)
             pr_url = (pr_proc.stdout or "").strip()
             result["pr_url"] = pr_url
-            if review.get("approved") and pr_url:
+            auto_merge = os.environ.get("HEALER_AUTO_MERGE", "").strip().lower() == "true"
+            result["auto_merge_enabled"] = auto_merge
+            if auto_merge and review.get("approved") and pr_url:
                 _run_gh(["pr", "merge", pr_url, "--auto", "--squash", "--delete-branch"], check=False)
                 wf_file = WORKFLOW_TO_FILE.get(plan.workflow_name, "daily_short.yml")
                 _run_gh(["workflow", "run", wf_file, "-f", "platforms=youtube"], check=False)
@@ -460,6 +539,8 @@ def main() -> None:
             workflow_name=ctx["workflow_name"],
             log_text=ctx["log_text"],
             has_bundle_artifact=ctx["has_bundle_artifact"],
+            already_recovered=ctx.get("already_recovered", False),
+            youtube_already_published=ctx.get("youtube_already_published", False),
         )
     if plan.action == "diagnose_and_pr":
         diag = diagnose_failure(

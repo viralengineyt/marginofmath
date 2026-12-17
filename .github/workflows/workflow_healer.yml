@@ -32,7 +32,7 @@ jobs:
   heal:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,13 +43,17 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Install dependencies (pytest is needed to verify any proposed fix)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+          pip install -r requirements.txt pytest
 
       - name: Run Workflow Healer & Recovery Agent
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEALER_GEMINI_API_KEY: ${{ secrets.HEALER_GEMINI_API_KEY }}
+          # Off unless the repo variable HEALER_AUTO_MERGE is 'true': healer PRs wait for a human review.
+          HEALER_AUTO_MERGE: ${{ vars.HEALER_AUTO_MERGE || 'false' }}
           TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
           EVENT_NAME: ${{ github.event_name }}
