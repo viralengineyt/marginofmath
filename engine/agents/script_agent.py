@@ -258,7 +258,7 @@ def write_script(
         )
         story_words = cfg.get('story_word_count') or [108, 142]
         insights_note += (
-            f'\nEveryday Story-Arc Short (45–55s): target {story_words[0]}–{story_words[1]} spoken words total '
+            f'\nEveryday Story-Arc Short (35–50s): target {story_words[0]}–{story_words[1]} spoken words total '
             '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
             'putting Finley inside a real universal life-stage dilemma (first salary after rent/commute, 0% APR car '
             'deal trap, daily habit vs. house deposit, or debt vs. cash buffer) with Frame-1 Mute Contrast & Cover '
@@ -323,7 +323,7 @@ def write_script(
         'debt traps, inflation purchasing-power erosion, shrinkflation/unit-price illusions, subscription creep, financing '
         'vs. cash opportunity cost, and mental accounting biases using clean "$" examples.\n'
         '- Write Finley\'s narration in clean, complete sentences ending in ".", "?", or "!" (no fragmented mid-clause periods) '
-        'so sentence-level synthesis delivers natural falling pitch and crisp breath pauses while keeping total runtime inside 45–55s.\n'
+        'so sentence-level synthesis delivers natural falling pitch and crisp breath pauses while keeping total runtime inside 35–50s.\n'
         '- NEVER use AI clichés or robotic filler: "Furthermore", "Moreover", "It is important to note", "Delve", '
         '"In conclusion", "Let\'s dive in", "Today we are going to", "In this video", "In today\'s video", '
         '"Here\'s the catch", "Imagine this", "Crucially", "Game-changer", "Unlock", "Picture this", "Let\'s break this down", or textbook definitions.\n'
