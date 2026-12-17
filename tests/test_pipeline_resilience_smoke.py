@@ -418,3 +418,41 @@ def test_thumbnail_copy_clamped_to_three_words():
     copy = extract_thumbnail_copy(ep)
     assert copy["word_count"] <= 3
     assert not copy["repeats_title"]
+
+
+def test_generate_bundle_bypasses_pre_publish_gate_when_video_exists(tmp_path: Path):
+    import engine.pipeline as pipeline_mod
+    import engine.weekly_episode as weekly_mod
+
+    bundle_dir = tmp_path / "bundle"
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    (bundle_dir / "video.mp4").write_bytes(b"MP4DATA" * 20)
+
+    fake_meta = {
+        "content_mode": "longform",
+        "video_file": "video.mp4",
+        "script": {"title": "Test Title", "description": "Test desc", "scenes": [{"spoken_text": "Statement opening."}]},
+        "topic": {"scenario": "Test scenario"},
+    }
+    fake_qa = types.SimpleNamespace(passed=True, reasons=[], failed_gates=[], metrics={"ok": True}, filmstrip_path="")
+
+    with (
+        patch.object(weekly_mod, "generate_longform_bundle", return_value=fake_meta),
+        patch.object(pipeline_mod, "run_mp4_qa_gate", return_value=fake_qa),
+        patch.object(
+            pipeline_mod,
+            "validate_pre_publish_gate",
+            return_value="Pre-publish deduplication gate blocked repeated opening structure 'statement'.",
+        ),
+        patch.object(pipeline_mod, "run_gemini_vision_rule_learner", return_value=(None, [])),
+    ):
+        result = pipeline_mod.generate_bundle(
+            content_mode="longform",
+            bundle_dir=bundle_dir,
+            sample=False,
+            persist_learning=False,
+            archive_dir=None,
+        )
+
+    assert "repeated opening structure" in result["pre_publish_gate_warning"]
+    assert (bundle_dir / "metadata.json").exists()

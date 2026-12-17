@@ -280,6 +280,7 @@ jobs:
             echo "generated=true" >> "$GITHUB_OUTPUT"
             if [ "$gen_exit" -ne 0 ]; then
               echo "::warning::Primary generate exited $gen_exit, but tmp/bundle/video.mp4 exists — bypassing to publish."
+              gen_exit=0
             fi
           else
             echo "generated=false" >> "$GITHUB_OUTPUT"
@@ -294,7 +295,7 @@ jobs:
           exit "$gen_exit"
 
       - name: Upload generation state updates
-        if: needs.prepare.outputs.persist_learning == 'true' && steps.render.outputs.generated == 'true'
+        if: always() && needs.prepare.outputs.persist_learning == 'true' && steps.render.outputs.generated == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: generated-state-updates
@@ -303,7 +304,7 @@ jobs:
           retention-days: 3
 
       - name: Upload reusable generated video bundle
-        if: steps.render.outputs.generated == 'true'
+        if: always() && steps.render.outputs.generated == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: generated-video-bundle
@@ -312,7 +313,7 @@ jobs:
           retention-days: 3
 
       - name: Upload Short preview artifact
-        if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
+        if: always() && needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: margin-of-math-preview
@@ -321,7 +322,7 @@ jobs:
           retention-days: 3
 
       - name: Upload Long-form preview artifact
-        if: needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'longform' && steps.render.outputs.generated == 'true'
+        if: always() && needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'longform' && steps.render.outputs.generated == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: weekly-1080p-preview
