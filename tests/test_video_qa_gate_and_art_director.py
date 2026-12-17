@@ -498,8 +498,17 @@ class TestVideoQAGateAndArtDirector(unittest.TestCase):
                 self.assertEqual(mock_gen.call_count, 1)
                 self.assertIn('mp4_qa_metrics', meta)
 
-            with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample) as mock_fail, patch(
+            # Non-fatal QA notes (motion spikes) ship the Short instead of failing the run.
+            with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample) as mock_soft, patch(
                 'engine.pipeline.run_mp4_qa_gate', return_value=bad,
+            ):
+                pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True)
+                self.assertEqual(mock_soft.call_count, 1)
+
+            # Deterministic technical failures (broken audio stream) still block the upload.
+            broken = QAGateResult(passed=False, failed_gates=['gate5_audio_stream'], reasons=['No audio stream'])
+            with patch('engine.pipeline._render_sample_short_bundle', side_effect=_fake_render_sample) as mock_fail, patch(
+                'engine.pipeline.run_mp4_qa_gate', return_value=broken,
             ):
                 with self.assertRaises(RuntimeError):
                     pipeline.generate_bundle(content_mode='short', bundle_dir=bundle_dir, sample=True)

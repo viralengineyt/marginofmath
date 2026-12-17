@@ -8,6 +8,7 @@ import subprocess
 import threading
 import time
 import urllib.request
+import uuid
 import wave
 from pathlib import Path
 import re
@@ -167,8 +168,43 @@ def _rate_to_length_scale(rate: str) -> float:
     return round(1.0 / mult, 4)
 
 
+PIPER_MIN_TIMEOUT_SEC = 20.0
+PIPER_MAX_TIMEOUT_SEC = 120.0
+
+
+def _piper_timeout_for(text: str) -> float:
+    """Scale Piper's timeout with narration length.
+
+    A flat 15s limit failed on long-form scenes synthesized in parallel (CPU contention) and
+    silently swapped the voice to robotic espeak-ng mid-episode (run 50098152543, Dec 17 2026).
+    """
+    return max(PIPER_MIN_TIMEOUT_SEC, min(PIPER_MAX_TIMEOUT_SEC, PIPER_MIN_TIMEOUT_SEC + 0.1 * len(text or '')))
+
+
+def _synth_piper_with_retry(spoken: str, raw_wav: Path, *, rate: str = '+0%') -> None:
+    """Piper with one longer retry on timeout, then espeak-ng only as a last resort."""
+    timeout = _piper_timeout_for(spoken)
+    try:
+        _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=timeout)
+        return
+    except concurrent.futures.TimeoutError as exc:
+        print(f'[TTS] Piper timed out after {timeout:.0f}s ({type(exc).__name__}); retrying once.', flush=True)
+        try:
+            _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=min(PIPER_MAX_TIMEOUT_SEC * 1.5, timeout * 2.0))
+            return
+        except Exception as retry_exc:
+            print(f'[TTS] Piper unavailable ({type(retry_exc).__name__}: {retry_exc}); falling back to espeak-ng.', flush=True)
+    except Exception as exc:
+        print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
+    _synth_espeak_wav(spoken, raw_wav, timeout_sec=max(10.0, len(spoken or '') * 0.02))
+
+
 def _synth_piper_wav(text: str, out_wav: Path, *, rate: str = '+0%', timeout_sec: float = 15.0) -> None:
-    """Synthesize speech locally using Piper neural TTS under a strict 15s timeout."""
+    """Synthesize speech locally using Piper neural TTS under a timeout.
+
+    Piper writes to a private temp file that only replaces ``out_wav`` on success, so a timed-out
+    synthesis thread (which cannot be killed) never overwrites a fallback voice written later.
+    """
     onnx_path, json_path = _ensure_piper_voice_files(timeout_sec=timeout_sec)
     voice = _load_piper_voice(onnx_path, json_path)
     out_wav.parent.mkdir(parents=True, exist_ok=True)
@@ -179,16 +215,24 @@ def _synth_piper_wav(text: str, out_wav: Path, *, rate: str = '+0%', timeout_sec
     except Exception:
         syn_cfg = None
 
+    tmp_wav = out_wav.with_name(f'{out_wav.stem}.piper-{uuid.uuid4().hex[:10]}.wav')
+
     def _run() -> None:
-        with wave.open(str(out_wav), 'wb') as wf:
+        with wave.open(str(tmp_wav), 'wb') as wf:
             voice.synthesize_wav(text, wf, syn_config=syn_cfg)
 
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
     try:
         fut = pool.submit(_run)
         fut.result(timeout=timeout_sec)
+        tmp_wav.replace(out_wav)
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
+        if tmp_wav.exists():
+            try:
+                tmp_wav.unlink()
+            except OSError:
+                pass
 
     if not out_wav.exists() or out_wav.stat().st_size <= 1024:
         raise RuntimeError(f'Piper output missing or too small: {out_wav}')
@@ -363,11 +407,7 @@ def _synth_local_wav(text: str, out_wav: Path, *, rate: str = '+0%') -> Path:
     spoken = normalize_tts_text(text)
     raw_wav = out_wav.with_suffix('.local_raw.wav')
     try:
-        try:
-            _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=15.0)
-        except Exception as exc:
-            print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
-            _synth_espeak_wav(spoken, raw_wav, timeout_sec=10.0)
+        _synth_piper_with_retry(spoken, raw_wav, rate=rate)
         normalize_wav_48k_stereo(raw_wav, out_wav, min_bytes=1024)
     finally:
         if raw_wav.exists():
@@ -463,11 +503,7 @@ def _synth_raw_for_pacing(text: str, voice: str, rate: str, pitch: str, raw_wav:
     if _synth_tts is not _DEFAULT_SYNTH_TTS or (voice and str(voice).startswith('en-US-') and not _EDGE_TTS_CIRCUIT_OPEN):
         return asyncio.run(_synth_tts(text, voice, rate, pitch, raw_wav))
     spoken = normalize_tts_text(text)
-    try:
-        _synth_piper_wav(spoken, raw_wav, rate=rate, timeout_sec=15.0)
-    except Exception as exc:
-        print(f'[TTS] Piper unavailable ({type(exc).__name__}: {exc}); falling back to espeak-ng.', flush=True)
-        _synth_espeak_wav(spoken, raw_wav, timeout_sec=10.0)
+    _synth_piper_with_retry(spoken, raw_wav, rate=rate)
     return []
 
 

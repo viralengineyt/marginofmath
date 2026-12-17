@@ -52,10 +52,15 @@ jobs:
           HEALER_GEMINI_API_KEY: ${{ secrets.HEALER_GEMINI_API_KEY }}
           TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           args=(--run-id "$TARGET_RUN_ID" --report-path tmp/healer_report.json)
           if [ "$DRY_RUN" = "true" ]; then
             args+=(--dry-run)
+          fi
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            # Automatic triggers only recover scheduled runs on main (never previews, branch tests or retries).
+            args+=(--only-scheduled)
           fi
           python -m engine.agents.workflow_healer "${args[@]}"
 
