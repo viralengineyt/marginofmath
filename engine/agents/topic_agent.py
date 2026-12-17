@@ -15,6 +15,7 @@ from engine.agents.script_packaging_rules import (
     classify_title_pattern,
     has_ai_cliche,
     has_uk_only_currency,
+    validate_universal_money_math_purity,
 )
 from engine.agents.strategy_store import (
     DEFAULT_STRATEGY_WEIGHTS_PATH,
@@ -331,7 +332,7 @@ def pick_topic(
         f'target_hook_pattern={target_hook_pattern}, target_visual_recipe={target_visual_recipe}.'
         '\n- Currency framing lock: use US "$" or currency-neutral framing ("%", hours, ratios) in title and Frame-1 hook '
         '(never UK-only "£" in titles, hooks, or thumbnails; natural UK/US details remain fine in body examples).'
-        '\n- Everyday US/UK story focus: put Finley inside a relatable household money dilemma '
+        '\n- Everyday universal story focus: put Finley inside a relatable household money dilemma '
         '(first salary after rent/commute, 0% APR car deal trap, daily habit vs. house deposit, or debt vs. emergency buffer) '
         'with a clear human stake and turning point.'
     )
@@ -377,6 +378,8 @@ def pick_topic(
             rejection_reasons.append('contains robotic AI cliché phrasing')
         if has_uk_only_currency(candidate_angle.get('title', '')) or has_uk_only_currency(candidate_angle.get('contrarian_objection', '')):
             rejection_reasons.append('uses UK-only £ currency in title or Frame-1 hook (use US "$" or currency-neutral framing)')
+        if validate_universal_money_math_purity(' '.join(candidate_angle.get(k, '') for k in candidate_angle)):
+            rejection_reasons.append('names a bank or institution or cites a country tax code (keep it universal behavioral money math)')
         if _has_back_to_back_numbers(
             [candidate_angle['scenario'], candidate_angle['math_insight'], candidate_angle.get('title', '')],
             recent_core_numbers if recent_core_numbers else last_numbers,
