@@ -36,6 +36,7 @@ from engine.agents.script_packaging_rules import (
     validate_packaging,
     validate_spoken_cadence,
     validate_title_variety,
+    validate_no_unsourced_statistics,
     validate_universal_money_math_purity,
     validate_us_or_neutral_currency,
 )
@@ -539,7 +540,11 @@ def validate_longform_ai_slop_and_purity(episode: dict) -> str:
         if isinstance(s, dict):
             parts.extend([str(s.get('heading') or ''), str(s.get('evidence') or ''), str(s.get('spoken_text') or '')])
     blob = ' '.join(p for p in parts if p)
-    return validate_human_voice(blob) or validate_universal_money_math_purity(blob)
+    return (
+        validate_human_voice(blob)
+        or validate_universal_money_math_purity(blob)
+        or validate_no_unsourced_statistics(blob)
+    )
 
 
 def validate_longform_episode(episode: dict, plan: dict, history: list[dict]) -> str:

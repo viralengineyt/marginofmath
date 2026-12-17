@@ -419,6 +419,7 @@ def generate_short_bundle(
                         script,
                         experiment=experiment,
                         story_mode=is_story_mode,
+                        brief=(topic or {}).get('video_brief'),
                     )
                 else:
                     reason = 'Script writer returned empty beats.'

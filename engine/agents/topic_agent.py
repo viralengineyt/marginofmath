@@ -17,6 +17,7 @@ from engine.agents.script_packaging_rules import (
     has_uk_only_currency,
     validate_universal_money_math_purity,
 )
+from engine.agents.planner_agent import build_video_brief
 from engine.agents.strategy_store import (
     DEFAULT_STRATEGY_WEIGHTS_PATH,
     HOOK_PATTERNS,
@@ -405,6 +406,10 @@ def pick_topic(
     }
     if retention_context:
         result['retention_guidance'] = retention_context
+    try:
+        result['video_brief'] = build_video_brief(result, insights_json)
+    except Exception as exc:  # the brief is guidance; never block a run on it
+        print(f'[Planner] brief skipped ({type(exc).__name__}): {exc}', flush=True)
     if matched_outlier:
         result['outlier_variation'] = matched_outlier
     if blocked_hooks:

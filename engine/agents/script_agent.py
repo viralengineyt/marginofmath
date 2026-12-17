@@ -14,6 +14,7 @@ from engine.agents.script_packaging_rules import (
     validate_opening_variety,
     validate_spoken_cadence,
     validate_title_variety,
+    validate_no_unsourced_statistics,
     validate_universal_money_math_purity,
     validate_us_or_neutral_currency,
 )
@@ -28,6 +29,7 @@ from engine.agents.strategy_store import (
     load_strategy_weights,
     weighted_choice_from_weights,
 )
+from engine.agents.planner_agent import format_video_brief
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
@@ -49,7 +51,11 @@ def validate_short_ai_slop_and_purity(script_data: dict) -> str:
             parts.append(str(b.get('spoken_text') or ''))
             parts.append(str(b.get('badge_text') or ''))
     full_blob = ' '.join(p for p in parts if p)
-    return validate_human_voice(full_blob) or validate_universal_money_math_purity(full_blob)
+    return (
+        validate_human_voice(full_blob)
+        or validate_universal_money_math_purity(full_blob)
+        or validate_no_unsourced_statistics(full_blob)
+    )
 
 
 _TAX_RETIREMENT_REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -296,10 +302,13 @@ def write_script(
             + ', and recent closing lines: ' + json.dumps(topic.get('blocked_closings', []), ensure_ascii=False)
             + (f"\nOpening & title variety lock: do NOT start beat 0 with '{last_open_struct}' structure, and do NOT reuse title pattern '{last_title_sig}'." if (last_open_struct or last_title_sig) else '')
         )
+    brief_text = format_video_brief(topic.get('video_brief') or {})
+    if brief_text:
+        insights_note += '\nVideo brief from the planner (follow it; it outranks general guidance above):\n' + brief_text
     prompt = (
         f'{prompt_md}'
         + (f'\nLearned Edit & Video QA Rules (apply strictly):\n{learned_rules_block}' if learned_rules_block else '')
-        + f'\nTopic: {json.dumps(topic, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
+        + f'\nTopic: {json.dumps({k: v for k, v in topic.items() if k != "video_brief"}, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
         'VOICE & PACKAGING QUALITY (MANDATORY):\n'
         '- 0–3s CONTRADICTION + EXACT DOLLAR GAP COLD OPEN: Sentence 1 MUST open in media res with a counterintuitive '
         'real-dollar contradiction and exact numbers (e.g. "Paying off a $12,000 balance early can quietly leave you $4,300 poorer—here is the math."). '

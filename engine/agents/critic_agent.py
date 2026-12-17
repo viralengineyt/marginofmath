@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 import re
 
+from engine.agents.planner_agent import format_video_brief
 from engine.agents.script_packaging_rules import (
     ABRUPT_DEAD_STOP_RE,
     has_banned_display_stamp,
@@ -300,6 +301,7 @@ def critique_script(
     theme_cfg: dict, models_cfg: dict, script_data: dict, *, experiment: dict | None = None,
     story_mode: bool | None = None, trailing_silence_ms: float | None = None,
     audio_path: Path | None = None,
+    brief: dict | None = None,
 ) -> tuple[bool, str]:
     cfg = theme_cfg['script']
     is_story_mode = (experiment is None) if story_mode is None else bool(story_mode and experiment is None)
@@ -340,6 +342,12 @@ def critique_script(
             '\nStory-mode guidance: do NOT reject a 45–55s everyday story Short solely for omitting `choices` or a '
             '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake. '
             'DO reject abrupt dead-stop endings and require `margin_rule` to bridge grammatically and rhythmically back into Beat 1.'
+        )
+    brief_text = format_video_brief(brief or {})
+    if brief_text:
+        prompt += (
+            '\nThe planner set this brief. Reject the script if it breaks a must-avoid item or misses the angle; '
+            'otherwise judge it on the requirements above:\n' + brief_text
         )
     try:
         verdict = generate_json(
