@@ -86,6 +86,8 @@ def load_retention_context(
                 ri = data.get('retention_insights') or {}
                 return {
                     'status': data.get('status', ''),
+                    'mcp_sources': data.get('mcp_sources', []),
+                    'videos_analyzed': len(data.get('videos') or []),
                     'hook_guidance': ri.get('hook_guidance', ''),
                     'pacing_guidance': ri.get('pacing_guidance', ''),
                     'ending_guidance': ri.get('ending_guidance', ''),

@@ -36,6 +36,8 @@ from engine.agents.script_packaging_rules import validate_hook_opening
 from engine.agents.strategy_store import atomic_write_text
 from engine.agents.topic_agent import pick_topic
 from engine.llm_client import generate_json
+from engine.mcp.client import MCPConnectorManager
+from engine.mcp.connectors import BrowserResearchConnector
 from engine.pipeline import DEFAULT_SAMPLE_SHORT_SCRIPT, load_theme_and_models
 from engine.renderer.audio_mixer import PacingError
 
@@ -157,11 +159,17 @@ def run_plan_stage(
         atomic_write_text(work_dir / 'plan.json', json.dumps(plan, indent=2) + '\n')
         return plan
 
+    mcp_mgr = MCPConnectorManager()
+    mcp_ttl = int(mcp_mgr.config.get('analytics_cache_ttl_seconds', 3600))
     with track_agent(events_path, 'research_analyst', 'ingest_analytics', subject=theme_name) as ra:
-        ingest_youtube_analytics(history_path=history_path)
+        ingest_youtube_analytics(
+            history_path=history_path,
+            cache_ttl_seconds=mcp_ttl,
+            mcp_manager=mcp_mgr,
+        )
         learnings = run_analyst(history_path, learnings_path, persist=persist_learning)
         assignment = next_experiment(learnings, history_path)
-        ra['detail'] = f'assignment={bool(assignment)}'
+        ra['detail'] = f'assignment={bool(assignment)}, mcp_servers={mcp_mgr.list_available_servers()}'
 
     experiment = None
     trial_id = ''
@@ -176,6 +184,7 @@ def run_plan_stage(
         ts['subject'] = topic['id']
         ts['detail'] = f"pillar={topic.get('topic_pillar', '')}"
 
+    live_web_context = BrowserResearchConnector(mcp_mgr).search_topic(topic.get('idea', ''))
     plan = {
         'theme_name': theme_name,
         'palette': None if palette in (None, '', 'default') else palette,
@@ -187,6 +196,7 @@ def run_plan_stage(
             'idea': topic.get('idea', ''),
             'scenario': topic.get('scenario', ''),
             'math_insight': topic.get('math_insight', ''),
+            'live_web_context': live_web_context,
         },
     }
     atomic_write_text(work_dir / 'plan.json', json.dumps(plan, indent=2) + '\n')
