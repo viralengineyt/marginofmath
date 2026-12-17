@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T02:30:01+00:00",
+  "updated_at": "2026-12-17T20:17:31+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -417,6 +417,20 @@
       "pilot_id": "pilot-8-9m-2026-12",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "2Yu2kpYgp5o",
+      "publish_timestamp": "2026-12-17T20:59:26Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 49.98,
+      "title": "The $400 Receipt That Wants $900 More",
+      "topic_id": "money-41",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
     }
   ]
 }

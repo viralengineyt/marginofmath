@@ -618,5 +618,40 @@
       "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
     },
     "bundle_created_at": "2026-12-16T14:27:52+00:00"
+  },
+  {
+    "created_at": "2026-12-17T20:17:31+00:00",
+    "format": "short",
+    "topic_id": "money-41",
+    "topic_idea": "Sunk Cost Fallacy: Why Past Spend Should Not Dictate Future Cash",
+    "premise": "Sitting in a dimly lit garage, Ben stares at his aging sedan. He just spent $400 on new brakes last month, but now the transmission is slipping. He feels like he has to fix it because he 'just put money into it'.",
+    "scenario": "Sitting in a dimly lit garage, Ben stares at his aging sedan. He just spent $400 on new brakes last month, but now the transmission is slipping. He feels like he has to fix it because he 'just put money into it'.",
+    "title": "The $400 Receipt That Wants $900 More",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "Should a $400 brake repair justify a $900 transmission fix?",
+    "opening_structure": "question",
+    "key_numbers": [
+      "$400",
+      "$900",
+      "$1,200",
+      "75",
+      "$300",
+      "$0"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: judge the next dollar by tomorrow\u2019s value, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_right",
+        "neutral",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-17T20:15:18+00:00"
   }
 ]

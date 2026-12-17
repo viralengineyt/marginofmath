@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-16T14:41:23+00:00",
+  "updated_at": "2026-12-17T20:17:31+00:00",
   "entries": [
-    {
-      "id": "short-122032-money-16",
-      "archive_rel_dir": "2026-12-14/short-122032-money-16",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-16",
-      "title": "Why $14 Shipping Feels Like a Deal",
-      "created_at": "2026-12-14T12:20:32+00:00",
-      "archived_at": "2026-12-14T17:41:30+00:00",
-      "expires_at": "2026-12-17T12:20:32+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "p2CsAFe_anE",
-          "publish_at": "2026-12-14T17:48:50Z"
-        }
-      }
-    },
     {
       "id": "longform-142752-money-01",
       "archive_rel_dir": "2026-12-16/longform-142752-money-01",
@@ -39,6 +19,26 @@
           "status": "published",
           "video_id": "ir5DZFoltIo",
           "publish_at": "2026-12-16T14:59:25Z"
+        }
+      }
+    },
+    {
+      "id": "short-201518-money-41",
+      "archive_rel_dir": "2026-12-17/short-201518-money-41",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-41",
+      "title": "The $400 Receipt That Wants $900 More",
+      "created_at": "2026-12-17T20:15:18+00:00",
+      "archived_at": "2026-12-17T20:17:31+00:00",
+      "expires_at": "2026-12-20T20:15:18+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "2Yu2kpYgp5o",
+          "publish_at": "2026-12-17T20:59:26Z"
         }
       }
     }
