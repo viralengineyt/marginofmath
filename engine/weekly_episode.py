@@ -129,6 +129,9 @@ THEME = Path('config/themes/money_psychology')
 HISTORY = Path('memory/longform.json')
 FPS = 60
 SAMPLES = 24000 // FPS
+# Bounds for the whole-episode narration speed fix-up (1.0 = natural pace).
+LONGFORM_ATEMPO_MIN = 0.94
+LONGFORM_ATEMPO_MAX = 1.10
 
 _DEFAULT_LONGFORM_TIERS = {
     'standard_4_5m': {
@@ -1954,12 +1957,17 @@ def render(
     if not low_sec <= seconds <= high_sec:
         target_sec = 508.0 if (high_sec >= 520) else float(mid_sec)
         raw_ratio = seconds / max(1.0, target_sec)
-        ratio = raw_ratio if (raw_ratio < 0.85 or raw_ratio > 1.35) else max(0.85, min(1.35, raw_ratio))
+        # Never distort the narrator to hit a runtime: slowed speech (e.g. 0.72x) reads as
+        # robotic and drives viewers off. Allow only a gentle nudge and let the episode
+        # run a little short or long instead.
+        ratio = max(LONGFORM_ATEMPO_MIN, min(LONGFORM_ATEMPO_MAX, raw_ratio))
         print(
-            f'[TTS] Master atempo pass: measured {seconds:.1f}s -> target {target_sec:.1f}s (atempo={ratio:.3f}).',
+            f'[TTS] Master atempo pass: measured {seconds:.1f}s -> target {target_sec:.1f}s '
+            f'(wanted atempo={raw_ratio:.3f}, applied {ratio:.3f}).',
             flush=True,
         )
-        clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
+        if abs(ratio - 1.0) >= 0.005:
+            clips, timings = _atempo_scale_clips(clips, timings, ratio, ff, work, samples_per_frame)
     for idx_s, pcm_s in enumerate(clips):
         if idx_s < len(shots):
             scaled_dur = round(len(pcm_s) / 24000, 4)

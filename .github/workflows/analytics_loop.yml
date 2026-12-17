@@ -52,12 +52,26 @@ jobs:
             python analytics_loop.py
           fi
 
+      - name: Record channel growth snapshot
+        continue-on-error: true
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          if [ "${DRY_RUN}" = "true" ]; then
+            python -m engine.agents.channel_growth --dry-run
+          else
+            python -m engine.agents.channel_growth
+          fi
+
       - name: Commit updated analytics state and strategy weights
         if: env.DRY_RUN != 'true' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "marginofmath-bot"
           git config user.email "bot@users.noreply.github.com"
           git add analytics_state.json strategy_weights.json config/learned_edit_rules.md
+          git add data/growth_log.json data/growth_report.md 2>/dev/null || true
           if ! git diff --cached --quiet; then
             git commit -m "chore: update analytics state and strategy weights [skip ci]"
             for i in 1 2 3; do
