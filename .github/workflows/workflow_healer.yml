@@ -1,0 +1,68 @@
+name: Autonomous Workflow Healer
+
+on:
+  workflow_run:
+    workflows:
+      - "Daily Automated Short"
+      - "Weekly Long-Form YouTube Episodes"
+    types:
+      - completed
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Failed workflow run ID to analyze and recover
+        required: true
+        type: string
+      dry_run:
+        description: Analyze without dispatching recovery workflows or creating issues
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: workflow-healer-${{ github.event.workflow_run.id || inputs.run_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  heal:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Workflow Healer & Recovery Agent
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEALER_GEMINI_API_KEY: ${{ secrets.HEALER_GEMINI_API_KEY }}
+          TARGET_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.run_id || github.event.workflow_run.id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: |
+          args=(--run-id "$TARGET_RUN_ID" --report-path tmp/healer_report.json)
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          python -m engine.agents.workflow_healer "${args[@]}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workflow-healer-report
+          path: tmp/healer_report.json
+          if-no-files-found: ignore
+          retention-days: 7
