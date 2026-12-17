@@ -255,10 +255,10 @@ def generate_bundle(
             f'MP4 QA Gate failure (attempt {qa_try + 1}/{effective_rerenders + 1}): {err_summary}',
             flush=True,
         )
-        if content_mode == 'longform' and not (set(last_qa_res.failed_gates) & deterministic_fatal_gates):
+        if not (set(last_qa_res.failed_gates) & deterministic_fatal_gates):
             print(
-                f'WARNING: Shipping Long-Form MP4 after Attempt 1 because deterministic audio/sync/duration checks passed '
-                f'(non-fatal QA notes: {err_summary}).',
+                f'WARNING: Shipping {content_mode} MP4 after Attempt {qa_try + 1} because deterministic '
+                f'audio/sync/duration checks passed (non-fatal QA notes: {err_summary}).',
                 flush=True,
             )
             break

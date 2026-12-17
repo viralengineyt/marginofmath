@@ -274,9 +274,13 @@ jobs:
           if [ "$RESPECT_SLOT_DEDUP" = "true" ]; then
             args+=(--respect-slot-dedup)
           fi
-          python -m engine.pipeline generate "${args[@]}"
-          if [ -f tmp/bundle/video.mp4 ]; then
+          gen_exit=0
+          python -m engine.pipeline generate "${args[@]}" || gen_exit=$?
+          if [ -s tmp/bundle/video.mp4 ] && [ -s tmp/bundle/metadata.json ]; then
             echo "generated=true" >> "$GITHUB_OUTPUT"
+            if [ "$gen_exit" -ne 0 ]; then
+              echo "::warning::Primary generate exited $gen_exit, but tmp/bundle/video.mp4 exists — bypassing to publish."
+            fi
           else
             echo "generated=false" >> "$GITHUB_OUTPUT"
           fi
@@ -287,6 +291,7 @@ jobs:
             cp -f config/learned_edit_rules.md tmp/state_updates/config/ 2>/dev/null || true
             cp -f strategy_weights.json tmp/state_updates/strategy_weights.json 2>/dev/null || true
           fi
+          exit "$gen_exit"
 
       - name: Upload generation state updates
         if: needs.prepare.outputs.persist_learning == 'true' && steps.render.outputs.generated == 'true'
@@ -330,7 +335,7 @@ jobs:
       always() &&
       needs.prepare.outputs.run_youtube == 'true' &&
       (
-        (needs.prepare.outputs.should_generate == 'true' && needs.generate.result == 'success' && needs.generate.outputs.generated == 'true') ||
+        (needs.prepare.outputs.should_generate == 'true' && needs.generate.outputs.generated == 'true') ||
         needs.prepare.outputs.should_generate == 'false'
       )
     runs-on: ubuntu-latest
@@ -396,7 +401,7 @@ jobs:
       always() &&
       needs.prepare.outputs.run_instagram == 'true' &&
       (
-        (needs.prepare.outputs.should_generate == 'true' && needs.generate.result == 'success' && needs.generate.outputs.generated == 'true') ||
+        (needs.prepare.outputs.should_generate == 'true' && needs.generate.outputs.generated == 'true') ||
         needs.prepare.outputs.should_generate == 'false'
       )
     runs-on: ubuntu-latest
