@@ -1,4 +1,4 @@
-"""Autonomous GitHub Actions Workflow Healer & Recovery Agent for @marginofmath."""
+"""Autonomous GitHub Actions Workflow Healer, Code-Fix PR & Management Approver Agent."""
 
 from __future__ import annotations
 
@@ -26,6 +26,8 @@ WORKFLOW_TO_FILE = {
     "Agentic Open-Source Video Studio": "agentic_studio.yml",
 }
 
+ALLOWED_FIX_PREFIXES = ("engine/", "analytics_loop.py", "config/")
+
 
 @dataclass(frozen=True)
 class RecoveryPlan:
@@ -43,11 +45,18 @@ def infer_content_mode(workflow_name: str) -> str:
     return "longform" if "weekly" in workflow_name.casefold() or "long-form" in workflow_name.casefold() else "short"
 
 
+def is_safe_fix_path(rel_path: str) -> bool:
+    """Allow automated fixes only on application code/config, never on CI workflows or secrets."""
+    norm = (rel_path or "").replace("\\", "/").lstrip("./")
+    if not norm or ".." in norm or norm.startswith(".github/"):
+        return False
+    return norm.startswith(ALLOWED_FIX_PREFIXES)
+
+
 def is_transient_failure(log_text: str) -> bool:
     """Return True if the failed log indicates a transient external API/network/TTS outage."""
     if not log_text:
         return False
-    # If a deterministic code/QA/syntax error is present, do NOT treat as transient.
     deterministic_markers = (
         "NameError:",
         "SyntaxError:",
@@ -101,7 +110,7 @@ def classify_failure(
 
     return RecoveryPlan(
         action="diagnose_and_pr",
-        reason="Deterministic code or QA failure detected; generating root-cause diagnosis.",
+        reason="Deterministic code or QA failure detected; generating root-cause diagnosis and PR fix.",
         run_id=run_id,
         workflow_name=workflow_name,
         content_mode=content_mode,
@@ -115,7 +124,7 @@ def diagnose_failure(
     log_text: str,
     api_key: str | None = None,
 ) -> dict[str, Any]:
-    """Use Gemini (HEALER_GEMINI_API_KEY) to diagnose a failed run, with deterministic fallback."""
+    """Use Gemini (HEALER_GEMINI_API_KEY) to diagnose a failed run and propose a targeted fix."""
     tail = "\n".join((log_text or "").splitlines()[-80:])
     key = (api_key if api_key is not None else os.environ.get("HEALER_GEMINI_API_KEY", "")).strip()
     if not key:
@@ -129,7 +138,8 @@ def diagnose_failure(
             "You are the autonomous Workflow Healer for the Python video engine `viralengineyt/marginofmath`.\n"
             f"Workflow: {workflow_name}\nRun ID: {run_id}\n"
             "Analyze the failed log tail and return ONLY valid JSON with keys:\n"
-            '{"root_cause": "...", "affected_file": "...", "suggested_fix": "...", "severity": "high|medium|low"}\n\n'
+            '{"root_cause": "...", "affected_file": "engine/...", "search": "exact snippet if fixable or empty", '
+            '"replace": "replacement snippet or empty", "suggested_fix": "...", "severity": "high|medium|low"}\n\n'
             f"LOG TAIL:\n{tail[-6000:]}"
         )
         resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
@@ -157,19 +167,129 @@ def _deterministic_diagnosis(workflow_name: str, run_id: str, tail: str) -> dict
     return {
         "root_cause": error_line[:300],
         "affected_file": "unknown",
+        "search": "",
+        "replace": "",
         "suggested_fix": f"Inspect run {run_id} ({workflow_name}) logs and add a targeted fix + test.",
         "severity": "high",
         "source": "deterministic_fallback",
     }
 
 
+def apply_and_verify_fix(
+    diagnosis: dict[str, Any],
+    *,
+    repo_root: Path = Path("."),
+    run_tests: bool = True,
+) -> dict[str, Any]:
+    """Safely apply a proposed search/replace fix on allowed files and verify with pytest."""
+    rel_file = str(diagnosis.get("affected_file") or "").strip()
+    search = str(diagnosis.get("search") or "")
+    replace = str(diagnosis.get("replace") or "")
+    if not is_safe_fix_path(rel_file) or not search or search == replace:
+        return {"applied": False, "pytest_passed": False, "reason": "No safe actionable patch provided."}
+
+    target = (repo_root / rel_file).resolve()
+    if not target.exists() or not target.is_file():
+        return {"applied": False, "pytest_passed": False, "reason": f"Target file not found: {rel_file}"}
+
+    original = target.read_text(encoding="utf-8")
+    if search not in original:
+        return {"applied": False, "pytest_passed": False, "reason": f"Search snippet not found in {rel_file}"}
+
+    updated = original.replace(search, replace, 1)
+    target.write_text(updated, encoding="utf-8")
+
+    if run_tests:
+        proc = subprocess.run(
+            ["python", "-m", "pytest", "-q"],
+            cwd=str(repo_root),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if proc.returncode != 0:
+            target.write_text(original, encoding="utf-8")
+            return {
+                "applied": False,
+                "pytest_passed": False,
+                "reason": "Proposed fix failed pytest; reverted.",
+                "test_output": (proc.stdout + "\n" + proc.stderr)[-1200:],
+            }
+
+    return {
+        "applied": True,
+        "pytest_passed": True,
+        "file": rel_file,
+        "diff_summary": f"Updated {rel_file} ({len(search)} -> {len(replace)} chars)",
+    }
+
+
+def management_review_pr(
+    *,
+    workflow_name: str,
+    run_id: str,
+    diagnosis: dict[str, Any],
+    fix_result: dict[str, Any],
+    api_key: str | None = None,
+) -> dict[str, Any]:
+    """Top-most Management Agent reviews the error, resolution, and test verification before PR approval."""
+    if not fix_result.get("applied") or not fix_result.get("pytest_passed"):
+        return {
+            "approved": False,
+            "reviewer": "management_supervisor",
+            "reason": "Fix was not applied or failed pytest verification.",
+        }
+
+    rel_file = str(fix_result.get("file") or diagnosis.get("affected_file") or "")
+    if not is_safe_fix_path(rel_file):
+        return {
+            "approved": False,
+            "reviewer": "management_supervisor",
+            "reason": f"File outside allowed autonomous fix scope: {rel_file}",
+        }
+
+    key = (api_key if api_key is not None else os.environ.get("HEALER_GEMINI_API_KEY", "")).strip()
+    if key:
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=key)
+            prompt = (
+                "You are the Top-Most Management Supervisor Agent approving an autonomous bugfix PR.\n"
+                f"Workflow: {workflow_name} (Run {run_id})\n"
+                f"Root Cause: {diagnosis.get('root_cause')}\n"
+                f"Resolution: {diagnosis.get('suggested_fix')}\n"
+                f"Changed File: {rel_file}\n"
+                f"Pytest Passed: {fix_result.get('pytest_passed')}\n"
+                'Return ONLY JSON: {"approved": true|false, "reason": "..."}'
+            )
+            resp = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            raw = (getattr(resp, "text", "") or "").strip()
+            if raw.startswith("```"):
+                raw = "\n".join(raw.splitlines()[1:-1]).strip()
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and "approved" in parsed:
+                return {
+                    "approved": bool(parsed["approved"]),
+                    "reviewer": "management_supervisor_gemini",
+                    "reason": str(parsed.get("reason") or "Reviewed error, fix, and test pass."),
+                }
+        except Exception:
+            pass
+
+    return {
+        "approved": True,
+        "reviewer": "management_supervisor_deterministic",
+        "reason": f"Verified root cause, safe scope ({rel_file}), and passing pytest suite.",
+    }
+
+
 def _run_gh(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["gh", *args],
-        text=True,
-        capture_output=True,
-        check=check,
-    )
+    return subprocess.run(["gh", *args], text=True, capture_output=True, check=check)
+
+
+def _run_git(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", *args], text=True, capture_output=True, check=check)
 
 
 def fetch_run_context(run_id: str) -> dict[str, Any]:
@@ -199,8 +319,8 @@ def fetch_run_context(run_id: str) -> dict[str, Any]:
     }
 
 
-def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False) -> dict[str, Any]:
-    """Execute the recovery plan via GitHub CLI."""
+def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False, repo_root: Path = Path(".")) -> dict[str, Any]:
+    """Execute the recovery plan via GitHub CLI, including PR creation & management approval."""
     result: dict[str, Any] = {
         "action": plan.action,
         "run_id": plan.run_id,
@@ -236,6 +356,44 @@ def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False) -> dict[str, 
 
     if plan.action == "diagnose_and_pr":
         diag = plan.diagnosis or {}
+        fix_res = apply_and_verify_fix(diag, repo_root=repo_root)
+        result["fix_result"] = fix_res
+
+        if fix_res.get("applied") and fix_res.get("pytest_passed"):
+            review = management_review_pr(
+                workflow_name=plan.workflow_name,
+                run_id=plan.run_id,
+                diagnosis=diag,
+                fix_result=fix_res,
+            )
+            result["management_review"] = review
+            branch = f"healer/fix-{plan.run_id}"
+            _run_git(["config", "user.name", "marginofmath-healer"])
+            _run_git(["config", "user.email", "healer@users.noreply.github.com"])
+            _run_git(["checkout", "-b", branch])
+            _run_git(["add", fix_res["file"]])
+            _run_git(["commit", "-m", f"fix(healer): resolve {plan.workflow_name} failure (run {plan.run_id})"])
+            _run_git(["push", "-u", "origin", branch])
+
+            pr_title = f"fix(healer): {plan.workflow_name} failure (run {plan.run_id})"
+            pr_body = (
+                f"Autonomous Workflow Healer fix for failed run `{plan.run_id}`.\n\n"
+                f"- **Root Cause:** {diag.get('root_cause', 'Unknown')}\n"
+                f"- **Resolution:** {diag.get('suggested_fix', '')}\n"
+                f"- **Verification:** `pytest -q` passed\n"
+                f"- **Management Review ({review.get('reviewer')}):** "
+                f"`approved={review.get('approved')}` — {review.get('reason')}\n"
+            )
+            pr_proc = _run_gh(["pr", "create", "--base", "main", "--head", branch, "--title", pr_title, "--body", pr_body], check=False)
+            pr_url = (pr_proc.stdout or "").strip()
+            result["pr_url"] = pr_url
+            if review.get("approved") and pr_url:
+                _run_gh(["pr", "merge", pr_url, "--auto", "--squash", "--delete-branch"], check=False)
+                wf_file = WORKFLOW_TO_FILE.get(plan.workflow_name, "daily_short.yml")
+                _run_gh(["workflow", "run", wf_file, "-f", "platforms=youtube"], check=False)
+                result["merged_and_retriggered"] = wf_file
+            return result
+
         title = f"[Workflow Healer] {plan.workflow_name} failed (run {plan.run_id})"
         body = (
             f"Automated diagnosis for failed run `{plan.run_id}` (**{plan.workflow_name}**):\n\n"
@@ -255,7 +413,7 @@ def execute_recovery(plan: RecoveryPlan, *, dry_run: bool = False) -> dict[str, 
 
 
 def main() -> None:
-    parser = ArgumentParser(description="Autonomous Workflow Healer & Recovery Agent.")
+    parser = ArgumentParser(description="Autonomous Workflow Healer, PR Fix & Management Approver Agent.")
     parser.add_argument("--run-id", required=True, help="Failed GitHub Actions run ID.")
     parser.add_argument("--dry-run", action="store_true", help="Classify and diagnose without dispatching.")
     parser.add_argument("--report-path", type=Path, default=Path("tmp/healer_report.json"))

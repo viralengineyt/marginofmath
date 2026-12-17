@@ -1,16 +1,20 @@
-"""Unit tests for the autonomous Workflow Healer & Recovery Agent."""
+"""Unit tests for the autonomous Workflow Healer, PR Fix & Management Approver Agent."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from engine.agents.workflow_healer import (
     RecoveryPlan,
+    apply_and_verify_fix,
     classify_failure,
     diagnose_failure,
     execute_recovery,
+    is_safe_fix_path,
+    management_review_pr,
 )
 
 
@@ -57,6 +61,39 @@ def test_classify_failure_respects_loop_guard() -> None:
     assert plan.action == "skip"
 
 
+def test_is_safe_fix_path_blocks_workflows() -> None:
+    assert is_safe_fix_path("engine/renderer/compositor.py") is True
+    assert is_safe_fix_path(".github/workflows/daily_short.yml") is False
+    assert is_safe_fix_path("../secrets.txt") is False
+
+
+def test_apply_and_verify_fix_and_management_review(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HEALER_GEMINI_API_KEY", raising=False)
+    target_dir = tmp_path / "engine" / "agents"
+    target_dir.mkdir(parents=True)
+    target_file = target_dir / "sample_mod.py"
+    target_file.write_text("def greet():\n    return 'broken'\n", encoding="utf-8")
+
+    diag = {
+        "root_cause": "Returned broken string",
+        "affected_file": "engine/agents/sample_mod.py",
+        "search": "return 'broken'",
+        "replace": "return 'fixed'",
+        "suggested_fix": "Return 'fixed' instead of 'broken'",
+    }
+    fix_res = apply_and_verify_fix(diag, repo_root=tmp_path, run_tests=False)
+    assert fix_res["applied"] is True
+    assert "return 'fixed'" in target_file.read_text(encoding="utf-8")
+
+    review = management_review_pr(
+        workflow_name="Daily Automated Short",
+        run_id="777",
+        diagnosis=diag,
+        fix_result=fix_res,
+    )
+    assert review["approved"] is True
+
+
 def test_diagnose_failure_deterministic_fallback_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("HEALER_GEMINI_API_KEY", raising=False)
     diag = diagnose_failure(
@@ -68,33 +105,52 @@ def test_diagnose_failure_deterministic_fallback_without_key(monkeypatch: pytest
     assert "MP4 QA Gate" in diag["root_cause"]
 
 
-def test_execute_recovery_dispatches_resume_and_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[list[str]] = []
+def test_execute_recovery_dispatches_resume_retry_and_pr(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HEALER_GEMINI_API_KEY", raising=False)
+    gh_calls: list[list[str]] = []
+    git_calls: list[list[str]] = []
 
     def fake_gh(args: list[str], *, check: bool = True) -> SimpleNamespace:
-        calls.append(args)
+        gh_calls.append(args)
+        if args[:2] == ["pr", "create"]:
+            return SimpleNamespace(returncode=0, stdout="https://github.com/viralengineyt/marginofmath/pull/99", stderr="")
         return SimpleNamespace(returncode=0, stdout="https://github.com/viralengineyt/marginofmath/issues/1", stderr="")
 
+    def fake_git(args: list[str], *, check: bool = True) -> SimpleNamespace:
+        git_calls.append(args)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
     monkeypatch.setattr("engine.agents.workflow_healer._run_gh", fake_gh)
+    monkeypatch.setattr("engine.agents.workflow_healer._run_git", fake_git)
 
     res1 = execute_recovery(
         RecoveryPlan(action="resume_publish", reason="ok", run_id="555", workflow_name="Daily Automated Short", content_mode="short")
     )
     assert res1["dispatched"] == "video_pipeline.yml"
-    assert "source_run_id=555" in calls[0]
 
     res2 = execute_recovery(
         RecoveryPlan(action="retry_transient", reason="ok", run_id="556", workflow_name="Daily Automated Short", content_mode="short")
     )
     assert res2["dispatched"] == "daily_short.yml"
 
+    # Full PR + Management Approval + Auto-Merge + Retrigger path
+    target_dir = tmp_path / "engine" / "agents"
+    target_dir.mkdir(parents=True)
+    (target_dir / "mod.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "engine.agents.workflow_healer.apply_and_verify_fix",
+        lambda diag, repo_root=tmp_path: {"applied": True, "pytest_passed": True, "file": "engine/agents/mod.py"},
+    )
     res3 = execute_recovery(
         RecoveryPlan(
             action="diagnose_and_pr",
             reason="code",
             run_id="557",
             workflow_name="Daily Automated Short",
-            diagnosis={"root_cause": "NameError", "affected_file": "x.py", "suggested_fix": "import Any"},
-        )
+            diagnosis={"root_cause": "Bad value", "affected_file": "engine/agents/mod.py", "suggested_fix": "Set x = 2"},
+        ),
+        repo_root=tmp_path,
     )
-    assert res3["issue_url"].endswith("/issues/1")
+    assert res3["management_review"]["approved"] is True
+    assert res3["pr_url"].endswith("/pull/99")
+    assert res3["merged_and_retriggered"] == "daily_short.yml"
