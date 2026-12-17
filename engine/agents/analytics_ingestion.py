@@ -230,6 +230,20 @@ def _merge_video_rows(primary: list[dict], extra: list[dict]) -> list[dict]:
     return merged
 
 
+def default_mcp_manager() -> Any:
+    """Build an MCP manager when the Windsor.ai key is present, so scheduled Shorts and
+    long-form runs read Windsor analytics too (not only the manual Agentic Studio)."""
+    if not os.environ.get('WINDSOR_API_KEY', '').strip():
+        return None
+    try:
+        from engine.mcp.client import MCPConnectorManager
+
+        return MCPConnectorManager()
+    except Exception as exc:  # optional connector; never block the pipeline
+        print(f'MCP manager unavailable: {type(exc).__name__}: {exc}')
+        return None
+
+
 def ingest_youtube_analytics(
     data_dir: Path = DEFAULT_DATA_DIR,
     history_path: Path = DEFAULT_HISTORY_PATH,
@@ -260,6 +274,8 @@ def ingest_youtube_analytics(
     mcp_videos: list[dict] = []
     cross_platform: list[dict] = []
     mcp_sources: list[str] = []
+    if mcp_manager is None:
+        mcp_manager = default_mcp_manager()
     if mcp_manager is not None:
         from engine.mcp.connectors import MultiSourceAnalyticsConnector
 
