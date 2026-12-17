@@ -91,7 +91,9 @@ def test_apply_and_verify_fix_and_management_review(tmp_path: Path, monkeypatch:
         diagnosis=diag,
         fix_result=fix_res,
     )
-    assert review["approved"] is True
+    # Without an LLM reviewer the deterministic fallback never self-approves: a human reviews the PR.
+    assert review["approved"] is False
+    assert "human" in review["reason"]
 
 
 def test_diagnose_failure_deterministic_fallback_without_key(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -133,7 +135,12 @@ def test_execute_recovery_dispatches_resume_retry_and_pr(tmp_path: Path, monkeyp
     )
     assert res2["dispatched"] == "daily_short.yml"
 
-    # Full PR + Management Approval + Auto-Merge + Retrigger path
+    # Full PR + Management Approval + Auto-Merge + Retrigger path (only when auto-merge is opted in)
+    monkeypatch.setenv("HEALER_AUTO_MERGE", "true")
+    monkeypatch.setattr(
+        "engine.agents.workflow_healer.management_review_pr",
+        lambda **kw: {"approved": True, "reviewer": "management_supervisor_gemini", "reason": "ok"},
+    )
     target_dir = tmp_path / "engine" / "agents"
     target_dir.mkdir(parents=True)
     (target_dir / "mod.py").write_text("x = 1\n", encoding="utf-8")
@@ -154,3 +161,82 @@ def test_execute_recovery_dispatches_resume_retry_and_pr(tmp_path: Path, monkeyp
     assert res3["management_review"]["approved"] is True
     assert res3["pr_url"].endswith("/pull/99")
     assert res3["merged_and_retriggered"] == "daily_short.yml"
+
+
+def test_healer_retry_runs_are_never_retried_again() -> None:
+    from engine.agents.workflow_healer import is_healer_retry
+
+    assert is_healer_retry({"event": "workflow_dispatch", "actor": "github-actions[bot]"}) is True
+    assert is_healer_retry({"event": "workflow_dispatch", "actor": "viralengineyt"}) is False
+    assert is_healer_retry({"event": "schedule", "actor": "github-actions[bot]"}) is False
+
+
+def test_classify_skips_resume_when_youtube_already_published() -> None:
+    plan = classify_failure(
+        run_id="12349",
+        workflow_name="Daily Automated Short",
+        log_text="git push rejected",
+        has_bundle_artifact=True,
+        youtube_already_published=True,
+    )
+    assert plan.action == "skip"
+    assert "duplicate" in plan.reason
+
+
+def test_pr_is_not_auto_merged_by_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("HEALER_AUTO_MERGE", raising=False)
+    gh_calls: list[list[str]] = []
+
+    def fake_gh(args: list[str], *, check: bool = True) -> SimpleNamespace:
+        gh_calls.append(args)
+        return SimpleNamespace(returncode=0, stdout="https://github.com/o/r/pull/7", stderr="")
+
+    monkeypatch.setattr("engine.agents.workflow_healer._run_gh", fake_gh)
+    monkeypatch.setattr("engine.agents.workflow_healer._run_git", lambda args, check=True: SimpleNamespace(returncode=0, stdout="", stderr=""))
+    monkeypatch.setattr(
+        "engine.agents.workflow_healer.apply_and_verify_fix",
+        lambda diag, repo_root=tmp_path: {"applied": True, "pytest_passed": True, "file": "engine/agents/mod.py"},
+    )
+    monkeypatch.setattr(
+        "engine.agents.workflow_healer.management_review_pr",
+        lambda **kw: {"approved": True, "reviewer": "management_supervisor_gemini", "reason": "ok"},
+    )
+    res = execute_recovery(
+        RecoveryPlan(action="diagnose_and_pr", reason="code", run_id="9", workflow_name="Daily Automated Short",
+                     diagnosis={"affected_file": "engine/agents/mod.py"}),
+        repo_root=tmp_path,
+    )
+    assert res["pr_url"].endswith("/pull/7")
+    assert "merged_and_retriggered" not in res
+    assert not any(a[:2] == ["pr", "merge"] for a in gh_calls)
+
+
+def test_failed_dispatch_is_reported_not_raised(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "engine.agents.workflow_healer._run_gh",
+        lambda args, check=True: SimpleNamespace(returncode=1, stdout="", stderr="HTTP 422: Unexpected inputs"),
+    )
+    res = execute_recovery(
+        RecoveryPlan(action="retry_transient", reason="ok", run_id="1", workflow_name="Daily Automated Short")
+    )
+    assert res["dispatched"] == ""
+    assert "422" in res["dispatch_error"]
+
+
+def test_apply_fix_tolerates_preexisting_failures_but_rejects_new_ones(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    target = tmp_path / "engine" / "m.py"
+    target.parent.mkdir(parents=True)
+    target.write_text("V = 1\n", encoding="utf-8")
+    diag = {"affected_file": "engine/m.py", "search": "V = 1", "replace": "V = 2"}
+
+    runs = iter([(False, {"tests/a.py::old"}, "baseline"), (False, {"tests/a.py::old"}, "after")])
+    monkeypatch.setattr("engine.agents.workflow_healer._run_pytest", lambda root, timeout_sec=420: next(runs))
+    assert apply_and_verify_fix(diag, repo_root=tmp_path)["applied"] is True
+
+    target.write_text("V = 1\n", encoding="utf-8")
+    runs = iter([(False, {"tests/a.py::old"}, "baseline"), (False, {"tests/a.py::old", "tests/b.py::new"}, "after")])
+    monkeypatch.setattr("engine.agents.workflow_healer._run_pytest", lambda root, timeout_sec=420: next(runs))
+    res = apply_and_verify_fix(diag, repo_root=tmp_path)
+    assert res["applied"] is False
+    assert res["new_failures"] == ["tests/b.py::new"]
+    assert target.read_text(encoding="utf-8") == "V = 1\n"

@@ -54,7 +54,10 @@ def _run_coro_sync(coro: Any) -> Any:
 
 def _extract_content(result: Any) -> tuple[Any, str]:
     """Extract structured data and text from an MCP CallToolResult."""
-    structured = getattr(result, "structuredContent", None)
+    # mcp 1.x uses camelCase attributes, mcp 2.x snake_case.
+    structured = getattr(result, "structured_content", None)
+    if structured is None:
+        structured = getattr(result, "structuredContent", None)
     text_parts: list[str] = []
     for item in getattr(result, "content", []) or []:
         text = getattr(item, "text", None)
@@ -197,7 +200,7 @@ class MCPConnectorManager:
             async with ClientSession(read_stream, write_stream) as session:
                 await session.initialize()
                 res = await session.call_tool(tool_name, arguments)
-                is_error = bool(getattr(res, "isError", False))
+                is_error = bool(getattr(res, "is_error", False) or getattr(res, "isError", False))
                 data, raw_text = _extract_content(res)
                 return MCPToolResult(
                     success=not is_error,
@@ -240,52 +243,84 @@ class MCPConnectorManager:
                 params = StdioServerParameters(
                     command=command,
                     args=list(cfg.get("args", [])),
-                    env={**os.environ, **cfg.get("env", {})},
+                    env=build_server_env(cfg),
                 )
-                async with stdio_client(params) as (read_stream, write_stream):
-                    yield read_stream, write_stream
+                async with stdio_client(params) as streams:
+                    yield streams[0], streams[1]
 
             elif transport in ("streamable_http", "http"):
-                url = (
-                    (os.environ.get(cfg["url_env"]) if cfg.get("url_env") else None)
-                    or cfg.get("default_url")
-                    or cfg.get("url", "")
-                )
+                url = resolve_server_url(cfg)
                 if not url:
                     raise ValueError("HTTP MCP server missing URL")
-                headers: dict[str, str] = dict(cfg.get("headers", {}))
-                api_key_env = cfg.get("api_key_env")
-                if api_key_env and os.environ.get(api_key_env):
-                    headers.setdefault("Authorization", f"Bearer {os.environ[api_key_env].strip()}")
-
-                try:
-                    import httpx
-                    from mcp.client.streamable_http import streamable_http_client as http_client
-
-                    async with httpx.AsyncClient(headers=headers) as client:
-                        async with http_client(url, http_client=client) as streams:
-                            yield streams[0], streams[1]
-                except ImportError:
-                    from mcp.client.streamablehttp_client import streamablehttp_client
-
-                    async with streamablehttp_client(url, headers=headers) as streams:
-                        yield streams[0], streams[1]
+                async with _streamable_http_streams(url, build_auth_headers(cfg)) as streams:
+                    yield streams
 
             elif transport == "sse":
                 from mcp.client.sse import sse_client
 
-                url = (
-                    (os.environ.get(cfg["url_env"]) if cfg.get("url_env") else None)
-                    or cfg.get("default_url")
-                    or cfg.get("url", "")
-                )
-                headers = dict(cfg.get("headers", {}))
-                api_key_env = cfg.get("api_key_env")
-                if api_key_env and os.environ.get(api_key_env):
-                    headers.setdefault("Authorization", f"Bearer {os.environ[api_key_env].strip()}")
-                async with sse_client(url, headers=headers) as (read_stream, write_stream):
-                    yield read_stream, write_stream
+                url = resolve_server_url(cfg)
+                if not url:
+                    raise ValueError("SSE MCP server missing URL")
+                async with sse_client(url, headers=build_auth_headers(cfg)) as streams:
+                    yield streams[0], streams[1]
             else:
                 raise ValueError(f"Unsupported MCP transport: {transport}")
 
         return _cm()
+
+
+# Environment variables every stdio MCP server may inherit (no secrets). The SDK adds
+# its own safe defaults (HOME, PATH, ...); everything else must be listed per server.
+_BASE_PASS_ENV = ("LANG", "LC_ALL", "TMPDIR", "XDG_CACHE_HOME", "npm_config_cache", "UV_CACHE_DIR")
+
+
+def build_server_env(cfg: dict[str, Any]) -> dict[str, str]:
+    """Return only the env vars a stdio MCP server needs.
+
+    Third-party servers are fetched at run time (npx/uvx), so they must never see the
+    whole CI environment (YouTube refresh token, LLM keys, Meta tokens, ...). A server
+    gets its own `required_env` and `pass_env` keys plus literal `env` values only.
+    """
+    keys = list(_BASE_PASS_ENV) + list(cfg.get("required_env", [])) + list(cfg.get("pass_env", []))
+    env = {k: os.environ[k] for k in keys if os.environ.get(k)}
+    env.update({str(k): str(v) for k, v in (cfg.get("env") or {}).items()})
+    return env
+
+
+def resolve_server_url(cfg: dict[str, Any]) -> str:
+    return (
+        (os.environ.get(cfg["url_env"], "").strip() if cfg.get("url_env") else "")
+        or cfg.get("default_url")
+        or cfg.get("url", "")
+    )
+
+
+def build_auth_headers(cfg: dict[str, Any]) -> dict[str, str]:
+    headers: dict[str, str] = {str(k): str(v) for k, v in (cfg.get("headers") or {}).items()}
+    api_key_env = cfg.get("api_key_env")
+    key = os.environ.get(api_key_env, "").strip() if api_key_env else ""
+    if key:
+        headers.setdefault("Authorization", f"Bearer {key}")
+    return headers
+
+
+@asynccontextmanager
+async def _streamable_http_streams(url: str, headers: dict[str, str]) -> Any:
+    """Open a Streamable HTTP MCP connection on both mcp 1.x and 2.x.
+
+    mcp >= 1.2x and 2.x: streamable_http_client(url, http_client=...) with the SDK's own
+    HTTP client factory (httpx on 1.x, httpx2 on 2.x). Older 1.x: streamablehttp_client(url, headers=...).
+    """
+    from mcp.client import streamable_http as sh
+
+    new_api = getattr(sh, "streamable_http_client", None)
+    if new_api is not None:
+        from mcp.shared._httpx_utils import create_mcp_http_client
+
+        async with create_mcp_http_client(headers=headers) as http:
+            async with new_api(url, http_client=http) as streams:
+                yield streams[0], streams[1]
+        return
+
+    async with sh.streamablehttp_client(url, headers=headers) as streams:
+        yield streams[0], streams[1]

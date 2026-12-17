@@ -258,14 +258,22 @@ def ingest_youtube_analytics(
             pass
 
     mcp_videos: list[dict] = []
+    cross_platform: list[dict] = []
     mcp_sources: list[str] = []
     if mcp_manager is not None:
         from engine.mcp.connectors import MultiSourceAnalyticsConnector
 
-        multi = MultiSourceAnalyticsConnector(mcp_manager)
-        mcp_sources = multi.available_sources()
-        if mcp_sources:
-            mcp_videos = multi.fetch_all_metrics(date_preset=f'last_{days}d')
+        try:
+            multi = MultiSourceAnalyticsConnector(mcp_manager)
+            mcp_sources = multi.available_sources()
+            mcp_rows = multi.fetch_all_metrics(date_preset=f'last_{days}d') if mcp_sources else []
+        except Exception as exc:  # connectors are optional; never block the pipeline
+            print(f'MCP analytics sync skipped: {type(exc).__name__}: {exc}')
+            mcp_rows = []
+        # Only YouTube rows feed YouTube retention guidance; Instagram / web rows are kept apart
+        # so another platform's reach and watch-time never skew Shorts hook/pacing decisions.
+        mcp_videos = [r for r in mcp_rows if str(r.get('platform') or 'youtube') == 'youtube']
+        cross_platform = [r for r in mcp_rows if str(r.get('platform') or 'youtube') != 'youtube']
 
     creds = _build_credentials()
     if creds is None:
@@ -276,6 +284,7 @@ def ingest_youtube_analytics(
                 'window': {'start_date': start_date, 'end_date': end_date},
                 'mcp_sources': mcp_sources,
                 'videos': mcp_videos,
+                **({'cross_platform_videos': cross_platform} if cross_platform else {}),
                 'retention_insights': _derive_retention_guidance(mcp_videos),
             }
         else:
@@ -375,6 +384,7 @@ def ingest_youtube_analytics(
             'window': {'start_date': start_date, 'end_date': end_date},
             'mcp_sources': mcp_sources,
             'videos': videos,
+            **({'cross_platform_videos': cross_platform} if cross_platform else {}),
             'retention_insights': _derive_retention_guidance(videos),
         }
     except Exception as exc:

@@ -1,64 +1,74 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "analytics_cache_ttl_seconds": 3600,
   "default_timeout_seconds": 20,
+  "_notes": [
+    "Only servers whose required_env is set AND enabled=true are used. Third-party stdio servers are pinned to a version and only receive their own required_env/pass_env keys, never the whole CI environment.",
+    "windsor_ai: needs the WINDSOR_API_KEY secret, and the YouTube account for Margin of Math selected in that Windsor.ai account. WINDSOR_DATA_SOURCES (default 'youtube') picks connectors; WINDSOR_ACCOUNTS_<CONNECTOR> limits accounts."
+  ],
   "servers": {
     "windsor_ai": {
       "enabled": true,
       "transport": "streamable_http",
       "url_env": "WINDSOR_MCP_URL",
-      "default_url": "https://mcp.windsor.ai/mcp",
+      "default_url": "https://mcp.windsor.ai/",
       "api_key_env": "WINDSOR_API_KEY",
       "required_env": ["WINDSOR_API_KEY"],
       "tool_name": "get_data",
-      "description": "Windsor.ai MCP connector for YouTube, Instagram, GA4, and cross-channel analytics."
+      "timeout_seconds": 90,
+      "connectors": {},
+      "description": "Windsor.ai hosted MCP (Bearer API key). One get_data call per connector (youtube, instagram, ...)."
     },
     "youtube": {
-      "enabled": true,
+      "enabled": false,
       "transport": "stdio",
       "command_env": "MCP_YOUTUBE_COMMAND",
       "command": "npx",
-      "args": ["-y", "@anaisbetts/mcp-youtube"],
-      "required_env": ["YOUTUBE_API_KEY"],
-      "tool_name": "get_transcript",
-      "description": "YouTube MCP connector for channel/video metadata and transcript research."
+      "args": ["-y", "@anaisbetts/mcp-youtube@0.8.0"],
+      "required_env": [],
+      "tool_name": "download_youtube_url",
+      "description": "Transcript research only (uses yt-dlp, no API key). Not called by any agent yet."
     },
     "instagram": {
-      "enabled": true,
+      "enabled": false,
       "transport": "stdio",
       "command_env": "MCP_INSTAGRAM_COMMAND",
-      "command": "uvx",
-      "args": ["instagram-mcp"],
+      "command": "",
+      "args": [],
       "required_env": ["IG_ACCESS_TOKEN", "IG_USER_ID"],
       "tool_name": "get_media_insights",
-      "description": "Instagram Insights MCP connector for Reels reach, saves, and engagement."
+      "description": "Placeholder: the package 'instagram-mcp' does not exist on PyPI. Use Windsor.ai's 'instagram' connector instead, or set MCP_INSTAGRAM_COMMAND to a vetted server."
     },
     "google_analytics": {
-      "enabled": true,
+      "enabled": false,
       "transport": "stdio",
       "command_env": "MCP_GA_COMMAND",
       "command": "uvx",
-      "args": ["analytics-mcp"],
+      "args": ["analytics-mcp@1.1.1"],
       "required_env": ["GOOGLE_APPLICATION_CREDENTIALS", "GA4_PROPERTY_ID"],
+      "pass_env": ["GOOGLE_CLOUD_PROJECT"],
       "tool_name": "run_report",
-      "description": "Google Analytics (GA4) MCP connector for website/funnel traffic."
+      "dimensions": ["pagePath"],
+      "metrics": ["screenPageViews", "activeUsers"],
+      "description": "Google's official GA4 MCP. Only useful once the channel has a website/funnel; rows are kept out of YouTube retention guidance."
     },
     "google_search": {
-      "enabled": true,
+      "enabled": false,
       "transport": "stdio",
       "command_env": "MCP_SEARCH_COMMAND",
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
-      "required_env": ["SEARCH_API_KEY"],
+      "args": ["-y", "@modelcontextprotocol/server-brave-search@0.6.2"],
+      "required_env": ["BRAVE_API_KEY"],
       "tool_name": "brave_web_search",
-      "description": "Web search MCP connector for latest consumer math prices, rates, and trends."
+      "description": "Brave web search. The npm package is deprecated upstream; switch to Brave's maintained server before enabling."
     },
     "browser": {
       "enabled": false,
       "transport": "stdio",
       "command_env": "MCP_BROWSER_COMMAND",
       "command": "npx",
-      "args": ["-y", "@playwright/mcp@latest"],
+      "args": ["-y", "@playwright/mcp@0.0.87"],
+      "required_env": [],
       "description": "Playwright Browser MCP for live web research and verification."
     },
     "web_fetch": {
@@ -66,7 +76,8 @@
       "transport": "stdio",
       "command_env": "MCP_FETCH_COMMAND",
       "command": "uvx",
-      "args": ["mcp-server-fetch"],
+      "args": ["mcp-server-fetch@2026.12.11"],
+      "required_env": [],
       "description": "Lightweight Fetch MCP server for retrieving official web pages."
     }
   }
