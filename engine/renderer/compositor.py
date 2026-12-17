@@ -2275,20 +2275,22 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         finley_x, prev_finley_placement, shot_time, move_duration=move_duration,
     )
     arm_lag_sec = raw_arm_lag_sec if abs(float(eff_pose_elapsed) - float(shot_time)) <= 0.04 else 0.0
+    inward_changed = prev_inward_side != inward_side
     rec_tx_sec = recommended_transition_sec(
         eff_prev_pose or eff_pose,
         eff_pose,
         fps=float(visuals.get('fps', 60)),
-        inward_side_a=(prev_inward_side if eff_blend < 0.999 else inward_side),
+        inward_side_a=prev_inward_side,
         inward_side_b=inward_side,
         aim_rig_target=aim_rig_target,
         base_sec=(0.32 if shot_role == 'pause' else 0.42),
         max_deg_per_frame=(None if shot_role == 'pause' else 8.5),
     )
-    if eff_prev_pose and eff_prev_pose != eff_pose and eff_pose_elapsed > 0.0 and (rec_tx_sec > 0.325 or (arm_lag_sec > 0.0 and eff_blend < 0.999)):
+    if ((eff_prev_pose and eff_prev_pose != eff_pose) or inward_changed) and eff_pose_elapsed > 0.0 and (rec_tx_sec > 0.325 or (arm_lag_sec > 0.0 and eff_blend < 0.999)):
         arm_blend_t = max(0.0, min(1.0, max(0.0, eff_pose_elapsed - arm_lag_sec) / rec_tx_sec))
     else:
         arm_blend_t = max(0.0, min(1.0, eff_blend))
+    eff_prev_inward_side = prev_inward_side if arm_blend_t < 0.999 else inward_side
     rig = render_finley_rig(
         eff_prev_pose or eff_pose, eff_pose, arm_blend_t, active_speaking, frame_idx,
         fps=visuals.get('fps', 60), pose_elapsed=eff_pose_elapsed, previous_pose_elapsed=previous_pose_elapsed,
@@ -2297,7 +2299,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
         prop_color=prop_color,
         prop_progress=shot_time,
         inward_side=inward_side,
-        prev_inward_side=prev_inward_side if eff_blend < 0.999 else inward_side,
+        prev_inward_side=eff_prev_inward_side,
         aim_rig_target=aim_rig_target,
         gaze_px=gaze_px,
         loop_settle_progress=settle_u,
@@ -2336,7 +2338,7 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
                 fps=visuals.get('fps', 60),
                 speech_energy=active_energy,
                 previous_pose_elapsed=previous_pose_elapsed,
-                prev_inward_side=prev_inward_side if eff_blend < 0.999 else inward_side,
+                prev_inward_side=eff_prev_inward_side,
                 loop_settle_progress=settle_u,
                 word_timings=sync_words,
                 torso_lean_override_deg=glide_lean_deg,
