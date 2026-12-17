@@ -240,6 +240,28 @@ def validate_universal_money_math_purity(full_text: str) -> str:
     return ''
 
 
+_UNSOURCED_STAT_RE = re.compile(
+    r'(?:'
+    r'\b(?:studies|research|surveys?|statistics|experts|economists)\s+(?:show|shows|showed|suggest|suggests|found|find|say|says|prove|proves)\b|'
+    r'\baccording\s+to\b|'
+    r'\b\d{1,3}(?:\.\d+)?\s*(?:%|percent)\s+of\s+(?:people|adults|americans|britons|indians|canadians|australians|households|consumers|shoppers|workers|millennials|gen\s*z|borrowers|families|investors|users)\b|'
+    r'\b(?:most|the\s+average|the\s+typical)\s+(?:people|person|adults?|households?|consumers?|shoppers?|workers?|borrowers?|famil(?:y|ies)|americans?|indians?|britons?)\s+(?:spend|spends|owe|owes|save|saves|earn|earns|lose|loses|waste|wastes)\s+[$\d]'
+    r')',
+    re.IGNORECASE,
+)
+
+
+def validate_no_unsourced_statistics(full_text: str) -> str:
+    """Fact gate: block population statistics and appeals to studies that the script can't trace to a source."""
+    m = _UNSOURCED_STAT_RE.search(full_text or '')
+    if m:
+        return (
+            f'Remove the untraceable statistic or appeal to authority ({m.group(0)!r}); '
+            'show the point with worked arithmetic from stated example inputs instead.'
+        )
+    return ''
+
+
 def _normalize_numeric_tokens(text: str) -> set[str]:
     tokens: set[str] = set()
     for match in _HEADLINE_NUM_RE.findall(text):
