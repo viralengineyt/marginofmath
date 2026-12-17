@@ -2192,14 +2192,15 @@ def render_frame(theme_cfg, scene_name, pose_name, badge_text, caption_text, is_
     eff_prev_pose = prev_pose
     eff_blend = pose_blend
     eff_pose_elapsed = pose_elapsed
-    if pose_elapsed <= 0.0 and interrupt_state['phase_idx'] > 0:
+    if pose_elapsed <= 0.0 and prev_pose is None and float(pose_blend) >= 0.999 and interrupt_state['phase_idx'] > 0:
         eff_pose = interrupt_state['pose']
-        if interrupt_state['phase_elapsed'] < 0.32 and interrupt_state['prev_pose'] != eff_pose:
+        int_tx = recommended_transition_sec(interrupt_state['prev_pose'], eff_pose, fps=float(visuals.get('fps', 60)), base_sec=0.42, max_deg_per_frame=8.5)
+        if interrupt_state['phase_elapsed'] < int_tx and interrupt_state['prev_pose'] != eff_pose:
             eff_prev_pose = interrupt_state['prev_pose']
-            eff_blend = interrupt_state['phase_elapsed'] / 0.32
+            eff_blend = interrupt_state['phase_elapsed'] / max(0.01, int_tx)
             eff_pose_elapsed = interrupt_state['phase_elapsed']
         elif eff_pose != pose_name:
-            eff_prev_pose = pose_name
+            eff_prev_pose = interrupt_state['prev_pose']
             eff_blend = 1.0
             eff_pose_elapsed = interrupt_state['phase_elapsed']
     fps_val = float(visuals.get('fps', 60))
