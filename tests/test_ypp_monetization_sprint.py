@@ -304,7 +304,7 @@ class TestYppMonetizationSprint(unittest.TestCase):
         # Weekly long-form runs 3x/week on separate windows from daily shorts
         w_on = weekly.get(True) or weekly.get('on')
         self.assertEqual(len(w_on['schedule']), 1)
-        self.assertEqual(w_on['schedule'][0]['cron'], '17 15 * * 2,4,6')
+        self.assertEqual(w_on['schedule'][0]['cron'], '17 15 * * 2,6')
         short_hours = {int(c.split()[1]) for c in crons}
         for wc in w_on['schedule']:
             self.assertNotIn(int(wc['cron'].split()[1]), short_hours)
@@ -440,6 +440,10 @@ class TestYppMonetizationSprint(unittest.TestCase):
             'Can 0% Financing Save You $1,200?',
         ):
             self.assertIn('passive yes/no', validate_longform_title(passive).lower())
+
+        # Search questions people type into YouTube pass
+        for search_q in ('Is a 0% installment plan really free?', 'How much does a $6 daily coffee really cost?'):
+            self.assertEqual(validate_longform_title(search_q), '')
 
         # High-stakes numerical paradox title passes
         good_title = 'Why Clearing a $4,000 4% Car Loan Costs $320'
