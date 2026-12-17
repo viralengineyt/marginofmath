@@ -211,11 +211,33 @@ def _render_markdown(payload: dict) -> str:
     return '\n'.join(lines) + '\n'
 
 
+def _merge_video_rows(primary: list[dict], extra: list[dict]) -> list[dict]:
+    """Merge video rows by video_id without duplicating entries."""
+    merged = list(primary)
+    by_id = {v.get('video_id'): idx for idx, v in enumerate(merged) if v.get('video_id')}
+    for row in extra:
+        vid = row.get('video_id')
+        if not vid:
+            continue
+        if vid in by_id:
+            existing = merged[by_id[vid]]
+            for k, v in row.items():
+                if not existing.get(k) and v:
+                    existing[k] = v
+        else:
+            by_id[vid] = len(merged)
+            merged.append(row)
+    return merged
+
+
 def ingest_youtube_analytics(
     data_dir: Path = DEFAULT_DATA_DIR,
     history_path: Path = DEFAULT_HISTORY_PATH,
     longform_path: Path = DEFAULT_LONGFORM_PATH,
     days: int = 28,
+    *,
+    cache_ttl_seconds: int = 0,
+    mcp_manager: Any = None,
 ) -> dict:
     """Pull recent Shorts/longform metrics and retention curves into data/analytics_insights.{json,md}."""
     json_path = data_dir / 'analytics_insights.json'
@@ -225,15 +247,45 @@ def ingest_youtube_analytics(
     start_date = (now.date() - timedelta(days=days)).isoformat()
 
     existing = _load_json(json_path, {})
+    if cache_ttl_seconds > 0 and isinstance(existing, dict) and existing.get('updated_at'):
+        try:
+            updated_dt = datetime.fromisoformat(str(existing['updated_at']).replace('Z', '+00:00'))
+            if updated_dt.tzinfo is None:
+                updated_dt = updated_dt.replace(tzinfo=timezone.utc)
+            if (now - updated_dt).total_seconds() < cache_ttl_seconds:
+                return existing
+        except ValueError:
+            pass
+
+    mcp_videos: list[dict] = []
+    mcp_sources: list[str] = []
+    if mcp_manager is not None:
+        from engine.mcp.connectors import MultiSourceAnalyticsConnector
+
+        multi = MultiSourceAnalyticsConnector(mcp_manager)
+        mcp_sources = multi.available_sources()
+        if mcp_sources:
+            mcp_videos = multi.fetch_all_metrics(date_preset=f'last_{days}d')
+
     creds = _build_credentials()
     if creds is None:
-        payload = existing if isinstance(existing, dict) and existing.get('videos') else {
-            'window': {'start_date': start_date, 'end_date': end_date},
-            'videos': [],
-            'retention_insights': _derive_retention_guidance([]),
-        }
-        payload['status'] = 'fallback_no_credentials'
-        payload['updated_at'] = now.isoformat(timespec='seconds')
+        if mcp_videos:
+            payload = {
+                'status': 'ok_mcp',
+                'updated_at': now.isoformat(timespec='seconds'),
+                'window': {'start_date': start_date, 'end_date': end_date},
+                'mcp_sources': mcp_sources,
+                'videos': mcp_videos,
+                'retention_insights': _derive_retention_guidance(mcp_videos),
+            }
+        else:
+            payload = existing if isinstance(existing, dict) and existing.get('videos') else {
+                'window': {'start_date': start_date, 'end_date': end_date},
+                'videos': [],
+                'retention_insights': _derive_retention_guidance([]),
+            }
+            payload['status'] = 'fallback_no_credentials'
+            payload['updated_at'] = now.isoformat(timespec='seconds')
         _atomic_write(json_path, json.dumps(payload, indent=2) + '\n')
         _atomic_write(md_path, _render_markdown(payload))
         return payload
@@ -313,11 +365,15 @@ def ingest_youtube_analytics(
                 'retention_summary': retention_summary,
             })
 
+        if mcp_videos:
+            videos = _merge_video_rows(videos, mcp_videos)
+
         status = 'ok' if videos else 'empty_data'
         payload = {
             'status': status,
             'updated_at': now.isoformat(timespec='seconds'),
             'window': {'start_date': start_date, 'end_date': end_date},
+            'mcp_sources': mcp_sources,
             'videos': videos,
             'retention_insights': _derive_retention_guidance(videos),
         }

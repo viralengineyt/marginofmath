@@ -1,0 +1,73 @@
+{
+  "version": "1.0",
+  "analytics_cache_ttl_seconds": 3600,
+  "default_timeout_seconds": 20,
+  "servers": {
+    "windsor_ai": {
+      "enabled": true,
+      "transport": "streamable_http",
+      "url_env": "WINDSOR_MCP_URL",
+      "default_url": "https://mcp.windsor.ai/mcp",
+      "api_key_env": "WINDSOR_API_KEY",
+      "required_env": ["WINDSOR_API_KEY"],
+      "tool_name": "get_data",
+      "description": "Windsor.ai MCP connector for YouTube, Instagram, GA4, and cross-channel analytics."
+    },
+    "youtube": {
+      "enabled": true,
+      "transport": "stdio",
+      "command_env": "MCP_YOUTUBE_COMMAND",
+      "command": "npx",
+      "args": ["-y", "@anaisbetts/mcp-youtube"],
+      "required_env": ["YOUTUBE_API_KEY"],
+      "tool_name": "get_transcript",
+      "description": "YouTube MCP connector for channel/video metadata and transcript research."
+    },
+    "instagram": {
+      "enabled": true,
+      "transport": "stdio",
+      "command_env": "MCP_INSTAGRAM_COMMAND",
+      "command": "uvx",
+      "args": ["instagram-mcp"],
+      "required_env": ["IG_ACCESS_TOKEN", "IG_USER_ID"],
+      "tool_name": "get_media_insights",
+      "description": "Instagram Insights MCP connector for Reels reach, saves, and engagement."
+    },
+    "google_analytics": {
+      "enabled": true,
+      "transport": "stdio",
+      "command_env": "MCP_GA_COMMAND",
+      "command": "uvx",
+      "args": ["analytics-mcp"],
+      "required_env": ["GOOGLE_APPLICATION_CREDENTIALS", "GA4_PROPERTY_ID"],
+      "tool_name": "run_report",
+      "description": "Google Analytics (GA4) MCP connector for website/funnel traffic."
+    },
+    "google_search": {
+      "enabled": true,
+      "transport": "stdio",
+      "command_env": "MCP_SEARCH_COMMAND",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-brave-search"],
+      "required_env": ["SEARCH_API_KEY"],
+      "tool_name": "brave_web_search",
+      "description": "Web search MCP connector for latest consumer math prices, rates, and trends."
+    },
+    "browser": {
+      "enabled": false,
+      "transport": "stdio",
+      "command_env": "MCP_BROWSER_COMMAND",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "description": "Playwright Browser MCP for live web research and verification."
+    },
+    "web_fetch": {
+      "enabled": false,
+      "transport": "stdio",
+      "command_env": "MCP_FETCH_COMMAND",
+      "command": "uvx",
+      "args": ["mcp-server-fetch"],
+      "description": "Lightweight Fetch MCP server for retrieving official web pages."
+    }
+  }
+}

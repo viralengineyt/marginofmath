@@ -5,3 +5,4 @@ edge-tts>=6.1.12
 piper-tts>=1.2.0
 Pillow>=11.0.0
 PyYAML>=6.0.2
+mcp>=1.0
