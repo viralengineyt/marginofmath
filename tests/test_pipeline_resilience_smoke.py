@@ -160,7 +160,9 @@ def test_longform_render_auto_scales_626s_without_pacing_error(tmp_path: Path):
         )
 
     tele = json.loads(tele_json.read_text(encoding="utf-8"))
-    assert 485.0 <= tele["duration_sec"] <= 540.0
+    # 626.8s of narration may only be sped up by LONGFORM_ATEMPO_MAX (1.10x), so the
+    # episode runs ~570s of speech plus the 12s outro instead of being squeezed to 508s.
+    assert 575.0 <= tele["duration_sec"] <= 590.0
     assert len(compiled_clips) == 4
     assert compiled_clips[-1][1] == 12.0
     assert out_mp4.exists()
