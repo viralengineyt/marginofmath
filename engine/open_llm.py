@@ -79,6 +79,12 @@ DAILY_CAP_MARKERS: dict[str, tuple[str, ...]] = {
 
 _exhausted_providers: set[str] = set()
 _retired_models: set[tuple[str, str]] = set()
+# Per-run timeout circuit breaker. Free endpoints (notably NVIDIA) can hang on every call for
+# hours; without this, each LLM request re-walks every hanging model and burns ~30s apiece.
+_model_timeouts: dict[tuple[str, str], int] = {}
+_provider_timeouts: dict[str, int] = {}
+MODEL_TIMEOUT_LIMIT = int(os.environ.get('OPEN_LLM_MODEL_TIMEOUT_LIMIT', '2') or 2)
+PROVIDER_TIMEOUT_LIMIT = int(os.environ.get('OPEN_LLM_PROVIDER_TIMEOUT_LIMIT', '4') or 4)
 _openrouter_cache: dict[str, list[str]] = {}
 _model_list_cache: dict[str, list[str]] = {}
 
@@ -91,8 +97,26 @@ def reset_runtime_caches() -> None:
     """Reset per-process provider exhaustion, retired model, and discovery caches."""
     _exhausted_providers.clear()
     _retired_models.clear()
+    _model_timeouts.clear()
+    _provider_timeouts.clear()
     _openrouter_cache.clear()
     _model_list_cache.clear()
+
+
+def _record_timeout(provider: str, model: str) -> None:
+    """Skip a model (and eventually its provider) for the rest of the run after repeated timeouts."""
+    key = (provider, model)
+    _model_timeouts[key] = _model_timeouts.get(key, 0) + 1
+    _provider_timeouts[provider] = _provider_timeouts.get(provider, 0) + 1
+    if _model_timeouts[key] >= MODEL_TIMEOUT_LIMIT and key not in _retired_models:
+        _retired_models.add(key)
+        print(f'[open-llm] {provider}/{model} timed out {_model_timeouts[key]}x; skipping for this run.', flush=True)
+    if _provider_timeouts[provider] >= PROVIDER_TIMEOUT_LIMIT and provider not in _exhausted_providers:
+        _exhausted_providers.add(provider)
+        print(
+            f'[open-llm] {provider} timed out {_provider_timeouts[provider]}x across models; skipping provider for this run.',
+            flush=True,
+        )
 
 
 def is_open_model(model: str) -> bool:
@@ -401,9 +425,11 @@ def _call_openai_chat(
             lower_msg = str(exc).lower()
             if 'empty message content' in lower_msg:
                 _retired_models.add((provider, model))
+            is_timeout = isinstance(exc, TimeoutError) or 'timed out' in lower_msg
+            if is_timeout:
+                _record_timeout(provider, model)
             if (
-                isinstance(exc, TimeoutError)
-                or 'timed out' in lower_msg
+                is_timeout
                 or 'empty http body' in lower_msg
                 or 'empty message content' in lower_msg
             ):

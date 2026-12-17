@@ -71,6 +71,23 @@ def is_transient_failure(log_text: str) -> bool:
     return any(p.search(log_text) for p in TRANSIENT_PATTERNS)
 
 
+def automatic_recovery_allowed(*, event: str, head_branch: str) -> tuple[bool, str]:
+    """Only scheduled runs on main are auto-recovered.
+
+    Recovery re-dispatches with platforms=youtube, so recovering a manual preview run
+    (platforms=none) or a branch test run would publish a video nobody asked for, and
+    recovering a healer-dispatched retry (event=workflow_dispatch) would loop.
+    """
+    if (head_branch or "").strip() != "main":
+        return False, f"Run is on branch {head_branch!r}, not main; automatic recovery only handles main."
+    if (event or "").strip() != "schedule":
+        return False, (
+            f"Run was triggered by {event!r}, not the schedule; automatic recovery skips manual, "
+            "preview and healer-retry runs so it never publishes unrequested videos or loops."
+        )
+    return True, ""
+
+
 def classify_failure(
     *,
     run_id: str,
@@ -339,7 +356,7 @@ def is_healer_retry(run_info: dict[str, Any]) -> bool:
 def fetch_run_context(run_id: str) -> dict[str, Any]:
     """Fetch run metadata, artifacts, and failed logs via GitHub CLI."""
     meta_proc = _run_gh(
-        ["run", "view", str(run_id), "--json", "workflowName,conclusion,headBranch,url"],
+        ["run", "view", str(run_id), "--json", "workflowName,conclusion,headBranch,url,event"],
         check=False,
     )
     meta = json.loads(meta_proc.stdout) if meta_proc.returncode == 0 and meta_proc.stdout.strip() else {}
@@ -385,6 +402,7 @@ def fetch_run_context(run_id: str) -> dict[str, Any]:
         "workflow_name": meta.get("workflowName", "Daily Automated Short"),
         "conclusion": meta.get("conclusion", ""),
         "head_branch": meta.get("headBranch", "main"),
+        "event": meta.get("event", ""),
         "url": meta.get("url", ""),
         "has_bundle_artifact": "generated-video-bundle" in artifacts,
         "log_text": log_text,
@@ -496,17 +514,34 @@ def main() -> None:
     parser.add_argument("--run-id", required=True, help="Failed GitHub Actions run ID.")
     parser.add_argument("--dry-run", action="store_true", help="Classify and diagnose without dispatching.")
     parser.add_argument("--report-path", type=Path, default=Path("tmp/healer_report.json"))
+    parser.add_argument(
+        "--only-scheduled",
+        action="store_true",
+        help="Skip runs that were not scheduled runs on main (used for automatic workflow_run triggers).",
+    )
     args = parser.parse_args()
 
     ctx = fetch_run_context(args.run_id)
-    plan = classify_failure(
-        run_id=ctx["run_id"],
-        workflow_name=ctx["workflow_name"],
-        log_text=ctx["log_text"],
-        has_bundle_artifact=ctx["has_bundle_artifact"],
-        already_recovered=ctx.get("already_recovered", False),
-        youtube_already_published=ctx.get("youtube_already_published", False),
-    )
+    allowed, skip_reason = (True, "")
+    if args.only_scheduled:
+        allowed, skip_reason = automatic_recovery_allowed(event=ctx.get("event", ""), head_branch=ctx["head_branch"])
+    if not allowed:
+        plan = RecoveryPlan(
+            action="skip",
+            reason=skip_reason,
+            run_id=ctx["run_id"],
+            workflow_name=ctx["workflow_name"],
+            content_mode=infer_content_mode(ctx["workflow_name"]),
+        )
+    else:
+        plan = classify_failure(
+            run_id=ctx["run_id"],
+            workflow_name=ctx["workflow_name"],
+            log_text=ctx["log_text"],
+            has_bundle_artifact=ctx["has_bundle_artifact"],
+            already_recovered=ctx.get("already_recovered", False),
+            youtube_already_published=ctx.get("youtube_already_published", False),
+        )
     if plan.action == "diagnose_and_pr":
         diag = diagnose_failure(
             workflow_name=ctx["workflow_name"],
