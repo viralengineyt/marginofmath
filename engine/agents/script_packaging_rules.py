@@ -128,6 +128,13 @@ _PASSIVE_YES_NO_TITLE_RE = re.compile(
     r'^\s*(?:would|should|could|do|does|did|can|is|are|was|were|will|have|has)\b.*\?\s*$',
     re.IGNORECASE,
 )
+# Search-style questions people actually type into YouTube ("Is a 0% installment plan really free?",
+# "How much does a $5 coffee cost over 10 years?"). These rank in search, unlike passive "Would/Should you" hooks.
+_SEARCH_QUESTION_TITLE_RE = re.compile(
+    r'^\s*(?:how|why|what|when|is|are|does|do)\b'
+    r'(?=.*\b(?:really|actually|worth|cost|costs|much|long|free|true|work|works)\b).*\?\s*$',
+    re.IGNORECASE,
+)
 _BANNED_DISPLAY_STAMP_RE = re.compile(
     r'\b(?:ACT\s+(?:[1-3]|I{1,3})\b(?=\s*[:·\-—]|$)|BEAT\s+\d+|HOOK\s*:|STAGE\s+\d+)\b',
     re.IGNORECASE,
@@ -356,12 +363,14 @@ def validate_longform_title(title: str, *, require_numbers: bool = False) -> str
         return f'Title exceeds 58 characters ({len(cleaned)} chars); keep long-form titles under 58 characters.'
     if curr_err := validate_us_or_neutral_currency(cleaned, context='long-form titles'):
         return curr_err
-    if _PASSIVE_YES_NO_TITLE_RE.match(cleaned) or (
+    is_search_question = bool(_SEARCH_QUESTION_TITLE_RE.match(cleaned))
+    if not is_search_question and (_PASSIVE_YES_NO_TITLE_RE.match(cleaned) or (
         cleaned.endswith('?') and not re.search(r'\b(?:or|vs\.?|versus)\b', cleaned, re.IGNORECASE)
-    ):
+    )):
         return (
             'Avoid passive yes/no question titles on long-form explainers; '
-            'use a punchy concrete loss/paradox statement with US "$" or "%" numbers.'
+            'use a search question people type ("Is a 0% installment plan really free?") '
+            'or a punchy concrete loss/paradox statement with "$" or "%" numbers.'
         )
     if require_numbers and not _has_concrete_number(cleaned):
         return 'Include a concrete US "$" or "%" number in 8–9m long-form titles.'

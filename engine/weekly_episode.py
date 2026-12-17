@@ -710,6 +710,7 @@ def draft(history, cfg, models, pacing_feedback="", *, plan=None, analytics_stat
         f"and close with a bridge to the next episode in The Margin Audit playlist; previous episodes={json.dumps(prev_episodes, ensure_ascii=False)}.\n"
         f"Title & voice requirements: punchy, high-stakes curiosity-gap dollar-math title strictly under 58 characters "
         f"with US '$' or '%' numbers (BAN vague story titles like 'The Stormy Tuesday' or 'A Rainy Day', "
+        f"prefer a search question people actually type into YouTube (e.g. 'Is a 0% installment plan really free?', 'How much does a $6 daily coffee really cost?') over a clever phrase, "
         f"avoid passive yes/no question titles like 'Would You...' or 'Should You...', "
         f"NO '£' in title/hook/thumbnail, NO 'X vs Y: The Truth!' or colon-heavy SEO templates); "
         f"write Finley for the ear with natural contractions, crisp spoken clauses (8–15 words average sentence length), "

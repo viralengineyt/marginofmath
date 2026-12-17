@@ -3,7 +3,7 @@
 Target: **4,000 qualified public long-form watch hours** (and **3,500-hour sprint milestone by January 18, 2027** to absorb YouTube Studio's ~5-day reporting lag) ahead of the **February 1, 2027** threshold doubling to **8,000 watch hours / 20M Shorts views**.
 
 ## Pre-Threshold Readiness (Before Jan 18 / Jan 31, 2027)
-- [ ] **Single-Niche Focus:** Keep 100% of Shorts (`3/day`) and Long-Form (`3/week` Tue/Thu/Sat 20:47 IST) on `@marginofmath` — never fragment watch hours across side channels.
+- [ ] **Single-Niche Focus:** Keep 100% of Shorts (`3/day`) and Long-Form (`2/week` Tue/Sat 20:47 IST) on `@marginofmath` — never fragment watch hours across side channels.
 - [ ] **20-Hour Seed-Delay Rule:** Never delete or double-post uploads during YouTube's normal 10–20 hour algorithmic indexing delay.
 - [ ] **2-Step Verification (2SV):** Confirm 2-Step Verification is enabled on the Google account in YouTube Studio -> **Earn**.
 - [ ] **Zero Active Strikes & Originality Hygiene:** Confirm zero Community Guidelines strikes and 100% unique scenarios, numbers, and titles across `memory/history.json` and `memory/longform.json`.

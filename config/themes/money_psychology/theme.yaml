@@ -189,9 +189,9 @@ longform:
   default_tier: "extended_7_9m"
   rollout_approved: true
   cadence:
-    default_slots_ist: ["Tue 20:47", "Thu 20:47", "Sat 20:47"]
+    default_slots_ist: ["Tue 20:47", "Sat 20:47"]
     optional_third_slot_ist: "Tue 20:47"
-    enable_third_slot: true
+    enable_third_slot: false
   tiers:
     standard_4_5m:
       duration_sec: [240, 300]
