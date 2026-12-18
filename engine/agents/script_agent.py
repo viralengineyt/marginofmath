@@ -508,7 +508,12 @@ def write_script(
                 validate_title_variety(str(raw.get('title') or ''), blocked_titles)
                 or validate_opening_variety(hook_spoken, blocked_hooks)
             )
+        if local_err:
+            print(f'[Script] Draft {repair_try + 1} failed local checks: {local_err[:240]}', flush=True)
         if not local_err or repair_try == 2:
+            if format_err:
+                # the story still works as a classic Short; drop the block so nothing downstream trusts its totals
+                raw.pop('two_paths', None)
             return raw
         word_count = sum(len(str(b.get('spoken_text') or '').split()) for b in raw.get('beats', []) if isinstance(b, dict))
         cur_prompt = (

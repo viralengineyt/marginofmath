@@ -76,6 +76,15 @@ through, and a budget meter over each lane counts down or up.
 """.strip()
 
 
+CRITIC_NOTE = """
+This Short uses the TWO PATHS format: two people start with the same budget and spend it two ways, and Finley (the
+narrator, an animated character) picks one path in the first person ("I'd take Kai's path...") with one reason. That
+first-person pick is intended, not advice. The `two_paths` totals were already recomputed from the budget and steps by
+code and checked against the spoken numbers, so do not reject over them; still reject if a spoken figure is wrong
+arithmetic, if the story shames one person, promises returns, or names a bank, app, brand or country tax rule.
+""".strip()
+
+
 def prompt_block() -> str:
     return '\n' + PROMPT_BLOCK.format(names=', '.join(NAME_POOL)) + '\n'
 

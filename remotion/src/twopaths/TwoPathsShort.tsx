@@ -99,7 +99,7 @@ const Hits: React.FC<{ tp: TwoPaths }> = ({ tp }) => {
         return (
           <React.Fragment key={i}>
             <PixelBurst
-              fx="coinCollect"
+              fx="collectBurst"
               from={at}
               x={walkerX(ev.path)}
               y={WALKER_FEET - WALKER_H * 0.3}
@@ -231,7 +231,7 @@ const Scoreboard: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
           );
         })}
       </div>
-      <div style={{ textAlign: 'center', marginTop: 34 }}>
+      <div style={{ textAlign: 'center', marginTop: 16 }}>
         {frame >= gapFrom ? (
           <Sticker
             text={`${tp.paths[winner].name} keeps ${money(tp.gap, tp.currency)} more`}
@@ -260,7 +260,7 @@ const PickBanner: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
   const cardLeft = tp.pick === 0 ? 45 : 565;
   return (
     <>
-      <div style={{ position: 'absolute', left: cardLeft, width: 470, top: 498, textAlign: 'center', opacity: op }}>
+      <div style={{ position: 'absolute', left: cardLeft, width: 470, top: 532, textAlign: 'center', opacity: op }}>
         <Sticker text="Finley's pick" from={from} bg={C.gold} color={C.ink} size={48} rotate={-3} />
       </div>
       {tp.pickReason ? (
@@ -269,7 +269,7 @@ const PickBanner: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
             position: 'absolute',
             left: 40,
             right: 40,
-            top: 596,
+            top: 1440,
             textAlign: 'center',
             opacity: op * why,
             translate: `0px ${(1 - why) * 12}px`,
