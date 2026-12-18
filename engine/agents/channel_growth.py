@@ -122,6 +122,39 @@ def _delta(log: list[dict[str, Any]], key: str, days: int) -> int | None:
     return int(latest_val) - int(older[-1][key])
 
 
+def _watch_minutes_from_state(state: dict[str, Any] | None) -> tuple[float, float, bool]:
+    """Sum per-video watch minutes (Windsor or Analytics) into (long_form, shorts, found_any)."""
+    long_min = short_min = 0.0
+    found = False
+    for item in (state or {}).get('videos', []) or []:
+        metrics = item.get('metrics') or {}
+        raw = metrics.get('estimatedMinutesWatched', metrics.get('estimated_minutes_watched'))
+        if raw is None:
+            continue
+        try:
+            minutes = float(raw)
+        except (TypeError, ValueError):
+            continue
+        found = True
+        if str(item.get('format', '')).lower() == 'short':
+            short_min += minutes
+        else:
+            long_min += minutes
+    return long_min, short_min, found
+
+
+def _watch_hours_line(watch_hours: float | None, state: dict[str, Any] | None) -> str:
+    if watch_hours is not None:
+        return f"- **Watch hours:** {watch_hours} / {TARGET_WATCH_HOURS:,} target"
+    long_min, short_min, found = _watch_minutes_from_state(state)
+    if not found:
+        return f"- **Watch hours:** unknown (needs Analytics scope, Studio CSV or Windsor) / {TARGET_WATCH_HOURS:,} target"
+    return (
+        f"- **Watch hours, last 28 days (Windsor/Analytics):** long-form {long_min / 60:.1f} h "
+        f"(counts toward YPP), Shorts {short_min / 60:.1f} h (does not count) / {TARGET_WATCH_HOURS:,} target"
+    )
+
+
 def build_report(
     log: list[dict[str, Any]],
     *,
@@ -142,7 +175,7 @@ def build_report(
         f"- **Subscribers:** {subs if subs is not None else 'hidden'} / {TARGET_SUBSCRIBERS:,} target",
         f"- **Total channel views:** {latest.get('total_views')}",
         f"- **Public videos:** {latest.get('video_count')}",
-        f"- **Watch hours:** {watch_hours if watch_hours is not None else 'unknown (needs Analytics scope, Studio CSV or Windsor)'} / {TARGET_WATCH_HOURS:,} target",
+        _watch_hours_line(watch_hours, state),
         f"- **Days to {TARGET_DATE.isoformat()}:** {days_left}",
     ]
     if subs is not None and days_left > 0:
