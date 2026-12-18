@@ -118,6 +118,8 @@ def format_video_brief(brief: dict) -> str:
         lines.append('Angle for this video: ' + json.dumps(brief['angle'], ensure_ascii=False))
     if brief.get('hook_options'):
         lines.append('Hook options (pick or sharpen one): ' + ' | '.join(brief['hook_options']))
+    if brief.get('story_format'):
+        lines.append(f"Story format: {brief['story_format']}")
     if brief.get('visual_template'):
         lines.append(f"Visual template: {brief['visual_template']}")
     if brief.get('proven_on_this_channel'):

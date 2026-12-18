@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 import yaml
 
+from engine.agents import two_paths
 from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.editor_agent import render_short
 from engine.agents.video_qa_gate import run_gemini_vision_rule_learner, run_mp4_qa_gate
@@ -138,7 +139,10 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
     meta_out = bundle_dir / 'metadata.json'
     script = dict(DEFAULT_SAMPLE_SHORT_SCRIPT)
     sample_file = os.environ.get('SAMPLE_SHORT_SCRIPT', '').strip()
-    if sample_file:
+    if two_paths.short_format() == two_paths.FORMAT_TWO_PATHS and not sample_file:
+        script = two_paths.sample_script()
+        print(f"[Sample] Two-paths sample: {script['title']}", flush=True)
+    elif sample_file:
         # Re-render a saved script (an archive metadata.json or a bare script JSON) for before/after checks.
         loaded = json.loads(Path(sample_file).read_text(encoding='utf-8'))
         script = dict(loaded.get('script') or loaded)

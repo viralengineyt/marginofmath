@@ -343,6 +343,10 @@ def critique_script(
             '2–4 word `badge_text` when sentence one already presents a clear financial contrast/stake. '
             'DO reject abrupt dead-stop endings and require `margin_rule` to bridge grammatically and rhythmically back into Beat 1.'
         )
+    from engine.agents import two_paths
+
+    if two_paths.is_two_paths(script_data):
+        prompt += '\n' + two_paths.CRITIC_NOTE
     brief_text = format_video_brief(brief or {})
     if brief_text:
         prompt += (

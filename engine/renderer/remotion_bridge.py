@@ -569,7 +569,15 @@ def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg
                 'ruleEnd': round(outro_start + float(marks[-1]['end']), 4),
             }
     poses = [p['pose'] for p in beat_props] + ['confident_rule', 'confident', 'neutral']
+    from engine.agents import two_paths
+
+    two = two_paths.render_props(script_data, beats, [w for c in captions for w in c['words']])
+    if two:
+        # the two-paths template also shows Finley pointing at the lane he picks and cheering it on
+        poses += ['pointing_left', 'pointing_right', 'welcoming_open_hands', 'thinking']
     return {
+        'format': 'two_paths' if two else 'classic',
+        'twoPaths': two,
         'fps': fps,
         'width': int(w),
         'height': int(h),

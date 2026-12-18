@@ -30,6 +30,7 @@ from engine.agents.strategy_store import (
     weighted_choice_from_weights,
 )
 from engine.agents.planner_agent import format_video_brief
+from engine.agents import two_paths
 from engine.agents.topic_agent import load_retention_context
 from engine.agents.uploader_agent import DEFAULT_LONGFORM_PATH, select_companion_explainer
 from engine.llm_client import generate_json
@@ -352,6 +353,9 @@ def write_script(
     brief_text = format_video_brief(topic.get('video_brief') or {})
     if brief_text:
         insights_note += '\nVideo brief from the planner (follow it; it outranks general guidance above):\n' + brief_text
+    wants_two_paths = experiment is None and topic.get('short_format') == two_paths.FORMAT_TWO_PATHS
+    if wants_two_paths:
+        insights_note += two_paths.prompt_block()
     prompt = (
         f'{prompt_md}'
         + (f'\nLearned Edit & Video QA Rules (apply strictly):\n{learned_rules_block}' if learned_rules_block else '')
@@ -535,8 +539,12 @@ def write_script(
         raw = _normalize_raw(candidate)
         if not raw:
             return {}
+        # The two-paths format works its own totals and must match the narration; if it still can't after the
+        # last try, the script ships as a classic Short (apply() drops the two_paths block).
+        format_err = two_paths.apply(raw) if wants_two_paths else ''
         local_err = (
-            validate_short_ai_slop_and_purity(raw)
+            format_err
+            or validate_short_ai_slop_and_purity(raw)
             or validate_script(cfg, raw, experiment=experiment, story_mode=is_story_mode)
         )
         if not local_err and not experiment:
@@ -548,7 +556,12 @@ def write_script(
                 validate_title_variety(str(raw.get('title') or ''), blocked_titles)
                 or validate_opening_variety(hook_spoken, blocked_hooks)
             )
+        if local_err:
+            print(f'[Script] Draft {repair_try + 1} failed local checks: {local_err[:240]}', flush=True)
         if not local_err or repair_try == 2:
+            if format_err:
+                # the story still works as a classic Short; drop the block so nothing downstream trusts its totals
+                raw.pop('two_paths', None)
             return raw
         word_count = sum(len(str(b.get('spoken_text') or '').split()) for b in raw.get('beats', []) if isinstance(b, dict))
         cur_prompt = (

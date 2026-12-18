@@ -14,6 +14,7 @@ from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 from engine.agents.review_hold import ShortHeldForReview, is_real_review_rejection, should_hold_short
 from engine.agents.script_agent import repair_short_script, write_script
+from engine.agents import two_paths
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents import series as short_series
 from engine.agents import episode_teaser
@@ -284,11 +285,22 @@ def generate_short_bundle(
         experiment = {**slot, 'opening_scene': topic['opening_scene']}
         print(f"Retention trial {trial_id}: {slot['id']}", flush=True)
 
+    run_format = two_paths.short_format()
+    print(f'Short format for this run: {run_format}', flush=True)
     feedback = None
     script = None
     topic = None
     # Two-part series (engine/agents/series.py): which part this Short is, if any. Retention trials stay single.
     series_plan = short_series.plan_series(history_path) if experiment is None else None
+    if series_plan and run_format == two_paths.FORMAT_TWO_PATHS:
+        # A two-paths story is complete in itself, so it is never a series part. An owed Part 2 wins the slot
+        # (a promise to viewers); a new Part 1 just waits for the next classic slot.
+        if series_plan['part'] == 2:
+            run_format = two_paths.FORMAT_CLASSIC
+            print('Short format for this run: classic (a series Part 2 is owed)', flush=True)
+        else:
+            series_plan = None
+            print('Series: no new Part 1 in a two-paths slot', flush=True)
     # Episode teaser (engine/agents/episode_teaser.py): the first Short after a new long episode goes live
     # works a decision from that episode's topic. An owed Part 2 still goes first; a teaser replaces a new Part 1.
     teaser_plan = None
@@ -473,6 +485,16 @@ def generate_short_bundle(
                 attempted_topics.add(topic['id'])
                 feedback = None
                 script = None
+            # Two tries at a two-paths story; after that the slot falls back to a classic Short so it still ships.
+            if experiment is None and run_format == two_paths.FORMAT_TWO_PATHS and attempt < 2:
+                topic['short_format'] = run_format
+                if isinstance(topic.get('video_brief'), dict):
+                    topic['video_brief']['story_format'] = two_paths.BRIEF_NOTE
+            elif topic.get('short_format') == two_paths.FORMAT_TWO_PATHS:
+                print('Short format: falling back to classic after two two-paths tries', flush=True)
+                topic.pop('short_format', None)
+                if isinstance(topic.get('video_brief'), dict):
+                    topic['video_brief'].pop('story_format', None)
             print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
             is_story_mode = experiment is None
             approved = False
