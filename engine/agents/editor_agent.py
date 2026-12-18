@@ -8,7 +8,7 @@ import subprocess
 from PIL import Image
 
 from engine.renderer.audio_mixer import build_timed_audio_and_timeline, snap_to_beat
-from engine.renderer.closing import closing_line
+from engine.renderer.closing import closing_line, drop_spoken_margin_rule
 from engine.renderer import remotion_bridge
 from engine.renderer.design_tokens import ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
 from engine.renderer.compositor import (
@@ -649,6 +649,13 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         closing = closing_line(theme_cfg['outro'], spoken, video_format='short', script_data=script_data)
         script_data['closing_line'] = closing
         theme_cfg = dict(theme_cfg, outro=dict(theme_cfg['outro'], spoken_text=closing))
+        if re.match(r'^margin\s+rule\b', closing, re.IGNORECASE) and script_data.get('beats'):
+            last = dict(script_data['beats'][-1])
+            trimmed = drop_spoken_margin_rule(str(last.get('spoken_text') or ''))
+            if trimmed and trimmed != str(last.get('spoken_text') or '').strip():
+                print('[Audio] Payoff already said the Margin Rule; the closing card says it once instead.', flush=True)
+                last['spoken_text'] = trimmed
+                script_data['beats'] = [*script_data['beats'][:-1], last]
     if script_data.get('story_arc') == 'everyday_45_55s' and theme_cfg.get('audio', {}).get('story_final_duration_sec'):
         theme_cfg = dict(
             theme_cfg,

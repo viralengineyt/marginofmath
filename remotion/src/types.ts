@@ -53,6 +53,9 @@ export type Outro = {
   ruleText: string;
   loopText: string;
   levels: number[];
+  // When the voice says the rule (seconds, absolute). The handwriting follows the voice when present.
+  ruleStart?: number;
+  ruleEnd?: number;
 };
 
 export type FinleyPose = { closed: string; open: string };

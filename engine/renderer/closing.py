@@ -84,9 +84,33 @@ def bridge_margin_rule_to_hook(rule: str, hook_text: str = '') -> str:
         connector = '—so look closer at'
     elif hook.endswith('?'):
         connector = '—which explains why'
+    elif re.search(r'\bbecause\b', stem_low):
+        # Never say "because" twice in one breath ("start now, because time wins, because").
+        connector = '—which explains why'
     else:
         connector = ', because'
     return f'{stem}{connector}'
+
+
+_SENTENCE_SPLIT_RE = re.compile(r'(?<=[.!?])\s+(?=["“]?[A-Z$])')
+_SPOKEN_RULE_RE = re.compile(r'^["“]?(?:the\s+|my\s+|so\s+the\s+|here\W?s\s+the\s+)?margin\s+rule\b', re.IGNORECASE)
+
+
+def drop_spoken_margin_rule(text: str) -> str:
+    """Remove a Margin Rule sentence from a payoff beat when the closing card says the rule anyway.
+
+    Recent Shorts said the rule twice in the last ten seconds ("Margin Rule: compare monthly gains..."
+    in the payoff, then "Margin Rule: compare monthly gains..." again on the closing card). A person
+    says it once. Returns the text unchanged when nothing would be left.
+    """
+    cleaned = (text or '').strip()
+    if not cleaned:
+        return cleaned
+    sentences = _SENTENCE_SPLIT_RE.split(cleaned)
+    kept = [s for s in sentences if not _SPOKEN_RULE_RE.match(s.strip())]
+    if len(kept) == len(sentences) or not kept:
+        return cleaned
+    return ' '.join(s.strip() for s in kept).strip()
 
 
 def _clean_margin_rule(candidate: str) -> str:

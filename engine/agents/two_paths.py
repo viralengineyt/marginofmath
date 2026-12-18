@@ -428,13 +428,10 @@ SAMPLE_SCRIPTS = [
         'beats': [
             _beat('hook', 'Same $150 coffee money, two habits, a $72 gap.', scene='cafe', pose='explaining', pause=0.5,
                   badge='Same $150 budget'),
-            _beat('escalation', "Ava grabs a $5 latte every workday. Twenty-two workdays is $110, so she's left with "
-                                "$40. Kai buys an $18 bag of beans and still gets a $5 latte every Friday. That's "
-                                "$38 for the whole month.", scene='cafe', pose='looking_right'),
+            _beat('escalation', "Ava grabs a $5 latte every workday. Twenty-two workdays is $110, so she's left with $40. Kai buys an $18 bag of beans and a $5 Friday latte. That's $38 for the month.", scene='cafe', pose='looking_right'),
             _beat('pause', '', scene='thinking_pause', pose='thinking', pause=0.6),
-            _beat('revelation', 'So Ava ends the month at $40 and Kai ends at $112. Same budget, same love of coffee, '
-                                'a $72 gap. Twelve months times $72 is $864 a year.', pose='explaining_chart_right'),
-            _beat('payoff', "I'd take Kai's path. The Friday treat stays, and the cheap option is just the default.",
+            _beat('revelation', 'Ava ends at $40, Kai at $112. Same love of coffee, a $72 gap, or $864 a year.', pose='explaining_chart_right'),
+            _beat('payoff', "I'd take Kai's path. The treat stays, the cheap option is just the default.",
                   scene='cafe', pose='confident', pause=0.2),
         ],
     },
@@ -458,14 +455,10 @@ SAMPLE_SCRIPTS = [
         'beats': [
             _beat('hook', 'Same $400 food budget, and one ends $108 ahead.', scene='living_room_storm',
                   pose='explaining', pause=0.5, badge='Same $400 budget'),
-            _beat('escalation', 'Max spends $160 on groceries, then orders in eight times at about $28 an order once '
-                                "fees and tip are in. That's $224. Mia spends $220 on groceries, cooks more, and orders in "
-                                "twice. That's $56.", scene='living_room_storm', pose='looking_right'),
+            _beat('escalation', "Max spends $160 on groceries, then orders in eight times at about $28 with fees and tip. That's $224. Mia spends $220 on groceries and orders in twice. That's $56.", scene='living_room_storm', pose='looking_right'),
             _beat('pause', '', scene='thinking_pause', pose='thinking', pause=0.6),
-            _beat('revelation', 'Max ends the month with just $16. Mia ends with $124. That is a $108 gap, and twelve '
-                                'months of it comes to $1,296.', pose='explaining_chart_right'),
-            _beat('payoff', "I'd take Mia's path. She still gets two nights off cooking, she just skips six rounds of "
-                            'fees and tips.', scene='living_room_storm', pose='confident', pause=0.2),
+            _beat('revelation', 'Max ends the month with $16. Mia ends with $124. A $108 gap, or $1,296 a year.', pose='explaining_chart_right'),
+            _beat('payoff', "I'd take Mia's path. Two nights off cooking, minus six rounds of fees.", scene='living_room_storm', pose='confident', pause=0.2),
         ],
     },
     {
@@ -489,14 +482,10 @@ SAMPLE_SCRIPTS = [
         'beats': [
             _beat('hook', 'Same $3,000 for phones, and a $1,110 gap.', scene='office_desk', pose='explaining',
                   pause=0.5, badge='Same $3,000 budget'),
-            _beat('escalation', 'Ana buys a $1,000 phone, then upgrades every single year. The trade-in covers $400, so each '
-                                "upgrade still costs $600. Ben buys the same $1,000 phone and keeps it. In year three "
-                                'he pays $90 for a new battery.', scene='office_desk', pose='looking_right'),
+            _beat('escalation', 'Ana buys a $1,000 phone and upgrades every year. Trade-in covers $400, so each upgrade costs $600. Ben keeps the same $1,000 phone and pays $90 for a battery in year three.', scene='office_desk', pose='looking_right'),
             _beat('pause', '', scene='thinking_pause', pose='thinking', pause=0.6),
-            _beat('revelation', "After three years Ana has $800 left. Ben has $1,910. That's a $1,110 gap, or about "
-                                '$370 for every year of a slightly newer phone.', pose='explaining_chart_right'),
-            _beat('payoff', "I'd take Ben's path. The phone still works fine, and a yearly upgrade quietly costs "
-                            'more than it feels.', scene='office_desk', pose='confident', pause=0.2),
+            _beat('revelation', "After three years Ana has $800 left, Ben has $1,910. That's $1,110, about $370 a year for a newer phone.", pose='explaining_chart_right'),
+            _beat('payoff', "I'd take Ben's path. A yearly upgrade quietly costs more than it feels.", scene='office_desk', pose='confident', pause=0.2),
         ],
     },
 ]

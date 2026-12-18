@@ -73,7 +73,7 @@ def _story_arc_short_script() -> dict:
                 'spoken_text': (
                     'You finally saved four thousand dollars in your checking account while carrying a four percent '
                     'car loan with four thousand dollars left. Seeing that monthly payment disappear feels freeing '
-                    'on payday, until the transmission warning light turns on the very next Tuesday morning and '
+                    'on payday, until the transmission light turns on next Tuesday and '
                     'leaves zero cash between your rent check and a twenty-four percent credit card.'
                 ),
                 'badge_text': 'One repair reverses it',
@@ -116,8 +116,7 @@ def _story_arc_short_script() -> dict:
             {
                 'story_role': 'payoff',
                 'spoken_text': (
-                    'Protecting your four thousand dollar cash buffer beats rushing to clear a low four percent '
-                    'loan when a single emergency costs three times more.'
+                    'Your cash buffer wins: one emergency on the card costs three times what early payoff saves.'
                 ),
                 'badge_text': 'Liquidity wins',
                 'scene': 'explainer',
@@ -137,7 +136,7 @@ class TestBatch4SprintRollout(unittest.TestCase):
     def test_everyday_45_55s_story_arc_short_validation_and_director_gate(self):
         script = _story_arc_short_script()
         words = sum(len(b['spoken_text'].split()) for b in script['beats'])
-        self.assertTrue(112 <= words <= 138, f'Expected 112-138 words, got {words}')
+        self.assertTrue(100 <= words <= 120, f'Expected 100-120 words, got {words}')
         self.assertEqual(validate_script(self.theme_cfg['script'], script, story_mode=True), '')
         self.assertTrue(evaluate_director_gate(self.theme_cfg, script, check_media=False).passed)
 
@@ -168,8 +167,11 @@ class TestBatch4SprintRollout(unittest.TestCase):
         # Too-short story-arc script is rejected when story_mode=True
         short_copy = _story_arc_short_script()
         short_copy['beats'][1]['spoken_text'] = 'You owe four thousand dollars at four percent interest and want it gone.'
+        for beat in short_copy['beats'][2:]:
+            if beat.get('spoken_text'):
+                beat['spoken_text'] = 'Keep the buffer.'
         err = validate_script(self.theme_cfg['script'], short_copy, story_mode=True)
-        self.assertIn('35–50s', err)
+        self.assertIn('30–40s', err)
 
     def test_longform_3_act_case_study_chapters_thumbnail_and_cadence_slots(self):
         history = [{'video_id': '8rx-tYq4nOo', 'title': 'Would You Spend $14 to Save $6 on Shipping?'}]
