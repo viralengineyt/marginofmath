@@ -45,7 +45,7 @@ def test_critic_prompt_carries_the_brief(monkeypatch, tmp_path):
     monkeypatch.setattr(critic_agent, 'validate_short_loop_ending', lambda *a, **k: '')
 
     def fake_generate_json(prompt, **kwargs):
-        seen['prompt'] = prompt
+        seen.setdefault('prompt', prompt)  # the critic's call; the obviousness gate's call comes second
         return {'approved': True, 'reason': 'ok'}
 
     monkeypatch.setattr(critic_agent, 'generate_json', fake_generate_json)

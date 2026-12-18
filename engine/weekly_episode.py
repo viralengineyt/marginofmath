@@ -2884,6 +2884,25 @@ def render_sample_longform_preview(
     }
 
 
+def _replace_obvious_episode(episode, plan, history, cfg, models, analytics_state, feedback, *, max_replans: int = 2):
+    """Obviousness gate for long-form: re-plan on another topic when the idea is a generic tip; hold if all are."""
+    from engine.agents import obviousness_gate
+
+    tried = list(history)
+    for _ in range(max_replans + 1):
+        obvious, why = obviousness_gate.judge(models, episode)
+        if not obvious:
+            return episode, plan
+        topic_id = str((plan.get('topic') or {}).get('id') or '')
+        print(f'[Obviousness] Long-form topic {topic_id or "?"} rejected: {why}', flush=True)
+        if len(tried) - len(history) >= max_replans:
+            break
+        tried = tried + [{'topic_id': topic_id, 'title': str(episode.get('title') or '')}]
+        plan = plan_longform_episode(tried, cfg, analytics_state=analytics_state)
+        episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
+    raise RuntimeError(f'Episode held: every planned idea was a generic money tip. Last verdict: {why}')
+
+
 def generate_longform_bundle(
     cfg: dict,
     models: dict,
@@ -2986,6 +3005,8 @@ def generate_longform_bundle(
         work = Path(td)
         for attempt in range(1):
             episode = draft(history, cfg, models, feedback, plan=plan, analytics_state=analytics_state)
+            if history:
+                episode, plan = _replace_obvious_episode(episode, plan, history, cfg, models, analytics_state, feedback)
             if not is_shipping_pilot and plan.get('duration_tier') != 'standard_4_5m':
                 ep_scenes = episode.get('scenes') or []
                 ep_words = sum(len(str(sc.get('spoken_text') or '').split()) for sc in ep_scenes if isinstance(sc, dict))
