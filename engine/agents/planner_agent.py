@@ -112,6 +112,8 @@ def format_video_brief(brief: dict) -> str:
     ]
     if brief.get('series'):
         lines.append(f"Series: {brief['series']}")
+    if brief.get('teaser'):
+        lines.append(f"Episode teaser: {brief['teaser']}")
     if brief.get('angle'):
         lines.append('Angle for this video: ' + json.dumps(brief['angle'], ensure_ascii=False))
     if brief.get('hook_options'):

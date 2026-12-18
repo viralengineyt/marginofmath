@@ -76,11 +76,13 @@ _PILLAR_DISCOVERY_TAGS: dict[str, list[str]] = {
 }
 
 _COMPANION_TEMPLATES: tuple[str, ...] = (
-    'Full {dur_prefix}breakdown on our channel: "{title}" (tap the Related Video link below the title)',
-    'Watch the full {dur_prefix}explainer on our channel: "{title}" (tap the Related Video link below the title)',
-    'Next watch ({dur_label} deep dive) on our channel: "{title}" (tap the Related Video link below the title)',
-    'See the complete {dur_prefix}receipt math on our channel: "{title}" (tap the Related Video link below the title)',
+    'Full {dur_prefix}breakdown on our channel: "{title}"',
+    'Watch the full {dur_prefix}explainer on our channel: "{title}"',
+    'Next watch ({dur_label} deep dive) on our channel: "{title}"',
+    'See the complete {dur_prefix}receipt math on our channel: "{title}"',
 )
+# Used when no long video matches the Short's topic: name it honestly as the latest one, not as "the full breakdown".
+_LATEST_LONG_TEMPLATE = 'Latest {dur_prefix}long video on our channel: "{title}"'
 _PINNED_COMMENT_HOOKS: tuple[str, ...] = (
     'Curious where this math flips once real edge cases hit? Full {duration_label} breakdown in "{title}": {url}',
     'Want the full 3-act numbers and break-even point behind this trade-off? Watch "{title}" ({duration_label}): {url}',
@@ -189,6 +191,23 @@ def select_companion_explainer(
     explainers = _load_longform_entries(longform_path)
     if not explainers:
         return None
+    teaser_for = str((script_data or {}).get('teaser_for') or '').strip()
+    teased = next((e for e in explainers if str(e.get('video_id') or '').strip() == teaser_for), None) if teaser_for else None
+    if teased is not None:
+        # An episode-teaser Short always points to the episode it came from.
+        return {
+            'video_id': teaser_for,
+            'title': strip_channel_suffix(_clean_text(str(teased.get('title', '')))),
+            'url': f'https://youtu.be/{teaser_for}',
+            'topic_pillar': str(teased.get('topic_pillar') or ''),
+            'duration_tier': str(teased.get('duration_tier') or ''),
+            'duration_label': _format_companion_duration_label(teased),
+            'is_8_9m': _is_8_9m_episode(teased),
+            'average_view_percentage': 0.0,
+            'average_view_duration': 0.0,
+            'match_score': 1000.0,
+            'match_reason': 'episode_teaser',
+        }
     retention_map = _retention_lookup(analytics_state, analytics_state_path)
 
     short_title = strip_channel_suffix(_clean_text(str(script_data.get('title', ''))))
@@ -403,15 +422,18 @@ def _build_reach_metadata(
             body_parts.append(question)
         if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
             match_reason = str(companion_explainer.get('match_reason') or '')
-            # Only link a Long-Form explainer in a Short's description when the topic actually matches.
-            if match_reason not in ('latest_8_9m_fallback', 'latest_explainer'):
-                comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
-                duration_label = str(companion_explainer.get('duration_label') or '').strip()
-                dur_prefix = '' if (not duration_label or duration_label.casefold() == 'full') else f'{duration_label} '
+            comp_title = _clean_text(str(companion_explainer.get('title', 'Full Explainer')))
+            duration_label = str(companion_explainer.get('duration_label') or '').strip()
+            dur_prefix = '' if (not duration_label or duration_label.casefold() == 'full') else f'{duration_label} '
+            if match_reason in ('latest_8_9m_fallback', 'latest_explainer'):
+                # Every Short still points to a long video (watch hours only count on long-form), but an
+                # unrelated one is named as the latest video rather than passed off as this Short's breakdown.
+                comp_line = _LATEST_LONG_TEMPLATE.format(title=comp_title, dur_prefix=dur_prefix)
+            else:
                 comp_tpl = _COMPANION_TEMPLATES[(seed // 3) % len(_COMPANION_TEMPLATES)]
                 comp_line = comp_tpl.format(title=comp_title, dur_label=(duration_label or 'full'), dur_prefix=dur_prefix)
-                comp_line = re.sub(r'\bfull\s+full\b', 'Full', comp_line, flags=re.IGNORECASE)
-                body_parts.append(comp_line)
+            comp_line = re.sub(r'\bfull\s+full\b', 'Full', comp_line, flags=re.IGNORECASE)
+            body_parts.append(comp_line)
     elif fmt == 'long':
         chapters = script_data.get('chapters')
         if isinstance(chapters, list) and chapters:
@@ -429,9 +451,12 @@ def _build_reach_metadata(
         )
         if isinstance(prev_ep, dict) and prev_ep.get('title'):
             prev_title = strip_channel_suffix(_clean_text(str(prev_ep['title'])))
-            body_parts.append(
-                f'Margin of Math Money Series (Episode {len(prior_episodes) + 1}): continues from "{prev_title}".'
-            )
+            series_line = f'Margin of Math Money Series (Episode {len(prior_episodes) + 1}): continues from "{prev_title}".'
+            prev_id = str(prev_ep.get('video_id') or '').strip()
+            if prev_id:
+                # Links are clickable in long-form descriptions, so chain viewers into the previous episode.
+                series_line += f'\nWatch the previous episode: https://youtu.be/{prev_id}'
+            body_parts.append(series_line)
 
     # Build 2-3 clean, varied US/UK hashtags (never a hashtag wall).
     pillar_tags = _rotate_list(list(_PILLAR_HASHTAGS.get(pillar, _PILLAR_HASHTAGS['behavioral_trap'])), seed)
@@ -605,6 +630,8 @@ def _ensure_master_playlist_and_insert(
     video_id: str,
     *,
     playlist_title: str = MASTER_PLAYLIST_TITLE,
+    playlist_description: str = 'Every episode and Short in The Margin Audit behavioral money math library.',
+    insert: bool = True,
 ) -> tuple[str, str, bool]:
     """Find or create the unified master playlist and insert video_id into it."""
     if not hasattr(youtube, 'playlists') or not hasattr(youtube, 'playlistItems'):
@@ -625,7 +652,7 @@ def _ensure_master_playlist_and_insert(
                 body={
                     'snippet': {
                         'title': playlist_title,
-                        'description': 'Every episode and Short in The Margin Audit behavioral money math library.',
+                        'description': playlist_description,
                     },
                     'status': {'privacyStatus': 'public'},
                 },
@@ -633,6 +660,8 @@ def _ensure_master_playlist_and_insert(
             playlist_id = str((created or {}).get('id') or '').strip()
         if not playlist_id:
             return '', '', False
+        if not insert:
+            return playlist_id, f'https://www.youtube.com/playlist?list={playlist_id}', False
         youtube.playlistItems().insert(
             part='snippet',
             body={
@@ -646,6 +675,67 @@ def _ensure_master_playlist_and_insert(
     except Exception as exc:
         print(f'[Upload] Master playlist insertion skipped for {video_id}: {exc}', flush=True)
         return playlist_id, (f'https://www.youtube.com/playlist?list={playlist_id}' if playlist_id else ''), False
+
+
+DEEP_DIVE_PLAYLIST_TITLE = 'Money Math Deep Dives (Full Episodes)'
+DEEP_DIVE_PLAYLIST_DESCRIPTION = (
+    'Every long Margin of Math episode in order: behavioral money math and everyday finance strategies. '
+    'Educational only, not financial advice.'
+)
+
+
+def _backfill_playlist(youtube: Any, playlist_id: str, video_ids: list[str]) -> list[str]:
+    """Add any of video_ids missing from the playlist (oldest first). Returns the ids added. Never raises."""
+    if not playlist_id or not video_ids or not hasattr(youtube, 'playlistItems'):
+        return []
+    try:
+        listed = youtube.playlistItems().list(part='contentDetails', playlistId=playlist_id, maxResults=50).execute()
+        present = {
+            str(((it or {}).get('contentDetails') or {}).get('videoId') or '')
+            for it in (listed or {}).get('items') or []
+        }
+    except Exception as exc:
+        print(f'[Upload] Deep-dive playlist listing skipped: {exc}', flush=True)
+        return []
+    added: list[str] = []
+    for vid in video_ids:
+        if not vid or vid in present or vid in added:
+            continue
+        try:
+            youtube.playlistItems().insert(
+                part='snippet',
+                body={'snippet': {'playlistId': playlist_id, 'resourceId': {'kind': 'youtube#video', 'videoId': vid}}},
+            ).execute()
+            added.append(vid)
+        except Exception as exc:
+            print(f'[Upload] Deep-dive playlist backfill skipped for {vid}: {exc}', flush=True)
+    return added
+
+
+def _link_previous_episode(youtube: Any, prev_id: str, new_id: str, new_title: str) -> bool:
+    """Append a clickable "Next episode" link to the previous long video's description. Never raises."""
+    if not prev_id or not new_id or prev_id == new_id or not hasattr(youtube, 'videos'):
+        return False
+    try:
+        listed = youtube.videos().list(part='snippet', id=prev_id).execute()
+        items = (listed or {}).get('items') or []
+        if not items:
+            return False
+        snip = dict((items[0] or {}).get('snippet') or {})
+        desc = str(snip.get('description') or '')
+        if new_id in desc:
+            return True
+        line = f'Next episode: "{_clean_text(new_title)}" https://youtu.be/{new_id}'
+        new_desc = f'{desc.rstrip()}\n\n{line}' if desc.strip() else line
+        if len(new_desc) > 4900:
+            return False
+        body_snip = {k: snip[k] for k in ('title', 'categoryId', 'tags', 'defaultLanguage', 'defaultAudioLanguage') if snip.get(k)}
+        body_snip['description'] = new_desc
+        youtube.videos().update(part='snippet', body={'id': prev_id, 'snippet': body_snip}).execute()
+        return True
+    except Exception as exc:
+        print(f'[Upload] Next-episode link on {prev_id} skipped: {exc}', flush=True)
+        return False
 
 
 def _post_top_level_comment(
@@ -693,6 +783,9 @@ def _post_top_level_comment(
             return comment_id, True
         except Exception as exc:
             last_exc = exc
+            if 'insufficient permissions' in str(exc).lower() or 'insufficientPermissions' in str(exc):
+                # The refresh token lacks the youtube.force-ssl scope; retrying only burns quota.
+                break
             if attempt < max_retries:
                 print(
                     f'[Upload] commentThreads.insert attempt {attempt + 1}/{max_retries + 1} failed for {video_id} '
@@ -791,6 +884,29 @@ def upload_video(
         result['playlist_id'] = playlist_id
         result['playlist_url'] = playlist_url
     result['playlist_added'] = playlist_added
+    if fmt == 'long':
+        # Long-form is the only watch time that counts toward YPP: keep every episode in one long-only
+        # playlist (so autoplay chains episode to episode) and link the previous episode forward.
+        prior_long = [e for e in _load_longform_entries(longform_path) if str(e.get('video_id') or '').strip()]
+        deep_id, deep_url, _ = _ensure_master_playlist_and_insert(
+            youtube,
+            response['id'],
+            playlist_title=DEEP_DIVE_PLAYLIST_TITLE,
+            playlist_description=DEEP_DIVE_PLAYLIST_DESCRIPTION,
+            insert=False,
+        )
+        deep_added: list[str] = []
+        if deep_id:
+            result['deep_dive_playlist_id'] = deep_id
+            result['deep_dive_playlist_url'] = deep_url
+            # Oldest first, newest last, so the playlist plays the series in order.
+            deep_added = _backfill_playlist(
+                youtube, deep_id, [str(e['video_id']).strip() for e in prior_long] + [response['id']],
+            )
+        result['deep_dive_playlist_added'] = response['id'] in deep_added
+        if prior_long:
+            prev_id = str(prior_long[-1]['video_id']).strip()
+            result['previous_episode_linked'] = _link_previous_episode(youtube, prev_id, response['id'], title)
     if thumbnail_path is not None and thumbnail_path.exists() and fmt == 'long':
         try:
             from engine.renderer.thumbnail import ensure_thumbnail_under_limit

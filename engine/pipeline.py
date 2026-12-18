@@ -658,6 +658,8 @@ def finalize_bundle_state(
             )
             if isinstance(script.get('series'), dict):
                 yt_record['series'] = script['series']
+            if script.get('teaser_for'):
+                yt_record['teaser_for'] = str(script['teaser_for'])
             assignment = metadata.get('assignment')
             if isinstance(assignment, dict) and assignment.get('trial_id'):
                 yt_record.update(
