@@ -691,5 +691,42 @@
       "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->revelation:living_room_storm->payoff:explainer"
     },
     "bundle_created_at": "2026-12-18T03:18:49+00:00"
+  },
+  {
+    "created_at": "2026-12-18T11:54:29+00:00",
+    "format": "short",
+    "topic_id": "money-30",
+    "topic_idea": "High Deductible vs Higher Premium: Where the Math Flips",
+    "premise": "High deductible plans can cost more if you're not prepared. We look at behind high deductible insurance and when switching makes sense.",
+    "scenario": "High deductible plans can cost more if you're not prepared. We look at behind high deductible insurance and when switching makes sense.",
+    "title": "Why a $300 Deductible May Cost You $1,300",
+    "title_pattern": "why:plain",
+    "hook_line": "Save sixty dollars or pay two thousand more?",
+    "opening_structure": "binary_choice",
+    "key_numbers": [
+      "$300",
+      "$1,300",
+      "$60",
+      "$2,000",
+      "300",
+      "$500",
+      "$700",
+      "$2,500",
+      "$1,200"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: calculate your worst-case annual cost, because",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-18T11:52:49+00:00"
   }
 ]

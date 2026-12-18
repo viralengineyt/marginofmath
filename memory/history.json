@@ -939,5 +939,62 @@
       "living_room_storm",
       "explainer"
     ]
+  },
+  {
+    "video_id": "664Vx-X3Q0U",
+    "title": "Why a $300 Deductible May Cost You $1,300",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "ir5DZFoltIo",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\" (8\u20139 min): https://youtu.be/ir5DZFoltIo",
+    "companion_explainer": {
+      "video_id": "ir5DZFoltIo",
+      "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "url": "https://youtu.be/ir5DZFoltIo",
+      "topic_pillar": "savings_vs_investing",
+      "duration_tier": "pilot_8_9m",
+      "duration_label": "8\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 74.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "ir5DZFoltIo",
+      "related_video": "ir5DZFoltIo",
+      "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "url": "https://youtu.be/ir5DZFoltIo",
+      "duration_label": "8\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\" (8\u20139 min): https://youtu.be/ir5DZFoltIo",
+      "studio_edit_url": "https://studio.youtube.com/video/664Vx-X3Q0U/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-18T12:28:40Z",
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "animated_curve",
+    "duration_sec": 44.43,
+    "studio_edit_url": "https://studio.youtube.com/video/664Vx-X3Q0U/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/664Vx-X3Q0U/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/664Vx-X3Q0U/comments",
+    "created_at": "2026-12-18T11:52:49+00:00",
+    "topic_id": "money-30",
+    "bucket": "Housing, Assets & Ownership Math",
+    "opening_scene": "office_desk",
+    "opening_hook": "Save sixty dollars or pay two thousand more?",
+    "closing_line": "Margin Rule: calculate your worst-case annual cost, because",
+    "scenes_used": [
+      "office_desk",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ]
   }
 ]

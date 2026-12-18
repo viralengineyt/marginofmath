@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T03:21:08+00:00",
+  "updated_at": "2026-12-18T11:54:29+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -668,6 +668,20 @@
       "duration_sec": 53.98,
       "title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
       "topic_id": "money-08",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "664Vx-X3Q0U",
+      "publish_timestamp": "2026-12-18T12:28:40Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 44.43,
+      "title": "Why a $300 Deductible May Cost You $1,300",
+      "topic_id": "money-30",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"
