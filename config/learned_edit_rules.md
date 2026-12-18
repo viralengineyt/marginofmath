@@ -165,10 +165,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Files:** `engine/agents/script_packaging_rules.py`, `engine/agents/script_agent.py`, `engine/weekly_episode.py`, `engine/pipeline.py`, `config/learned_edit_rules.md`
 
 ## Performance Loop Observations
-<!-- Automated SHORTS_FEED and CSV-seeded summaries; locked visual/brand/schedule rules above are immutable. -->
-- `2026-12-07` [topic_pillar:savings_vs_investing] CSV-seeded prior: reward strong debt-vs-cash-buffer math (high stayed-to-watch and subscriber conversion; weight=0.30).
-- `2026-12-07` [topic_pillar:hidden_fees] CSV-seeded prior: reward true-hourly-rate after commute/overhead and concrete fee math (strong conversion; weight=0.28).
-- `2026-12-07` [topic_pillar:inflation_drag] CSV-seeded prior: penalize abstract high-level inflation framing with low stayed-to-watch hooks; use concrete dollar clashes (floor weight=0.15).
-- `2026-12-07` [topic_pillar:unit_price_math] CSV-seeded prior: distinguish hook survival from mid-video retention in bulk-buy math (hooks survive, tighten middle proof pacing; weight=0.16).
-- `2026-12-07` [hook_pattern:numeric_paradox] CSV-seeded prior: penalize low-stayed BOGO / abstract percentage framing while keeping exploration above floor (weight=0.16).
-
+<!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
+- `2026-12-18` [streak_winner:zVwA5LrKBLA] Hit 4.4x short median views (211 vs median 48); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-18` [streak_winner:muhiQ3Pp020] Hit 4.2x short median views (200 vs median 48); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-18` [outlier_clone:TIWe75MukEY] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-18` [outlier_clone:-p454Ke_LuQ] Triggered 3x angle cloning (engaged_views=736 (>=2.5x median 48.0); stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-18` [outlier_clone:WKSrSy0-7qU] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-18` [outlier_clone:jzpWpu5EiKA] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-18` [outlier_clone:1C0rN41MMqI] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-18` [packaging_lock:-p454Ke_LuQ] Locked winning formula (the_noun:colon + split_contrast) for next 7 episodes.

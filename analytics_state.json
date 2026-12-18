@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-17T20:17:31+00:00",
-  "last_sync_status": "fallback_missing_scope",
+  "updated_at": "2026-12-18T02:30:07+00:00",
+  "last_sync_status": "windsor_seeded",
   "videos": [
     {
       "video_id": "TIWe75MukEY",
@@ -13,8 +13,17 @@
       "duration_sec": 34.0,
       "title": "The $4,200 'Quiet' Subscription Trap",
       "topic_id": "",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 26,
+        "engagedViews": 26,
+        "averageViewDuration": 13.41,
+        "averageViewPercentage": 40.17,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 2.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "-p454Ke_LuQ",
@@ -26,8 +35,17 @@
       "duration_sec": 34.0,
       "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
       "topic_id": "money-12",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 736,
+        "engagedViews": 736,
+        "averageViewDuration": 22.19,
+        "averageViewPercentage": 58.52,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 74.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "O0DKynyLRho",
@@ -52,8 +70,17 @@
       "duration_sec": 34.0,
       "title": "Why Cheap Tickets Often Cost More at Checkout",
       "topic_id": "money-14",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 57,
+        "engagedViews": 57,
+        "averageViewDuration": 20.0,
+        "averageViewPercentage": 60.77,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 8.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "Gs1mFev8JUI",
@@ -65,8 +92,17 @@
       "duration_sec": 34.0,
       "title": "Why Cheaper Takeout Costs More",
       "topic_id": "money-14",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 68,
+        "engagedViews": 68,
+        "averageViewDuration": 18.46,
+        "averageViewPercentage": 52.97,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 8.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "MnntuT3a3CU",
@@ -78,8 +114,17 @@
       "duration_sec": 34.0,
       "title": "Why Higher Pay Can Mean Less Per Hour",
       "topic_id": "money-35",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 29,
+        "engagedViews": 29,
+        "averageViewDuration": 15.0,
+        "averageViewPercentage": 45.39,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 3.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "zVwA5LrKBLA",
@@ -91,8 +136,17 @@
       "duration_sec": 34.0,
       "title": "Your True Hourly Rate After Commute and Time",
       "topic_id": "money-35",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 211,
+        "engagedViews": 211,
+        "averageViewDuration": 19.08,
+        "averageViewPercentage": 57.87,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 30.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "Cfa_BnsPBk4",
@@ -104,8 +158,17 @@
       "duration_sec": 34.0,
       "title": "The BOGO Trap That Doubles Your Spend",
       "topic_id": "money-11",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 48,
+        "engagedViews": 48,
+        "averageViewDuration": 21.06,
+        "averageViewPercentage": 60.39,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 5.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "suOcrNSPFOE",
@@ -117,8 +180,17 @@
       "duration_sec": 34.0,
       "title": "The Hidden Cost of Cheaper Condos",
       "topic_id": "money-26",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 73,
+        "engagedViews": 73,
+        "averageViewDuration": 16.37,
+        "averageViewPercentage": 42.3,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 7.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "rAy7UVJeWCE",
@@ -130,8 +202,17 @@
       "duration_sec": 34.0,
       "title": "The Shipping Threshold Trap",
       "topic_id": "shipping-threshold",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 39,
+        "engagedViews": 39,
+        "averageViewDuration": 18.95,
+        "averageViewPercentage": 53.9,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 3.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "WKSrSy0-7qU",
@@ -143,8 +224,17 @@
       "duration_sec": 34.0,
       "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
       "topic_id": "recovery-base",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 77,
+        "engagedViews": 77,
+        "averageViewDuration": 18.05,
+        "averageViewPercentage": 54.17,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 8.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "jzpWpu5EiKA",
@@ -156,8 +246,17 @@
       "duration_sec": 34.0,
       "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
       "topic_id": "money-01",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 74,
+        "engagedViews": 74,
+        "averageViewDuration": 15.44,
+        "averageViewPercentage": 32.17,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 3.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "muhiQ3Pp020",
@@ -169,8 +268,17 @@
       "duration_sec": 34.0,
       "title": "Why 0% Installment Plans Can Cost More Than Cash",
       "topic_id": "money-03",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 200,
+        "engagedViews": 200,
+        "averageViewDuration": 25.5,
+        "averageViewPercentage": 76.51,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 25.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "iXm-CMdR8YQ",
@@ -182,8 +290,17 @@
       "duration_sec": 34.0,
       "title": "The Recovery Illusion",
       "topic_id": "recovery-base",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 134,
+        "engagedViews": 134,
+        "averageViewDuration": 18.3,
+        "averageViewPercentage": 45.33,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 11.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "8rx-tYq4nOo",
@@ -199,12 +316,13 @@
         "traffic_source": "LONGFORM",
         "views": 2,
         "engagedViews": 2,
-        "averageViewDuration": 112.0,
-        "averageViewPercentage": 52.64,
+        "averageViewDuration": 90.0,
+        "averageViewPercentage": 52.63,
         "subscribersGained": 0,
-        "estimatedMinutesWatched": 3.0
+        "estimatedMinutesWatched": 3.0,
+        "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-16T02:28:39+00:00"
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "wa2beLW99fY",
@@ -216,8 +334,17 @@
       "duration_sec": 30.0,
       "title": "Why wiping out cheap car debt drains your cash",
       "topic_id": "money-01",
-      "metrics": null,
-      "last_analytics_fetch": null
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 335,
+        "engagedViews": 335,
+        "averageViewDuration": 17.35,
+        "averageViewPercentage": 46.04,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 35.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00"
     },
     {
       "video_id": "OJDde2y2x2s",
@@ -229,8 +356,17 @@
       "duration_sec": 45.03,
       "title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
       "topic_id": "money-49",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 15,
+        "engagedViews": 15,
+        "averageViewDuration": 24.0,
+        "averageViewPercentage": 67.98,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 2.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -243,8 +379,17 @@
       "duration_sec": 52.6,
       "title": "Chasing 2 Percent Cashback Cost Me More",
       "topic_id": "money-13",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 4,
+        "engagedViews": 4,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 22.45,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -257,8 +402,17 @@
       "duration_sec": 48.27,
       "title": "Why Clearing Small Debts Kills Momentum",
       "topic_id": "money-05",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 6,
+        "engagedViews": 6,
+        "averageViewDuration": 96.0,
+        "averageViewPercentage": 207.57,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 2.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -271,8 +425,17 @@
       "duration_sec": 48.8,
       "title": "That £150 Monthly Bill Is Actually £1,800 Per Year",
       "topic_id": "money-29",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 1,
+        "engagedViews": 1,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 0.0,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -285,8 +448,17 @@
       "duration_sec": 48.43,
       "title": "Why Reinvesting £5 Weekly Payouts Beats Spending",
       "topic_id": "money-21",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 9,
+        "engagedViews": 9,
+        "averageViewDuration": 15.0,
+        "averageViewPercentage": 52.15,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 1.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -299,8 +471,17 @@
       "duration_sec": 45.0,
       "title": "Does a Cheaper Commuter Town Actually Save Money?",
       "topic_id": "money-28",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 2,
+        "engagedViews": 2,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 85.93,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -313,8 +494,17 @@
       "duration_sec": 45.27,
       "title": "Why store extended warranties waste your money",
       "topic_id": "money-53",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 1,
+        "engagedViews": 1,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 10.88,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -327,8 +517,17 @@
       "duration_sec": 49.43,
       "title": "That Free Trial Just Billed £49",
       "topic_id": "money-15",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 1,
+        "engagedViews": 1,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 9.8,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -369,8 +568,17 @@
       "duration_sec": 45.0,
       "title": "The $30 Fee That Shrunk My Discount Win",
       "topic_id": "money-09",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 88,
+        "engagedViews": 88,
+        "averageViewDuration": 28.42,
+        "averageViewPercentage": 56.57,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 11.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -383,8 +591,17 @@
       "duration_sec": 45.0,
       "title": "Why Maya’s $5,000 Buffer Isn’t Keeping Pace",
       "topic_id": "money-24",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 63,
+        "engagedViews": 63,
+        "averageViewDuration": 19.21,
+        "averageViewPercentage": 46.19,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 11.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -397,8 +614,17 @@
       "duration_sec": 45.0,
       "title": "Why $14 Shipping Feels Like a Deal",
       "topic_id": "money-16",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 39,
+        "engagedViews": 39,
+        "averageViewDuration": 21.54,
+        "averageViewPercentage": 45.54,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 7.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-18T02:30:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {

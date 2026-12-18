@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-07T09:35:00+00:00",
+  "updated_at": "2026-12-18T02:30:07+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -27,51 +27,51 @@
   },
   "baseline": {
     "window_days": 30,
-    "sample_count": 0,
-    "mean_engaged_views": null,
-    "mean_average_view_percentage": null,
-    "mean_stayed_to_watch_rate": null,
-    "mean_subs_per_1k_engaged": null
+    "sample_count": 25,
+    "mean_engaged_views": 96.95,
+    "mean_average_view_percentage": 54.5,
+    "mean_stayed_to_watch_rate": 1.0,
+    "mean_subs_per_1k_engaged": 0.0
   },
   "longform_baseline": {
     "window_days": 30,
     "sample_count": 1,
     "mean_views": 2.0,
-    "mean_average_view_duration_sec": 112.0,
-    "mean_average_view_duration_formatted": "1m 52s",
-    "mean_average_view_percentage": 52.64,
+    "mean_average_view_duration_sec": 90.0,
+    "mean_average_view_duration_formatted": "1m 30s",
+    "mean_average_view_percentage": 52.63,
     "mean_subs_per_1k_views": 0.0,
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 46,
+      "days_remaining": 45,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 86.96,
+      "required_daily_watch_hours": 88.89,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.34,
+      "compounding": 0.3368,
       "inflation_drag": 0.22,
-      "unit_price_math": 0.32,
-      "hidden_fees": 0.42,
-      "savings_vs_investing": 0.36,
-      "behavioral_trap": 0.16
+      "unit_price_math": 0.3206,
+      "hidden_fees": 0.4158,
+      "savings_vs_investing": 0.3582,
+      "behavioral_trap": 0.1574
     },
     "hook_pattern": {
-      "binary_choice_question": 0.3,
-      "contrarian_claim": 0.22,
-      "numeric_paradox": 0.16,
-      "hidden_cost_reveal": 0.32
+      "binary_choice_question": 0.296,
+      "contrarian_claim": 0.2204,
+      "numeric_paradox": 0.1597,
+      "hidden_cost_reveal": 0.3171
     },
     "visual_recipe": {
-      "comparison_cards": 0.33,
-      "shelf_props": 0.18,
-      "animated_curve": 0.21,
-      "receipt_breakdown": 0.28
+      "comparison_cards": 0.3266,
+      "shelf_props": 0.1797,
+      "animated_curve": 0.2104,
+      "receipt_breakdown": 0.2769
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -81,9 +81,159 @@
     }
   },
   "diagnostics": {
-    "topic_pillar": {},
-    "hook_pattern": {},
-    "visual_recipe": {},
+    "topic_pillar": {
+      "compounding": {
+        "samples": 4,
+        "mean_score": 0.938,
+        "mean_engaged_views": 58.8,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 54.9,
+        "mean_average_view_percentage": 54.9,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.3368
+      },
+      "inflation_drag": {
+        "samples": 0,
+        "weight": 0.22
+      },
+      "unit_price_math": {
+        "samples": 3,
+        "mean_score": 1.012,
+        "mean_engaged_views": 274.3,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 54.8,
+        "mean_average_view_percentage": 54.8,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.3206
+      },
+      "hidden_fees": {
+        "samples": 11,
+        "mean_score": 0.934,
+        "mean_engaged_views": 64.3,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 47.8,
+        "mean_average_view_percentage": 47.8,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.4158
+      },
+      "savings_vs_investing": {
+        "samples": 5,
+        "mean_score": 0.967,
+        "mean_engaged_views": 95.8,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 68.6,
+        "mean_average_view_percentage": 68.6,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.3582
+      },
+      "behavioral_trap": {
+        "samples": 2,
+        "mean_score": 0.836,
+        "mean_engaged_views": 46.0,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 39.5,
+        "mean_average_view_percentage": 39.5,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.1574
+      }
+    },
+    "hook_pattern": {
+      "binary_choice_question": {
+        "samples": 11,
+        "mean_score": 0.911,
+        "mean_engaged_views": 70.9,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 38.0,
+        "mean_average_view_percentage": 38.0,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.296
+      },
+      "contrarian_claim": {
+        "samples": 4,
+        "mean_score": 1.013,
+        "mean_engaged_views": 209.8,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 91.1,
+        "mean_average_view_percentage": 91.1,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.2204
+      },
+      "numeric_paradox": {
+        "samples": 2,
+        "mean_score": 0.979,
+        "mean_engaged_views": 91.0,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 52.9,
+        "mean_average_view_percentage": 52.9,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.1597
+      },
+      "hidden_cost_reveal": {
+        "samples": 8,
+        "mean_score": 0.939,
+        "mean_engaged_views": 66.9,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 55.4,
+        "mean_average_view_percentage": 55.4,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.3171
+      }
+    },
+    "visual_recipe": {
+      "comparison_cards": {
+        "samples": 10,
+        "mean_score": 0.932,
+        "mean_engaged_views": 69.7,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 59.4,
+        "mean_average_view_percentage": 59.4,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.3266
+      },
+      "shelf_props": {
+        "samples": 3,
+        "mean_score": 0.989,
+        "mean_engaged_views": 261.7,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 42.9,
+        "mean_average_view_percentage": 42.9,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.1797
+      },
+      "animated_curve": {
+        "samples": 2,
+        "mean_score": 1.018,
+        "mean_engaged_views": 168.0,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 28.5,
+        "mean_average_view_percentage": 28.5,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.2104
+      },
+      "receipt_breakdown": {
+        "samples": 10,
+        "mean_score": 0.927,
+        "mean_engaged_views": 51.8,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 55.2,
+        "mean_average_view_percentage": 55.2,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.2769
+      }
+    },
     "thumbnail_archetype": {
       "split_contrast": {
         "samples": 0,
@@ -120,9 +270,9 @@
           "duration_tier": "",
           "pilot_id": "",
           "views": 2,
-          "averageViewDuration": 112.0,
-          "averageViewDurationFormatted": "1m 52s",
-          "averageViewPercentage": 52.64,
+          "averageViewDuration": 90.0,
+          "averageViewDurationFormatted": "1m 30s",
+          "averageViewPercentage": 52.63,
           "subscribersGained": 0,
           "subs_per_1k_views": 0.0,
           "maturity_weight": 1.0,
@@ -166,9 +316,130 @@
   },
   "streak_winners": {
     "median_multiplier": 3.0,
-    "shorts_median_views": null,
+    "shorts_median_views": 48.0,
     "longform_median_views": 2.0,
-    "winners": []
+    "winners": [
+      {
+        "video_id": "-p454Ke_LuQ",
+        "format": "short",
+        "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+        "topic_id": "money-12",
+        "topic_pillar": "unit_price_math",
+        "hook_pattern": "contrarian_claim",
+        "visual_recipe": "shelf_props",
+        "thumbnail_archetype": "",
+        "views": 736,
+        "channel_median_views": 48.0,
+        "median_multiple": 15.33,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "unit_price_math",
+            "prompt_hint": "Recast the winning angle (The Bulk-Buy Trap: Why Bigger Packages Can Cost More) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "unit_price_math",
+            "prompt_hint": "Escalate the core dilemma (The Bulk-Buy Trap: Why Bigger Packages Can Cost More) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "unit_price_math",
+            "prompt_hint": "Expand The Bulk-Buy Trap: Why Bigger Packages Can Cost More into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      },
+      {
+        "video_id": "wa2beLW99fY",
+        "format": "short",
+        "title": "Why wiping out cheap car debt drains your cash",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "animated_curve",
+        "thumbnail_archetype": "",
+        "views": 335,
+        "channel_median_views": 48.0,
+        "median_multiple": 6.98,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Recast the winning angle (Why wiping out cheap car debt drains your cash) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Escalate the core dilemma (Why wiping out cheap car debt drains your cash) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Expand Why wiping out cheap car debt drains your cash into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      },
+      {
+        "video_id": "zVwA5LrKBLA",
+        "format": "short",
+        "title": "Your True Hourly Rate After Commute and Time",
+        "topic_id": "money-35",
+        "topic_pillar": "hidden_fees",
+        "hook_pattern": "hidden_cost_reveal",
+        "visual_recipe": "comparison_cards",
+        "thumbnail_archetype": "",
+        "views": 211,
+        "channel_median_views": 48.0,
+        "median_multiple": 4.4,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Recast the winning angle (Your True Hourly Rate After Commute and Time) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Escalate the core dilemma (Your True Hourly Rate After Commute and Time) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Expand Your True Hourly Rate After Commute and Time into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      },
+      {
+        "video_id": "muhiQ3Pp020",
+        "format": "short",
+        "title": "Why 0% Installment Plans Can Cost More Than Cash",
+        "topic_id": "money-03",
+        "topic_pillar": "hidden_fees",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "thumbnail_archetype": "",
+        "views": 200,
+        "channel_median_views": 48.0,
+        "median_multiple": 4.17,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Recast the winning angle (Why 0% Installment Plans Can Cost More Than Cash) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Escalate the core dilemma (Why 0% Installment Plans Can Cost More Than Cash) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Expand Why 0% Installment Plans Can Cost More Than Cash into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      }
+    ]
   },
   "proven_channel_winners": {
     "bulk_buy_unit_price": {
@@ -225,9 +496,363 @@
     "engaged_views_multiplier": 2.5,
     "stayed_to_watch_pct_threshold": 45.0,
     "thumbnail_ctr_pct_threshold": 4.5,
-    "shorts_median_engaged_views": null,
+    "shorts_median_engaged_views": 48.0,
     "longform_median_engaged_views": 2.0,
-    "queue": [],
+    "queue": [
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "TIWe75MukEY",
+        "source_title": "The $4,200 'Quiet' Subscription Trap",
+        "topic_id": "",
+        "topic_pillar": "hidden_fees",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $27 on Commute Pass And Unpaid Prep Costs $19",
+        "scenario": "Comparing commute pass and unpaid prep options at $27 versus $19 (55% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 55% off commute pass and unpaid prep drains $19 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$27",
+          "$19",
+          "55",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The $4,200 'Quiet' Subscription Trap into a fresh commute pass and unpaid prep scenario with distinct US $ amounts ($27 vs $19).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "TIWe75MukEY",
+        "source_title": "The $4,200 'Quiet' Subscription Trap",
+        "topic_id": "",
+        "topic_pillar": "hidden_fees",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 18% Point Where Split Bnpl Phone Plan Wins",
+        "scenario": "Inverse break-even test for split BNPL phone plan: the exact 18% and $42 threshold where $504 flips into a net win.",
+        "hook_line": "$42 on split BNPL phone plan quietly turns into $504.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$42",
+          "$504",
+          "18"
+        ],
+        "prompt_hint": "Variation B: Flip \"The $4,200 'Quiet' Subscription Trap\" into the exact threshold (18% / $42) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "TIWe75MukEY",
+        "source_title": "The $4,200 'Quiet' Subscription Trap",
+        "topic_id": "",
+        "topic_pillar": "hidden_fees",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $13 Delivery Surcharge Threshold Traps Snowball to $31",
+        "scenario": "Second-order 3-act breakdown of delivery surcharge threshold starting at $13 and compounding to $312 (24% swing).",
+        "hook_line": "Your $13 delivery surcharge threshold habit actually costs $312.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$13",
+          "$312",
+          "24"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The $4,200 'Quiet' Subscription Trap ($13 -> $312).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "-p454Ke_LuQ",
+        "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+        "topic_id": "money-12",
+        "topic_pillar": "unit_price_math",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=736 (>=2.5x median 48.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $18 on Pantry Coffee Costs $27",
+        "scenario": "Comparing pantry coffee options at $18 versus $27 (33% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 33% off pantry coffee drains $27 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$18",
+          "$27",
+          "33",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The Bulk-Buy Trap: Why Bigger Packages Can Cost More into a fresh pantry coffee scenario with distinct US $ amounts ($18 vs $27).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "-p454Ke_LuQ",
+        "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+        "topic_id": "money-12",
+        "topic_pillar": "unit_price_math",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=736 (>=2.5x median 48.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 28% Point Where Laundry Detergent Wins",
+        "scenario": "Inverse break-even test for laundry detergent: the exact 28% and $11 threshold where $19 flips into a net win.",
+        "hook_line": "$11 on laundry detergent quietly turns into $19.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$11",
+          "$19",
+          "28"
+        ],
+        "prompt_hint": "Variation B: Flip \"The Bulk-Buy Trap: Why Bigger Packages Can Cost More\" into the exact threshold (28% / $11) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "-p454Ke_LuQ",
+        "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+        "topic_id": "money-12",
+        "topic_pillar": "unit_price_math",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "engaged_views=736 (>=2.5x median 48.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $16 Olive Oil Bottles Traps Snowball to $29",
+        "scenario": "Second-order 3-act breakdown of olive oil bottles starting at $16 and compounding to $29 (22% swing).",
+        "hook_line": "Your $16 olive oil bottles habit actually costs $29.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$16",
+          "$29",
+          "22"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The Bulk-Buy Trap: Why Bigger Packages Can Cost More ($16 -> $29).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "WKSrSy0-7qU",
+        "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $48 on Dividend Auto-Reinvest Costs $2,496",
+        "scenario": "Comparing dividend auto-reinvest options at $48 versus $2,496 (6.5% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 6.5% off dividend auto-reinvest drains $2,496 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$48",
+          "$2,496",
+          "6.5",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The Recovery Illusion: Why 50% Down Needs 100% Up into a fresh dividend auto-reinvest scenario with distinct US $ amounts ($48 vs $2,496).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "WKSrSy0-7qU",
+        "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 7.5% Point Where Mid-Career Catch-Up Plan Wins",
+        "scenario": "Inverse break-even test for mid-career catch-up plan: the exact 7.5% and $240 threshold where $2,880 flips into a net win.",
+        "hook_line": "$240 on mid-career catch-up plan quietly turns into $2,880.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$240",
+          "$2,880",
+          "7.5"
+        ],
+        "prompt_hint": "Variation B: Flip \"The Recovery Illusion: Why 50% Down Needs 100% Up\" into the exact threshold (7.5% / $240) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "WKSrSy0-7qU",
+        "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $35 Weekly Brokerage Transfer Traps Snowball to $1,820",
+        "scenario": "Second-order 3-act breakdown of weekly brokerage transfer starting at $35 and compounding to $1,820 (7% swing).",
+        "hook_line": "Your $35 weekly brokerage transfer habit actually costs $1,820.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$35",
+          "$1,820",
+          "7"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The Recovery Illusion: Why 50% Down Needs 100% Up ($35 -> $1,820).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "jzpWpu5EiKA",
+        "source_title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $5,400 on Home Repair Reserve Vs Note Costs $690",
+        "scenario": "Comparing home repair reserve vs note options at $5,400 versus $690 (3.8% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 3.8% off home repair reserve vs note drains $690 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$5,400",
+          "$690",
+          "3.8",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why Paying Off Cheap Debt Can Drain Your Cash Buffer into a fresh home repair reserve vs note scenario with distinct US $ amounts ($5,400 vs $690).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "jzpWpu5EiKA",
+        "source_title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 5% Point Where Auto Loan Vs Cash Reserve Wins",
+        "scenario": "Inverse break-even test for auto loan vs cash reserve: the exact 5% and $3,200 threshold where $580 flips into a net win.",
+        "hook_line": "$3,200 on auto loan vs cash reserve quietly turns into $580.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$3,200",
+          "$580",
+          "5"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why Paying Off Cheap Debt Can Drain Your Cash Buffer\" into the exact threshold (5% / $3,200) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "jzpWpu5EiKA",
+        "source_title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $6,500 Student Balance Vs Buffer Traps Snowball to $74",
+        "scenario": "Second-order 3-act breakdown of student balance vs buffer starting at $6,500 and compounding to $740 (4.5% swing).",
+        "hook_line": "Your $6,500 student balance vs buffer habit actually costs $740.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$6,500",
+          "$740",
+          "4.5"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Paying Off Cheap Debt Can Drain Your Cash Buffer ($6,500 -> $740).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "1C0rN41MMqI",
+        "source_title": "Chasing 2 Percent Cashback Cost Me More",
+        "topic_id": "money-13",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $29 on Cashback Card Impulse Add-On Costs $348",
+        "scenario": "Comparing cashback card impulse add-on options at $29 versus $348 (2% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 2% off cashback card impulse add-on drains $348 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$29",
+          "$348",
+          "2",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Chasing 2 Percent Cashback Cost Me More into a fresh cashback card impulse add-on scenario with distinct US $ amounts ($29 vs $348).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "1C0rN41MMqI",
+        "source_title": "Chasing 2 Percent Cashback Cost Me More",
+        "topic_id": "money-13",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 20% Point Where Extended Appliance Warranty Wins",
+        "scenario": "Inverse break-even test for extended appliance warranty: the exact 20% and $85 threshold where $420 flips into a net win.",
+        "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$85",
+          "$420",
+          "20"
+        ],
+        "prompt_hint": "Variation B: Flip \"Chasing 2 Percent Cashback Cost Me More\" into the exact threshold (20% / $85) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "1C0rN41MMqI",
+        "source_title": "Chasing 2 Percent Cashback Cost Me More",
+        "topic_id": "money-13",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $34 Unused Bundle Upgrade Traps Snowball to $408",
+        "scenario": "Second-order 3-act breakdown of unused bundle upgrade starting at $34 and compounding to $408 (15% swing).",
+        "hook_line": "Your $34 unused bundle upgrade habit actually costs $408.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$34",
+          "$408",
+          "15"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Chasing 2 Percent Cashback Cost Me More ($34 -> $408).",
+        "status": "pending"
+      }
+    ],
     "cross_format_queue": [
       {
         "source_video_id": "8rx-tYq4nOo",
@@ -237,19 +862,99 @@
         "topic_pillar": "hidden_fees",
         "reason": "longform_reveal_to_short_clip",
         "enqueued_at": "2026-12-16T02:28:39.266258+00:00"
+      },
+      {
+        "source_video_id": "-p454Ke_LuQ",
+        "source_format": "short",
+        "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "unit_price_math",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "zVwA5LrKBLA",
+        "source_format": "short",
+        "source_title": "Your True Hourly Rate After Commute and Time",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "muhiQ3Pp020",
+        "source_format": "short",
+        "source_title": "Why 0% Installment Plans Can Cost More Than Cash",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "iXm-CMdR8YQ",
+        "source_format": "short",
+        "source_title": "The Recovery Illusion",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "wa2beLW99fY",
+        "source_format": "short",
+        "source_title": "Why wiping out cheap car debt drains your cash",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "savings_vs_investing",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "enEosltqCpI",
+        "source_format": "short",
+        "source_title": "The $30 Fee That Shrunk My Discount Win",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "behavioral_trap",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "OZBVzxZY8TM",
+        "source_format": "short",
+        "source_title": "Why Maya’s $5,000 Buffer Isn’t Keeping Pace",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "savings_vs_investing",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "p2CsAFe_anE",
+        "source_format": "short",
+        "source_title": "Why $14 Shipping Feels Like a Deal",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "unit_price_math",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
       }
     ]
   },
   "outlier_packaging_lock": {
-    "active": false,
-    "title_formula": null,
-    "thumbnail_archetype": null,
-    "source_video_id": null,
+    "active": true,
+    "title_formula": "the_noun:colon",
+    "thumbnail_archetype": "split_contrast",
+    "source_video_id": "-p454Ke_LuQ",
     "ctr_pct": null,
-    "views_per_hour": null,
-    "remaining_episodes": 0,
+    "views_per_hour": 1.89,
+    "remaining_episodes": 7,
     "lock_episodes": 7,
-    "locked_at": null
+    "locked_at": "2026-12-18T02:30:02.315152+00:00"
   },
   "ypp_readiness": {
     "target_monetization_date": "2027-02-01",
