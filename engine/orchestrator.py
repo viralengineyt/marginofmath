@@ -453,10 +453,16 @@ def generate_short_bundle(
                 attempted_topics.add(topic['id'])
                 feedback = None
                 script = None
-            if experiment is None and run_format == two_paths.FORMAT_TWO_PATHS:
+            # Two tries at a two-paths story; after that the slot falls back to a classic Short so it still ships.
+            if experiment is None and run_format == two_paths.FORMAT_TWO_PATHS and attempt < 2:
                 topic['short_format'] = run_format
                 if isinstance(topic.get('video_brief'), dict):
                     topic['video_brief']['story_format'] = two_paths.BRIEF_NOTE
+            elif topic.get('short_format') == two_paths.FORMAT_TWO_PATHS:
+                print('Short format: falling back to classic after two two-paths tries', flush=True)
+                topic.pop('short_format', None)
+                if isinstance(topic.get('video_brief'), dict):
+                    topic['video_brief'].pop('story_format', None)
             print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
             is_story_mode = experiment is None
             approved = False

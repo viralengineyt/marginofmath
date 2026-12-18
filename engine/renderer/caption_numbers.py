@@ -19,6 +19,7 @@ _NUMWORDS = set(_UNITS) | set(_TENS) | set(_SCALES)
 _CURRENCY = {'dollar': '$', 'dollars': '$', 'buck': '$', 'bucks': '$', 'rupee': '₹', 'rupees': '₹', 'euro': '€',
              'euros': '€'}
 _SUFFIX = {'percent': '%', 'cent': '¢', 'cents': '¢'}
+_MEASURE = {'gram': 'g', 'grams': 'g', 'kilogram': 'kg', 'kilo': 'kg', 'liter': 'L', 'litre': 'L'}
 _STOP = re.compile(r'[,.;:!?…”"\')\]]$')
 
 
@@ -59,6 +60,15 @@ def merge_number_words(marks: list[dict]) -> list[dict]:
     while i < n:
         word = str(marks[i]['word'])
         low = _bare(word)
+        parts = [p for p in low.split('-') if p]
+        if len(parts) >= 2 and parts[-1] in _MEASURE and all(p in _NUMWORDS for p in parts[:-1]):
+            # "four-hundred-gram" -> "400 g"
+            value = _to_int(parts[:-1])
+            if value is not None:
+                tail = re.search(r'[^\w\-]+$', word.strip())
+                out.append({**marks[i], 'word': f'{value:,} {_MEASURE[parts[-1]]}' + (tail.group(0) if tail else '')})
+                i += 1
+                continue
         j = i
         negative = False
         if low == 'minus' and i + 1 < n and _is_num(marks[i + 1]['word']) and not _ends_phrase(word):

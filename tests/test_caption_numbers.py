@@ -21,3 +21,8 @@ def test_thousands_percent_cents_and_minus():
 def test_digits_pass_through_unchanged():
     text = 'Ava ends at $40, Kai at $112.'
     assert [w['word'] for w in _merge(text)] == text.split()
+
+
+def test_hyphenated_measures():
+    assert [w['word'] for w in _merge('a four-hundred-gram bag, the three-hundred-gram one.')] == \
+        ['a', '400 g', 'bag,', 'the', '300 g', 'one.']

@@ -55,7 +55,7 @@ through, and a budget meter over each lane counts down or up.
   delivery vs. cooking, renting vs. buying a rarely used thing). Use invented example inputs and work every number.
 - Give each person a short first name that works worldwide (for example: {names}). No real people, and
   never call either person Finley (Finley is you).
-- Keep it short: the whole narration is 65 to 80 words (about 35 seconds). Use exactly five beats in this order:
+- Keep it short: the whole narration is 70 to 85 words (about 35 to 40 seconds). Use exactly five beats in this order:
   hook, escalation, pause, revelation, payoff. Give each path 1 or 2 steps and say each step in one short sentence.
 - Each path has 1 to 4 steps (prefer 1 or 2). A step is a label (max 24 characters, e.g. "22 cafe lattes") and a signed amount:
   negative for money spent, positive for money kept or earned. Steps happen in the order the narration says them.
@@ -63,8 +63,9 @@ through, and a budget meter over each lane counts down or up.
   MUST be spoken in the revelation beat with digits and the currency sign (e.g. "$40", "$112", "a $72 gap").
 - Hook (beat 0): state the shared budget and the size of the gap in one line, e.g. "Same $150 coffee money, two
   habits, a $72 gap." Escalation: walk through person 1's steps, then person 2's, in a few concrete spoken lines.
-  Pause: silent. Revelation: both totals and the gap, then what the gap adds up to over a longer stretch (show the
-  multiplication). Payoff: Finley's pick in first person ("I'd take Kai's path...") and the one reason, without
+  Pause: silent. Revelation: both totals and the gap. Optionally one more line that multiplies the gap by a whole
+  number of periods ("$72 a month is $864 a year"); only multiply the gap, never add interest, growth or returns.
+  Payoff: Finley's pick in first person ("I'd take Kai's path...") and the one reason, without
   shaming the other person; the smart path should keep what people enjoy where it can.
 - Finley's pick is usually the path with more money left, but can be the other one when the reason is better value
   (state it). Never promise returns, never name a bank, app, brand or country's tax rule.
