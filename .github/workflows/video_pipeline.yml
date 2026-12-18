@@ -101,6 +101,14 @@ on:
         description: Also print the Short preview into the job log, base64 (test runs off main only)
         type: boolean
         default: false
+      sample_series:
+        description: With sample=true, render the sample as Part 1 or Part 2 of a two-part series (blank = neither)
+        type: choice
+        options:
+          - ""
+          - "1"
+          - "2"
+        default: ""
 
 permissions:
   contents: write
@@ -302,6 +310,8 @@ jobs:
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
           SHORTS_RETENTION_EDIT: ${{ vars.SHORTS_RETENTION_EDIT }}
+          SHORTS_SERIES: ${{ vars.SHORTS_SERIES }}
+          SAMPLE_SERIES_PART: ${{ inputs.sample_series }}
         run: |
           args=(
             --mode "$CONTENT_MODE"

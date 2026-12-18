@@ -321,14 +321,14 @@ def select_companion_explainer(
 
 
 _COMMENT_QUESTIONS: tuple[str, ...] = (
-    'Did that number surprise you? Tell me in the comments.',
-    'Would you have guessed that number? Tell me in the comments.',
-    'What would you do with the difference? Tell me in the comments.',
+    'Did that number surprise you?',
+    'Would you have guessed that number?',
+    'What would you do with the difference?',
 )
 
 
 def _comment_question(script_data: dict, seed: int) -> str:
-    """One comment prompt for a Short: the hook's two choices when it has them, else a rotating question."""
+    """One open question for a Short's description (never an ask to comment): the hook's two choices, else a rotating one."""
     hook = next(
         (b for b in (script_data.get('beats') or []) if isinstance(b, dict) and b.get('story_role') == 'hook'),
         None,
@@ -337,7 +337,7 @@ def _comment_question(script_data: dict, seed: int) -> str:
     if isinstance(choices, list) and len(choices) >= 2:
         a, b = (_clean_text(str(c)).rstrip('?').strip() for c in choices[:2])
         if a and b:
-            return f'Which would you pick: {a} or {b}? Tell me in the comments.'
+            return f'Which would you pick: {a} or {b}?'
     return _COMMENT_QUESTIONS[seed % len(_COMMENT_QUESTIONS)]
 
 
@@ -356,6 +356,10 @@ def _build_reach_metadata(
     cleaned_title = strip_channel_suffix(_clean_text(script_data['title']))
     title = (cleaned_title or 'Everyday Money Math')[:100]
     summary = strip_banned_meta_labels(_clean_text(script_data.get('description', '')))
+    series = script_data.get('series') if isinstance(script_data.get('series'), dict) else None
+    if series and series.get('part') in (1, 2):
+        suffix = f" (Part {series['part']})"
+        title = f'{title[:100 - len(suffix)].rstrip()}{suffix}'
 
     topic_id = str((topic or {}).get('id') or script_data.get('topic_id') or '').strip()
     bucket = str((topic or {}).get('bucket') or '').strip()
@@ -391,7 +395,11 @@ def _build_reach_metadata(
             else:
                 tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
                 body_parts.append(tpl.format(rule=takeaway))
-        if question := _comment_question(script_data, seed):
+        if series and series.get('part') == 2 and series.get('part1_title'):
+            body_parts.insert(0, f"Part 1: {_clean_text(str(series['part1_title']))}")
+        if series and series.get('part') == 1 and series.get('next_part'):
+            body_parts.append(f"Part 2 is next: {_clean_text(str(series['next_part']))}")
+        elif question := _comment_question(script_data, seed):
             body_parts.append(question)
         if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
             match_reason = str(companion_explainer.get('match_reason') or '')
