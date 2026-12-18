@@ -12,6 +12,7 @@ from engine.agents.director_agent import direct
 from engine.agents.director_gate import evaluate_director_gate, record_learned_rule
 from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
+from engine.agents.review_hold import ShortHeldForReview, is_real_review_rejection, should_hold_short
 from engine.agents.script_agent import repair_short_script, write_script
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents.topic_agent import pick_topic
@@ -262,13 +263,24 @@ def generate_short_bundle(
     candidates: list[dict] = []
     best_script: dict | None = None
     best_topic: dict | None = None
+    # The critic's real rejection of best_script, if any. Kept apart from later
+    # attempts' reasons (e.g. "writer returned empty beats") so a rejected script
+    # is never shipped just because every writer was down when we tried to fix it.
+    best_rejection: str | None = None
     render_attempts = 0
     max_render_attempts = 1
 
     with TemporaryDirectory(prefix='marginofmath-candidates-') as cand_root:
         cand_dir = Path(cand_root)
 
-        def _prepare_and_render_candidate(cand_script: dict, cand_topic: dict, *, approved: bool, review_reason: str) -> bool:
+        def _prepare_and_render_candidate(
+            cand_script: dict,
+            cand_topic: dict,
+            *,
+            approved: bool,
+            review_reason: str,
+            critic_rejected: bool = False,
+        ) -> bool:
             nonlocal render_attempts, feedback
             repaired = repair_short_script(cand_script, theme_cfg, experiment=experiment)
             for beat in repaired.get('beats') or []:
@@ -368,6 +380,8 @@ def generate_short_bundle(
                     'tech_ok': tech_ok,
                     'tech_reason': tech_reason,
                     'reason': '; '.join(gate.reasons) if gate.reasons else review_reason,
+                    'review_reason': review_reason,
+                    'critic_rejected': bool(critic_rejected and not approved),
                     'script': repaired,
                     'topic': cand_topic,
                     'video_path': cand_mp4,
@@ -413,6 +427,7 @@ def generate_short_bundle(
                     script = repair_short_script(script, theme_cfg, experiment=experiment)
                     best_script = script
                     best_topic = topic
+                    best_rejection = None
                     approved, reason = critique_script(
                         theme_cfg,
                         models_cfg,
@@ -421,6 +436,7 @@ def generate_short_bundle(
                         story_mode=is_story_mode,
                         brief=(topic or {}).get('video_brief'),
                     )
+                    best_rejection = None if approved else (reason if is_real_review_rejection(reason) else None)
                 else:
                     reason = 'Script writer returned empty beats.'
             except Exception as exc:
@@ -440,13 +456,34 @@ def generate_short_bundle(
                 cand_to_render = build_deterministic_short_script(cand_topic)
                 cand_topic = cand_topic or {'id': 'money-math-fallback', 'bucket': 'Behavioral Money Math', 'topic_pillar': cand_to_render.get('topic_pillar', 'fee_drag')}
 
-            if _prepare_and_render_candidate(cand_to_render, cand_topic, approved=approved, review_reason=reason):
+            if cand_to_render is script:
+                cand_rejected = (not approved) and is_real_review_rejection(reason)
+                cand_reason = reason
+            elif cand_to_render is best_script:
+                cand_rejected = best_rejection is not None
+                cand_reason = best_rejection or reason
+            else:
+                cand_rejected = False
+                cand_reason = reason
+            if _prepare_and_render_candidate(
+                cand_to_render,
+                cand_topic,
+                approved=approved and cand_to_render is script,
+                review_reason=cand_reason,
+                critic_rejected=cand_rejected,
+            ):
                 break
             if render_attempts >= max_render_attempts:
                 break
 
         if not candidates and best_script is not None:
-            _prepare_and_render_candidate(best_script, best_topic or topic or {}, approved=False, review_reason=feedback or 'fallback')
+            _prepare_and_render_candidate(
+                best_script,
+                best_topic or topic or {},
+                approved=False,
+                review_reason=best_rejection or feedback or 'fallback',
+                critic_rejected=best_rejection is not None,
+            )
 
         tech_candidates = [c for c in candidates if c['tech_ok']]
         if not tech_candidates:
@@ -454,6 +491,9 @@ def generate_short_bundle(
             raise RuntimeError(f'Short failed deterministic technical checks: {reasons}')
 
         chosen = max(tech_candidates, key=lambda c: c['score'])
+        hold, hold_reason = should_hold_short(chosen)
+        if hold:
+            raise ShortHeldForReview(hold_reason)
         if not (chosen['approved'] and chosen['gate_passed']):
             print(
                 f"WARNING: Shipping highest-scoring Short candidate (score={chosen['score']}, "

@@ -126,6 +126,18 @@ def classify_failure(
             content_mode=content_mode,
         )
 
+    if "Short held:" in (log_text or ""):
+        return RecoveryPlan(
+            action="retry_transient",
+            reason=(
+                "Short was held because its script review failed and no writer could fix it; "
+                "nothing was published. Trying once more with a fresh script."
+            ),
+            run_id=run_id,
+            workflow_name=workflow_name,
+            content_mode=content_mode,
+        )
+
     if is_transient_failure(log_text):
         return RecoveryPlan(
             action="retry_transient",
