@@ -192,6 +192,8 @@ def normalize(raw) -> tuple[dict | None, str]:
             steps.append({'label': label, 'amount': _clean_amount(amount)})
         end = _clean_amount(budget + sum(s['amount'] for s in steps))
         paths.append({'name': name, 'choice': choice, 'steps': steps, 'end': end})
+    if any(p['name'].casefold() == 'finley' for p in paths):
+        return None, 'Finley is the narrator, not one of the two people. Give both people other first names.'
     if paths[0]['name'].casefold() == paths[1]['name'].casefold():
         return None, 'Give the two people different names.'
     if paths[0]['end'] == paths[1]['end']:

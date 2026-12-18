@@ -157,3 +157,11 @@ def test_spelled_out_amounts_in_captions_time_the_price_cards():
     assert got[2] == (2.0, [160.0])
     assert got[3][1] == [] and got[4][1] == []
     assert got[8] == (8.0, [28.0])
+
+
+def test_finley_is_never_one_of_the_two_people():
+    import copy
+    raw = copy.deepcopy(two_paths.SAMPLE_SCRIPTS[0]['two_paths'])
+    raw['paths'][1]['name'] = 'Finley'
+    tp, err = two_paths.normalize(raw)
+    assert tp is None and 'Finley' in err
