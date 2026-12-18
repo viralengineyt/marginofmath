@@ -1,0 +1,6 @@
+# Extra packages for the Remotion Shorts renderer (engine/renderer/remotion_bridge.py).
+# Each one is optional: when it is missing the renderer skips that piece and keeps going.
+manim>=0.19,<0.23        # MIT, the equations clip in the revelation beat (needs libcairo2-dev libpango1.0-dev)
+librosa>=0.10            # ISC, speech onsets that chart cues snap to
+fonttools>=4.50          # MIT, converts the bundled Kalam font so Manim can use it
+brotli>=1.1              # MIT, needed by fonttools to read woff2

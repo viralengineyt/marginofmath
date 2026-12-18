@@ -19,3 +19,6 @@ _analytics_input/
 archive/**/*.png
 *.wav
 *.mp3
+remotion/node_modules/
+remotion/public/run/
+remotion/out/
