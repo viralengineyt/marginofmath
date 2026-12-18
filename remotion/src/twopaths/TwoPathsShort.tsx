@@ -45,7 +45,7 @@ const RoadScene: React.FC<{ tp: TwoPaths; ph: Phases; dist: Float64Array }> = ({
   const t = frame / fps;
   const d = dist[Math.min(frame, dist.length - 1)];
   const evs = useMemo(() => events(tp), [tp]);
-  const payoffFrom = ph.payoff ? f(ph.payoff.start, fps) : Infinity;
+  const payoffFrom = ph.payoff ? f(ph.payoff.start, fps) : 1e9;
   const pickP = ramp(frame, payoffFrom, 18, EASE.out);
   const glow = [0, 1].map((i) => (i === tp.pick ? pickP : 0));
   const dim = [0, 1].map((i) => (i === tp.pick ? 0 : pickP));
@@ -98,12 +98,20 @@ const Hits: React.FC<{ tp: TwoPaths }> = ({ tp }) => {
         const x = clampX(walkerX(ev.path), 230);
         return (
           <React.Fragment key={i}>
+            <PixelBurst
+              fx="coinCollect"
+              from={at}
+              x={walkerX(ev.path)}
+              y={WALKER_FEET - WALKER_H * 0.3}
+              pixel={6}
+              seed={5 + i}
+            />
             <div
               style={{
                 position: 'absolute',
                 left: x - 230,
                 width: 460,
-                top: 600 - rise * 30,
+                top: 566 - rise * 24,
                 opacity: op,
                 scale: String(interpolate(pop, [0, 0.7, 1], [0.6, 1.08, 1])),
                 display: 'flex',
@@ -140,14 +148,7 @@ const Hits: React.FC<{ tp: TwoPaths }> = ({ tp }) => {
                 {money(ev.amount, tp.currency, true)}
               </div>
             </div>
-            <PixelBurst
-              fx="coinCollect"
-              from={at}
-              x={walkerX(ev.path)}
-              y={WALKER_FEET - WALKER_H * 0.55}
-              pixel={6}
-              seed={5 + i}
-            />
+
           </React.Fragment>
         );
       })}
@@ -186,7 +187,7 @@ const PauseTitle: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ ph }) => {
   if (frame < from || frame >= to) return null;
   return (
     <div style={{ position: 'absolute', left: 60, right: 60, top: 600, textAlign: 'center', opacity: window01(frame, from, to, 6, 8) }}>
-      <Handwrite text="Who's ahead?" from={from} fps={fps} cps={18} style={{ fontSize: 92, color: C.blue }} />
+      <Handwrite text="Who's ahead?" from={from} fps={fps} cps={40} style={{ fontSize: 92, color: C.blue }} />
     </div>
   );
 };
@@ -246,7 +247,7 @@ const Scoreboard: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
   );
 };
 
-/** Finley's pick: a badge over the chosen person and the reason under it. */
+/** Finley's pick: a ribbon on the chosen person's score card and the reason under the cards. */
 const PickBanner: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -254,41 +255,41 @@ const PickBanner: React.FC<{ tp: TwoPaths; ph: Phases }> = ({ tp, ph }) => {
   const from = f(ph.payoff.start + 0.1, fps);
   const to = f(ph.outroStart, fps);
   if (frame < from || frame >= to) return null;
-  const x = clampX(walkerX(tp.pick), 250);
   const why = ramp(frame, from + 10, 12, EASE.out);
+  const op = window01(frame, from, to, 4, 8);
+  const cardLeft = tp.pick === 0 ? 45 : 565;
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: x - 250,
-        width: 500,
-        top: 585,
-        opacity: window01(frame, from, to, 4, 8),
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 10,
-      }}
-    >
-      <Sticker text="Finley's pick" from={from} bg={C.gold} color={C.ink} size={56} rotate={-4} />
+    <>
+      <div style={{ position: 'absolute', left: cardLeft, width: 470, top: 498, textAlign: 'center', opacity: op }}>
+        <Sticker text="Finley's pick" from={from} bg={C.gold} color={C.ink} size={48} rotate={-3} />
+      </div>
       {tp.pickReason ? (
         <div
           style={{
-            fontFamily: FONT.hand,
-            fontSize: 38,
-            color: C.ink,
-            background: 'rgba(255,255,255,0.94)',
-            borderRadius: 18,
-            padding: '4px 18px',
+            position: 'absolute',
+            left: 40,
+            right: 40,
+            top: 596,
             textAlign: 'center',
-            opacity: why,
+            opacity: op * why,
             translate: `0px ${(1 - why) * 12}px`,
           }}
         >
-          {tp.pickReason}
+          <span
+            style={{
+              fontFamily: FONT.hand,
+              fontSize: 40,
+              color: C.ink,
+              background: 'rgba(255,255,255,0.94)',
+              borderRadius: 18,
+              padding: '4px 20px',
+            }}
+          >
+            {tp.pickReason}
+          </span>
         </div>
       ) : null}
-    </div>
+    </>
   );
 };
 
@@ -307,9 +308,9 @@ const FinleyHost: React.FC<{ props: ShortProps; tp: TwoPaths; ph: Phases }> = ({
   const prevBeat = idx > 0 ? beats[idx - 1] : undefined;
   const prev = prevBeat ? poseOf(prevBeat.role, prevBeat.pose) : undefined;
   const enter = ramp(frame, f(show, fps), 16, EASE.snap);
-  const height = 440;
+  const height = 470;
   const left = 540 - (height * (480 / 760)) / 2;
-  const top = 1262 - height + (1 - enter) * 260;
+  const top = 1268 - height + (1 - enter) * 260;
   return (
     <Finley
       pose={pose}
@@ -352,10 +353,10 @@ const Story: React.FC<{ props: ShortProps; tp: TwoPaths }> = ({ props, tp }) => 
       <Hits tp={tp} />
       <HookTitle tp={tp} ph={ph} />
       <PauseTitle tp={tp} ph={ph} />
-      <PickBanner tp={tp} ph={ph} />
       <FinleyHost props={props} tp={tp} ph={ph} />
-      {hudHidden ? null : <Hud tp={tp} evs={evs} from={f(ph.hook?.start ?? 0, fps) + 4} />}
+      {hudHidden ? null : <Hud tp={tp} evs={evs} from={f(ph.hook?.start ?? 0, fps) + 4} pickFrom={ph.payoff ? f(ph.payoff.start, fps) : 1e9} />}
       <Scoreboard tp={tp} ph={ph} />
+      <PickBanner tp={tp} ph={ph} />
     </AbsoluteFill>
   );
 };

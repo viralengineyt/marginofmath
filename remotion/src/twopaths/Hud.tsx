@@ -10,7 +10,7 @@ import { ACCENT, GAIN, LOSS, money, type Event } from './world';
 const INK = '#1C1B19';
 const SEGMENTS = 10;
 
-const Card: React.FC<{ tp: TwoPaths; path: number; evs: Event[]; left: number; enter: number }> = ({ tp, path, evs, left, enter }) => {
+const Card: React.FC<{ tp: TwoPaths; path: number; evs: Event[]; left: number; enter: number; dim: number }> = ({ tp, path, evs, left, enter, dim }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
@@ -34,6 +34,7 @@ const Card: React.FC<{ tp: TwoPaths; path: number; evs: Event[]; left: number; e
         position: 'absolute',
         left,
         top: 250 - (1 - enter) * 360,
+        opacity: 1 - 0.45 * dim,
         width: 470,
         height: 300,
         translate: `${shake}px 0px`,
@@ -99,13 +100,14 @@ const Card: React.FC<{ tp: TwoPaths; path: number; evs: Event[]; left: number; e
   );
 };
 
-export const Hud: React.FC<{ tp: TwoPaths; evs: Event[]; from: number }> = ({ tp, evs, from }) => {
+export const Hud: React.FC<{ tp: TwoPaths; evs: Event[]; from: number; pickFrom: number }> = ({ tp, evs, from, pickFrom }) => {
   const frame = useCurrentFrame();
   const enter = ramp(frame, from, 18, EASE.snap);
+  const pick = ramp(frame, pickFrom, 18, EASE.out);
   return (
     <>
-      <Card tp={tp} path={0} evs={evs} left={45} enter={enter} />
-      <Card tp={tp} path={1} evs={evs} left={565} enter={enter} />
+      <Card tp={tp} path={0} evs={evs} left={45} enter={enter} dim={tp.pick === 0 ? 0 : pick} />
+      <Card tp={tp} path={1} evs={evs} left={565} enter={enter} dim={tp.pick === 1 ? 0 : pick} />
     </>
   );
 };

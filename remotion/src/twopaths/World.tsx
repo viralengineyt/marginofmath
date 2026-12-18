@@ -22,6 +22,8 @@ const NEAR = 1.05;
 const ROAD = '#ECE6D8';
 const GRASS = '#E2E9CF';
 const fog = (z: number) => Math.max(0, Math.min(1, (FAR_Z - z) / 6));
+// props fade out as they pass the camera, so nothing huge sweeps across the frame
+const nearFade = (z: number) => Math.max(0, Math.min(1, (z - 1.7) / 1.1));
 
 const quad = (pts: { sx: number; sy: number }[]) => pts.map((p) => `${p.sx.toFixed(1)},${p.sy.toFixed(1)}`).join(' ');
 
@@ -63,7 +65,7 @@ const Tree: React.FC<{ x: number; z: number }> = ({ x, z }) => {
   const top = project(x, 2.4, z);
   const k = foot.k;
   return (
-    <g opacity={fog(z)}>
+    <g opacity={fog(z) * nearFade(z)}>
       <ellipse cx={foot.sx} cy={foot.sy} rx={0.55 * k} ry={0.12 * k} fill="rgba(27,28,32,0.12)" />
       <rect x={foot.sx - 0.07 * k} y={top.sy + 0.5 * k} width={0.14 * k} height={foot.sy - top.sy - 0.5 * k} fill="#8A6A4F" stroke={INK} strokeWidth={Math.max(1, 0.03 * k)} />
       <circle cx={foot.sx} cy={top.sy + 0.35 * k} r={0.62 * k} fill="#9CC28B" stroke={INK} strokeWidth={Math.max(1, 0.035 * k)} />
@@ -79,7 +81,7 @@ const Lamp: React.FC<{ x: number; z: number; side: number }> = ({ x, z, side }) 
   const k = foot.k;
   const w = Math.max(1, 0.05 * k);
   return (
-    <g opacity={fog(z)}>
+    <g opacity={fog(z) * nearFade(z)}>
       <line x1={foot.sx} y1={foot.sy} x2={top.sx} y2={top.sy} stroke={INK} strokeWidth={w * 1.6} strokeLinecap="round" />
       <line x1={top.sx} y1={top.sy} x2={arm.sx} y2={arm.sy} stroke={INK} strokeWidth={w * 1.6} strokeLinecap="round" />
       <ellipse cx={arm.sx} cy={arm.sy + 0.07 * k} rx={0.16 * k} ry={0.08 * k} fill={C.hilite} stroke={INK} strokeWidth={w} />
@@ -104,7 +106,8 @@ export const roadside = (distance: number): Prop[] => {
       out.push({ kind, side, x: side * (LANE.center + LANE.half + (kind === 'lamp' ? 0.35 : 1.25)), z });
     }
     const mz = ((((i * period + 1.3 - distance) % (count * period)) + count * period) % (count * period)) + NEAR;
-    out.push({ kind: 'bush', side: 0, x: 0, z: mz });
+    // median bushes stay behind Finley, who stands on the median
+    if (mz > WALKER_Z + 0.8) out.push({ kind: 'bush', side: 0, x: 0, z: mz });
   }
   return out.sort((a, b) => b.z - a.z);
 };

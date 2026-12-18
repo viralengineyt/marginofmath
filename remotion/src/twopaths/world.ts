@@ -15,8 +15,8 @@ export const LANE = { center: 0.94, half: 0.55 };
 export const laneX = (i: number) => (i === 0 ? -LANE.center : LANE.center);
 
 // where the two walkers stay on screen, and where a price card is collected
-export const WALKER_Z = 3.4;
-export const HIT_Z = 3.75;
+export const WALKER_Z = 2.9;
+export const HIT_Z = 3.25;
 export const FAR_Z = 30;
 export const RUN_SPEED = 5; // metres a second while the story plays out
 export const PAYOFF_SPEED = 2.5;
