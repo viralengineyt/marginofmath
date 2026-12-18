@@ -140,3 +140,12 @@ def test_render_props_is_none_for_classic_scripts():
     script.pop('short_format')
     beats, words = _timeline(script)
     assert two_paths.render_props(script, beats, words) is None
+
+
+def test_spoken_pick_decides_the_lane():
+    import copy
+    script = copy.deepcopy(two_paths.SAMPLE_SCRIPTS[0])
+    script['two_paths']['finley_pick'] = 1  # an index the writer may mean from zero
+    assert two_paths.apply(script) == ''
+    names = [p['name'] for p in script['two_paths']['paths']]
+    assert names[script['two_paths']['finley_pick']] == 'Kai'

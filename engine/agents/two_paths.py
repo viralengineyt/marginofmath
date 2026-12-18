@@ -262,6 +262,19 @@ def revelation_chart(tp: dict) -> dict:
     }
 
 
+def _pick_from_payoff(tp: dict, beats: list) -> int | None:
+    """Which path Finley names in the payoff ("I'd take Kai's path"), or None when it can't be told."""
+    text = ' '.join(str(b.get('spoken_text') or '') for b in beats
+                    if isinstance(b, dict) and b.get('story_role') == 'payoff')
+    names = [p['name'] for p in tp['paths']]
+    owned = [i for i, n in enumerate(names)
+             if re.search(rf"\b{re.escape(n)}['’]s\s+(path|way|plan|choice|move|side|road)\b", text, re.I)]
+    if len(owned) == 1:
+        return owned[0]
+    said = [i for i, n in enumerate(names) if re.search(rf"\b{re.escape(n)}\b", text, re.I)]
+    return said[0] if len(said) == 1 else None
+
+
 def apply(script: dict) -> str:
     """Normalize script['two_paths'] in place and line the hook and revelation up with it.
 
@@ -280,6 +293,10 @@ def apply(script: dict) -> str:
     if err:
         script.pop('short_format', None)
         return err
+    spoken_pick = _pick_from_payoff(tp, beats)
+    if spoken_pick is not None:
+        # what Finley says out loud decides the highlighted lane, so the picture never contradicts the voice
+        tp['finley_pick'] = spoken_pick
     script['short_format'] = FORMAT_TWO_PATHS
     for b in beats:
         if not isinstance(b, dict):
