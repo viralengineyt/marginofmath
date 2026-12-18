@@ -86,3 +86,14 @@ def test_run_never_raises_and_writes_files(tmp_path: Path):
     out = cg.run_growth_snapshot(youtube=Broken(), state_path=state, log_path=tmp_path / 'log2.json', report_path=tmp_path / 'r2.md')
     assert out['status'] == 'error:RuntimeError'
     assert not (tmp_path / 'log2.json').exists()
+
+
+def test_report_sums_windsor_watch_minutes():
+    log = [{'date': '2026-12-18', 'subscribers': 0, 'total_views': 10, 'video_count': 2}]
+    state = {'videos': [
+        {'video_id': 'a', 'title': 'S', 'format': 'short', 'metrics': {'estimatedMinutesWatched': 120.0, 'data_source': 'windsor_ai'}},
+        {'video_id': 'b', 'title': 'L', 'format': 'long', 'metrics': {'estimatedMinutesWatched': 30.0}},
+    ]}
+    report = cg.build_report(log, state=state, today=date(2026, 12, 18))
+    assert 'long-form 0.5 h' in report
+    assert 'Shorts 2.0 h' in report
