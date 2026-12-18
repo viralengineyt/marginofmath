@@ -61,11 +61,11 @@ class TestBatch1HookContrastAndCaptions(unittest.TestCase):
         col_box = stage_card_bounds(boxes['stage'], bounds, None, None, ['300 g for $6', '400 g for $10'], is_hook=True)
         self.assertIsNotNone(col_box)
 
-        # Verify #1F1E1D ink plate, #2A8C82 teal smart counter-move, #D97757 terracotta loss/trap, and #E0A938 gold VS badge on Frame 1
-        self.assertTrue(_has_rgb_near(frame0, col_box, (31, 30, 29)), 'Expected #1F1E1D ink plate at t=0.0s')
-        self.assertTrue(_has_rgb_near(frame0, col_box, (42, 140, 130)), 'Expected #2A8C82 teal anchor at t=0.0s')
-        self.assertTrue(_has_rgb_near(frame0, col_box, (217, 119, 87)), 'Expected #D97757 terracotta anchor at t=0.0s')
-        self.assertTrue(_has_rgb_near(frame0, col_box, (224, 169, 56)), 'Expected #E0A938 gold VS accent at t=0.0s')
+        # Dec 18: option cards are light plates (Sathwik disliked the near-black boxes), so Frame 1 shows the
+        # on-light teal smart move, terracotta trap and gold VS accent on a light card.
+        self.assertTrue(_has_rgb_near(frame0, col_box, (31, 110, 102)), 'Expected #1F6E66 teal anchor at t=0.0s')
+        self.assertTrue(_has_rgb_near(frame0, col_box, (180, 60, 37)), 'Expected #B43C25 terracotta anchor at t=0.0s')
+        self.assertTrue(_has_rgb_near(frame0, col_box, (158, 104, 12)), 'Expected #9E680C gold VS accent at t=0.0s')
 
         # Verify full-bleed Warm Editorial Ivory corners remain intact
         self.assertTrue(_has_rgb_near(frame0, (0, 0, 20, 20), (250, 249, 245), tol=12))

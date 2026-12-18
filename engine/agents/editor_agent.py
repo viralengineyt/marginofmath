@@ -10,6 +10,7 @@ from PIL import Image
 from engine.renderer.audio_mixer import build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line, drop_spoken_margin_rule
 from engine.renderer import remotion_bridge
+from engine.renderer import compositor as _frame_check
 from engine.renderer.design_tokens import ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
 from engine.renderer.compositor import (
     LOOP_TAIL_CLOSE_SEC,
@@ -716,6 +717,7 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
             print(f'[Render] Remotion render failed, falling back to the Python renderer: {exc}', flush=True)
             outro_chunks_list = []
     if not rendered_with_remotion:
+        _frame_check.reset_frame_audit()
         body_frame_count = math.ceil(body_duration * fps - 1e-8)
         outro_cfg = theme_cfg.get('outro')
         total_target_frames = max(body_frame_count, round(duration * fps))
@@ -788,6 +790,10 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
         rc = proc.wait()
         if rc != 0:
             raise RuntimeError(f'FFmpeg continuous Short encode failed ({rc}): {stderr_bytes.decode("utf-8", errors="replace")}')
+        issues = _frame_check.frame_audit_issues()
+        if issues:
+            # Never publish a Short with a card or caption running off the frame.
+            raise RuntimeError('Frame check failed: ' + '; '.join(issues[:6]))
     print(f'[Render] Short compiled to {out_mp4} ({duration:.2f}s)', flush=True)
     caption_chunks_all = [
         str(c.get('text') or '').strip()
