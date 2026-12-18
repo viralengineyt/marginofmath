@@ -369,7 +369,15 @@ def critique_script(
     if not isinstance(verdict, dict) or type(verdict.get('approved')) is not bool:
         return False, 'Critic did not return a boolean approval.'
     reason_txt = str(verdict.get('reason') or 'Revise the opening claim and proof.')
-    if not verdict['approved'] and _is_minor_rounding_nitpick(reason_txt):
+    approved = verdict['approved']
+    if not approved and _is_minor_rounding_nitpick(reason_txt):
         print(f'WARNING: Accepting script within ±$1.00 / ±0.5% rounding tolerance: {reason_txt}', flush=True)
-        return True, f'Approved within rounding tolerance ({reason_txt})'
-    return verdict['approved'], reason_txt
+        approved, reason_txt = True, f'Approved within rounding tolerance ({reason_txt})'
+    if approved and not experiment:
+        # Obviousness gate (engine/agents/obviousness_gate.py): a correct but generic tip still fails.
+        from engine.agents import obviousness_gate
+
+        obvious, why = obviousness_gate.judge(models_cfg, script_data, generate=generate_json)
+        if obvious:
+            return False, why
+    return approved, reason_txt

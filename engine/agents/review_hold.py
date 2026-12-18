@@ -32,6 +32,8 @@ _BLOCKING_REVIEW_RE = re.compile(
     r'|wrong (?:number|total|figure|amount|math|result)'
     r'|math (?:is|was) (?:wrong|off)'
     r'|mathematically (?:wrong|incorrect)'
+    r'|^obvious:'
+    r'|generic,? widely repeated'
     r'|\b(?:is|are|was|were) wrong\b'
     r'|misstat'
     r'|(?:rule|claim|math|total) is broken'

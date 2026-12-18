@@ -18,6 +18,7 @@ from engine.agents import two_paths
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents import series as short_series
 from engine.agents import episode_teaser
+from engine.agents import obviousness_gate
 from engine.agents.planner_agent import build_video_brief
 from engine.agents.topic_agent import pick_topic
 from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
@@ -451,8 +452,11 @@ def generate_short_bundle(
                 })
                 return bool(approved and gate.passed)
 
+        force_new_topic = False
         for attempt in range(max_qa_retries):
-            if experiment is None and attempt % 2 == 0:
+            # An obvious idea is a topic problem, not a wording problem: move on instead of revising it.
+            if experiment is None and (attempt % 2 == 0 or force_new_topic):
+                force_new_topic = False
                 part2_topic = None
                 if series_plan and series_plan['part'] == 2 and attempt == 0:
                     part2_topic = _series_part2_topic(theme_cfg, models_cfg, history_path, series_plan)
@@ -531,6 +535,7 @@ def generate_short_bundle(
 
             if not approved:
                 feedback = reason
+                force_new_topic = obviousness_gate.is_obvious_reason(reason)
                 print(f'Script review: {reason}', flush=True)
                 if attempt + 1 < max_qa_retries:
                     continue
