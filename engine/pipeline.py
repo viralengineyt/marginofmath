@@ -152,6 +152,14 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
             for b in (script.get('beats') or [])
         ]
         print(f'[Sample] Rendering saved script from {sample_file}: {script.get("title")!r}', flush=True)
+    sample_part = os.environ.get('SAMPLE_SERIES_PART', '').strip()
+    if sample_part in ('1', '2'):
+        # Preview the two-part series marks on the sample (engine/agents/series.py).
+        script['series'] = (
+            {'part': 1, 'id': 'sample', 'next_part': 'What if the big bag goes on sale?'}
+            if sample_part == '1'
+            else {'part': 2, 'id': 'sample', 'part1_title': str(script.get('title') or ''), 'part1_video_id': ''}
+        )
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(script), Path(temp), telemetry_path=tele_out)
         props_file = Path(temp) / 'remotion_props.json'
@@ -648,6 +656,8 @@ def finalize_bundle_state(
                 closing_line=script.get('closing_line', ''),
                 scenes_used=[b.get('scene', '') for b in (script.get('beats') or []) if isinstance(b, dict)],
             )
+            if isinstance(script.get('series'), dict):
+                yt_record['series'] = script['series']
             assignment = metadata.get('assignment')
             if isinstance(assignment, dict) and assignment.get('trial_id'):
                 yt_record.update(
@@ -662,6 +672,9 @@ def finalize_bundle_state(
                 key_field='video_id',
                 update_fields={'instagram_media_id': ig_res['media_id']} if (ig_published and ig_res) else None,
             )
+            if yt_res.get('series_settled'):
+                from engine.agents import series as short_series
+                short_series.mark_settled(history_path, list(yt_res['series_settled']))
         else:
             lf_plan = metadata.get('longform_plan') or {}
             lf_record = {

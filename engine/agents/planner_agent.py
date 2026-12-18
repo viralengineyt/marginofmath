@@ -110,6 +110,8 @@ def format_video_brief(brief: dict) -> str:
         f"Channel promise: {brief.get('promise', CHANNEL_PROMISE)}",
         f"Audience: {brief.get('audience', AUDIENCE)}",
     ]
+    if brief.get('series'):
+        lines.append(f"Series: {brief['series']}")
     if brief.get('angle'):
         lines.append('Angle for this video: ' + json.dumps(brief['angle'], ensure_ascii=False))
     if brief.get('hook_options'):

@@ -6,6 +6,7 @@ import { Camera, shotPlan } from './components/Camera';
 import { Captions } from './components/Captions';
 import { Finley, levelAt } from './components/Finley';
 import { Paper } from './components/Ink';
+import { NextPartCard, PartTag } from './components/Series';
 import {
   ChoiceCards,
   EscalationScene,
@@ -119,6 +120,8 @@ export const MarginShort: React.FC<ShortProps> = (props) => {
         <FinleyLayer props={props} />
         </Camera>
         <MarginRuleScene outro={outro} />
+        {props.series?.part === 1 ? <NextPartCard outro={outro} text={props.series.nextPart} /> : null}
+        {props.series?.part ? <PartTag part={props.series.part} /> : null}
         <Captions chunks={captions} hideFrom={Math.round(outro.start * fps)} hideBefore={hook ? Math.round(hook.end * fps) : undefined} />
       </AbsoluteFill>
     </Paper>

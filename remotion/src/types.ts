@@ -99,4 +99,6 @@ export type ShortProps = {
   twoPaths?: TwoPaths | null;
   // Retention edit switches (SHORTS_RETENTION_EDIT=0 turns both off). Missing means on.
   edit?: { camera?: boolean; coldOpen?: boolean };
+  // Two-part series: Part 1 shows "Part 2 next" at the end (engine/agents/series.py).
+  series?: { part: number; nextPart: string } | null;
 };

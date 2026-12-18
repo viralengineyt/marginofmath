@@ -16,6 +16,8 @@ from engine.agents.review_hold import ShortHeldForReview, is_real_review_rejecti
 from engine.agents.script_agent import repair_short_script, write_script
 from engine.agents import two_paths
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
+from engine.agents import series as short_series
+from engine.agents.planner_agent import build_video_brief
 from engine.agents.topic_agent import pick_topic
 from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
 from engine.renderer.audio_mixer import PacingError
@@ -228,6 +230,19 @@ def _check_short_technical_health(video_path: Path, script_data: dict, theme_cfg
     return True, 'OK'
 
 
+def _series_part2_topic(theme_cfg: dict, models_cfg: dict, history_path: Path, plan: dict) -> dict | None:
+    """The same catalog topic as Part 1, with a fresh brief and Part 1's title and hook blocked from reuse."""
+    try:
+        topic = pick_topic(theme_cfg, models_cfg, history_path, planned_topic_id=plan['topic_id'])
+    except Exception as exc:  # unknown or retired topic: skip Part 2 this run
+        print(f'Series: Part 2 topic unavailable ({type(exc).__name__}: {exc})', flush=True)
+        return None
+    topic['video_brief'] = build_video_brief(topic)
+    topic['blocked_titles'] = [plan.get('part1_title', '')]
+    topic['blocked_hooks'] = [plan.get('part1_hook', '')]
+    return topic
+
+
 def generate_short_bundle(
     theme_cfg: dict,
     models_cfg: dict,
@@ -261,6 +276,11 @@ def generate_short_bundle(
     feedback = None
     script = None
     topic = None
+    # Two-part series (engine/agents/series.py): which part this Short is, if any. Retention trials stay single.
+    series_plan = short_series.plan_series(history_path) if experiment is None else None
+    if series_plan:
+        print(f"Series: this Short is planned as Part {series_plan['part']}", flush=True)
+    topic_series: dict[int, dict] = {}
     attempted_topics: set[str] = set()
     stage_failures: dict[str, int] = {}
     candidates: list[dict] = []
@@ -286,6 +306,8 @@ def generate_short_bundle(
         ) -> bool:
             nonlocal render_attempts, feedback
             repaired = repair_short_script(cand_script, theme_cfg, experiment=experiment)
+            # label it Part 1 / Part 2 before rendering, so the video shows the part
+            repaired = short_series.attach(repaired, topic_series.get(id(cand_topic)))
             for beat in repaired.get('beats') or []:
                 if not isinstance(beat, dict):
                     continue
@@ -394,21 +416,31 @@ def generate_short_bundle(
 
         for attempt in range(max_qa_retries):
             if experiment is None and attempt % 2 == 0:
-                try:
-                    topic = pick_topic(
-                        theme_cfg=theme_cfg,
-                        models_cfg=models_cfg,
-                        history_path=history_path,
-                        exclude_ids=attempted_topics,
-                    )
-                except Exception as exc:
-                    print(f'[Script] Topic picker fallback ({type(exc).__name__}): {exc}', flush=True)
-                    topic = {
-                        'id': 'money-math-fallback',
-                        'bucket': 'Behavioral Money Math',
-                        'topic_pillar': 'fee_drag',
-                        'opening_scene': 'grocery_aisle',
-                    }
+                part2_topic = None
+                if series_plan and series_plan['part'] == 2 and attempt == 0:
+                    part2_topic = _series_part2_topic(theme_cfg, models_cfg, history_path, series_plan)
+                if part2_topic is not None:
+                    topic = part2_topic
+                else:
+                    try:
+                        topic = pick_topic(
+                            theme_cfg=theme_cfg,
+                            models_cfg=models_cfg,
+                            history_path=history_path,
+                            exclude_ids=attempted_topics,
+                        )
+                    except Exception as exc:
+                        print(f'[Script] Topic picker fallback ({type(exc).__name__}): {exc}', flush=True)
+                        topic = {
+                            'id': 'money-math-fallback',
+                            'bucket': 'Behavioral Money Math',
+                            'topic_pillar': 'fee_drag',
+                            'opening_scene': 'grocery_aisle',
+                        }
+                if series_plan and (series_plan['part'] == 1 or topic.get('id') == series_plan.get('topic_id')):
+                    if isinstance(topic.get('video_brief'), dict):
+                        topic['video_brief'] = {**topic['video_brief'], 'series': short_series.brief_line(series_plan)}
+                        topic_series[id(topic)] = series_plan
                 attempted_topics.add(topic['id'])
                 feedback = None
                 script = None
@@ -461,6 +493,8 @@ def generate_short_bundle(
             if cand_to_render is None:
                 print('[Script] External LLMs unavailable; using deterministic Short money math fallback.', flush=True)
                 cand_to_render = build_deterministic_short_script(cand_topic)
+                # A fixed fallback script cannot answer a Part 1 question, so it never ships as part of a series.
+                cand_topic = dict(cand_topic) if cand_topic else None
                 cand_topic = cand_topic or {'id': 'money-math-fallback', 'bucket': 'Behavioral Money Math', 'topic_pillar': cand_to_render.get('topic_pillar', 'fee_drag')}
 
             if cand_to_render is script:
@@ -512,6 +546,8 @@ def generate_short_bundle(
             copyfile(chosen['telemetry_path'], bundle_dir / 'telemetry.json')
         script = chosen['script']
         topic = chosen['topic']
+        if script.get('series'):
+            print(f"Series: shipping as Part {script['series']['part']}", flush=True)
 
     metadata = {
         'version': 1,
