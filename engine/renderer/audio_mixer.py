@@ -1324,7 +1324,8 @@ def _inner_pause_targets(phrase: str, marks: list[dict]) -> list[float]:
     """For each word mark, the pause a person would leave after it (0 when none), from the script's punctuation."""
     targets = [0.0] * len(marks)
     pos = 0
-    low = phrase
+    # Voice engines report the words they actually spoke ("three thousand dollars", not "$3,000").
+    low = normalize_tts_text(phrase)
     for i, m in enumerate(marks):
         token = str(m.get('word', '')).strip()
         if not token:
