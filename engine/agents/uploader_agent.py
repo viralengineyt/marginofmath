@@ -844,6 +844,12 @@ def upload_video(
         challenge_text = generate_pinned_math_challenge(script_data, topic=topic)
     result['pinned_math_challenge'] = challenge_text
 
+    if fmt != 'long':
+        from engine.agents import series as short_series
+        series_settled = short_series.close_loops(youtube, history_path, script_data, response['id'])
+        if series_settled:
+            result['series_settled'] = series_settled
+
     top_comment_text = str(result.get('pinned_comment') or '').strip() or challenge_text
     if playlist_url and playlist_url not in top_comment_text:
         top_comment_text = f'{top_comment_text}\nFull series playlist: {playlist_url}'

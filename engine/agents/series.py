@@ -8,7 +8,10 @@ Rules:
 - At most one new Part 1 per 20 hours, and never while a Part 2 is still owed.
 - The next Short after a Part 1 is its Part 2, if it starts within 72 hours; otherwise the series is dropped.
   If a Part 2 run falls back to another topic, the next run tries Part 2 again inside that window.
-- SHORTS_SERIES=0 turns the whole feature off.
+- A Part 1 whose Part 2 never shipped in time is closed: when the next Short uploads, Part 1's description
+  drops its "Part 2 is next" line and its title drops "(Part 1)", so no promise is left open.
+  When Part 2 ships, Part 1's description points to it instead.
+- SHORTS_SERIES=0 turns the whole feature off (closing old Part 1s still runs).
 """
 from __future__ import annotations
 
@@ -73,7 +76,7 @@ def plan_series(history_path: Path, *, now: datetime | None = None) -> dict | No
             continue  # a normal Short in between does not cancel an owed Part 2
         part = series.get('part')
         if part == 1:
-            owed = {**series, 'row': row}
+            owed = None if series.get('settled') else {**series, 'row': row}
             created = _parse_time(row.get('created_at'))
             if created:
                 last_part1_at = created
@@ -134,3 +137,115 @@ def attach(script: dict, plan: dict | None) -> dict:
             'part1_video_id': plan.get('part1_video_id', ''),
         }
     return script
+
+
+NEXT_PART_LINE = re.compile(r'^Part 2 is next:.*$\n?', re.MULTILINE)
+PART1_TITLE_SUFFIX = re.compile(r'\s*\(Part 1\)\s*$')
+
+
+def _part1_rows(history_path: Path) -> list[dict]:
+    return [
+        r for r in _load_history(history_path)
+        if r.get('video_id') and isinstance(r.get('series'), dict) and r['series'].get('part') == 1
+    ]
+
+
+def _answered_ids(history_path: Path) -> set[str]:
+    return {
+        str(r['series'].get('id') or '')
+        for r in _load_history(history_path)
+        if isinstance(r.get('series'), dict) and r['series'].get('part') == 2
+    }
+
+
+def expired_part1s(history_path: Path, *, now: datetime | None = None) -> list[dict]:
+    """Part 1 Shorts whose Part 2 never shipped inside the window and that are not closed yet."""
+    now = now or datetime.now(timezone.utc)
+    answered = _answered_ids(history_path)
+    out = []
+    for row in _part1_rows(history_path):
+        sid = str(row['series'].get('id') or '')
+        created = _parse_time(row.get('created_at'))
+        if row['series'].get('settled') or sid in answered or created is None:
+            continue
+        if now - created > PART2_WINDOW:
+            out.append(row)
+    return out
+
+
+def closed_description(description: str, part2_url: str = '') -> str:
+    """Part 1's description with its "Part 2 is next" line replaced by a Part 2 link, or removed."""
+    if part2_url:
+        replaced = NEXT_PART_LINE.sub(f'Part 2: {part2_url}\n', description, count=1)
+        return replaced if replaced != description else f'{description.rstrip()}\n\nPart 2: {part2_url}'
+    return re.sub(r'\n{3,}', '\n\n', NEXT_PART_LINE.sub('', description)).strip()
+
+
+def _edit_snippet(youtube, video_id: str, *, part2_url: str = '', drop_part_label: bool = False) -> bool:
+    resp = youtube.videos().list(part='snippet', id=video_id).execute() or {}
+    items = resp.get('items') or []
+    if not items:
+        return False
+    snip = items[0].get('snippet') or {}
+    title = str(snip.get('title') or '')
+    if drop_part_label:
+        title = PART1_TITLE_SUFFIX.sub('', title).strip() or title
+    body_snip = {
+        'title': title,
+        'description': closed_description(str(snip.get('description') or ''), part2_url),
+        'categoryId': snip.get('categoryId') or '27',
+    }
+    for key in ('tags', 'defaultLanguage', 'defaultAudioLanguage'):
+        if snip.get(key):
+            body_snip[key] = snip[key]
+    youtube.videos().update(part='snippet', body={'id': video_id, 'snippet': body_snip}).execute()
+    return True
+
+
+def close_loops(youtube, history_path: Path, script: dict, new_video_id: str, *, now: datetime | None = None) -> list[str]:
+    """After a Short uploads: link its Part 1 if it is a Part 2, and close Part 1s whose Part 2 never came.
+
+    Returns the Part 1 video ids that are now settled, so finalize can mark them in history. Never raises.
+    """
+    settled: list[str] = []
+    series = script.get('series') if isinstance(script, dict) and isinstance(script.get('series'), dict) else None
+    if series and series.get('part') == 2 and series.get('part1_video_id') and new_video_id:
+        try:
+            if _edit_snippet(youtube, str(series['part1_video_id']), part2_url=f'https://youtu.be/{new_video_id}'):
+                settled.append(str(series['part1_video_id']))
+        except Exception as exc:  # linking is a nice-to-have; the upload already succeeded
+            print(f'[Series] Could not link Part 1 to Part 2: {exc}', flush=True)
+    for row in expired_part1s(history_path, now=now):
+        vid = str(row['video_id'])
+        if vid in settled:
+            continue
+        try:
+            if _edit_snippet(youtube, vid, drop_part_label=True):
+                settled.append(vid)
+                print(f'[Series] Part 2 never shipped for {vid}; closed its Part 2 promise.', flush=True)
+        except Exception as exc:
+            print(f'[Series] Could not close Part 1 {vid}: {exc}', flush=True)
+    return settled
+
+
+def mark_settled(history_path: Path, video_ids: list[str]) -> None:
+    """Mark Part 1 rows as settled so they are never owed or closed again."""
+    ids = {str(v) for v in video_ids or [] if v}
+    if not ids:
+        return
+    path = Path(history_path)
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return
+    if not isinstance(data, list):
+        return
+    changed = False
+    for row in data:
+        if isinstance(row, dict) and str(row.get('video_id') or '') in ids and isinstance(row.get('series'), dict):
+            row['series'] = {**row['series'], 'settled': True}
+            changed = True
+    if changed:
+        tmp = path.with_suffix(path.suffix + '.tmp')
+        tmp.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+        tmp.replace(path)

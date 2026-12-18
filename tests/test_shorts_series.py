@@ -131,3 +131,81 @@ def test_upload_title_and_description_name_the_part():
     assert 'Part 1: Why waiting costs you' in desc2
     _, plain_desc, _ = _build_reach_metadata(base, theme_cfg, video_format='short')
     assert 'comment' not in plain_desc.lower()
+
+
+class _FakeVideos:
+    def __init__(self, snippets):
+        self.snippets = snippets
+        self.updates = []
+
+    def list(self, part, id):
+        snip = self.snippets.get(id)
+        return types.SimpleNamespace(execute=lambda: {'items': [{'snippet': dict(snip)}]} if snip else {'items': []})
+
+    def update(self, part, body):
+        self.updates.append(body)
+        return types.SimpleNamespace(execute=lambda: {})
+
+
+class _FakeYouTube:
+    def __init__(self, snippets):
+        self._videos = _FakeVideos(snippets)
+
+    def videos(self):
+        return self._videos
+
+
+def _part1_snippet():
+    return {
+        'title': 'Why waiting costs you (Part 1)',
+        'description': 'A short example.\nPart 2 is next: What if you wait ten more years?\n\n#shorts',
+        'categoryId': '27',
+        'tags': ['money math'],
+    }
+
+
+def test_part_two_upload_links_part_one(tmp_path):
+    path = _history(tmp_path, [_row(10, 'a', {'part': 1, 'id': 's1', 'next_part': 'What if you wait?'})])
+    yt = _FakeYouTube({'a': _part1_snippet()})
+    script = {'series': {'part': 2, 'id': 's1', 'part1_video_id': 'a'}}
+    settled = series.close_loops(yt, path, script, 'NEW', now=NOW)
+    assert settled == ['a']
+    body = yt._videos.updates[0]
+    assert body['id'] == 'a'
+    assert 'Part 2: https://youtu.be/NEW' in body['snippet']['description']
+    assert 'Part 2 is next' not in body['snippet']['description']
+    assert body['snippet']['title'].endswith('(Part 1)')
+
+
+def test_unanswered_part_one_is_closed_after_the_window(tmp_path):
+    path = _history(tmp_path, [_row(80, 'a', {'part': 1, 'id': 's1', 'next_part': 'What if you wait?'})])
+    yt = _FakeYouTube({'a': _part1_snippet()})
+    settled = series.close_loops(yt, path, {'title': 'normal'}, 'NEW', now=NOW)
+    assert settled == ['a']
+    snip = yt._videos.updates[0]['snippet']
+    assert snip['title'] == 'Why waiting costs you'
+    assert 'Part 2' not in snip['description'] and '#shorts' in snip['description']
+    series.mark_settled(path, settled)
+    assert series.expired_part1s(path, now=NOW) == []
+    assert series.plan_series(path, now=NOW)['part'] == 1
+
+
+def test_answered_or_recent_part_one_is_left_alone(tmp_path):
+    path = _history(tmp_path, [
+        _row(100, 'a', {'part': 1, 'id': 's1', 'next_part': 'What if?'}),
+        _row(90, 'b', {'part': 2, 'id': 's1'}),
+        _row(10, 'c', {'part': 1, 'id': 's2', 'next_part': 'What if?'}),
+    ])
+    yt = _FakeYouTube({})
+    assert series.close_loops(yt, path, {}, 'NEW', now=NOW) == []
+    assert yt._videos.updates == []
+
+
+def test_youtube_errors_never_break_an_upload(tmp_path):
+    path = _history(tmp_path, [_row(80, 'a', {'part': 1, 'id': 's1', 'next_part': 'What if?'})])
+
+    class Broken:
+        def videos(self):
+            raise RuntimeError('quota')
+
+    assert series.close_loops(Broken(), path, {'series': {'part': 2, 'id': 's1', 'part1_video_id': 'a'}}, 'NEW', now=NOW) == []

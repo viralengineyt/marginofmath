@@ -668,6 +668,9 @@ def finalize_bundle_state(
                 key_field='video_id',
                 update_fields={'instagram_media_id': ig_res['media_id']} if (ig_published and ig_res) else None,
             )
+            if yt_res.get('series_settled'):
+                from engine.agents import series as short_series
+                short_series.mark_settled(history_path, list(yt_res['series_settled']))
         else:
             lf_plan = metadata.get('longform_plan') or {}
             lf_record = {
