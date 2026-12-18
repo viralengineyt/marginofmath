@@ -137,12 +137,23 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
     tele_out = bundle_dir / 'telemetry.json'
     meta_out = bundle_dir / 'metadata.json'
     script = dict(DEFAULT_SAMPLE_SHORT_SCRIPT)
+    sample_file = os.environ.get('SAMPLE_SHORT_SCRIPT', '').strip()
+    if sample_file:
+        # Re-render a saved script (an archive metadata.json or a bare script JSON) for before/after checks.
+        loaded = json.loads(Path(sample_file).read_text(encoding='utf-8'))
+        script = dict(loaded.get('script') or loaded)
+        print(f'[Sample] Rendering saved script from {sample_file}: {script.get("title")!r}', flush=True)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(script), Path(temp), telemetry_path=tele_out)
+        props_file = Path(temp) / 'remotion_props.json'
+        if props_file.exists():
+            copyfile(props_file, bundle_dir / 'remotion_props.json')
         gate = evaluate_director_gate(
             theme_cfg, dict(script), video_path=video_path, check_media=True, ignore_fingerprint_history=True,
         )
-        if not gate.passed:
+        if not gate.passed and sample_file:
+            print(f'[Sample] Director gate notes on saved script ({gate.failing_stage}): {"; ".join(gate.reasons)}', flush=True)
+        elif not gate.passed:
             raise RuntimeError(f'Sample preview failed Director gate ({gate.failing_stage}): {"; ".join(gate.reasons)}')
         ok, reason = inspect_video(video_path, theme_cfg)
         if not ok:
