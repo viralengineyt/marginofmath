@@ -1,6 +1,7 @@
 import React from 'react';
 import { Composition, continueRender, delayRender, staticFile, type CalculateMetadataFunction } from 'remotion';
 import { MarginShort } from './MarginShort';
+import { TwoPathsShort, isTwoPaths } from './twopaths/TwoPathsShort';
 import { simulatePiles } from './physics';
 import { PILE } from './Scenes';
 import { fontsReady } from './theme';
@@ -25,7 +26,7 @@ const calculateMetadata: CalculateMetadataFunction<ShortProps> = async ({ props 
   }
   const hook = p.beats.find((b) => b.role === 'hook');
   let physics: ShortProps['physics'] = null;
-  if (hook && hook.choices.length >= 2) {
+  if (hook && hook.choices.length >= 2 && !isTwoPaths(p)) {
     const tracks = await simulatePiles(
       hook.choices.slice(0, 2).map((c, i) => ({ count: coinsFor(c), width: PILE.w, height: PILE.h, seed: 11 + i * 7 })),
       p.fps,
@@ -57,10 +58,13 @@ const empty: ShortProps = {
   manim: {},
 };
 
+/** Picks the template from the props: the two-paths story when the bridge asks for it, else the classic Short. */
+const ShortByFormat: React.FC<ShortProps> = (props) => (isTwoPaths(props) ? <TwoPathsShort {...props} /> : <MarginShort {...props} />);
+
 export const RemotionRoot: React.FC = () => (
   <Composition
     id="MarginShort"
-    component={MarginShort}
+    component={ShortByFormat}
     durationInFrames={60}
     fps={60}
     width={1080}

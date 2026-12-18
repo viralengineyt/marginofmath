@@ -63,6 +63,21 @@ export type CoinTrack = { x: number[]; y: number[]; a: number[] };
 
 export type Physics = { cards: { coins: CoinTrack[]; startFrame: number }[] } | null;
 
+export type TwoPathsStep = { label: string; amount: number; at: number; text: string };
+
+export type TwoPath = { name: string; choice: string; end: number; steps: TwoPathsStep[] };
+
+/** The two-paths story (format "two_paths"): two people, one budget, Finley's pick. */
+export type TwoPaths = {
+  budget: number;
+  currency: string;
+  period: string;
+  gap: number;
+  pick: number;
+  pickReason: string;
+  paths: TwoPath[];
+};
+
 export type ShortProps = {
   fps: number;
   width: number;
@@ -76,4 +91,7 @@ export type ShortProps = {
   finley: Record<string, FinleyPose>;
   manim: Record<string, ManimClip>;
   physics?: Physics;
+  // "classic" (default) or "two_paths"; the bridge sets it from the script
+  format?: string;
+  twoPaths?: TwoPaths | null;
 };

@@ -14,6 +14,7 @@ from engine.agents.editor_agent import render_short
 from engine.agents.qa_agent import inspect_video
 from engine.agents.review_hold import ShortHeldForReview, is_real_review_rejection, should_hold_short
 from engine.agents.script_agent import repair_short_script, write_script
+from engine.agents import two_paths
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents.topic_agent import pick_topic
 from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
@@ -255,6 +256,8 @@ def generate_short_bundle(
         experiment = {**slot, 'opening_scene': topic['opening_scene']}
         print(f"Retention trial {trial_id}: {slot['id']}", flush=True)
 
+    run_format = two_paths.short_format()
+    print(f'Short format for this run: {run_format}', flush=True)
     feedback = None
     script = None
     topic = None
@@ -409,6 +412,10 @@ def generate_short_bundle(
                 attempted_topics.add(topic['id'])
                 feedback = None
                 script = None
+            if experiment is None and run_format == two_paths.FORMAT_TWO_PATHS:
+                topic['short_format'] = run_format
+                if isinstance(topic.get('video_brief'), dict):
+                    topic['video_brief']['story_format'] = two_paths.BRIEF_NOTE
             print(f"Attempt {attempt + 1}/{max_qa_retries}, topic {topic['id']}", flush=True)
             is_story_mode = experiment is None
             approved = False

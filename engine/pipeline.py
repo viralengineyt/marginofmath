@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 import yaml
 
+from engine.agents import two_paths
 from engine.agents.director_gate import evaluate_director_gate
 from engine.agents.editor_agent import render_short
 from engine.agents.video_qa_gate import run_gemini_vision_rule_learner, run_mp4_qa_gate
@@ -137,6 +138,9 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
     tele_out = bundle_dir / 'telemetry.json'
     meta_out = bundle_dir / 'metadata.json'
     script = dict(DEFAULT_SAMPLE_SHORT_SCRIPT)
+    if two_paths.short_format() == two_paths.FORMAT_TWO_PATHS:
+        script = two_paths.sample_script()
+        print(f"[Sample] Two-paths sample: {script['title']}", flush=True)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(script), Path(temp), telemetry_path=tele_out)
         gate = evaluate_director_gate(

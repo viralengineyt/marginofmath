@@ -37,6 +37,10 @@ on:
         description: Skip scheduled long-form generation if week+slot was already published
         type: boolean
         default: false
+      short_format:
+        description: Shorts story format (blank uses the SHORTS_FORMAT repo variable, else classic)
+        type: string
+        default: ""
   workflow_dispatch:
     inputs:
       content_mode:
@@ -96,6 +100,19 @@ on:
           - ""
           - remotion
           - python
+        default: ""
+      short_format:
+        description: Shorts story format (blank uses the SHORTS_FORMAT repo variable, else classic; mix = two-paths for the 11:00 UTC run)
+        type: choice
+        options:
+          - ""
+          - classic
+          - two_paths
+          - mix
+        default: ""
+      sample_index:
+        description: Which built-in sample story to render with sample=true (0, 1, 2; blank = 0)
+        type: string
         default: ""
 
 permissions:
@@ -297,6 +314,8 @@ jobs:
           PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
+          SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'classic' }}
+          SAMPLE_INDEX: ${{ inputs.sample_index || '' }}
         run: |
           args=(
             --mode "$CONTENT_MODE"
