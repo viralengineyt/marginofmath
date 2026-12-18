@@ -62,10 +62,10 @@ audio:
   pacing_tempo: 1.0
   inter_sentence_breath_sec: 0.11
   # Human cadence: each sentence is trimmed to its own speech and joined with pauses a person would
-  # leave (about half a second, longer after a question, varied), with breaths at commas and colons.
+  # leave (about 0.6s, longer after a question, varied), with breaths at commas and colons.
   # "Margin Rule:" is said in the same breath as the rule. Set false to go back to the old fixed gaps.
   human_cadence: true
-  inter_sentence_pcm_pause_sec: 0.48
+  inter_sentence_pcm_pause_sec: 0.60
   margin_rule_pcm_pause_sec: 0.62
   hook_max_speedup: 1.0
   hook_gain_db: 1.0

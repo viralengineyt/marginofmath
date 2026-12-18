@@ -1273,7 +1273,8 @@ def split_human_phrases(text: str) -> list[str]:
 
 
 # Pause a person leaves at punctuation inside a sentence (seconds, before tempo).
-_INNER_PAUSE_SEC = {',': 0.22, ';': 0.30, ':': 0.32, '—': 0.30, '–': 0.30}
+_INNER_PAUSE_SEC = {',': 0.26, ';': 0.32, ':': 0.32, '—': 0.32, '–': 0.32}
+_BREATH_WORD_RE = re.compile(r'^(?:and|but|so|while|because|which|then|until|unless|or)$', re.IGNORECASE)
 
 
 def human_pause_after(prev: str, nxt: str, *, base: float = 0.48) -> float:
@@ -1340,6 +1341,21 @@ def _inner_pause_targets(phrase: str, marks: list[dict]) -> list[float]:
         tail = low[end:end + 3].lstrip('"\'”’)]}')
         if i < len(marks) - 1 and tail[:1] in _INNER_PAUSE_SEC:
             targets[i] = _INNER_PAUSE_SEC[tail[:1]]
+    # A person also breathes inside a long clause, usually just before "and", "but", "so"...
+    run_start = 0
+    for i in range(len(marks) + 1):
+        if i == len(marks) or targets[i] > 0:
+            end = min(i, len(marks) - 1)
+            if end - run_start + 1 > 11:
+                mid = (run_start + end) / 2.0
+                options = [
+                    k for k in range(run_start + 3, end - 2)
+                    if _BREATH_WORD_RE.match(str(marks[k].get('word', '')))
+                ]
+                if options:
+                    k = min(options, key=lambda x: abs(x - mid))
+                    targets[k - 1] = max(targets[k - 1], 0.16)
+            run_start = i + 1
     return targets
 
 
