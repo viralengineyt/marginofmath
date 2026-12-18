@@ -9,6 +9,7 @@ from PIL import Image
 
 from engine.renderer.audio_mixer import build_timed_audio_and_timeline, snap_to_beat
 from engine.renderer.closing import closing_line
+from engine.renderer import remotion_bridge
 from engine.renderer.design_tokens import ffmpeg_bin, micro_beat_slices, shorts_safe_boxes
 from engine.renderer.compositor import (
     LOOP_TAIL_CLOSE_SEC,
@@ -687,78 +688,99 @@ def render_short(theme_cfg, script_data, work_dir, *, telemetry_path: Path | Non
     telemetry_frames: list[dict] = []
     outro_chunks_list: list[dict] = []
 
-    body_frame_count = math.ceil(body_duration * fps - 1e-8)
-    outro_cfg = theme_cfg.get('outro')
-    total_target_frames = max(body_frame_count, round(duration * fps))
-    outro_frame_count = max(0, total_target_frames - body_frame_count) if outro_cfg else 0
+    rendered_with_remotion = False
+    if remotion_bridge.enabled():
+        try:
+            remotion_props = remotion_bridge.render(
+                script_data, beats, duration, theme_cfg, work_dir, mixed_audio, out_mp4,
+            )
+            rendered_with_remotion = True
+            outro_cfg = theme_cfg.get('outro')
+            if outro_cfg and duration > body_duration:
+                marks_file = work_dir / 'outro_marks.json'
+                outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
+                outro_chunks_list = _outro_chunks(outro_marks, outro_cfg['spoken_text'], max(0.2, duration - body_duration))
+            if not any(b.get('caption_chunks') for b in beats):
+                # Offline voices give no word timings; also report the captions Remotion estimated and showed.
+                prop_caps = [c for c in (remotion_props.get('captions') or []) if str(c.get('text') or '').strip()]
+                outro_chunks_list = prop_caps + outro_chunks_list
+            print('[Render] Picture rendered with Remotion', flush=True)
+        except Exception as exc:  # noqa: BLE001 - any Remotion failure falls back to the Python renderer
+            print(f'[Render] Remotion render failed, falling back to the Python renderer: {exc}', flush=True)
+            outro_chunks_list = []
+    if not rendered_with_remotion:
+        body_frame_count = math.ceil(body_duration * fps - 1e-8)
+        outro_cfg = theme_cfg.get('outro')
+        total_target_frames = max(body_frame_count, round(duration * fps))
+        outro_frame_count = max(0, total_target_frames - body_frame_count) if outro_cfg else 0
 
-    ff = ffmpeg_bin()
-    cmd = [
-        ff, '-y', '-v', 'error',
-        '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', 'pipe:0',
-        '-i', str(mixed_audio),
-        '-map', '0:v:0', '-map', '1:a:0',
-        *build_libx264_encode_args(fps),
-        '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
-        '-movflags', '+faststart', '-shortest',
-        str(out_mp4),
-    ]
-    print(f'[Render] Streaming {total_target_frames} continuous {w}x{h}@{fps}fps frames to FFmpeg...', flush=True)
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdin is not None
-    written_frames = 0
-    try:
-        for frame in iter_short_frames(
-            theme_cfg, beats, body_duration,
-            script_data=script_data,
-            mouth_tracker=mouth_tracker,
-            telemetry_out=telemetry_frames,
-        ):
-            proc.stdin.write(frame.convert('RGB').tobytes())
-            written_frames += 1
-            if written_frames % 180 == 0 or written_frames == total_target_frames:
-                log_render_progress(written_frames, total_target_frames)
-
-        if outro_cfg and outro_frame_count > 0:
-            outro_span = max(0.2, outro_frame_count / fps)
-            marks_file = work_dir / 'outro_marks.json'
-            outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
-            levels_file = work_dir / 'outro_levels.json'
-            outro_levels = json.loads(levels_file.read_text(encoding='utf-8')) if levels_file.exists() else None
-            outro_chunks_list = _outro_chunks(outro_marks, outro_cfg['spoken_text'], outro_span)
-            last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
-            persistent_chart = last_chart_beat['chart'] if last_chart_beat else None
-            last_chart_elapsed = max(0.0, body_duration - float(last_chart_beat['start'])) if last_chart_beat else 0.0
-            for frame in _iter_outro_frames(
-                theme_cfg,
-                beats[-1],
-                None,
-                outro_frame_count,
-                float(outro_cfg.get('transition_sec', 0.36)),
-                fps,
-                outro_cfg['spoken_text'],
-                outro_marks,
-                outgoing_chart=persistent_chart,
-                outgoing_chart_elapsed=last_chart_elapsed,
-                speech_levels_seq=outro_levels,
+        ff = ffmpeg_bin()
+        cmd = [
+            ff, '-y', '-v', 'error',
+            '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', str(fps), '-i', 'pipe:0',
+            '-i', str(mixed_audio),
+            '-map', '0:v:0', '-map', '1:a:0',
+            *build_libx264_encode_args(fps),
+            '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '192k',
+            '-movflags', '+faststart', '-shortest',
+            str(out_mp4),
+        ]
+        print(f'[Render] Streaming {total_target_frames} continuous {w}x{h}@{fps}fps frames to FFmpeg...', flush=True)
+        proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+        assert proc.stdin is not None
+        written_frames = 0
+        try:
+            for frame in iter_short_frames(
+                theme_cfg, beats, body_duration,
+                script_data=script_data,
                 mouth_tracker=mouth_tracker,
-                start_frame_idx=written_frames,
-                hook_beat=beats[0],
-                hook_choices=frame1_choices,
                 telemetry_out=telemetry_frames,
             ):
                 proc.stdin.write(frame.convert('RGB').tobytes())
                 written_frames += 1
                 if written_frames % 180 == 0 or written_frames == total_target_frames:
                     log_render_progress(written_frames, total_target_frames)
-    finally:
-        proc.stdin.close()
-    stderr_bytes = proc.stderr.read() if proc.stderr else b''
-    if proc.stderr:
-        proc.stderr.close()
-    rc = proc.wait()
-    if rc != 0:
-        raise RuntimeError(f'FFmpeg continuous Short encode failed ({rc}): {stderr_bytes.decode("utf-8", errors="replace")}')
+
+            if outro_cfg and outro_frame_count > 0:
+                outro_span = max(0.2, outro_frame_count / fps)
+                marks_file = work_dir / 'outro_marks.json'
+                outro_marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
+                levels_file = work_dir / 'outro_levels.json'
+                outro_levels = json.loads(levels_file.read_text(encoding='utf-8')) if levels_file.exists() else None
+                outro_chunks_list = _outro_chunks(outro_marks, outro_cfg['spoken_text'], outro_span)
+                last_chart_beat = next((b for b in reversed(beats) if b.get('chart')), None)
+                persistent_chart = last_chart_beat['chart'] if last_chart_beat else None
+                last_chart_elapsed = max(0.0, body_duration - float(last_chart_beat['start'])) if last_chart_beat else 0.0
+                for frame in _iter_outro_frames(
+                    theme_cfg,
+                    beats[-1],
+                    None,
+                    outro_frame_count,
+                    float(outro_cfg.get('transition_sec', 0.36)),
+                    fps,
+                    outro_cfg['spoken_text'],
+                    outro_marks,
+                    outgoing_chart=persistent_chart,
+                    outgoing_chart_elapsed=last_chart_elapsed,
+                    speech_levels_seq=outro_levels,
+                    mouth_tracker=mouth_tracker,
+                    start_frame_idx=written_frames,
+                    hook_beat=beats[0],
+                    hook_choices=frame1_choices,
+                    telemetry_out=telemetry_frames,
+                ):
+                    proc.stdin.write(frame.convert('RGB').tobytes())
+                    written_frames += 1
+                    if written_frames % 180 == 0 or written_frames == total_target_frames:
+                        log_render_progress(written_frames, total_target_frames)
+        finally:
+            proc.stdin.close()
+        stderr_bytes = proc.stderr.read() if proc.stderr else b''
+        if proc.stderr:
+            proc.stderr.close()
+        rc = proc.wait()
+        if rc != 0:
+            raise RuntimeError(f'FFmpeg continuous Short encode failed ({rc}): {stderr_bytes.decode("utf-8", errors="replace")}')
     print(f'[Render] Short compiled to {out_mp4} ({duration:.2f}s)', flush=True)
     caption_chunks_all = [
         str(c.get('text') or '').strip()
