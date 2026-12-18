@@ -297,8 +297,6 @@ jobs:
           PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
-          # DEBUG (branch only, removed before merge): pick an archived script by slot.
-          SAMPLE_SHORT_SCRIPT: ${{ github.ref_name != 'main' && (needs.prepare.outputs.slot == 'midweek' && 'archive/2026-12-18/short-031849-money-08/metadata.json' || needs.prepare.outputs.slot == 'weekend' && 'archive/2026-12-17/short-201518-money-41/metadata.json' || needs.prepare.outputs.slot == 'bonus' && 'archive/2026-12-18/short-115249-money-30/metadata.json' || '') || '' }}
         run: |
           args=(
             --mode "$CONTENT_MODE"
@@ -336,14 +334,6 @@ jobs:
             cp -f strategy_weights.json tmp/state_updates/strategy_weights.json 2>/dev/null || true
           fi
           exit "$gen_exit"
-
-      - name: DEBUG dump small preview into the log (branch only)
-        if: always() && github.ref_name != 'main' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
-        run: |
-          ffmpeg -v error -y -i tmp/preview/preview.mp4 -vf "fps=12,scale=360:640" -c:v libx264 -crf 34 -preset veryfast -c:a libopus -b:a 48k -ac 1 tmp/dbg.mp4
-          ls -la tmp/dbg.mp4
-          echo "DBGMP4-BEGIN"; base64 -w 1000 tmp/dbg.mp4; echo "DBGMP4-END"
-          if [ -f tmp/bundle/remotion_props.json ]; then echo "DBGPROPS-BEGIN"; gzip -c tmp/bundle/remotion_props.json | base64 -w 1000; echo "DBGPROPS-END"; fi
 
       - name: Upload generation state updates
         if: always() && needs.prepare.outputs.persist_learning == 'true' && steps.render.outputs.generated == 'true'
