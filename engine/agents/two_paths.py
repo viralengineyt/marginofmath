@@ -317,6 +317,36 @@ def is_two_paths(script: dict) -> bool:
 # ---------------------------------------------------------------- render props
 
 
+_NUM_WORDS = {
+    'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+    'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'thirty', 'forty',
+    'fifty', 'sixty', 'seventy', 'eighty', 'ninety', 'hundred', 'thousand', 'million',
+}
+
+
+def _bare(word: str) -> str:
+    return re.sub(r"[^a-z0-9]", '', str(word).casefold())
+
+
+def _caption_numbers(words: list[dict]) -> list[tuple[float, list[float]]]:
+    """(start, numbers) per caption word. Spelled-out amounts span several words ("one hundred sixty
+    dollars"), so a run of number words is read as one amount, timed at its first word."""
+    bare = [_bare(w['word']) for w in words]
+    out = []
+    for i, w in enumerate(words):
+        b = bare[i]
+        is_num = b in _NUM_WORDS or any(ch.isdigit() for ch in b)
+        prev_num = i > 0 and (bare[i - 1] in _NUM_WORDS or bare[i - 1] in ('a', 'and') and i > 1 and bare[i - 2] in _NUM_WORDS)
+        if not is_num or (b in _NUM_WORDS and prev_num):
+            out.append((float(w['start']), []))
+            continue
+        start = i - 1 if b in ('hundred', 'thousand') and i > 0 and bare[i - 1] in ('a', 'one') else i
+        run = ' '.join(str(x['word']) for x in words[start:i + 8])
+        nums = _spoken_numbers(re.sub(r'^\s*a\s+', 'one ', run, flags=re.I))
+        out.append((float(words[start]['start']), nums[:1]))
+    return out
+
+
 def render_props(script: dict, beats: list[dict], caption_words: list[dict]) -> dict | None:
     """Props for the Remotion template: each step gets the time its gate is reached.
 
@@ -335,7 +365,7 @@ def render_props(script: dict, beats: list[dict], caption_words: list[dict]) -> 
     if win_b - win_a < 2.0:
         win_b = win_a + 2.0
     words = [w for w in caption_words if win_a - 0.5 <= float(w['start']) <= win_b + 0.2]
-    word_nums = [(float(w['start']), _spoken_numbers(w['word'])) for w in words]
+    word_nums = _caption_numbers(words)
 
     def spoken_at(amount: float, after: float) -> float | None:
         for t, nums in word_nums:

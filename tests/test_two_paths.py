@@ -149,3 +149,11 @@ def test_spoken_pick_decides_the_lane():
     assert two_paths.apply(script) == ''
     names = [p['name'] for p in script['two_paths']['paths']]
     assert names[script['two_paths']['finley_pick']] == 'Kai'
+
+
+def test_spelled_out_amounts_in_captions_time_the_price_cards():
+    words = 'Max spends one hundred sixty dollars then about twenty eight'.split()
+    got = two_paths._caption_numbers([{'word': w, 'start': float(i)} for i, w in enumerate(words)])
+    assert got[2] == (2.0, [160.0])
+    assert got[3][1] == [] and got[4][1] == []
+    assert got[8] == (8.0, [28.0])
