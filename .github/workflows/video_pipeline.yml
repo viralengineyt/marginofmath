@@ -94,7 +94,7 @@ on:
         type: string
         default: ""
       renderer:
-        description: Shorts renderer for this run (blank uses the SHORTS_RENDERER repo variable, else remotion)
+        description: Shorts renderer for this run (blank uses the SHORTS_RENDERER repo variable, else python)
         type: choice
         options:
           - ""
@@ -259,8 +259,10 @@ jobs:
           RENDERER_VAR: ${{ vars.SHORTS_RENDERER }}
           CONTENT_MODE: ${{ needs.prepare.outputs.content_mode }}
         run: |
-          # Remotion renders Shorts unless the run or the SHORTS_RENDERER repo variable says python.
-          renderer="${RENDERER_INPUT:-${RENDERER_VAR:-remotion}}"
+          # Dec 18: live Shorts are back on the python renderer (the look before Dec 18) until the
+          # Remotion look passes the frame check on test renders. A manual run with renderer=remotion,
+          # or the SHORTS_RENDERER repo variable set to remotion, still uses Remotion.
+          renderer="${RENDERER_INPUT:-${RENDERER_VAR:-python}}"
           if [ "$CONTENT_MODE" != "short" ] || [ "$renderer" != "remotion" ]; then renderer=python; fi
           echo "renderer=$renderer" >> "$GITHUB_OUTPUT"
           echo "Shorts renderer: $renderer"
@@ -326,10 +328,10 @@ jobs:
           PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
-          SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'mix' }}
+          SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'classic' }}
           SAMPLE_INDEX: ${{ inputs.sample_index || '' }}
           SHORTS_RETENTION_EDIT: ${{ vars.SHORTS_RETENTION_EDIT }}
-          SHORTS_SERIES: ${{ vars.SHORTS_SERIES }}
+          SHORTS_SERIES: ${{ vars.SHORTS_SERIES || '0' }}
           SAMPLE_SERIES_PART: ${{ inputs.sample_series }}
         run: |
           args=(
