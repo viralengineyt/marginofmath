@@ -320,6 +320,27 @@ def select_companion_explainer(
     }
 
 
+_COMMENT_QUESTIONS: tuple[str, ...] = (
+    'Did that number surprise you? Tell me in the comments.',
+    'Would you have guessed that number? Tell me in the comments.',
+    'What would you do with the difference? Tell me in the comments.',
+)
+
+
+def _comment_question(script_data: dict, seed: int) -> str:
+    """One comment prompt for a Short: the hook's two choices when it has them, else a rotating question."""
+    hook = next(
+        (b for b in (script_data.get('beats') or []) if isinstance(b, dict) and b.get('story_role') == 'hook'),
+        None,
+    )
+    choices = hook.get('choices') if isinstance(hook, dict) else None
+    if isinstance(choices, list) and len(choices) >= 2:
+        a, b = (_clean_text(str(c)).rstrip('?').strip() for c in choices[:2])
+        if a and b:
+            return f'Which would you pick: {a} or {b}? Tell me in the comments.'
+    return _COMMENT_QUESTIONS[seed % len(_COMMENT_QUESTIONS)]
+
+
 def _build_reach_metadata(
     script_data: dict,
     theme_cfg: dict,
@@ -370,6 +391,8 @@ def _build_reach_metadata(
             else:
                 tpl = _TAKEAWAY_TEMPLATES[seed % len(_TAKEAWAY_TEMPLATES)]
                 body_parts.append(tpl.format(rule=takeaway))
+        if question := _comment_question(script_data, seed):
+            body_parts.append(question)
         if isinstance(companion_explainer, dict) and companion_explainer.get('video_id'):
             match_reason = str(companion_explainer.get('match_reason') or '')
             # Only link a Long-Form explainer in a Short's description when the topic actually matches.

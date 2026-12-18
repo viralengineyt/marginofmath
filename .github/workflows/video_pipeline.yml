@@ -320,6 +320,7 @@ jobs:
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
           SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'classic' }}
           SAMPLE_INDEX: ${{ inputs.sample_index || '' }}
+          SHORTS_RETENTION_EDIT: ${{ vars.SHORTS_RETENTION_EDIT }}
         run: |
           args=(
             --mode "$CONTENT_MODE"

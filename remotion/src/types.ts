@@ -97,4 +97,6 @@ export type ShortProps = {
   // "classic" (default) or "two_paths"; the bridge sets it from the script
   format?: string;
   twoPaths?: TwoPaths | null;
+  // Retention edit switches (SHORTS_RETENTION_EDIT=0 turns both off). Missing means on.
+  edit?: { camera?: boolean; coldOpen?: boolean };
 };
