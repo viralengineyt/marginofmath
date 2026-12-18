@@ -105,3 +105,10 @@ class TestHumanCadence(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_margin_rule_never_says_because_twice():
+    from engine.renderer.closing import bridge_margin_rule_to_hook
+    out = bridge_margin_rule_to_hook('Margin Rule: start small now, because time beats larger later', 'A $50 start beats $200 later.')
+    assert out.lower().count('because') == 1
+    assert out.endswith('—which explains why')

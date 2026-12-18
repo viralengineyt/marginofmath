@@ -84,6 +84,9 @@ def bridge_margin_rule_to_hook(rule: str, hook_text: str = '') -> str:
         connector = '—so look closer at'
     elif hook.endswith('?'):
         connector = '—which explains why'
+    elif re.search(r'\bbecause\b', stem_low):
+        # Never say "because" twice in one breath ("start now, because time wins, because").
+        connector = '—which explains why'
     else:
         connector = ', because'
     return f'{stem}{connector}'
