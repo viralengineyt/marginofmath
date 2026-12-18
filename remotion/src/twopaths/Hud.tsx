@@ -82,7 +82,7 @@ const Card: React.FC<{ tp: TwoPaths; path: number; evs: Event[]; left: number; e
           fontSize={80}
           color={low ? LOSS : C.ink}
           fontFamily={FONT.sans}
-          len={last ? 22 : 1}
+          len={22}
         />
       </div>
       <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>

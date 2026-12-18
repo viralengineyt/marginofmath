@@ -114,6 +114,10 @@ on:
         description: Which built-in sample story to render with sample=true (0, 1, 2; blank = 0)
         type: string
         default: ""
+      log_preview:
+        description: Also print the Short preview into the job log, base64 (test runs off main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -371,6 +375,15 @@ jobs:
           path: tmp/bundle
           if-no-files-found: error
           retention-days: 3
+
+      - name: Print the Short preview into the log (test runs only)
+        if: always() && inputs.log_preview == true && github.ref != 'refs/heads/main' && steps.render.outputs.generated == 'true'
+        run: |
+          f=tmp/preview/preview.mp4
+          [ -s "$f" ] || exit 0
+          echo "PREVIEW-BEGIN $(stat -c%s "$f")"
+          base64 -w 160 "$f" | sed 's/^/PV:/'
+          echo "PREVIEW-END"
 
       - name: Upload Short preview artifact
         if: always() && needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
