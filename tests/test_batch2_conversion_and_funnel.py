@@ -267,7 +267,7 @@ class TestBatch2ConversionAndFunnel(unittest.TestCase):
             self.assertNotIn('full full', desc1.casefold())
             self.assertNotIn('full full', desc2.casefold())
             self.assertIn('Would You Spend $14 to Save $6 on Shipping?', desc1)
-            self.assertIn('Related Video', desc1)
+            self.assertIn('on our channel', desc1)
             self.assertIn('How 7% Compounding Changes $200 a Month', desc2)
             self.assertIn('#Shorts', desc1)
             self.assertNotEqual(desc1.splitlines()[-1], desc2.splitlines()[-1])
@@ -283,7 +283,7 @@ class TestBatch2ConversionAndFunnel(unittest.TestCase):
                 longform_path=longform_path,
             )
             self.assertNotIn('#shorts', long_desc.lower())
-            self.assertNotIn('youtu.be', long_desc)
+            self.assertIn('Watch the previous episode: https://youtu.be/', long_desc)
 
     def test_upload_video_wires_companion_explainer_into_result_and_state(self):
         class _FakeInsert:

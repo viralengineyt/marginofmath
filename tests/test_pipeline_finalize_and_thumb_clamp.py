@@ -128,7 +128,7 @@ def test_publish_youtube_posts_comment_for_both_short_and_long(tmp_path: Path):
         assert saved['comment_posted'] is True
 
 
-def test_short_description_no_full_full_and_omits_non_matching_companion():
+def test_short_description_no_full_full_and_names_non_matching_companion_as_latest():
     from engine.agents.uploader_agent import _build_reach_metadata
 
     script = {
@@ -151,7 +151,9 @@ def test_short_description_no_full_full_and_omits_non_matching_companion():
     )
     assert 'Full full' not in desc
     assert 'full full' not in desc.lower()
-    assert 'Unrelated Retirement Math' not in desc
+    # An unrelated long video is still named, but only as the latest one, never as this Short's breakdown.
+    assert 'Latest long video on our channel: "Unrelated Retirement Math"' in desc
+    assert 'breakdown on our channel: "Unrelated' not in desc
 
     _, desc_matched, _ = _build_reach_metadata(
         script,

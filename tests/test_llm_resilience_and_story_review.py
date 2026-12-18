@@ -593,7 +593,7 @@ class TestLlmResilienceAndStoryReview(unittest.TestCase):
                 longform_path=lf_path,
             )
             self.assertIn('Margin of Math Money Series (Episode 2)', long_desc)
-            self.assertNotIn('youtu.be', long_desc)
+            self.assertIn('Watch the previous episode: https://youtu.be/', long_desc)
 
     def test_analytics_streak_winner_3x_median_detection_and_followup_variations(self):
         from datetime import datetime, timedelta, timezone

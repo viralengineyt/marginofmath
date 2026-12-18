@@ -29,6 +29,13 @@ TARGET_WATCH_HOURS = 10000
 TARGET_DATE = date(2027, 1, 31)
 MAX_SNAPSHOTS = 400
 
+# YouTube Partner Program bar for new channels until Jan 31, 2027 (support.google.com/youtube/answer/12843009).
+# From Feb 1, 2027 new channels need 8,000 long-form hours (365 days) or 20M Shorts views (90 days).
+YPP_DEADLINE = date(2027, 2, 1)
+YPP_SUBSCRIBERS = 1000
+YPP_WATCH_HOURS = 4000
+YPP_SHORTS_VIEWS = 10_000_000
+
 
 def build_youtube_data_client() -> Any:
     """Return a YouTube Data API v3 client, or None when credentials are missing."""
@@ -155,6 +162,46 @@ def _watch_hours_line(watch_hours: float | None, state: dict[str, Any] | None) -
     )
 
 
+def _ypp_pace_lines(
+    log: list[dict[str, Any]],
+    state: dict[str, Any] | None,
+    today: date,
+    watch_hours: float | None,
+) -> list[str]:
+    """Plain pace check toward the current YPP bar before it rises on Feb 1, 2027."""
+    days_left = (YPP_DEADLINE - today).days
+    if days_left <= 0:
+        return []
+    long_min, _short_min, found = _watch_minutes_from_state(state)
+    long_hours = watch_hours if watch_hours is not None else (long_min / 60.0 if found else None)
+    subs = (log[-1] if log else {}).get('subscribers')
+    lines = [
+        '',
+        f'## Monetisation pace before {YPP_DEADLINE.isoformat()} (bar rises after that)',
+        '',
+        f'- **Days left:** {days_left}',
+    ]
+    if long_hours is None:
+        lines.append(f'- **Long-form watch hours:** unknown / {YPP_WATCH_HOURS:,} needed')
+    else:
+        need_h = max(0.0, YPP_WATCH_HOURS - float(long_hours))
+        lines.append(
+            f'- **Long-form watch hours:** {float(long_hours):.1f} / {YPP_WATCH_HOURS:,}; '
+            f'needs {need_h / days_left:.1f} hours a day from now'
+        )
+    if subs is not None:
+        need_s = max(0, YPP_SUBSCRIBERS - int(subs))
+        lines.append(f'- **Subscribers:** {subs} / {YPP_SUBSCRIBERS:,}; needs {need_s / days_left:.1f} a day')
+    d7 = _delta(log, 'total_views', 7)
+    if d7 is not None:
+        per_day = d7 / 7.0
+        lines.append(
+            f'- **All views, last 7 days:** {per_day:,.0f} a day; the Shorts route needs about '
+            f'{YPP_SHORTS_VIEWS / 90:,.0f} Shorts views a day for 90 days'
+        )
+    return lines
+
+
 def build_report(
     log: list[dict[str, Any]],
     *,
@@ -188,6 +235,7 @@ def build_report(
             lines.append(f'- **Change over last {label}:** subscribers {d_subs:+d}' if d_subs is not None else f'- **Change over last {label}:** subscribers n/a')
             if d_views is not None:
                 lines[-1] += f', views {d_views:+d}'
+    lines += _ypp_pace_lines(log, state, today, watch_hours)
 
     titles: dict[str, tuple[str, str]] = {}
     for item in (state or {}).get('videos', []) or []:
