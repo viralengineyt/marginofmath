@@ -51,8 +51,9 @@ Two people start with the SAME budget and spend it two different, common ways. F
 character, never an advisor) watches both, then picks the smarter path and explains the math. The video shows a 2.5D
 game-style road that splits in two: each person walks their own lane, every money step appears as a gate they walk
 through, and a budget meter over each lane counts down or up.
-- Pick an everyday money decision with behavioral money math (defaults, small daily leaks, upgrade cycles, fees,
+- Pick an everyday SPENDING decision with behavioral money math (defaults, small daily leaks, upgrade cycles, fees,
   delivery vs. cooking, renting vs. buying a rarely used thing). Use invented example inputs and work every number.
+  Never use savings rates, interest, percentages, investing, returns or inflation in this format.
 - Give each person a short first name that works worldwide (for example: {names}). No real people, and
   never call either person Finley (Finley is you).
 - Keep it short: the whole narration is 70 to 85 words (about 35 to 40 seconds). Use exactly five beats in this order:
@@ -227,6 +228,25 @@ def normalize(raw) -> tuple[dict | None, str]:
     }, ''
 
 
+_GROWTH_RE = re.compile(
+    r'\d\s*%|\bpercent\b|\binterest\b|\binflation\b|\binvest|\breturns?\b|\bcompound|\bAPR\b|\byield|'
+    r'\bstocks?\b|\bfunds?\b|\bcrypto|\bpurchasing power\b',
+    re.IGNORECASE,
+)
+
+
+def check_spending_only(tp: dict, beats: list, title: str = '') -> str:
+    """Two-paths stories are about spending choices worked in plain dollars. Rates, returns and inflation need
+    assumptions the road can't show honestly, so they stay in classic Shorts. Returns an error or ''."""
+    texts = [title] + [p['choice'] for p in tp['paths']] + [s['label'] for p in tp['paths'] for s in p['steps']]
+    texts += [str(b.get('spoken_text') or '') for b in beats if isinstance(b, dict)]
+    hit = next((m.group(0) for t in texts for m in [_GROWTH_RE.search(t)] if m), '')
+    if hit:
+        return (f'Two-paths stories compare two ways of SPENDING the same money; "{hit.strip()}" brings in rates, '
+                'returns or inflation. Pick an everyday spending choice instead (no percentages, interest or investing).')
+    return ''
+
+
 def check_narration(tp: dict, beats: list) -> str:
     """The narration must say the shared budget, both totals and the gap. Returns an error or ''."""
     spoken = ' '.join(str(b.get('spoken_text') or '') for b in beats if isinstance(b, dict))
@@ -294,7 +314,7 @@ def apply(script: dict) -> str:
         script.pop('short_format', None)
         return err
     beats = script.get('beats') if isinstance(script.get('beats'), list) else []
-    err = check_narration(tp, beats)
+    err = check_spending_only(tp, beats, str(script.get('title') or '')) or check_narration(tp, beats)
     script['two_paths'] = tp
     if err:
         script.pop('short_format', None)

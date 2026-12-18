@@ -165,3 +165,12 @@ def test_finley_is_never_one_of_the_two_people():
     raw['paths'][1]['name'] = 'Finley'
     tp, err = two_paths.normalize(raw)
     assert tp is None and 'Finley' in err
+
+
+def test_rates_and_returns_stay_out_of_two_paths():
+    import copy
+    script = copy.deepcopy(two_paths.SAMPLE_SCRIPTS[0])
+    script['two_paths']['paths'][1]['choice'] = 'Cash at 7%'
+    assert 'rates' in two_paths.apply(script)
+    for s in two_paths.SAMPLE_SCRIPTS:
+        assert two_paths.apply(copy.deepcopy(s)) == ''
