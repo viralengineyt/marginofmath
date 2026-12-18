@@ -2,6 +2,7 @@ import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Freeze, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { ramp } from './anim';
+import { Camera, shotPlan } from './components/Camera';
 import { Captions } from './components/Captions';
 import { Finley, levelAt } from './components/Finley';
 import { Paper } from './components/Ink';
@@ -41,7 +42,7 @@ const LoopPoster: React.FC<{ props: ShortProps }> = ({ props }) => {
             {hook.choices.length >= 2 ? (
               <ChoiceCards choices={hook.choices} hook={hook} escalation={escalation} physics={props.physics ?? null} />
             ) : null}
-            <HookScene beat={hook} />
+            <HookScene beat={hook} title={props.title} coldOpen={props.edit?.coldOpen !== false} />
           </AbsoluteFill>
         </Paper>
       </Freeze>
@@ -90,17 +91,20 @@ export const MarginShort: React.FC<ShortProps> = (props) => {
   const payoff = beats.find((b) => b.role === 'payoff');
   const chartBeat = beats.find((b) => b.chart);
   const delta = chartBeat?.chart?.deltaCallout ?? '';
+  const coldOpen = props.edit?.coldOpen !== false;
+  const cuts = React.useMemo(() => shotPlan(props), [props.beats, props.captions, props.outro]);
   return (
     <AbsoluteFill>
     <Paper durationInFrames={durationInFrames} push={0.025}>
       <AbsoluteFill>
+        <Camera cuts={cuts} enabled={props.edit?.camera !== false}>
         {hook && hook.choices.length >= 2 ? (
           <ChoiceCards choices={hook.choices} hook={hook} escalation={escalation} physics={physics ?? null} />
         ) : null}
         {beats.map((b, i) => {
           const t = { beat: b };
           const scene =
-            b.role === 'hook' ? <HookScene {...t} />
+            b.role === 'hook' ? <HookScene {...t} title={props.title} coldOpen={coldOpen} />
             : b.role === 'pause' ? <PauseScene {...t} />
             : b.role === 'revelation' ? <RevelationScene {...t} manim={manim} />
             : b.role === 'payoff' ? <PayoffScene {...t} delta={b === payoff ? delta : ''} />
@@ -113,6 +117,7 @@ export const MarginShort: React.FC<ShortProps> = (props) => {
           );
         })}
         <FinleyLayer props={props} />
+        </Camera>
         <MarginRuleScene outro={outro} />
         <Captions chunks={captions} hideFrom={Math.round(outro.start * fps)} hideBefore={hook ? Math.round(hook.end * fps) : undefined} />
       </AbsoluteFill>

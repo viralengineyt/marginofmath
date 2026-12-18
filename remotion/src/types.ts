@@ -79,4 +79,6 @@ export type ShortProps = {
   finley: Record<string, FinleyPose>;
   manim: Record<string, ManimClip>;
   physics?: Physics;
+  // Retention edit switches (SHORTS_RETENTION_EDIT=0 turns both off). Missing means on.
+  edit?: { camera?: boolean; coldOpen?: boolean };
 };

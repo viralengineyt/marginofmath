@@ -104,18 +104,105 @@ export const ChoiceCards: React.FC<{
   );
 };
 
-export const HookScene: React.FC<{ beat: Beat }> = ({ beat }) => {
+// Money figures in a line: "$3,000", "₹1.2 lakh", "8%", "380,000".
+const FIGURE = /([$€£₹]\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|K|M|million|billion|lakh|crore))?|\d[\d,]*(?:\.\d+)?\s?%|\d{1,3}(?:,\d{3})+)/g;
+
+const figureValue = (s: string) => {
+  const n = Number(s.replace(/[^\d.]/g, ''));
+  const mult = /million|M\b/.test(s) ? 1e6 : /billion/.test(s) ? 1e9 : /crore/.test(s) ? 1e7 : /lakh/.test(s) ? 1e5 : /k\b|K\b/.test(s) ? 1e3 : 1;
+  return Number.isFinite(n) ? n * mult : 0;
+};
+
+/** The biggest money figure in the hook (or else the title), for the cold open's hero number. */
+export const heroFigure = (hook: string, title: string) => {
+  for (const src of [hook, title]) {
+    const money = (src.match(FIGURE) ?? []).filter((m) => /[$€£₹]/.test(m));
+    if (money.length) return money.sort((a, b) => figureValue(b) - figureValue(a))[0].replace(/\s+/g, ' ').trim();
+  }
+  return '';
+};
+
+/** Bold printed line with every money figure in red on a yellow marker. */
+const Headline: React.FC<{ text: string; size: number }> = ({ text, size }) => {
+  const parts = text.split(FIGURE);
+  return (
+    <div style={{ fontFamily: FONT.sans, fontWeight: 700, fontSize: size, color: C.ink, lineHeight: 1.08, letterSpacing: -0.5 }}>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span
+            key={i}
+            style={{
+              color: C.red,
+              background: `linear-gradient(transparent 58%, ${C.hilite} 58%, ${C.hilite} 92%, transparent 92%)`,
+              padding: '0 4px',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {part}
+          </span>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        ),
+      )}
+    </div>
+  );
+};
+
+const headlineSize = (n: number) => (n <= 28 ? 104 : n <= 48 ? 92 : n <= 64 ? 82 : n <= 80 ? 74 : 66);
+
+export const HookScene: React.FC<{ beat: Beat; title?: string; coldOpen?: boolean }> = ({ beat, title = '', coldOpen = true }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const s = f(beat.start, fps);
   const e = f(beat.end, fps);
   const fade = 1 - ramp(frame, e - 8, 8, EASE.in);
   const q = beat.spoken.trim();
+  if (!coldOpen) {
+    return (
+      <AbsoluteFill style={{ opacity: fade }}>
+        <div style={{ position: 'absolute', left: 60, right: 60, top: SAFE.top + 10, textAlign: 'center', lineHeight: 1.12 }}>
+          <Handwrite text={q} from={s - 100 * fps} fps={fps} cps={34} style={{ fontSize: q.length > 40 ? 84 : 100 }} />
+        </div>
+        {beat.badge ? (
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 1210, display: 'flex', justifyContent: 'center' }}>
+            <Sticker text={beat.badge} from={Math.max(s + 20, e - Math.round(1.1 * fps))} size={50} />
+          </div>
+        ) : null}
+      </AbsoluteFill>
+    );
+  }
+  // Cold open: frame 0 is the thumbnail in the feed and the loop point, so everything is already
+  // on screen: the spoken question in bold print, and (when there are no choice cards) the
+  // biggest money figure, huge, in the empty middle of the frame.
+  const hero = beat.choices.length >= 2 ? '' : heroFigure(q, title);
+  const heroSize = hero.length <= 5 ? 270 : hero.length <= 8 ? 230 : hero.length <= 11 ? 180 : 140;
+  // a small breath on the hero number while the voice asks the question
+  const pulse = 1 + 0.03 * Math.sin(Math.max(0, frame - s) / fps * Math.PI * 1.2) * (1 - ramp(frame, e - 20, 20));
   return (
     <AbsoluteFill style={{ opacity: fade }}>
-      <div style={{ position: 'absolute', left: 60, right: 60, top: SAFE.top + 10, textAlign: 'center', lineHeight: 1.12 }}>
-        <Handwrite text={q} from={s - 100 * fps} fps={fps} cps={34} style={{ fontSize: q.length > 40 ? 84 : 100 }} />
+      <div style={{ position: 'absolute', left: 54, right: 54, top: SAFE.top + 6, textAlign: 'center' }}>
+        <Headline text={q} size={headlineSize(q.length)} />
       </div>
+      {hero ? (
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 690, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div
+            style={{
+              fontFamily: FONT.sans,
+              fontWeight: 700,
+              fontSize: heroSize,
+              color: C.red,
+              lineHeight: 1,
+              rotate: '-2deg',
+              scale: String(pulse),
+              whiteSpace: 'nowrap',
+              textShadow: `0 12px 0 ${C.shadow}`,
+            }}
+          >
+            {hero}
+          </div>
+          <MarkerUnderline width={Math.min(900, hero.length * heroSize * 0.56)} from={s - 100 * fps} color={C.hilite} thick={22} seed="hero" style={{ marginTop: 10 }} />
+        </div>
+      ) : null}
       {beat.badge ? (
         <div style={{ position: 'absolute', left: 0, right: 0, top: 1210, display: 'flex', justifyContent: 'center' }}>
           <Sticker text={beat.badge} from={Math.max(s + 20, e - Math.round(1.1 * fps))} size={50} />
