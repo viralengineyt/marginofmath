@@ -212,7 +212,7 @@ def validate_script(cfg: dict, script_data: dict, experiment=None, *, story_mode
     if is_story_arc and cfg.get('story_word_count'):
         sw_low, sw_high = cfg['story_word_count']
         if not sw_low <= words <= sw_high:
-            return f'Narration has {words} words. Target {sw_low}–{sw_high} words for a 35–50s everyday story-arc Short.'
+            return f'Narration has {words} words. Target {sw_low}–{sw_high} words for a 30–40s everyday story-arc Short.'
     elif not cfg['word_count'][0] <= words <= cfg['word_count'][1]:
         return f'Narration has {words} words. Target the configured range {cfg["word_count"]}.'
 
