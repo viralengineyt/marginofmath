@@ -499,6 +499,14 @@ def _run_quiet(cmd: list[str], cwd: Path, timeout: int) -> int:
     return proc.wait()
 
 
+def _series_props(script_data: dict) -> dict | None:
+    """Part label and Part 1's on-screen "Part 2 next" line (engine/agents/series.py)."""
+    series = script_data.get('series') if isinstance(script_data.get('series'), dict) else None
+    if not series or series.get('part') not in (1, 2):
+        return None
+    return {'part': int(series['part']), 'nextPart': str(series.get('next_part') or '') if series['part'] == 1 else ''}
+
+
 def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg: dict, work_dir: Path,
                 run_dir: Path) -> dict:
     fps = int(theme_cfg['visuals']['fps'])
@@ -581,6 +589,7 @@ def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg
         'finley': _export_finley(poses, run_dir),
         'manim': {},
         'edit': {'camera': retention_edit(), 'coldOpen': retention_edit()},
+        'series': _series_props(script_data),
     }
 
 
