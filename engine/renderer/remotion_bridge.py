@@ -32,6 +32,11 @@ def enabled() -> bool:
     return os.environ.get('SHORTS_RENDERER', 'python').strip().lower() == 'remotion'
 
 
+def retention_edit() -> bool:
+    """Cold-open hook and punch-in cuts (remotion/src/components/Camera.tsx). SHORTS_RETENTION_EDIT=0 turns them off."""
+    return (os.environ.get('SHORTS_RETENTION_EDIT') or '1').strip().lower() not in ('0', 'false', 'off', 'no')
+
+
 # ---------------------------------------------------------------- numbers in words -> digits
 
 _UNITS = {
@@ -575,6 +580,7 @@ def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg
         },
         'finley': _export_finley(poses, run_dir),
         'manim': {},
+        'edit': {'camera': retention_edit(), 'coldOpen': retention_edit()},
     }
 
 

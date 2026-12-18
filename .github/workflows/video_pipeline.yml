@@ -97,6 +97,10 @@ on:
           - remotion
           - python
         default: ""
+      log_preview:
+        description: Also print the Short preview into the job log, base64 (test runs off main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -297,6 +301,7 @@ jobs:
           PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
+          SHORTS_RETENTION_EDIT: ${{ vars.SHORTS_RETENTION_EDIT }}
         run: |
           args=(
             --mode "$CONTENT_MODE"
@@ -352,6 +357,15 @@ jobs:
           path: tmp/bundle
           if-no-files-found: error
           retention-days: 3
+
+      - name: Print the Short preview into the log (test runs only)
+        if: always() && inputs.log_preview == true && github.ref != 'refs/heads/main' && steps.render.outputs.generated == 'true'
+        run: |
+          f=tmp/preview/preview.mp4
+          [ -s "$f" ] || exit 0
+          echo "PREVIEW-BEGIN $(stat -c%s "$f")"
+          base64 -w 160 "$f" | sed 's/^/PV:/'
+          echo "PREVIEW-END"
 
       - name: Upload Short preview artifact
         if: always() && needs.prepare.outputs.upload_preview == 'true' && needs.prepare.outputs.content_mode == 'short' && steps.render.outputs.generated == 'true'
