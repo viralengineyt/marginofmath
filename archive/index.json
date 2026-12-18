@@ -1,6 +1,6 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-18T11:54:29+00:00",
+  "updated_at": "2026-12-18T20:15:26+00:00",
   "entries": [
     {
       "id": "longform-142752-money-01",
@@ -79,6 +79,26 @@
           "status": "published",
           "video_id": "664Vx-X3Q0U",
           "publish_at": "2026-12-18T12:28:40Z"
+        }
+      }
+    },
+    {
+      "id": "short-201351-money-23",
+      "archive_rel_dir": "2026-12-18/short-201351-money-23",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-23",
+      "title": "The $48 Side Bet: Why Weekly Beats Monthly",
+      "created_at": "2026-12-18T20:13:51+00:00",
+      "archived_at": "2026-12-18T20:15:26+00:00",
+      "expires_at": "2026-12-21T20:13:51+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "dRRqbB04ido",
+          "publish_at": "2026-12-18T20:57:39Z"
         }
       }
     }

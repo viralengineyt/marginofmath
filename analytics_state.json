@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T11:54:29+00:00",
+  "updated_at": "2026-12-18T20:15:26+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -682,6 +682,20 @@
       "duration_sec": 44.43,
       "title": "Why a $300 Deductible May Cost You $1,300",
       "topic_id": "money-30",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "dRRqbB04ido",
+      "publish_timestamp": "2026-12-18T20:57:39Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 50.67,
+      "title": "The $48 Side Bet: Why Weekly Beats Monthly",
+      "topic_id": "money-23",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"

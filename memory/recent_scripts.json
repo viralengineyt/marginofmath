@@ -728,5 +728,40 @@
       "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-18T11:52:49+00:00"
+  },
+  {
+    "created_at": "2026-12-18T20:15:26+00:00",
+    "format": "short",
+    "topic_id": "money-23",
+    "topic_idea": "How Frequency of Compounding Changes the Final Number",
+    "premise": "A $48 automatic addition feels harmless, but its frequency changes how much you contribute over a year. Here\u2019s the worked comparison: $2,496 weekly versus $576 monthly, with no interest assumed.",
+    "scenario": "A $48 automatic addition feels harmless, but its frequency changes how much you contribute over a year. Here\u2019s the worked comparison: $2,496 weekly versus $576 monthly, with no interest assumed.",
+    "title": "The $48 Side Bet: Why Weekly Beats Monthly",
+    "title_pattern": "the_noun:colon",
+    "hook_line": "Adding $48 weekly puts $2,496 into your account yearly.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$48",
+      "$2,496",
+      "$576",
+      "52",
+      "12",
+      "$1,920"
+    ],
+    "opening_scene": "explainer",
+    "closing_line": "Margin Rule: multiply each payment by twelve, because frequency changes the yearly total\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "confident",
+        "pointing_right",
+        "thinking",
+        "explaining_chart_right",
+        "explaining_chart_right",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:explainer->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-18T20:13:51+00:00"
   }
 ]

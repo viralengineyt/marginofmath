@@ -996,5 +996,63 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "dRRqbB04ido",
+    "title": "The $48 Side Bet: Why Weekly Beats Monthly",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "ir5DZFoltIo",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\" (8\u20139 min): https://youtu.be/ir5DZFoltIo",
+    "companion_explainer": {
+      "video_id": "ir5DZFoltIo",
+      "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "url": "https://youtu.be/ir5DZFoltIo",
+      "topic_pillar": "savings_vs_investing",
+      "duration_tier": "pilot_8_9m",
+      "duration_label": "8\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 68.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "ir5DZFoltIo",
+      "related_video": "ir5DZFoltIo",
+      "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "url": "https://youtu.be/ir5DZFoltIo",
+      "duration_label": "8\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\" (8\u20139 min): https://youtu.be/ir5DZFoltIo",
+      "studio_edit_url": "https://studio.youtube.com/video/dRRqbB04ido/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-18T20:57:39Z",
+    "topic_pillar": "compounding",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "animated_curve",
+    "duration_sec": 50.67,
+    "studio_edit_url": "https://studio.youtube.com/video/dRRqbB04ido/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/dRRqbB04ido/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/dRRqbB04ido/comments",
+    "created_at": "2026-12-18T20:13:51+00:00",
+    "topic_id": "money-23",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "explainer",
+    "opening_hook": "Adding $48 weekly puts $2,496 into your account yearly.",
+    "closing_line": "Margin Rule: multiply each payment by twelve, because frequency changes the yearly total\u2014which explains why",
+    "scenes_used": [
+      "explainer",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "explainer"
+    ]
   }
 ]
