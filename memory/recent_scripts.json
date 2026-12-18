@@ -653,5 +653,43 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-17T20:15:18+00:00"
+  },
+  {
+    "created_at": "2026-12-18T03:21:08+00:00",
+    "format": "short",
+    "topic_id": "money-08",
+    "topic_idea": "Why Carrying Cash Instead of Clearing High-APR Debt Costs More",
+    "premise": "Rain lashes against the living room window as Elias stares at his laptop. He feels a sense of pride looking at his $3,000 savings balance, even though he still owes $2,500 on a credit card. To him, that $3,000 is his shield against the unexpected, a solid wall of security.",
+    "scenario": "Rain lashes against the living room window as Elias stares at his laptop. He feels a sense of pride looking at his $3,000 savings balance, even though he still owes $2,500 on a credit card. To him, that $3,000 is his shield against the unexpected, a solid wall of security.",
+    "title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+    "title_pattern": "why:plain",
+    "hook_line": "Keeping $3,000 cash while owing $2,500 quietly costs $42.50 a month.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$3,000",
+      "$2,500",
+      "1",
+      "22",
+      "$45",
+      "$2.50",
+      "$42.50",
+      "$2,000",
+      "$1,000"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: compare monthly gains and charges before keeping extra cash, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "confident",
+        "looking_right",
+        "thinking",
+        "explaining_chart_left",
+        "looking_right",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->revelation:living_room_storm->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-18T03:18:49+00:00"
   }
 ]

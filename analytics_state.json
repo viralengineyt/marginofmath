@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T02:30:07+00:00",
+  "updated_at": "2026-12-18T03:21:08+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -654,6 +654,20 @@
       "duration_sec": 49.98,
       "title": "The $400 Receipt That Wants $900 More",
       "topic_id": "money-41",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "pK23Cl5HF38",
+      "publish_timestamp": "2026-12-18T03:24:10Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 53.98,
+      "title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+      "topic_id": "money-08",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"
