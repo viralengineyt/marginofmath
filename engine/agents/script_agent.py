@@ -95,6 +95,51 @@ def sanitize_universal_money_math_text(text: str) -> str:
     return cleaned
 
 
+_STOCK_SENTENCE_RE = re.compile(
+    r"^(?:here\x27s\s+the\s+(?:honest\s+|real\s+)?(?:comparison|math|thing|deal|breakdown)|"
+    r"let\x27s\s+(?:do\s+the\s+math|run\s+the\s+numbers|break\s+it\s+down)|"
+    r"(?:and\s+)?here\x27s\s+where\s+it\s+gets\s+interesting|the\s+math\s+is\s+simple|"
+    r"the\s+margin\s+rule\s+is\s+simple)[.!:]?$",
+    re.IGNORECASE,
+)
+_ATMOSPHERE_RE = re.compile(
+    r"\b(?:rain|drizzle|thunder|snow|storm|dimly\s+lit|flickering|neon|the\s+fridge\s+hums|sunlight)\b",
+    re.IGNORECASE,
+)
+_SLOP_WORD_FIXES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r'\b(?:quietly|silently|sneakily)\s+', re.I), ''),
+    (re.compile(r'\bsneaky\s+', re.I), ''),
+    (re.compile(r'\s*,?\s*hiding\s+in\s+plain\s+sight', re.I), ''),
+    (re.compile(r'(^|(?<=[.!?]\s))wait\s*(?:—|–|-|,|\.\.\.)\s*', re.I), r'\1'),
+)
+
+
+def humanize_spoken_text(text: str) -> str:
+    """Remove the habits that make narration sound machine-written, without touching any number.
+
+    Drops stock lead-in sentences ("Here's the honest comparison."), weather/atmosphere scene-setting
+    that carries no money fact ("Rain hits the window while..."), and filler words like "quietly" and
+    "sneaky". A beat never loses its last sentence.
+    """
+    cleaned = re.sub(r'\s+', ' ', str(text or '')).strip()
+    if not cleaned:
+        return cleaned
+    for pat, repl in _SLOP_WORD_FIXES:
+        cleaned = pat.sub(repl, cleaned)
+    sentences = re.split(r'(?<=[.!?])\s+(?=["“]?[A-Z$])', cleaned)
+    kept = []
+    for sent in sentences:
+        bare = sent.strip()
+        if _STOCK_SENTENCE_RE.match(bare):
+            continue
+        if _ATMOSPHERE_RE.search(bare) and not re.search(r'[$%\d]', bare):
+            continue
+        kept.append(bare[:1].upper() + bare[1:] if bare else bare)
+    if not kept:
+        return cleaned
+    return re.sub(r'\s{2,}', ' ', ' '.join(kept)).strip()
+
+
 def clean_dangling_loop_bridge(text: str, hook_text: str = '') -> str:
     """Trim/rewrite trailing conjunctions, prepositions, or open commas on the final beat's closing text."""
     del hook_text
@@ -153,7 +198,7 @@ def repair_short_script(
                 b['badge_text'] = ''
                 continue
             if isinstance(b.get('spoken_text'), str):
-                b['spoken_text'] = sanitize_universal_money_math_text(b['spoken_text'])
+                b['spoken_text'] = humanize_spoken_text(sanitize_universal_money_math_text(b['spoken_text']))
             if isinstance(b.get('badge_text'), str):
                 b['badge_text'] = sanitize_universal_money_math_text(b['badge_text'])[:34]
             chart = b.get('chart')
@@ -256,11 +301,13 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
-        story_words = cfg.get('story_word_count') or [108, 142]
+        story_words = cfg.get('story_word_count') or [76, 120]
         insights_note += (
             f'\nEveryday Story-Arc Short (35–50s): target {story_words[0]}–{story_words[1]} spoken words total '
-            '(aim: hook 6–11w, escalation 42–55w, pause 0w, revelation 42–55w, payoff 20–28w) '
-            'putting Finley inside a real universal life-stage dilemma (first salary after rent/commute, 0% APR car '
+            '(aim: hook 6–11w, escalation 22–32w, pause 0w, revelation 28–40w across its beats, payoff 10–18w; '
+            'short sentences, at most one dollar figure per sentence, told to "you" with no invented named '
+            'characters or weather scene-setting) '
+            'putting the viewer inside a real universal life-stage dilemma (first salary after rent/commute, 0% APR car '
             'deal trap, daily habit vs. house deposit, or debt vs. cash buffer) with Frame-1 Mute Contrast & Cover '
             'Frame legibility (2–3 bold numbers/words + Finley reaction visible at 0.0s before audio registers). '
             'Structure the arc around EITHER exponential escalation rungs (1 yr -> 5 yr -> 10 yr -> 20 yr / '
@@ -311,12 +358,13 @@ def write_script(
         + f'\nTopic: {json.dumps({k: v for k, v in topic.items() if k != "video_brief"}, ensure_ascii=False)}{insights_note}{trial}{revision}\n'
         'VOICE & PACKAGING QUALITY (MANDATORY):\n'
         '- 0–3s CONTRADICTION + EXACT DOLLAR GAP COLD OPEN: Sentence 1 MUST open in media res with a counterintuitive '
-        'real-dollar contradiction and exact numbers (e.g. "Paying off a $12,000 balance early can quietly leave you $4,300 poorer—here is the math."). '
+        'real-dollar contradiction and exact numbers (e.g. "Paying off a $12,000 balance early can leave you $4,300 poorer."). '
         'Strictly BAN channel introductions, greetings, or warm-up filler in Beat 1.\n'
         '- Write Finley for the ear, not an essay: use natural contractions ("you\'re", "didn\'t", "that\'s", "it\'s"), '
-        'crisp spoken clauses (8–15 words average sentence length) with natural investigative reactions '
-        '("Wait—look closely at Year 12.", "Here is where the math breaks."), subtle dry wit, '
-        'and concrete everyday universal details (a lukewarm coffee, a $14.99 renewal hitting on a Tuesday, a 45-minute commute).\n'
+        'short spoken sentences (6–12 words, none over 18, at most one dollar figure each), told to "you" by one '
+        'narrator, with concrete money details (a $14.99 renewal hitting on a Tuesday, a 45-minute commute). '
+        'No invented named characters, no weather or mood scene-setting, no "quietly"/"sneaky"/"Wait—look at" '
+        'filler.\n'
         '- UNIVERSAL BEHAVIORAL MONEY MATH PURITY (MANDATORY): NEVER name specific banks, central banks, brokerages, '
         'or country-specific tax/retirement rules (NO 401k, IRA, ISA, IRS, HMRC, or local tax codes). Anchor 100% in '
         'universal behavioral money math: percentage fee drag, compound interest timing (age 25 vs. 35), minimum-payment '

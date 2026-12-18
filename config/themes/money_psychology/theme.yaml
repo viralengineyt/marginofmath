@@ -58,9 +58,16 @@ visuals:
 
 audio:
   tts_voice: "en-US-AndrewNeural"
-  tts_rate: "+2%"
-  pacing_tempo: 1.06
+  tts_rate: "-2%"
+  pacing_tempo: 1.0
   inter_sentence_breath_sec: 0.11
+  # Human cadence: each sentence is trimmed to its own speech and joined with pauses a person would
+  # leave (about 0.6s, longer after a question, varied), with breaths at commas and colons.
+  # "Margin Rule:" is said in the same breath as the rule. Set false to go back to the old fixed gaps.
+  human_cadence: true
+  inter_sentence_pcm_pause_sec: 0.60
+  margin_rule_pcm_pause_sec: 0.62
+  hook_max_speedup: 1.0
   hook_gain_db: 1.0
   hook_max_sec: 2.0
   story_hook_max_sec: 3.5
@@ -171,8 +178,8 @@ script:
   require_choices: true
   hook_words: [4, 7]
   story_hook_words: [4, 13]
-  word_count: [68, 142]
-  story_word_count: [88, 132]
+  word_count: [68, 120]
+  story_word_count: [76, 120]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]

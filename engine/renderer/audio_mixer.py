@@ -431,7 +431,14 @@ async def _synth_edge_tts(text: str, voice: str, rate: str, pitch: str, out_path
     last_exc: Exception | None = None
     for attempt in range(2):
         try:
-            comm = edge_tts.Communicate(spoken, voice=voice, rate=rate or '+2%', pitch=pitch or '+0Hz')
+            try:
+                # edge-tts 7 reports sentence boundaries by default; ask for word boundaries so captions,
+                # pauses and the Margin Rule card follow the real voice instead of an estimate.
+                comm = edge_tts.Communicate(
+                    spoken, voice=voice, rate=rate or '+2%', pitch=pitch or '+0Hz', boundary='WordBoundary',
+                )
+            except TypeError:
+                comm = edge_tts.Communicate(spoken, voice=voice, rate=rate or '+2%', pitch=pitch or '+0Hz')
             boundaries: list[dict] = []
             audio_chunks = bytearray()
 
@@ -1137,6 +1144,7 @@ def _build_outro_audio(cfg, audio_cfg, work_dir, body_duration, fps,
         inter_sentence_pause_sec=float(audio_cfg.get('inter_sentence_pcm_pause_sec', 0.360)),
         margin_rule_pause_sec=float(audio_cfg.get('margin_rule_pcm_pause_sec', 0.440)),
         after_margin_rule_pause_sec=float(audio_cfg.get('after_margin_rule_pcm_pause_sec', 0.400)),
+        human_cadence=bool(audio_cfg.get('human_cadence', False)),
     )
     wav_dur = _ffprobe_duration(paced_wav)
     raw_tail = measure_trailing_silence_sec(paced_wav, threshold_db=-40.0)
@@ -1245,6 +1253,252 @@ def split_spoken_sentences(text: str) -> list[str]:
     return out
 
 
+def _is_margin_rule_header(text: str) -> bool:
+    return bool(re.fullmatch(r'margin\s+rule:?', (text or '').strip(), re.IGNORECASE))
+
+
+def split_human_phrases(text: str) -> list[str]:
+    """Sentences to synthesize one at a time, with "Margin Rule:" kept in the same breath as its rule.
+
+    Saying the label and the rule in one utterance lets the voice make its own short colon pause,
+    instead of two separate recordings with dead air between them.
+    """
+    out: list[str] = []
+    for sentence in split_spoken_sentences(text):
+        if out and _is_margin_rule_header(out[-1]):
+            out[-1] = f'Margin Rule: {sentence}'
+        else:
+            out.append(sentence)
+    return out
+
+
+# Pause a person leaves at punctuation inside a sentence (seconds, before tempo).
+_INNER_PAUSE_SEC = {',': 0.26, ';': 0.32, ':': 0.32, '—': 0.32, '–': 0.32}
+_BREATH_WORD_RE = re.compile(r'^(?:and|but|so|while|because|which|then|until|unless|or)$', re.IGNORECASE)
+
+
+def human_pause_after(prev: str, nxt: str, *, base: float = 0.48) -> float:
+    """Seconds of silence between two sentences, chosen the way a person would leave them.
+
+    Not a metronome: longer after a question or before a number lands, a little shorter after a
+    very short sentence, and a small deterministic wobble so gaps never repeat exactly.
+    """
+    prev_s, nxt_s = (prev or '').strip(), (nxt or '').strip()
+    gap = base
+    if re.match(r'^margin\s+rule\b', nxt_s, re.IGNORECASE):
+        gap += 0.16
+    if prev_s.endswith('?'):
+        gap += 0.14
+    elif prev_s.endswith('!'):
+        gap += 0.05
+    if re.match(r'^(?:so|that|which|now|but|here)\b', nxt_s, re.IGNORECASE) or re.search(r'[$%\d]', nxt_s[:20]):
+        gap += 0.06
+    if len(prev_s.split()) <= 5:
+        gap -= 0.08
+    wobble = ((sum(map(ord, prev_s[-12:] + nxt_s[:12])) % 11) - 5) / 100.0
+    return round(max(0.2, gap + wobble), 3)
+
+
+def _speech_bounds(pcm: array, sr: int, *, lead: float = 0.035, tail: float = 0.09) -> tuple[int, int]:
+    """First/last sample of real speech in a phrase (energy relative to the phrase's own peak)."""
+    if not pcm:
+        return 0, 0
+    hop = max(1, int(sr * 0.010))
+    rms: list[float] = []
+    for i in range(0, len(pcm), hop):
+        seg = pcm[i:i + hop]
+        rms.append(math.sqrt(sum(v * v for v in seg) / max(1, len(seg))))
+    peak = max(rms) if rms else 0.0
+    if peak <= 0:
+        return 0, len(pcm)
+    thr = max(60.0, peak * 0.0178)  # about -35 dB under the phrase's own peak
+    voiced = [i for i, v in enumerate(rms) if v >= thr]
+    if not voiced:
+        return 0, len(pcm)
+    a = max(0, voiced[0] * hop - int(lead * sr))
+    b = min(len(pcm), (voiced[-1] + 1) * hop + int(tail * sr))
+    return a, b
+
+
+def _inner_pause_targets(phrase: str, marks: list[dict]) -> list[float]:
+    """For each word mark, the pause a person would leave after it (0 when none), from the script's punctuation."""
+    targets = [0.0] * len(marks)
+    pos = 0
+    # Voice engines report the words they actually spoke ("three thousand dollars", not "$3,000").
+    low = normalize_tts_text(phrase)
+    for i, m in enumerate(marks):
+        token = str(m.get('word', '')).strip()
+        if not token:
+            continue
+        found = low.find(token, pos)
+        if found < 0:
+            core = re.sub(r'^[^\w$]+|[^\w%]+$', '', token)
+            found = low.find(core, pos) if core else -1
+            token = core
+        if found < 0:
+            continue
+        end = found + len(token)
+        pos = end
+        tail = low[end:end + 3].lstrip('"\'”’)]}')
+        if i < len(marks) - 1 and tail[:1] in _INNER_PAUSE_SEC:
+            targets[i] = _INNER_PAUSE_SEC[tail[:1]]
+    # A person also breathes inside a long clause, usually just before "and", "but", "so"...
+    run_start = 0
+    for i in range(len(marks) + 1):
+        if i == len(marks) or targets[i] > 0:
+            end = min(i, len(marks) - 1)
+            if end - run_start + 1 > 11:
+                mid = (run_start + end) / 2.0
+                options = [
+                    k for k in range(run_start + 3, end - 2)
+                    if _BREATH_WORD_RE.match(str(marks[k].get('word', '')))
+                ]
+                if options:
+                    k = min(options, key=lambda x: abs(x - mid))
+                    targets[k - 1] = max(targets[k - 1], 0.16)
+            run_start = i + 1
+    return targets
+
+
+def _synth_human_cadence(
+    phrases: list[str],
+    out_wav: Path,
+    *,
+    voice: str,
+    rate_for,
+    pitch: str,
+    work_dir: Path,
+    prefix: str,
+    lead_pad: float,
+    tail_pad: float,
+    tempo: float,
+    sample_rate: str,
+    extra_filters: list[str] | None,
+    base_pause: float,
+) -> list[dict]:
+    """Synthesize sentence by sentence, trim each to its own speech, and join them with human-length pauses.
+
+    The TTS engine's own leading/trailing silence is removed first, so every pause is exactly the one
+    chosen here (the old path stacked engine silence on top of fixed gaps: ~0.8 s after every sentence
+    and ~1.4 s between "Margin Rule:" and the rule). Where the engine gives word marks, commas, colons
+    and dashes get a real breath. Returns word marks relative to the start of ``out_wav`` (seconds), so
+    captions and on-screen text follow the actual voice.
+    """
+    sr_native: int | None = None
+    pcm_all = array('h')
+    marks_all: list[dict] = []
+    for idx, phrase in enumerate(phrases):
+        raw = work_dir / f'{prefix}_p{idx:02d}_raw.wav'
+        raw_marks = _synth_raw_for_pacing(phrase, voice, rate_for(phrase), pitch, raw)
+        with wave.open(str(raw), 'rb') as wf:
+            w_sr = max(1, wf.getframerate())
+            w_ch = max(1, wf.getnchannels())
+            data = array('h', wf.readframes(wf.getnframes()))
+        try:
+            raw.unlink()
+        except OSError:
+            pass
+        if w_ch > 1:
+            data = array('h', (sum(data[j:j + w_ch]) // w_ch for j in range(0, len(data) - w_ch + 1, w_ch)))
+        if sr_native is None:
+            sr_native = w_sr
+        elif w_sr != sr_native:
+            ratio = sr_native / float(w_sr)
+            n = max(1, int(round(len(data) * ratio)))
+            data = array('h', (data[min(len(data) - 1, int(k / ratio))] for k in range(n)))
+        sr = sr_native
+        if idx == 0:
+            pcm_all.extend([0] * int(round(max(0.0, lead_pad) * tempo * sr)))
+        a, b = _speech_bounds(data, sr)
+        marks = sorted(
+            ({'word': str(m.get('word', '')), 'start': float(m['start']), 'end': float(m['end'])} for m in raw_marks),
+            key=lambda m: m['start'],
+        )
+        # Breaths at commas/colons/dashes: widen the natural gap between two words to the target.
+        inserts: list[tuple[int, int]] = []
+        for i, target in enumerate(_inner_pause_targets(phrase, marks)):
+            if target <= 0 or i + 1 >= len(marks):
+                continue
+            natural = max(0.0, marks[i + 1]['start'] - marks[i]['end'])
+            extra = target - natural
+            if extra < 0.04:
+                continue
+            at = int(round(((marks[i]['end'] + marks[i + 1]['start']) / 2.0) * sr))
+            if a < at < b:
+                inserts.append((at, int(round(extra * sr))))
+        base_at = len(pcm_all)
+        cursor = a
+        shifted: list[tuple[int, int]] = []
+        added = 0
+        for at, n in inserts:
+            pcm_all.extend(data[cursor:at])
+            pcm_all.extend([0] * n)
+            added += n
+            shifted.append((at, added))
+            cursor = at
+        pcm_all.extend(data[cursor:b])
+
+        def _shift(t: float) -> float:
+            sample = int(round(t * sr))
+            extra = 0
+            for at, total in shifted:
+                if sample >= at:
+                    extra = total
+            return (base_at + (min(max(sample, a), b) - a) + extra) / sr
+
+        for m in marks:
+            st = _shift(m['start'])
+            en = max(st + 0.01, _shift(m['end']))
+            marks_all.append({'word': m['word'], 'start': st, 'end': en})
+        if idx < len(phrases) - 1:
+            gap = human_pause_after(phrase, phrases[idx + 1], base=base_pause)
+            pcm_all.extend([0] * int(round(gap * tempo * sr)))
+    sr = sr_native or int(sample_rate)
+    pcm_all.extend([0] * int(round(max(0.0, tail_pad) * tempo * sr)))
+    combined = work_dir / f'{prefix}_human_raw.wav'
+    with wave.open(str(combined), 'wb') as cwf:
+        cwf.setnchannels(1)
+        cwf.setsampwidth(2)
+        cwf.setframerate(sr)
+        cwf.writeframes(pcm_all.tobytes())
+    trim_and_pace_segment(
+        combined, out_wav, [], lead_pad=0.0, tail_pad=0.0, tempo=tempo, sample_rate=sample_rate,
+        extra_filters=extra_filters, preserve_natural_pauses=True,
+    )
+    try:
+        combined.unlink()
+    except OSError:
+        pass
+    t = float(tempo) if abs(float(tempo) - 1.0) > 1e-3 else 1.0
+    return [
+        {'word': m['word'], 'start': round(m['start'] / t, 4), 'end': round(m['end'] / t, 4)}
+        for m in marks_all
+    ]
+
+
+def pacing_report(marks: list[dict], total_sec: float, *, header_gap: float | None = None) -> dict:
+    """Numbers a person would hear: words per minute, longest stretch without a breath, pause spread."""
+    gaps = [max(0.0, marks[i + 1]['start'] - marks[i]['end']) for i in range(len(marks) - 1)] if marks else []
+    longest = run_start = 0.0
+    if marks:
+        run_start = marks[0]['start']
+        for i, g in enumerate(gaps):
+            if g >= 0.2:
+                longest = max(longest, marks[i]['end'] - run_start)
+                run_start = marks[i + 1]['start']
+        longest = max(longest, marks[-1]['end'] - run_start)
+    pauses = [g for g in gaps if g >= 0.2]
+    return {
+        'words': len(marks),
+        'wpm': round(len(marks) / max(1e-6, total_sec) * 60.0, 1),
+        'longest_run_sec': round(longest, 2),
+        'pauses': len(pauses),
+        'pause_min_sec': round(min(pauses), 2) if pauses else 0.0,
+        'pause_max_sec': round(max(pauses), 2) if pauses else 0.0,
+        'margin_rule_gap_sec': None if header_gap is None else round(header_gap, 2),
+    }
+
+
 def synth_sentence_paced_audio(
     text: str,
     out_wav: Path,
@@ -1266,6 +1520,7 @@ def synth_sentence_paced_audio(
     vocal_register_contrast: bool = False,
     scene_idx: int | None = None,
     total_scenes: int | None = None,
+    human_cadence: bool = False,
 ) -> tuple[list[dict], float]:
     """Synthesize continuous per-sentence TTS passes and insert exact zero-amplitude PCM breath silences."""
     sentences = split_spoken_sentences(text)
@@ -1284,6 +1539,20 @@ def synth_sentence_paced_audio(
         if story_role in ('hook', 'escalation', 'setup_and_trap'):
             return adjust_tts_rate(rate, 4)
         return rate
+
+    if human_cadence:
+        phrases = split_human_phrases(text)
+        marks = _synth_human_cadence(
+            phrases, out_wav, voice=voice, rate_for=_sentence_rate, pitch=pitch, work_dir=work_dir,
+            prefix=prefix, lead_pad=lead_pad, tail_pad=tail_pad, tempo=tempo, sample_rate=sample_rate,
+            extra_filters=extra_filters, base_pause=inter_sentence_pause_sec,
+        )
+        dur = _ffprobe_duration(out_wav) if out_wav.exists() else 0.0
+        idx_label = scene_idx if scene_idx is not None else prefix
+        tot_label = total_scenes if total_scenes is not None else '?'
+        words = sum(len(p.split()) for p in phrases)
+        print(f"[TTS] Scene {idx_label}/{tot_label} ready ({dur:.1f}s, {words} words, {len(phrases)} phrases)", flush=True)
+        return marks, 0.0
 
     if len(sentences) == 1:
         raw_wav = work_dir / f'{prefix}_raw.wav'
@@ -1496,12 +1765,13 @@ def build_timed_audio_and_timeline(
                 inter_sentence_pause_sec=inter_sent_sec,
                 margin_rule_pause_sec=margin_pause_sec,
                 after_margin_rule_pause_sec=after_mr_sec,
+                human_cadence=bool(audio_cfg.get('human_cadence', False)),
             )
             if idx == 0 and boundaries:
                 max_hook = float(audio_cfg.get('hook_max_sec', 2.0))
                 hook_dur = boundaries[-1]['end'] - trim_start
-                if hook_dur > max_hook > 0.2:
-                    hook_ratio = max(1.0, min(1.35, hook_dur / max_hook))
+                if hook_dur > max_hook > 0.2 and float(audio_cfg.get('hook_max_speedup', 1.35)) > 1.001:
+                    hook_ratio = max(1.0, min(float(audio_cfg.get('hook_max_speedup', 1.35)), hook_dur / max_hook))
                     hook_scaled = work_dir / f'beat_{idx:02d}_hook_scaled.wav'
                     _run_ffmpeg(
                         '-i', str(wav_path), '-af', _atempo_filter_chain(hook_ratio),
@@ -1704,4 +1974,25 @@ def build_timed_audio_and_timeline(
                 tmp_p.unlink()
             except OSError:
                 pass
+    try:
+        all_marks = [dict(m) for b in timed_beats for m in (b.get('word_timings') or [])]
+        header_gap = None
+        marks_path = work_dir / 'outro_marks.json'
+        if theme_cfg.get('outro') and marks_path.exists():
+            o_start = float(timed_beats[-1]['end'])
+            o_marks = [
+                {'word': m['word'], 'start': o_start + float(m['start']), 'end': o_start + float(m['end'])}
+                for m in json.loads(marks_path.read_text(encoding='utf-8'))
+            ]
+            norm = [re.sub(r'[^\w]', '', str(m['word']).casefold()) for m in o_marks]
+            for i in range(len(norm) - 2):
+                if norm[i] == 'margin' and norm[i + 1] == 'rule':
+                    header_gap = o_marks[i + 2]['start'] - o_marks[i + 1]['end']
+                    break
+            all_marks.extend(o_marks)
+        report = pacing_report(sorted(all_marks, key=lambda m: m['start']), cursor, header_gap=header_gap)
+        (work_dir / 'pacing_report.json').write_text(json.dumps(report), encoding='utf-8')
+        print(f'[Pacing] {json.dumps(report)}', flush=True)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f'[Pacing] report skipped: {exc}', flush=True)
     return cursor, timed_beats
