@@ -301,10 +301,10 @@ def write_script(
             f'\nStrategy guidance: prefer hook_pattern={target_hook} '
             f'and visual_recipe={target_recipe} (include a 2-row revelation chart for comparison_cards, receipt_breakdown, or animated_curve).'
         )
-        story_words = cfg.get('story_word_count') or [76, 120]
+        story_words = cfg.get('story_word_target') or cfg.get('story_word_count') or [65, 85]
         insights_note += (
-            f'\nEveryday Story-Arc Short (35–50s): target {story_words[0]}–{story_words[1]} spoken words total '
-            '(aim: hook 6–11w, escalation 22–32w, pause 0w, revelation 28–40w across its beats, payoff 10–18w; '
+            f'\nEveryday Story-Arc Short (30–40s): target {story_words[0]}–{story_words[1]} spoken words total '
+            '(aim: hook 6–10w, escalation 16–24w, pause 0w, revelation 22–32w across its beats, payoff 8–14w; '
             'short sentences, at most one dollar figure per sentence, told to "you" with no invented named '
             'characters or weather scene-setting) '
             'putting the viewer inside a real universal life-stage dilemma (first salary after rent/commute, 0% APR car '

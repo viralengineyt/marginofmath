@@ -131,6 +131,9 @@ compliance:
     - "get rich quick"
 
 topic:
+  # Paused Dec 18 2026: housing (money-25, money-26) and insurance (money-30) Shorts.
+  # Past ones drew 11-73 views (insurance 5% average viewed) against 200-700 for shopping
+  # and debt traps. Add an id back here to bring a topic back.
   story_topics:
     - money-01
     - money-03
@@ -152,11 +155,8 @@ topic:
     - money-21
     - money-23
     - money-24
-    - money-25
-    - money-26
     - money-28
     - money-29
-    - money-30
     - money-33
     - money-35
     - money-37
@@ -178,8 +178,12 @@ script:
   require_choices: true
   hook_words: [4, 7]
   story_hook_words: [4, 13]
-  word_count: [68, 120]
-  story_word_count: [76, 120]
+  # Dec 18: writers now aim for 65-85 words (30-40s). Avg watch time sits near 18-22s at any
+  # length, so 30-40s Shorts get watched to 55-75% while 46-54s ones stall at 40-60%.
+  # The hard limits below stay wide so a slightly long script is trimmed, not rejected.
+  word_count: [58, 120]
+  story_word_count: [62, 120]
+  story_word_target: [65, 85]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]
