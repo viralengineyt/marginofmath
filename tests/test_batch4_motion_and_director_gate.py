@@ -230,11 +230,11 @@ class TestBatch4MotionAndDirectorGate(unittest.TestCase):
         # 4-word phrase splits cleanly into 2+2 chunks (no 3+1 single-word flicker)
         marks = [
             {'word': 'Pay', 'start': 0.0, 'end': 0.25},
-            {'word': 'six', 'start': 0.25, 'end': 0.50},
-            {'word': 'dollars', 'start': 0.50, 'end': 0.75},
+            {'word': 'the', 'start': 0.25, 'end': 0.50},
+            {'word': 'fee', 'start': 0.50, 'end': 0.75},
             {'word': 'now.', 'start': 0.75, 'end': 1.00},
         ]
-        chunks = _caption_chunks('Pay six dollars now.', marks, 0.0, 0.0, 1.2)
+        chunks = _caption_chunks('Pay the fee now.', marks, 0.0, 0.0, 1.2)
         self.assertEqual([len(c['words']) for c in chunks], [2, 2])
 
         # Sub-beat stage produces no stacked sub-pill under the top header card and never points away from right-column charts

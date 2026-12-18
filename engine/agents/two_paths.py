@@ -53,8 +53,11 @@ game-style road that splits in two: each person walks their own lane, every mone
 through, and a budget meter over each lane counts down or up.
 - Pick an everyday money decision with behavioral money math (defaults, small daily leaks, upgrade cycles, fees,
   delivery vs. cooking, renting vs. buying a rarely used thing). Use invented example inputs and work every number.
-- Give each person a short first name that works worldwide (for example: {names}). No real people.
-- Each path has 1 to 4 steps. A step is a label (max 24 characters, e.g. "22 cafe lattes") and a signed amount:
+- Give each person a short first name that works worldwide (for example: {names}). No real people, and
+  never call either person Finley (Finley is you).
+- Keep it short: the whole narration is 65 to 80 words (about 35 seconds). Use exactly five beats in this order:
+  hook, escalation, pause, revelation, payoff. Give each path 1 or 2 steps and say each step in one short sentence.
+- Each path has 1 to 4 steps (prefer 1 or 2). A step is a label (max 24 characters, e.g. "22 cafe lattes") and a signed amount:
   negative for money spent, positive for money kept or earned. Steps happen in the order the narration says them.
 - The final total of a path is budget + sum of its steps. Work it out exactly. Both totals and the gap between them
   MUST be spoken in the revelation beat with digits and the currency sign (e.g. "$40", "$112", "a $72 gap").

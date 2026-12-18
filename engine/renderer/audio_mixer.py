@@ -537,6 +537,9 @@ def _caption_chunks(spoken, boundaries, beat_start, trim_start, speech_end, paus
         end = min(speech_end, max(start, beat_start + boundary['end'] - trim_start))
         if start < end and word.strip():
             marks.append({'word': word, 'start': start, 'end': end})
+    # The voice hears "twenty four dollars"; the caption should read "$24".
+    from engine.renderer.caption_numbers import merge_number_words
+    marks = merge_number_words(marks)
 
     chunks = []
     group = []

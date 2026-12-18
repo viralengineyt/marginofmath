@@ -326,7 +326,7 @@ jobs:
           PERSIST_LEARNING: ${{ needs.prepare.outputs.persist_learning }}
           RESPECT_SLOT_DEDUP: ${{ needs.prepare.outputs.respect_slot_dedup }}
           SHORTS_RENDERER: ${{ steps.renderer.outputs.renderer }}
-          SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'classic' }}
+          SHORTS_FORMAT: ${{ inputs.short_format || vars.SHORTS_FORMAT || 'mix' }}
           SAMPLE_INDEX: ${{ inputs.sample_index || '' }}
           SHORTS_RETENTION_EDIT: ${{ vars.SHORTS_RETENTION_EDIT }}
           SHORTS_SERIES: ${{ vars.SHORTS_SERIES }}

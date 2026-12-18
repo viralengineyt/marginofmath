@@ -278,6 +278,15 @@ def generate_short_bundle(
     topic = None
     # Two-part series (engine/agents/series.py): which part this Short is, if any. Retention trials stay single.
     series_plan = short_series.plan_series(history_path) if experiment is None else None
+    if series_plan and run_format == two_paths.FORMAT_TWO_PATHS:
+        # A two-paths story is complete in itself, so it is never a series part. An owed Part 2 wins the slot
+        # (a promise to viewers); a new Part 1 just waits for the next classic slot.
+        if series_plan['part'] == 2:
+            run_format = two_paths.FORMAT_CLASSIC
+            print('Short format for this run: classic (a series Part 2 is owed)', flush=True)
+        else:
+            series_plan = None
+            print('Series: no new Part 1 in a two-paths slot', flush=True)
     if series_plan:
         print(f"Series: this Short is planned as Part {series_plan['part']}", flush=True)
     topic_series: dict[int, dict] = {}
