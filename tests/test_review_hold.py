@@ -170,3 +170,18 @@ def test_wrong_math_in_margin_rule_blocks_shipping():
     )
     assert is_blocking_review_rejection('The script misstates the comparison as compounding.')
     assert not is_blocking_review_rejection('The hook could be punchier and the rhythm feels choppy.')
+
+
+def test_frame_check_flags_a_card_past_the_frame_edge():
+    from PIL import Image
+    from engine.renderer import compositor as c
+
+    c.reset_frame_audit()
+    frame = Image.new('RGBA', (1080, 1920), (250, 248, 240, 255))
+    card = Image.new('RGBA', (300, 200), (255, 255, 255, 255))
+    c._composite_rgba_onto(frame, card, (100, 400))
+    assert c.frame_audit_issues() == []
+    c._composite_rgba_onto(frame, card, (900, 400))
+    issues = c.frame_audit_issues()
+    assert issues and 'past the frame edge' in issues[0]
+    c.reset_frame_audit()

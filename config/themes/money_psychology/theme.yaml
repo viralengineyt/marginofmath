@@ -178,15 +178,16 @@ script:
   critic_prompt_path: config/themes/money_psychology/critic_prompt.md
   require_choices: true
   hook_words: [4, 7]
-  story_hook_words: [4, 13]
+  # Dec 18: every Short over 130 views opened on a 4-8 word reversal ("Big bags can cost more per gram.").
+  story_hook_words: [4, 13]  # hard limit; the prompt steers to 5-8 words
   # Dec 18: avg watch time sits near 18-22s at any length, so 30-40s Shorts get watched to 55-75%
   # while 46-54s ones stall at 40-60%. A 78-word script plus its Margin Rule rendered at 50.7s
-  # (pauses, closing card), so writers now aim for 52-62 words to land at 30-40s.
+  # (pauses, closing card). All five Shorts over 130 views ran 31-34s, so writers aim for 45-55 words.
   # The hard limits stay wide so a slightly long script is trimmed, not rejected, and a 61-word
   # draft no longer fails (the floor was 62 and rejected three drafts in a row on Dec 18).
-  word_count: [48, 120]
-  story_word_count: [48, 120]
-  story_word_target: [52, 62]
+  word_count: [40, 120]
+  story_word_count: [40, 120]
+  story_word_target: [45, 55]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]

@@ -427,7 +427,6 @@ def _draw_bag_choice(draw, theme_cfg, offers, worked, col_box, elapsed, span, ro
     width = col_right - col_left
     card_h = min(370, (col_bot - col_top - 24) // 2)
     light = surface_tokens('light', theme_cfg)
-    dark = surface_tokens('dark', theme_cfg)
     pal = get_palette(theme_cfg)
     for index, offer in enumerate(offers[:2]):
         active = index == worked - 1 and role == 'revelation'
@@ -448,20 +447,20 @@ def _draw_bag_choice(draw, theme_cfg, offers, worked, col_box, elapsed, span, ro
                           load_mono_font(theme_cfg, price_size), light['text'], anchor='rm')
         draw.line((col_left + 22, y0 + 82, col_right - 22, y0 + 82), fill=light['border'], width=1)
         if index < worked and (not active or elapsed >= min(.36, span * .1)):
-            box_edge = dark['gain'] if cheaper else dark['loss']
+            box_edge = light['gain'] if cheaper else light['loss']
             draw_editorial_plate(draw, (col_left + 16, y0 + 96, col_right - 16, y1 - 16),
-                                 surface='dark', radius=12, accent_bar=box_edge, theme_cfg=theme_cfg)
+                                 surface='light', radius=12, accent_bar=box_edge, theme_cfg=theme_cfg)
             draw_tabular_text(draw, (col_mid, y0 + 138), f'{portions} x 100 g',
                               fit_font(draw, theme_cfg, f'{portions} x 100 g', 28, width - 64, mono=True),
-                              dark['text'], anchor='mm')
+                              light['text'], anchor='mm')
             if not active or elapsed >= span * .45:
                 eq = f'${price} / {portions} = ${price / portions:.2f}'
                 draw_tabular_text(draw, (col_mid, y0 + 194), eq,
                                   fit_font(draw, theme_cfg, eq, 38, width - 56, mono=True),
-                                  dark['number'], anchor='mm')
+                                  light['number'], anchor='mm')
                 draw_tracked_text(draw, (col_mid, y1 - 44), 'PER 100 G',
                                   load_sans_font(theme_cfg, 20),
-                                  dark['gain'] if cheaper else dark['loss'],
+                                  light['gain'] if cheaper else light['loss'],
                                   tracking=0.05, anchor='mm', uppercase=True)
 
 
@@ -681,9 +680,40 @@ def resolve_spoken_row_weights(
     }
 
 
+# Frame check (Dec 18): every card or text layer composited onto a full video frame must stay inside it.
+# Issues are collected per render; editor_agent fails the render when any are found.
+_FRAME_SIZES = {(1080, 1920), (1920, 1080)}
+_FRAME_AUDIT: dict[str, int] = {}
+
+
+def reset_frame_audit() -> None:
+    _FRAME_AUDIT.clear()
+
+
+def frame_audit_issues() -> list[str]:
+    return [f'{msg} ({n} frames)' for msg, n in sorted(_FRAME_AUDIT.items())]
+
+
+def _record_frame_issue(msg: str) -> None:
+    _FRAME_AUDIT[msg] = _FRAME_AUDIT.get(msg, 0) + 1
+
+
+def _audit_layer_in_frame(target: Image.Image, layer: Image.Image, dest: tuple[int, int], label: str = 'card') -> None:
+    if target.size not in _FRAME_SIZES or layer.mode != 'RGBA' or layer.size == target.size:
+        return
+    box = layer.getchannel('A').point(lambda v: 255 if v > 96 else 0).getbbox()
+    if not box:
+        return
+    x0, y0, x1, y1 = box[0] + dest[0], box[1] + dest[1], box[2] + dest[0], box[3] + dest[1]
+    W, H = target.size
+    if x0 < 0 or y0 < 0 or x1 > W or y1 > H:
+        _record_frame_issue(f'{label} {layer.size[0]}x{layer.size[1]} at {dest} runs past the frame edge')
+
+
 def _composite_rgba_onto(target_draw_or_img, layer: Image.Image, dest: tuple[int, int] = (0, 0)) -> None:
     """Alpha-composite an RGBA layer onto either an RGBA/RGB PIL Image or ImageDraw target."""
     target = target_draw_or_img._image if isinstance(target_draw_or_img, ImageDraw.ImageDraw) else target_draw_or_img
+    _audit_layer_in_frame(target, layer, dest)
     if target.mode == 'RGBA':
         if dest == (0, 0) and layer.size == target.size:
             target.alpha_composite(layer)
@@ -952,10 +982,10 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
                 if d_u > 0.01 or not has_timings:
                     p_layer = Image.new('RGBA', (col_w, 56), (0, 0, 0, 0))
                     pdraw = ImageDraw.Draw(p_layer, 'RGBA')
-                    pdraw.rounded_rectangle((0, 0, col_w - 1, 55), radius=28, fill='#1F1E1D', outline=pal['gold'], width=2)
+                    pdraw.rounded_rectangle((0, 0, col_w - 1, 55), radius=28, fill='#FFF6E0', outline=pal['gold'], width=2)
                     draw_tabular_text(pdraw, (col_w // 2, 28), delta_callout,
                                       fit_font(pdraw, theme_cfg, delta_callout, 24, col_w - 40, mono=True),
-                                      pal['gold'], anchor='mm')
+                                      surface_tokens('light', theme_cfg)['number'], anchor='mm')
                     if has_timings and d_u < 0.999:
                         p_layer.putalpha(p_layer.getchannel('A').point(lambda v: round(v * d_u)))
                     _composite_rgba_onto(draw, p_layer, (col_left, pill_y0 + round(12 * (1.0 - d_u))))
@@ -999,7 +1029,8 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
     pill_y0 = cursor_y
     if delta_callout:
         cursor_y += pill_h + 20
-    card_bot = max(margin + col_h, cursor_y)
+    # Hug the content: a fixed-height shell left the lower half of the card empty.
+    card_bot = cursor_y + 4
     layer_h = card_bot + margin
 
     card_layer = Image.new('RGBA', (col_w + margin * 2, layer_h), (0, 0, 0, 0))
@@ -1074,10 +1105,10 @@ def _draw_comparison(draw, theme_cfg, chart, col_box, elapsed=0., visual_recipe=
         if d_u > 0.01 or not has_timings:
             pill_layer = Image.new('RGBA', (inner_w, pill_h), (0, 0, 0, 0))
             pdraw = ImageDraw.Draw(pill_layer, 'RGBA')
-            pdraw.rounded_rectangle((0, 0, inner_w - 1, pill_h - 1), radius=12, fill='#16202A', outline=pal['gold'], width=2)
+            pdraw.rounded_rectangle((0, 0, inner_w - 1, pill_h - 1), radius=12, fill='#FFF6E0', outline=pal['gold'], width=2)
             draw_tabular_text(pdraw, (inner_w // 2, pill_h // 2), delta_callout,
                               fit_font(pdraw, theme_cfg, delta_callout, 23, inner_w - 36, mono=True),
-                              pal['gold'], anchor='mm')
+                              surface_tokens('light', theme_cfg)['number'], anchor='mm')
             if has_timings and d_u < 0.999:
                 pill_layer.putalpha(pill_layer.getchannel('A').point(lambda v: round(v * d_u)))
             card_layer.alpha_composite(pill_layer, (inner_left, pill_y0 + round(10 * (1.0 - d_u))))
@@ -1225,6 +1256,8 @@ def _draw_karaoke_caption(draw, theme_cfg, text, timings, t, caption_box, canvas
 
     text_left = min(item[2] for item in words_layout)
     text_right = max(item[2] + item[1] for item in words_layout)
+    if text_left < 24 or text_right > canvas_w - 24:
+        _record_frame_issue(f'caption "{" ".join(tokens)[:40]}" runs past the frame edge')
     plate_w = (text_right - text_left) + 56
     plate_x0 = round((canvas_w - plate_w) / 2.0)
     half_h = round(font_size * 0.55) + 14
@@ -1517,7 +1550,9 @@ def _draw_choices_cards(
 ):
     del bounds
     pal = get_palette(theme_cfg)
-    dark = surface_tokens('dark', theme_cfg)
+    # Dec 18: option cards are light plates with dark ink (Sathwik disliked the near-black boxes and the
+    # grey wash they got when dimmed). A dimmed light card fades toward the cream page instead.
+    plate = surface_tokens('light', theme_cfg)
     col_left, col_top, col_right, col_bot = col_box
     col_w = col_right - col_left
     col_h = col_bot - col_top
@@ -1629,8 +1664,8 @@ def _draw_choices_cards(
                 x0, y0, x1, y1 = tx0 - ox, ty0 - oy, tx1 - ox, ty1 - oy
 
         tone = tones[i]
-        accent_c = pal['loss'] if tone == 'loss' else pal['teal']
-        outline_c = pal['gold'] if spot_w > 0.35 else accent_c
+        accent_c = plate['loss'] if tone == 'loss' else plate['teal']
+        outline_c = plate['number'] if spot_w > 0.35 else accent_c
         outline_w = 3 if spot_w > 0.35 else 2
         ctx_text, anchor_text = _split_clash_anchor(label)
         fill_ratio = max(0.20, min(1.0, abs(parsed_vals[i]) / max_choice_val))
@@ -1638,12 +1673,12 @@ def _draw_choices_cards(
         def _render_choice_plate(cdraw, rx0, ry0, rx1, ry1, _tag=tag_label, _ctx=ctx_text, _anc=anchor_text,
                                  _ac=accent_c, _oc=outline_c, _ow=outline_w, _ratio=fill_ratio):
             draw_editorial_plate(cdraw, (rx0, ry0, rx1, ry1),
-                                 surface='dark', radius=18, accent_bar=_oc, theme_cfg=theme_cfg)
+                                 surface='light', radius=18, accent_bar=_oc, theme_cfg=theme_cfg)
             cdraw.rounded_rectangle((rx0, ry0, rx1, ry1), radius=18, outline=_oc, width=_ow)
             cdraw.rounded_rectangle((rx0 + 18, ry0 + 1, rx1 - 18, ry0 + 6), radius=3, fill=_oc)
             draw_tracked_text(cdraw, (rx0 + 24, ry0 + 26), _tag,
-                              load_sans_font(theme_cfg, 18), _ac, tracking=0.06, anchor='lm', uppercase=True)
-            cdraw.line((rx0 + 24, ry0 + 44, rx1 - 24, ry0 + 44), fill=dark['border'], width=1)
+                              load_sans_font(theme_cfg, 20), _ac, tracking=0.06, anchor='lm', uppercase=True)
+            cdraw.line((rx0 + 24, ry0 + 44, rx1 - 24, ry0 + 44), fill=plate['border'], width=1)
             inner_w = (rx1 - rx0) - 52
             cx = (rx0 + rx1) // 2
             bar_h = 16
@@ -1652,21 +1687,21 @@ def _draw_choices_cards(
             if _ctx:
                 ctx_y = ry0 + 44 + 12 + round((avail_mid - 24) * 0.24)
                 anc_y = ry0 + 44 + 12 + round((avail_mid - 24) * 0.76)
-                max_anc_sz = min(44, max(22, round((avail_mid - 24) * 0.42)))
+                max_anc_sz = min(64, max(22, round((avail_mid - 24) * 0.42)))
                 cdraw.text((cx, ctx_y), _ctx,
-                           font=fit_font(cdraw, theme_cfg, _ctx, 21, inner_w),
-                           fill=pal['light_ink'], anchor='mm')
+                           font=fit_font(cdraw, theme_cfg, _ctx, 32, inner_w),
+                           fill=plate['text'], anchor='mm')
                 draw_tabular_text(cdraw, (cx, anc_y), _anc,
                                   fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
             else:
                 anc_y = ry0 + 44 + avail_mid // 2 + 2
-                max_anc_sz = min(44, max(22, round(avail_mid * 0.48)))
+                max_anc_sz = min(64, max(22, round(avail_mid * 0.48)))
                 draw_tabular_text(cdraw, (cx, anc_y), _anc,
                                   fit_font(cdraw, theme_cfg, _anc, max_anc_sz, inner_w, mono=True),
                                   _ac, anchor='mm')
             bar_x0, bar_x1 = rx0 + 26, rx1 - 26
-            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + bar_h), radius=9, fill=dark['bg_alt'])
+            cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y0 + bar_h), radius=9, fill=plate['bg_alt'])
             fill_w = max(20, round((bar_x1 - bar_x0) * _ratio))
             cdraw.rounded_rectangle((bar_x0, bar_y0, bar_x0 + fill_w, bar_y0 + bar_h), radius=9, fill=_ac)
 
@@ -1685,14 +1720,14 @@ def _draw_choices_cards(
         vs_cy = ((hook_boxes[0][1] + hook_boxes[0][3]) // 2 + slide_dy) - oy
         if is_hook:
             ldraw.rounded_rectangle((vs_cx - 30, vs_cy - 22, vs_cx + 30, vs_cy + 22),
-                                    radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
+                                    radius=14, fill=plate['bg'], outline=plate['number'], width=2)
             ldraw.text((vs_cx, vs_cy), 'VS', font=load_sans_font(theme_cfg, 22),
-                       fill=pal['gold'], anchor='mm')
+                       fill=plate['number'], anchor='mm')
         elif vs_alpha > 0.02:
             vs_layer = Image.new('RGBA', (72, 56), (0, 0, 0, 0))
             vdraw = ImageDraw.Draw(vs_layer, 'RGBA')
-            vdraw.rounded_rectangle((6, 6, 66, 50), radius=14, fill=pal['dark_surface'], outline=pal['gold'], width=2)
-            vdraw.text((36, 28), 'VS', font=load_sans_font(theme_cfg, 22), fill=pal['gold'], anchor='mm')
+            vdraw.rounded_rectangle((6, 6, 66, 50), radius=14, fill=plate['bg'], outline=plate['number'], width=2)
+            vdraw.text((36, 28), 'VS', font=load_sans_font(theme_cfg, 22), fill=plate['number'], anchor='mm')
             vs_layer.putalpha(vs_layer.getchannel('A').point(lambda v: round(v * vs_alpha)))
             layer.alpha_composite(vs_layer, (vs_cx - 36, vs_cy - 28))
 
