@@ -142,6 +142,11 @@ def _render_sample_short_bundle(theme_cfg: dict, bundle_dir: Path) -> dict:
         # Re-render a saved script (an archive metadata.json or a bare script JSON) for before/after checks.
         loaded = json.loads(Path(sample_file).read_text(encoding='utf-8'))
         script = dict(loaded.get('script') or loaded)
+        from engine.agents.script_agent import humanize_spoken_text
+        script['beats'] = [
+            {**b, 'spoken_text': humanize_spoken_text(str(b.get('spoken_text') or ''))} if isinstance(b, dict) else b
+            for b in (script.get('beats') or [])
+        ]
         print(f'[Sample] Rendering saved script from {sample_file}: {script.get("title")!r}', flush=True)
     with TemporaryDirectory(prefix='marginofmath-sample-') as temp:
         video_path = render_short(theme_cfg, dict(script), Path(temp), telemetry_path=tele_out)

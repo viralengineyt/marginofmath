@@ -531,10 +531,30 @@ def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg
     loop = ''
     if '—' in rule:
         rule, loop = rule.rsplit('—', 1)
+    else:
+        # A spoken loop bridge like ", because" belongs under the card, not inside the handwritten rule.
+        tail = re.search(r',\s*(because|since|unless|until|before|so)\s*$', rule, re.IGNORECASE)
+        if tail:
+            rule, loop = rule[:tail.start()], tail.group(1)
     rule = rule.strip().rstrip(',;')
     rule = rule[:1].upper() + rule[1:]
     levels_file = work_dir / 'outro_levels.json'
     outro_levels = json.loads(levels_file.read_text(encoding='utf-8')) if levels_file.exists() else []
+    outro_start = float(beats[-1]['end'])
+    rule_timing: dict = {}
+    marks_file = work_dir / 'outro_marks.json'
+    try:
+        marks = json.loads(marks_file.read_text(encoding='utf-8')) if marks_file.exists() else []
+    except (OSError, json.JSONDecodeError):
+        marks = []
+    if marks:
+        norm = [re.sub(r'[^\w]', '', str(m.get('word', '')).casefold()) for m in marks]
+        first = next((i + 2 for i in range(len(norm) - 1) if norm[i] == 'margin' and norm[i + 1] == 'rule'), 0)
+        if first < len(marks):
+            rule_timing = {
+                'ruleStart': round(outro_start + float(marks[first]['start']), 4),
+                'ruleEnd': round(outro_start + float(marks[-1]['end']), 4),
+            }
     poses = [p['pose'] for p in beat_props] + ['confident_rule', 'confident', 'neutral']
     return {
         'fps': fps,
@@ -546,11 +566,12 @@ def build_props(script_data: dict, beats: list[dict], duration: float, theme_cfg
         'beats': beat_props,
         'captions': captions,
         'outro': {
-            'start': float(beats[-1]['end']),
+            'start': outro_start,
             'end': float(duration),
             'ruleText': rule,
             'loopText': loop.strip().rstrip('.'),
             'levels': [round(float(v), 3) for v in outro_levels],
+            **rule_timing,
         },
         'finley': _export_finley(poses, run_dir),
         'manim': {},

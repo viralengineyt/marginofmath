@@ -364,7 +364,13 @@ export const MarginRuleScene: React.FC<{ outro: Outro }> = ({ outro }) => {
   const s = f(outro.start, fps);
   const stamp = ramp(frame, s, 12, EASE.snap);
   const sc = interpolate(stamp, [0, 0.7, 1], [2.2, 0.92, 1]);
-  const ruleFrom = s + Math.round(0.55 * fps);
+  // Write the rule while it is being said: start on its first spoken word and finish just before the
+  // voice does. Older props without voice timing fall back to a fixed delay after the stamp.
+  const voiced = typeof outro.ruleStart === 'number' && typeof outro.ruleEnd === 'number' && outro.ruleEnd > outro.ruleStart;
+  const ruleFrom = voiced ? Math.max(s + 4, f(outro.ruleStart as number, fps) - 2) : s + Math.round(0.55 * fps);
+  const ruleCps = voiced
+    ? Math.min(32, Math.max(10, (outro.ruleText.length * 1.12) / Math.max(0.8, (outro.ruleEnd as number) - (outro.ruleStart as number))))
+    : 15;
   const ringP = ramp(frame, s + 4, 18, EASE.out);
   if (frame < s) return null;
   return (
@@ -422,7 +428,7 @@ export const MarginRuleScene: React.FC<{ outro: Outro }> = ({ outro }) => {
           lineHeight: 1.16,
         }}
       >
-        <Handwrite text={outro.ruleText} from={ruleFrom} fps={fps} cps={15} style={{ fontSize: 86 }} />
+        <Handwrite text={outro.ruleText} from={ruleFrom} fps={fps} cps={ruleCps} style={{ fontSize: 86 }} />
       </div>
       {outro.loopText ? (
         <div
