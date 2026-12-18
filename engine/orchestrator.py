@@ -16,6 +16,7 @@ from engine.agents.review_hold import ShortHeldForReview, is_real_review_rejecti
 from engine.agents.script_agent import repair_short_script, write_script
 from engine.agents.script_packaging_rules import validate_universal_money_math_purity
 from engine.agents import series as short_series
+from engine.agents import episode_teaser
 from engine.agents.planner_agent import build_video_brief
 from engine.agents.topic_agent import pick_topic
 from engine.agents.video_qa_gate import _analyze_audio_pauses, probe_video_stream
@@ -229,6 +230,18 @@ def _check_short_technical_health(video_path: Path, script_data: dict, theme_cfg
     return True, 'OK'
 
 
+def _episode_teaser_topic(theme_cfg: dict, models_cfg: dict, history_path: Path, plan: dict) -> dict | None:
+    """The new long episode's catalog topic, with a fresh brief and the episode title blocked from reuse."""
+    try:
+        topic = pick_topic(theme_cfg, models_cfg, history_path, planned_topic_id=plan['topic_id'])
+    except Exception as exc:  # unknown or retired topic: no teaser this run
+        print(f'Episode teaser: topic unavailable ({type(exc).__name__}: {exc})', flush=True)
+        return None
+    topic['video_brief'] = {**build_video_brief(topic), 'teaser': episode_teaser.brief_line(plan)}
+    topic['blocked_titles'] = [t for t in (list(topic.get('blocked_titles') or []) + [plan.get('title', '')]) if t]
+    return topic
+
+
 def _series_part2_topic(theme_cfg: dict, models_cfg: dict, history_path: Path, plan: dict) -> dict | None:
     """The same catalog topic as Part 1, with a fresh brief and Part 1's title and hook blocked from reuse."""
     try:
@@ -251,6 +264,7 @@ def generate_short_bundle(
     persist_learning: bool = True,
     history_path: Path = Path('memory/history.json'),
     learnings_path: Path = Path('memory/learnings.json'),
+    longform_path: Path | None = None,
 ) -> dict:
     """Generate and QA-verify a 9:16 Short once into bundle_dir without uploading."""
     bundle_dir = Path(bundle_dir)
@@ -275,9 +289,22 @@ def generate_short_bundle(
     topic = None
     # Two-part series (engine/agents/series.py): which part this Short is, if any. Retention trials stay single.
     series_plan = short_series.plan_series(history_path) if experiment is None else None
+    # Episode teaser (engine/agents/episode_teaser.py): the first Short after a new long episode goes live
+    # works a decision from that episode's topic. An owed Part 2 still goes first; a teaser replaces a new Part 1.
+    teaser_plan = None
+    if experiment is None and not (series_plan and series_plan['part'] == 2):
+        teaser_plan = episode_teaser.plan_teaser(
+            longform_path if longform_path is not None else Path(history_path).parent / 'longform.json',
+            history_path,
+            allowed_topic_ids=(theme_cfg.get('topic') or {}).get('story_topics'),
+        )
+        if teaser_plan:
+            series_plan = None
+            print(f"Episode teaser: this Short teases {teaser_plan['video_id']} ({teaser_plan['topic_id']})", flush=True)
     if series_plan:
         print(f"Series: this Short is planned as Part {series_plan['part']}", flush=True)
     topic_series: dict[int, dict] = {}
+    topic_teaser: dict[int, dict] = {}
     attempted_topics: set[str] = set()
     stage_failures: dict[str, int] = {}
     candidates: list[dict] = []
@@ -305,6 +332,7 @@ def generate_short_bundle(
             repaired = repair_short_script(cand_script, theme_cfg, experiment=experiment)
             # label it Part 1 / Part 2 before rendering, so the video shows the part
             repaired = short_series.attach(repaired, topic_series.get(id(cand_topic)))
+            repaired = episode_teaser.attach(repaired, topic_teaser.get(id(cand_topic)))
             for beat in repaired.get('beats') or []:
                 if not isinstance(beat, dict):
                     continue
@@ -416,6 +444,10 @@ def generate_short_bundle(
                 part2_topic = None
                 if series_plan and series_plan['part'] == 2 and attempt == 0:
                     part2_topic = _series_part2_topic(theme_cfg, models_cfg, history_path, series_plan)
+                if teaser_plan and attempt == 0:
+                    part2_topic = _episode_teaser_topic(theme_cfg, models_cfg, history_path, teaser_plan)
+                    if part2_topic is not None:
+                        topic_teaser[id(part2_topic)] = teaser_plan
                 if part2_topic is not None:
                     topic = part2_topic
                 else:

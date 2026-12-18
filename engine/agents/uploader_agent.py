@@ -191,6 +191,23 @@ def select_companion_explainer(
     explainers = _load_longform_entries(longform_path)
     if not explainers:
         return None
+    teaser_for = str((script_data or {}).get('teaser_for') or '').strip()
+    teased = next((e for e in explainers if str(e.get('video_id') or '').strip() == teaser_for), None) if teaser_for else None
+    if teased is not None:
+        # An episode-teaser Short always points to the episode it came from.
+        return {
+            'video_id': teaser_for,
+            'title': strip_channel_suffix(_clean_text(str(teased.get('title', '')))),
+            'url': f'https://youtu.be/{teaser_for}',
+            'topic_pillar': str(teased.get('topic_pillar') or ''),
+            'duration_tier': str(teased.get('duration_tier') or ''),
+            'duration_label': _format_companion_duration_label(teased),
+            'is_8_9m': _is_8_9m_episode(teased),
+            'average_view_percentage': 0.0,
+            'average_view_duration': 0.0,
+            'match_score': 1000.0,
+            'match_reason': 'episode_teaser',
+        }
     retention_map = _retention_lookup(analytics_state, analytics_state_path)
 
     short_title = strip_channel_suffix(_clean_text(str(script_data.get('title', ''))))
