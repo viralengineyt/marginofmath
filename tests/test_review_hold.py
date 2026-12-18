@@ -160,3 +160,13 @@ def test_rejected_script_with_writers_down_is_held(tmp_path: Path):
 def test_style_note_with_writers_down_still_ships(tmp_path: Path):
     _run_bundle(tmp_path, STYLE_NOTES[1])
     assert (tmp_path / "bundle" / "video.mp4").exists()
+
+
+def test_wrong_math_in_margin_rule_blocks_shipping():
+    from engine.agents.review_hold import is_blocking_review_rejection
+    # Dec 18: this review was on the $48 Short that shipped anyway.
+    assert is_blocking_review_rejection(
+        'The closing rule is broken: "Margin Rule: multiply each payment by twelve" is mathematically wrong for the weekly case.'
+    )
+    assert is_blocking_review_rejection('The script misstates the comparison as compounding.')
+    assert not is_blocking_review_rejection('The hook could be punchier and the rhythm feels choppy.')

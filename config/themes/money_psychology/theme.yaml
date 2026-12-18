@@ -153,7 +153,8 @@ topic:
     - money-19
     - money-20
     - money-21
-    - money-23
+    # money-23 (compounding frequency) paused Dec 18: the effect is tiny for a Short, and the
+    # writer turned it into an obvious "52 payments beat 12" point with a wrong Margin Rule.
     - money-24
     - money-28
     - money-29
@@ -178,12 +179,14 @@ script:
   require_choices: true
   hook_words: [4, 7]
   story_hook_words: [4, 13]
-  # Dec 18: writers now aim for 65-85 words (30-40s). Avg watch time sits near 18-22s at any
-  # length, so 30-40s Shorts get watched to 55-75% while 46-54s ones stall at 40-60%.
-  # The hard limits below stay wide so a slightly long script is trimmed, not rejected.
-  word_count: [58, 120]
-  story_word_count: [62, 120]
-  story_word_target: [65, 85]
+  # Dec 18: avg watch time sits near 18-22s at any length, so 30-40s Shorts get watched to 55-75%
+  # while 46-54s ones stall at 40-60%. A 78-word script plus its Margin Rule rendered at 50.7s
+  # (pauses, closing card), so writers now aim for 52-62 words to land at 30-40s.
+  # The hard limits stay wide so a slightly long script is trimmed, not rejected, and a 61-word
+  # draft no longer fails (the floor was 62 and rejected three drafts in a row on Dec 18).
+  word_count: [48, 120]
+  story_word_count: [48, 120]
+  story_word_target: [52, 62]
   hook_pause_sec: [0.4, 0.8]
   spoken_pause_sec: [0.1, 0.35]
   thinking_pause_sec: [0.4, 0.8]
