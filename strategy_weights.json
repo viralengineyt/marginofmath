@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-18T02:30:07+00:00",
+  "updated_at": "2026-12-19T02:27:22+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -27,9 +27,9 @@
   },
   "baseline": {
     "window_days": 30,
-    "sample_count": 25,
-    "mean_engaged_views": 96.95,
-    "mean_average_view_percentage": 54.5,
+    "sample_count": 26,
+    "mean_engaged_views": 92.16,
+    "mean_average_view_percentage": 51.85,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 45,
+      "days_remaining": 44,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 88.89,
+      "required_daily_watch_hours": 90.91,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3368,
-      "inflation_drag": 0.22,
-      "unit_price_math": 0.3206,
-      "hidden_fees": 0.4158,
-      "savings_vs_investing": 0.3582,
-      "behavioral_trap": 0.1574
+      "compounding": 0.3345,
+      "inflation_drag": 0.217,
+      "unit_price_math": 0.322,
+      "hidden_fees": 0.4121,
+      "savings_vs_investing": 0.356,
+      "behavioral_trap": 0.155
     },
     "hook_pattern": {
-      "binary_choice_question": 0.296,
-      "contrarian_claim": 0.2204,
+      "binary_choice_question": 0.292,
+      "contrarian_claim": 0.2211,
       "numeric_paradox": 0.1597,
-      "hidden_cost_reveal": 0.3171
+      "hidden_cost_reveal": 0.314
     },
     "visual_recipe": {
-      "comparison_cards": 0.3266,
-      "shelf_props": 0.1797,
-      "animated_curve": 0.2104,
-      "receipt_breakdown": 0.2769
+      "comparison_cards": 0.3232,
+      "shelf_props": 0.179,
+      "animated_curve": 0.21,
+      "receipt_breakdown": 0.2745
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -84,90 +84,97 @@
     "topic_pillar": {
       "compounding": {
         "samples": 4,
-        "mean_score": 0.938,
+        "mean_score": 0.955,
         "mean_engaged_views": 58.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.9,
         "mean_average_view_percentage": 54.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3368
+        "weight": 0.3345
       },
       "inflation_drag": {
-        "samples": 0,
-        "weight": 0.22
+        "samples": 1,
+        "mean_score": 0.73,
+        "mean_engaged_views": 1.0,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 0.0,
+        "mean_average_view_percentage": 0.0,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.217
       },
       "unit_price_math": {
         "samples": 3,
-        "mean_score": 1.012,
-        "mean_engaged_views": 274.3,
+        "mean_score": 1.03,
+        "mean_engaged_views": 277.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 54.8,
-        "mean_average_view_percentage": 54.8,
+        "mean_mid_retention_pct": 54.3,
+        "mean_average_view_percentage": 54.3,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3206
+        "weight": 0.322
       },
       "hidden_fees": {
         "samples": 11,
-        "mean_score": 0.934,
+        "mean_score": 0.94,
         "mean_engaged_views": 64.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 47.8,
         "mean_average_view_percentage": 47.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.4158
+        "weight": 0.4121
       },
       "savings_vs_investing": {
         "samples": 5,
-        "mean_score": 0.967,
+        "mean_score": 0.96,
         "mean_engaged_views": 95.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 68.6,
         "mean_average_view_percentage": 68.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3582
+        "weight": 0.356
       },
       "behavioral_trap": {
         "samples": 2,
-        "mean_score": 0.836,
+        "mean_score": 0.848,
         "mean_engaged_views": 46.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 39.5,
         "mean_average_view_percentage": 39.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1574
+        "weight": 0.155
       }
     },
     "hook_pattern": {
       "binary_choice_question": {
         "samples": 11,
-        "mean_score": 0.911,
+        "mean_score": 0.91,
         "mean_engaged_views": 70.9,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 38.0,
         "mean_average_view_percentage": 38.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.296
+        "weight": 0.292
       },
       "contrarian_claim": {
         "samples": 4,
-        "mean_score": 1.013,
-        "mean_engaged_views": 209.8,
+        "mean_score": 1.022,
+        "mean_engaged_views": 210.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 91.1,
         "mean_average_view_percentage": 91.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2204
+        "weight": 0.2211
       },
       "numeric_paradox": {
         "samples": 2,
-        "mean_score": 0.979,
+        "mean_score": 1.001,
         "mean_engaged_views": 91.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
@@ -177,61 +184,61 @@
         "weight": 0.1597
       },
       "hidden_cost_reveal": {
-        "samples": 8,
-        "mean_score": 0.939,
-        "mean_engaged_views": 66.9,
+        "samples": 9,
+        "mean_score": 0.936,
+        "mean_engaged_views": 60.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 55.4,
-        "mean_average_view_percentage": 55.4,
+        "mean_mid_retention_pct": 49.1,
+        "mean_average_view_percentage": 49.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3171
+        "weight": 0.314
       }
     },
     "visual_recipe": {
       "comparison_cards": {
-        "samples": 10,
-        "mean_score": 0.932,
-        "mean_engaged_views": 69.7,
+        "samples": 11,
+        "mean_score": 0.93,
+        "mean_engaged_views": 63.5,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 59.4,
-        "mean_average_view_percentage": 59.4,
+        "mean_mid_retention_pct": 54.0,
+        "mean_average_view_percentage": 54.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3266
+        "weight": 0.3232
       },
       "shelf_props": {
         "samples": 3,
-        "mean_score": 0.989,
-        "mean_engaged_views": 261.7,
+        "mean_score": 0.973,
+        "mean_engaged_views": 262.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 42.9,
         "mean_average_view_percentage": 42.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1797
+        "weight": 0.179
       },
       "animated_curve": {
         "samples": 2,
-        "mean_score": 1.018,
+        "mean_score": 0.979,
         "mean_engaged_views": 168.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 28.5,
         "mean_average_view_percentage": 28.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2104
+        "weight": 0.21
       },
       "receipt_breakdown": {
         "samples": 10,
-        "mean_score": 0.927,
-        "mean_engaged_views": 51.8,
+        "mean_score": 0.942,
+        "mean_engaged_views": 52.5,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 55.2,
-        "mean_average_view_percentage": 55.2,
+        "mean_mid_retention_pct": 55.1,
+        "mean_average_view_percentage": 55.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2769
+        "weight": 0.2745
       }
     },
     "thumbnail_archetype": {
@@ -316,7 +323,7 @@
   },
   "streak_winners": {
     "median_multiplier": 3.0,
-    "shorts_median_views": 48.0,
+    "shorts_median_views": 47.0,
     "longform_median_views": 2.0,
     "winners": [
       {
@@ -328,9 +335,9 @@
         "hook_pattern": "contrarian_claim",
         "visual_recipe": "shelf_props",
         "thumbnail_archetype": "",
-        "views": 736,
-        "channel_median_views": 48.0,
-        "median_multiple": 15.33,
+        "views": 737,
+        "channel_median_views": 47.0,
+        "median_multiple": 15.68,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -359,8 +366,8 @@
         "visual_recipe": "animated_curve",
         "thumbnail_archetype": "",
         "views": 335,
-        "channel_median_views": 48.0,
-        "median_multiple": 6.98,
+        "channel_median_views": 47.0,
+        "median_multiple": 7.13,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -389,8 +396,8 @@
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
         "views": 211,
-        "channel_median_views": 48.0,
-        "median_multiple": 4.4,
+        "channel_median_views": 47.0,
+        "median_multiple": 4.49,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -419,8 +426,8 @@
         "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
         "views": 200,
-        "channel_median_views": 48.0,
-        "median_multiple": 4.17,
+        "channel_median_views": 47.0,
+        "median_multiple": 4.26,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -496,7 +503,7 @@
     "engaged_views_multiplier": 2.5,
     "stayed_to_watch_pct_threshold": 45.0,
     "thumbnail_ctr_pct_threshold": 4.5,
-    "shorts_median_engaged_views": 48.0,
+    "shorts_median_engaged_views": 47.0,
     "longform_median_engaged_views": 2.0,
     "queue": [
       {
@@ -850,6 +857,291 @@
           "15"
         ],
         "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Chasing 2 Percent Cashback Cost Me More ($34 -> $408).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "iXm-CMdR8YQ",
+        "source_title": "The Recovery Illusion",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=134 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $35 on Weekly Brokerage Transfer Costs $1,820",
+        "scenario": "Comparing weekly brokerage transfer options at $35 versus $1,820 (7% spread) over a 12-month household budget.",
+        "hook_line": "$35 on weekly brokerage transfer quietly turns into $1,820.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$35",
+          "$1,820",
+          "7",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The Recovery Illusion into a fresh weekly brokerage transfer scenario with distinct US $ amounts ($35 vs $1,820).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "iXm-CMdR8YQ",
+        "source_title": "The Recovery Illusion",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=134 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 8% Point Where Early Retirement Contribution Win",
+        "scenario": "Inverse break-even test for early retirement contribution: the exact 8% and $175 threshold where $2,100 flips into a net win.",
+        "hook_line": "Your $175 early retirement contribution habit actually costs $2,100.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$175",
+          "$2,100",
+          "8"
+        ],
+        "prompt_hint": "Variation B: Flip \"The Recovery Illusion\" into the exact threshold (8% / $175) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "iXm-CMdR8YQ",
+        "source_title": "The Recovery Illusion",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "engaged_views=134 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $48 Dividend Auto-Reinvest Traps Snowball to $2,496",
+        "scenario": "Second-order 3-act breakdown of dividend auto-reinvest starting at $48 and compounding to $2,496 (6.5% swing).",
+        "hook_line": "Spend $48 now or save $2,496?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$48",
+          "$2,496",
+          "6.5"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The Recovery Illusion ($48 -> $2,496).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "wa2beLW99fY",
+        "source_title": "Why wiping out cheap car debt drains your cash",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=335 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $3,200 on Auto Loan Vs Cash Reserve Costs $580",
+        "scenario": "Comparing auto loan vs cash reserve options at $3,200 versus $580 (5% spread) over a 12-month household budget.",
+        "hook_line": "$3,200 on auto loan vs cash reserve quietly turns into $580.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$3,200",
+          "$580",
+          "5",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why wiping out cheap car debt drains your cash into a fresh auto loan vs cash reserve scenario with distinct US $ amounts ($3,200 vs $580).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "wa2beLW99fY",
+        "source_title": "Why wiping out cheap car debt drains your cash",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=335 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 4.5% Point Where Student Balance Vs Buffer Wins",
+        "scenario": "Inverse break-even test for student balance vs buffer: the exact 4.5% and $6,500 threshold where $740 flips into a net win.",
+        "hook_line": "Your $6,500 student balance vs buffer habit actually costs $740.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$6,500",
+          "$740",
+          "4.5"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why wiping out cheap car debt drains your cash\" into the exact threshold (4.5% / $6,500) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "wa2beLW99fY",
+        "source_title": "Why wiping out cheap car debt drains your cash",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "engaged_views=335 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $2,800 Personal Loan Vs Emergency Cash Traps Snowball ",
+        "scenario": "Second-order 3-act breakdown of personal loan vs emergency cash starting at $2,800 and compounding to $490 (6% swing).",
+        "hook_line": "Spend $2,800 now or save $490?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why wiping out cheap car debt drains your cash ($2,800 -> $490).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "VEZ5SRpzZkM",
+        "source_title": "Why Clearing Small Debts Kills Momentum",
+        "topic_id": "money-05",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $2,800 Personal Loan Vs Emergency Cash Traps Snowball ",
+        "scenario": "Second-order 3-act breakdown of personal loan vs emergency cash starting at $2,800 and compounding to $490 (6% swing).",
+        "hook_line": "Spend $2,800 now or save $490?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Clearing Small Debts Kills Momentum ($2,800 -> $490).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "uzfJzhtR_qk",
+        "source_title": "Why store extended warranties waste your money",
+        "topic_id": "money-53",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $2,800 Personal Loan Vs Emergency Cash Traps Snowball ",
+        "scenario": "Second-order 3-act breakdown of personal loan vs emergency cash starting at $2,800 and compounding to $490 (6% swing).",
+        "hook_line": "Spend $2,800 now or save $490?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why store extended warranties waste your money ($2,800 -> $490).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "2x7RNXg2Ims",
+        "source_title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+        "topic_id": "money-20",
+        "topic_pillar": "inflation_drag",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $7,500 on Checking Vs Treasury Yield Costs $315",
+        "scenario": "Comparing checking vs treasury yield options at $7,500 versus $315 (4.2% spread) over a 12-month household budget.",
+        "hook_line": "$7,500 on checking vs treasury yield quietly turns into $315.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$7,500",
+          "$315",
+          "4.2",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why a 5% Savings Gain Can Still Feel Like Losing into a fresh checking vs treasury yield scenario with distinct US $ amounts ($7,500 vs $315).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "2x7RNXg2Ims",
+        "source_title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+        "topic_id": "money-20",
+        "topic_pillar": "inflation_drag",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 3.9% Point Where Bonus Cash Losing Buying Power ",
+        "scenario": "Inverse break-even test for bonus cash losing buying power: the exact 3.9% and $4,800 threshold where $192 flips into a net win.",
+        "hook_line": "Your $4,800 bonus cash losing buying power habit actually costs $192.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$4,800",
+          "$192",
+          "3.9"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why a 5% Savings Gain Can Still Feel Like Losing\" into the exact threshold (3.9% / $4,800) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "2x7RNXg2Ims",
+        "source_title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+        "topic_id": "money-20",
+        "topic_pillar": "inflation_drag",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $8,200 Emergency Tier Split Traps Snowball to $369",
+        "scenario": "Second-order 3-act breakdown of emergency tier split starting at $8,200 and compounding to $369 (4.5% swing).",
+        "hook_line": "Spend $8,200 now or save $369?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$8,200",
+          "$369",
+          "4.5"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why a 5% Savings Gain Can Still Feel Like Losing ($8,200 -> $369).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "OZBVzxZY8TM",
+        "source_title": "Why Maya’s $5,000 Buffer Isn’t Keeping Pace",
+        "topic_id": "money-24",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $2,800 Personal Loan Vs Emergency Cash Traps Snowball ",
+        "scenario": "Second-order 3-act breakdown of personal loan vs emergency cash starting at $2,800 and compounding to $490 (6% swing).",
+        "hook_line": "Spend $2,800 now or save $490?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Maya’s $5,000 Buffer Isn’t Keeping Pace ($2,800 -> $490).",
         "status": "pending"
       }
     ],
