@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-19T16:00:13+00:00",
+  "updated_at": "2026-12-19T20:10:52+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -752,6 +752,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "59iYUwuP9DI",
+      "publish_timestamp": "2026-12-19T20:51:10Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 33.93,
+      "title": "Why $7,500 in Checking Loses $315",
+      "topic_id": "money-18",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
     }
   ]
 }
