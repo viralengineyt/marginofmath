@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-19T02:27:22+00:00",
+  "updated_at": "2026-12-19T03:21:43+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -705,6 +705,20 @@
       "duration_sec": 50.67,
       "title": "The $48 Side Bet: Why Weekly Beats Monthly",
       "topic_id": "money-23",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "9mrPWY7q00Q",
+      "publish_timestamp": "2026-12-19T03:37:03Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "shelf_props",
+      "duration_sec": 25.23,
+      "title": "Why Your Cash Buffer Beats Low Interest",
+      "topic_id": "money-01",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"

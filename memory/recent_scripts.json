@@ -763,5 +763,38 @@
       "palette_act_signature": "warm_ivory|hook:explainer->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-18T20:13:51+00:00"
+  },
+  {
+    "created_at": "2026-12-19T03:21:43+00:00",
+    "format": "short",
+    "topic_id": "money-01",
+    "topic_idea": "When paying off low-rate debt reduces the cash buffer",
+    "premise": "Paying off a low-interest loan can leave you vulnerable to emergencies. Keeping a cash buffer often saves more than the interest you'd pay on cheap debt.",
+    "scenario": "Paying off a low-interest loan can leave you vulnerable to emergencies. Keeping a cash buffer often saves more than the interest you'd pay on cheap debt.",
+    "title": "Why Your Cash Buffer Beats Low Interest",
+    "title_pattern": "why:plain",
+    "hook_line": "Paying off a three percent loan drains two thousand dollars in cash.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$2,000",
+      "$5,000",
+      "3",
+      "$150",
+      "$600"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: protect your cash buffer first, because",
+    "visual_fingerprint": {
+      "chart_archetype": "shelf_props",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_left",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->payoff:living_room_storm"
+    },
+    "bundle_created_at": "2026-12-19T03:19:43+00:00"
   }
 ]
