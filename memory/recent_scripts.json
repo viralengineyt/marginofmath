@@ -796,5 +796,36 @@
       "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->payoff:living_room_storm"
     },
     "bundle_created_at": "2026-12-19T03:19:43+00:00"
+  },
+  {
+    "created_at": "2026-12-19T11:58:21+00:00",
+    "format": "short",
+    "topic_id": "money-55",
+    "topic_idea": "Opportunity Cost: Every Dollar Chosen Blocks Another",
+    "premise": "An eighty-five dollar appliance warranty seems like a small price for peace of mind. But when you factor in the repair costs you're actually avoiding, flips.",
+    "scenario": "An eighty-five dollar appliance warranty seems like a small price for peace of mind. But when you factor in the repair costs you're actually avoiding, flips.",
+    "title": "The $85 Warranty That Actually Costs $420",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "$85 on an appliance warranty turns into $420.",
+    "opening_structure": "number_lead",
+    "key_numbers": [
+      "$85",
+      "$420",
+      "$500"
+    ],
+    "opening_scene": "cafe",
+    "closing_line": "Margin Rule: weigh the repair cost against the premium, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:cafe->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-19T11:56:46+00:00"
   }
 ]

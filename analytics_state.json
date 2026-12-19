@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-19T03:21:43+00:00",
+  "updated_at": "2026-12-19T11:58:21+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -719,6 +719,20 @@
       "duration_sec": 25.23,
       "title": "Why Your Cash Buffer Beats Low Interest",
       "topic_id": "money-01",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "7UueiCp02YY",
+      "publish_timestamp": "2026-12-19T12:05:34Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 30.98,
+      "title": "The $85 Warranty That Actually Costs $420",
+      "topic_id": "money-55",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"

@@ -1,0 +1,452 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-19T11:56:46+00:00",
+  "script": {
+    "title": "The $85 Warranty That Actually Costs $420",
+    "description": "An eighty-five dollar appliance warranty seems like a small price for peace of mind. But when you factor in the repair costs you're actually avoiding, flips.",
+    "instagram_caption": "Stop paying for peace of mind if the math doesn't back it up. Here is how to spot a bad warranty.",
+    "tags": [
+      "appliance repair",
+      "money math",
+      "warranty trap",
+      "smart spending"
+    ],
+    "margin_rule": "Margin Rule: weigh the repair cost against the premium, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "$85 on an appliance warranty turns into $420.",
+        "badge_text": "Warranty vs. Repair",
+        "choices": [
+          "$85 Warranty",
+          "Save for repairs"
+        ],
+        "scene": "cafe",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 85.0,
+          "interest_val": 420.0,
+          "total_val": 505.0,
+          "principal_pct": 83,
+          "interest_pct": 17,
+          "hero_metric": "$85"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You see that extra eighty-five dollars at the checkout and think it's cheap insurance.",
+        "scene": "checkout_counter",
+        "pose": "thinking_chin",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "badge_text": "",
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$85"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.7,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "But a typical repair costs five hundred dollars. Subtracting your eighty-five dollar fee leaves a four hundred fifteen dollar gap.",
+        "scene": "explainer",
+        "pose": "explaining_chart_right",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "right",
+          "title": "Total Outlay",
+          "rows": [
+            {
+              "label": "Warranty",
+              "value": "$85"
+            },
+            {
+              "label": "Repair",
+              "value": "$500"
+            }
+          ],
+          "hero_metric": "$500"
+        },
+        "badge_text": "",
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$500"
+        },
+        "chart_hero_metric": "$500"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "You're essentially paying four hundred fifteen dollars to avoid a five hundred dollar bill.",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "badge_text": "",
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$415"
+        }
+      }
+    ],
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "comparison_cards",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "closing_line": "Margin Rule: weigh the repair cost against the premium, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-sm99g_qg/telemetry.json"
+  },
+  "topic": {
+    "id": "money-55",
+    "bucket": "Everyday Trade-Off Math",
+    "idea": "Opportunity Cost: Every Dollar Chosen Blocks Another",
+    "opening_scene": "cafe",
+    "suggested_scenes": [
+      "cafe",
+      "explainer"
+    ],
+    "topic_pillar": "behavioral_trap",
+    "target_hook_pattern": "numeric_paradox",
+    "target_visual_recipe": "comparison_cards",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {},
+      "hook_options": [],
+      "topic_pillar": "behavioral_trap",
+      "visual_template": "comparison_cards",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "1C0rN41MMqI",
+      "source_title": "Chasing 2 Percent Cashback Cost Me More",
+      "topic_id": "money-13",
+      "topic_pillar": "behavioral_trap",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 20% Point Where Extended Appliance Warranty Wins",
+      "scenario": "Inverse break-even test for extended appliance warranty: the exact 20% and $85 threshold where $420 flips into a net win.",
+      "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$85",
+        "$420",
+        "20"
+      ],
+      "prompt_hint": "Variation B: Flip \"Chasing 2 Percent Cashback Cost Me More\" into the exact threshold (20% / $85) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Five thousand dollars in savings, but just fifty cents earned this year.",
+      "Add $14 shipping to save $6?",
+      "A $5,000 student loan at three percent sits on Maya\u2019s kitchen table while her emergency stash of $2,000 barely covers a busted pipe.",
+      "Should a $400 brake repair justify a $900 transmission fix?",
+      "Keeping $3,000 cash while owing $2,500 quietly costs $42.50 a month.",
+      "Save sixty dollars or pay two thousand more?",
+      "Adding $48 weekly puts $2,496 into your account yearly.",
+      "Paying off a three percent loan drains two thousand dollars in cash."
+    ],
+    "blocked_titles": [
+      "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+      "The $400 Receipt That Wants $900 More",
+      "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+      "Why a $300 Deductible May Cost You $1,300",
+      "The $48 Side Bet: Why Weekly Beats Monthly",
+      "Why Your Cash Buffer Beats Low Interest"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Before saying yes to any monthly plan, multiply the bill by 12 and write the annual total on paper. A $14.99 renewal sounds like spare change; $179.88 a year ma",
+      "Margin Rule: judge the next dollar by tomorrow\u2019s value, because",
+      "Margin Rule: compare monthly gains and charges before keeping extra cash, because",
+      "Margin Rule: calculate your worst-case annual cost, because",
+      "Margin Rule: multiply each payment by twelve, because frequency changes the yearly total\u2014which explains why",
+      "Margin Rule: protect your cash buffer first, because"
+    ],
+    "blocked_last_numbers": [
+      "$2,000",
+      "$5,000",
+      "3",
+      "$150",
+      "$600"
+    ],
+    "_companion_explainer_title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 27,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 30.983,
+    "decoded_frames": 1859,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 31.82,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 30970.0,
+      "pause_count": 7,
+      "pauses_ms": [
+        [
+          4180,
+          4480,
+          300
+        ],
+        [
+          7980,
+          8470,
+          490
+        ],
+        [
+          12830,
+          13420,
+          590
+        ],
+        [
+          16040,
+          16320,
+          280
+        ],
+        [
+          16740,
+          17080,
+          340
+        ],
+        [
+          24300,
+          24640,
+          340
+        ],
+        [
+          27280,
+          27890,
+          610
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -34.81,
+        -35.44,
+        -32.54,
+        -31.2,
+        -33.24,
+        -30.74,
+        -33.24
+      ],
+      "min_pause_dbfs": -35.44,
+      "max_pause_dbfs": -30.74,
+      "trailing_ms": 420.0,
+      "min_rms": 0.0,
+      "median_rms": 0.01964
+    },
+    "video_duration_sec": 30.983,
+    "audio_duration_sec": 30.976,
+    "av_sync_diff_sec": 0.0073,
+    "loop_seam_diff": 0.00308
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-19/short-115646-money-55",
+  "archive_expires_at": "2026-12-22T11:56:46+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-19T11:58:21+00:00",
+  "expires_at": "2026-12-22T11:56:46+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "7UueiCp02YY",
+      "title": "The $85 Warranty That Actually Costs $420",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "ir5DZFoltIo",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 8\u20139 min breakdown in \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
+      "companion_explainer": {
+        "video_id": "ir5DZFoltIo",
+        "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+        "url": "https://youtu.be/ir5DZFoltIo",
+        "topic_pillar": "savings_vs_investing",
+        "duration_tier": "pilot_8_9m",
+        "duration_label": "8\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 62.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "ir5DZFoltIo",
+        "related_video": "ir5DZFoltIo",
+        "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
+        "url": "https://youtu.be/ir5DZFoltIo",
+        "duration_label": "8\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 8\u20139 min breakdown in \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
+        "studio_edit_url": "https://studio.youtube.com/video/7UueiCp02YY/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-19T12:05:34Z",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 30.98,
+      "analytics_tags": {
+        "video_id": "7UueiCp02YY",
+        "publish_timestamp": "2026-12-19T12:05:34Z",
+        "video_format": "short",
+        "topic_pillar": "behavioral_trap",
+        "hook_pattern": "hidden_cost_reveal",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 30.98,
+        "title": "The $85 Warranty That Actually Costs $420",
+        "topic_id": "money-55",
+        "companion_video_id": "ir5DZFoltIo",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/7UueiCp02YY/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/7UueiCp02YY/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/7UueiCp02YY/comments"
+    }
+  }
+}
