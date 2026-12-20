@@ -977,5 +977,38 @@
       "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-20T03:15:30+00:00"
+  },
+  {
+    "created_at": "2026-12-20T11:45:31+00:00",
+    "format": "short",
+    "topic_id": "money-17",
+    "topic_idea": "Why Starting Small Now Beats Waiting for a Big Lump Sum",
+    "premise": "Saving $240 monthly grows to $2,880 in a year. A $2,880 lump sum earns less because the monthly contributions start earning interest immediately. Compounding favors small, frequent inputs.",
+    "scenario": "Saving $240 monthly grows to $2,880 in a year. A $2,880 lump sum earns less because the monthly contributions start earning interest immediately. Compounding favors small, frequent inputs.",
+    "title": "Why $240 Monthly Beats $2,880 Once",
+    "title_pattern": "why:plain",
+    "hook_line": "$240 monthly grows to $2,880. $2,880 once earns less.",
+    "opening_structure": "number_lead",
+    "key_numbers": [
+      "$240",
+      "$2,880",
+      "$187",
+      "$3,067"
+    ],
+    "opening_scene": "explainer",
+    "closing_line": "Margin Rule: start small now, because the earliest dollar does the most work\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "shelf_props",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "explaining",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:explainer->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-20T11:43:34+00:00"
   }
 ]

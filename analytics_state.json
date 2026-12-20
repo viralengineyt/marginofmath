@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T03:17:10+00:00",
+  "updated_at": "2026-12-20T11:45:31+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -795,6 +795,20 @@
       "duration_sec": 30.98,
       "title": "The Shrinkflation Trap in Your Grocery Cart",
       "topic_id": "money-52",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "_jbZ6eFm8X8",
+      "publish_timestamp": "2026-12-20T12:36:49Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "shelf_props",
+      "duration_sec": 39.02,
+      "title": "Why $240 Monthly Beats $2,880 Once",
+      "topic_id": "money-17",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"

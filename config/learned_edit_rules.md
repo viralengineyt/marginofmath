@@ -176,6 +176,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Open sentence one with exact numbers or a concrete price/time comparison.
 - **Files:** `engine/agents/director_gate.py`
 
+### 2026-12-20 17:09 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Beat 4 (revelation) unique spoken words (9) cannot be fewer than on-screen card words (12); deliver original narration beyond card labels.
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-19` [outlier_clone:OZBVzxZY8TM] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 1 deduplicated follow-up variations.
