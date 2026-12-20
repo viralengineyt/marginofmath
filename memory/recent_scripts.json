@@ -1010,5 +1010,40 @@
       "palette_act_signature": "warm_ivory|hook:explainer->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-20T11:43:34+00:00"
+  },
+  {
+    "created_at": "2026-12-20T20:34:49+00:00",
+    "format": "short",
+    "topic_id": "money-10",
+    "topic_idea": "Decoy Pricing: Why the Middle Tier Is Built to Nudge You",
+    "premise": "At the coffee shop checkout, Leo eyes three sizes of a bag of beans. The small is $12, the medium is $18, and the large is $20. He reaches for the $18 medium, thinking it's the sensible middle ground between the 'cheap' small and the 'extravagant' large.",
+    "scenario": "At the coffee shop checkout, Leo eyes three sizes of a bag of beans. The small is $12, the medium is $18, and the large is $20. He reaches for the $18 medium, thinking it's the sensible middle ground between the 'cheap' small and the 'extravagant' large.",
+    "title": "The Middle Tier Trap",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "That middle coffee bag costs you six dollars.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$12",
+      "$18",
+      "$20",
+      "$6",
+      "$2",
+      "50"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: ignore the middle tier and check the price gaps, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "thinking",
+        "explaining_chart_left",
+        "thinking",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-20T20:33:14+00:00"
   }
 ]

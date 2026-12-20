@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T11:45:31+00:00",
+  "updated_at": "2026-12-20T20:34:49+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -809,6 +809,20 @@
       "duration_sec": 39.02,
       "title": "Why $240 Monthly Beats $2,880 Once",
       "topic_id": "money-17",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "8y3i4EEvVg8",
+      "publish_timestamp": "2026-12-20T21:03:04Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 35.27,
+      "title": "The Middle Tier Trap",
+      "topic_id": "money-10",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"

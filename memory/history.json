@@ -1342,5 +1342,63 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "8y3i4EEvVg8",
+    "title": "The Middle Tier Trap",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "JYdfTZsWkTM",
+    "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+    "companion_explainer": {
+      "video_id": "JYdfTZsWkTM",
+      "title": "0% Installment Fees?",
+      "url": "https://youtu.be/JYdfTZsWkTM",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 56.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "JYdfTZsWkTM",
+      "related_video": "JYdfTZsWkTM",
+      "title": "0% Installment Fees?",
+      "url": "https://youtu.be/JYdfTZsWkTM",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+      "studio_edit_url": "https://studio.youtube.com/video/8y3i4EEvVg8/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-20T21:03:04Z",
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "comparison_cards",
+    "duration_sec": 35.27,
+    "studio_edit_url": "https://studio.youtube.com/video/8y3i4EEvVg8/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/8y3i4EEvVg8/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/8y3i4EEvVg8/comments",
+    "created_at": "2026-12-20T20:33:14+00:00",
+    "topic_id": "money-10",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "That middle coffee bag costs you six dollars.",
+    "closing_line": "Margin Rule: ignore the middle tier and check the price gaps, because",
+    "scenes_used": [
+      "checkout_counter",
+      "checkout_counter",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "explainer"
+    ]
   }
 ]

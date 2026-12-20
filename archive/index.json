@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-20T11:45:31+00:00",
+  "updated_at": "2026-12-20T20:34:49+00:00",
   "entries": [
-    {
-      "id": "short-201518-money-41",
-      "archive_rel_dir": "2026-12-17/short-201518-money-41",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-41",
-      "title": "The $400 Receipt That Wants $900 More",
-      "created_at": "2026-12-17T20:15:18+00:00",
-      "archived_at": "2026-12-17T20:17:31+00:00",
-      "expires_at": "2026-12-20T20:15:18+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "2Yu2kpYgp5o",
-          "publish_at": "2026-12-17T20:59:26Z"
-        }
-      }
-    },
     {
       "id": "short-031849-money-08",
       "archive_rel_dir": "2026-12-18/short-031849-money-08",
@@ -199,6 +179,26 @@
           "status": "published",
           "video_id": "_jbZ6eFm8X8",
           "publish_at": "2026-12-20T12:36:49Z"
+        }
+      }
+    },
+    {
+      "id": "short-203314-money-10",
+      "archive_rel_dir": "2026-12-20/short-203314-money-10",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-10",
+      "title": "The Middle Tier Trap",
+      "created_at": "2026-12-20T20:33:14+00:00",
+      "archived_at": "2026-12-20T20:34:49+00:00",
+      "expires_at": "2026-12-23T20:33:14+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "8y3i4EEvVg8",
+          "publish_at": "2026-12-20T21:03:04Z"
         }
       }
     }
