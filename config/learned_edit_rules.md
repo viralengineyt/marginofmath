@@ -170,6 +170,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Narrate as one person talking to "you": sentences of 6–12 words (none over 18) with at most one dollar figure each, 45–55 spoken words per Short plus the Margin Rule (31–35s), no invented named characters, no weather/mood scene-setting, no "quietly"/"sneaky"/"hiding in plain sight"/"Here's the honest comparison"/"Wait—look at"/"The Margin Rule is simple". The closing card says the Margin Rule once, in the same breath as "Margin Rule:"; if the payoff also says it, the renderer drops it from the payoff (reviewers must not reject for either). Sentence length is writer guidance, not a review rejection. Audio uses human cadence (varied ~0.4–0.65s sentence pauses, breaths at commas/colons, no hook speed-up).
 - **Files:** `engine/renderer/audio_mixer.py`, `engine/renderer/closing.py`, `engine/agents/editor_agent.py`, `engine/agents/script_agent.py`, `engine/renderer/remotion_bridge.py`, `remotion/src/Scenes.tsx`, `config/themes/money_psychology/script_prompt.md`, `config/themes/money_psychology/critic_prompt.md`, `config/themes/money_psychology/theme.yaml`
 
+### 2026-12-20 08:40 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Open sentence one with exact numbers or a concrete price/time comparison.
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-19` [outlier_clone:OZBVzxZY8TM] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 1 deduplicated follow-up variations.

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T02:22:41+00:00",
+  "updated_at": "2026-12-20T03:17:10+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -781,6 +781,20 @@
       "duration_sec": 33.93,
       "title": "Why $7,500 in Checking Loses $315",
       "topic_id": "money-18",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "PXhbATrJ60I",
+      "publish_timestamp": "2026-12-20T03:56:21Z",
+      "format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 30.98,
+      "title": "The Shrinkflation Trap in Your Grocery Cart",
+      "topic_id": "money-52",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"
