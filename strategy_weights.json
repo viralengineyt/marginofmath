@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-19T02:27:22+00:00",
+  "updated_at": "2026-12-20T02:22:41+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -27,9 +27,9 @@
   },
   "baseline": {
     "window_days": 30,
-    "sample_count": 26,
-    "mean_engaged_views": 92.16,
-    "mean_average_view_percentage": 51.85,
+    "sample_count": 28,
+    "mean_engaged_views": 95.99,
+    "mean_average_view_percentage": 50.48,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 44,
+      "days_remaining": 43,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 90.91,
+      "required_daily_watch_hours": 93.02,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3345,
-      "inflation_drag": 0.217,
-      "unit_price_math": 0.322,
-      "hidden_fees": 0.4121,
-      "savings_vs_investing": 0.356,
-      "behavioral_trap": 0.155
+      "compounding": 0.3322,
+      "inflation_drag": 0.2141,
+      "unit_price_math": 0.3236,
+      "hidden_fees": 0.4086,
+      "savings_vs_investing": 0.3554,
+      "behavioral_trap": 0.1512
     },
     "hook_pattern": {
-      "binary_choice_question": 0.292,
-      "contrarian_claim": 0.2211,
-      "numeric_paradox": 0.1597,
-      "hidden_cost_reveal": 0.314
+      "binary_choice_question": 0.2879,
+      "contrarian_claim": 0.2219,
+      "numeric_paradox": 0.1596,
+      "hidden_cost_reveal": 0.3116
     },
     "visual_recipe": {
-      "comparison_cards": 0.3232,
-      "shelf_props": 0.179,
-      "animated_curve": 0.21,
-      "receipt_breakdown": 0.2745
+      "comparison_cards": 0.3203,
+      "shelf_props": 0.1783,
+      "animated_curve": 0.2096,
+      "receipt_breakdown": 0.2719
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -85,13 +85,13 @@
       "compounding": {
         "samples": 4,
         "mean_score": 0.955,
-        "mean_engaged_views": 58.8,
+        "mean_engaged_views": 59.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.9,
         "mean_average_view_percentage": 54.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3345
+        "weight": 0.3322
       },
       "inflation_drag": {
         "samples": 1,
@@ -102,143 +102,143 @@
         "mean_mid_retention_pct": 0.0,
         "mean_average_view_percentage": 0.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.217
+        "weight": 0.2141
       },
       "unit_price_math": {
         "samples": 3,
-        "mean_score": 1.03,
+        "mean_score": 1.032,
         "mean_engaged_views": 277.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.3,
         "mean_average_view_percentage": 54.3,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.322
+        "weight": 0.3236
       },
       "hidden_fees": {
         "samples": 11,
-        "mean_score": 0.94,
+        "mean_score": 0.943,
         "mean_engaged_views": 64.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 47.8,
         "mean_average_view_percentage": 47.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.4121
+        "weight": 0.4086
       },
       "savings_vs_investing": {
-        "samples": 5,
-        "mean_score": 0.96,
-        "mean_engaged_views": 95.8,
+        "samples": 6,
+        "mean_score": 0.988,
+        "mean_engaged_views": 139.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 68.6,
-        "mean_average_view_percentage": 68.6,
+        "mean_mid_retention_pct": 62.5,
+        "mean_average_view_percentage": 62.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.356
+        "weight": 0.3554
       },
       "behavioral_trap": {
-        "samples": 2,
-        "mean_score": 0.848,
-        "mean_engaged_views": 46.0,
+        "samples": 3,
+        "mean_score": 0.838,
+        "mean_engaged_views": 34.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 39.5,
-        "mean_average_view_percentage": 39.5,
+        "mean_mid_retention_pct": 40.1,
+        "mean_average_view_percentage": 40.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.155
+        "weight": 0.1512
       }
     },
     "hook_pattern": {
       "binary_choice_question": {
-        "samples": 11,
-        "mean_score": 0.91,
-        "mean_engaged_views": 70.9,
+        "samples": 12,
+        "mean_score": 0.906,
+        "mean_engaged_views": 66.1,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 38.0,
-        "mean_average_view_percentage": 38.0,
+        "mean_mid_retention_pct": 38.3,
+        "mean_average_view_percentage": 38.3,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.292
+        "weight": 0.2879
       },
       "contrarian_claim": {
         "samples": 4,
-        "mean_score": 1.022,
+        "mean_score": 1.025,
         "mean_engaged_views": 210.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 91.1,
         "mean_average_view_percentage": 91.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2211
+        "weight": 0.2219
       },
       "numeric_paradox": {
         "samples": 2,
-        "mean_score": 1.001,
+        "mean_score": 0.996,
         "mean_engaged_views": 91.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 52.9,
         "mean_average_view_percentage": 52.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1597
+        "weight": 0.1596
       },
       "hidden_cost_reveal": {
-        "samples": 9,
-        "mean_score": 0.936,
-        "mean_engaged_views": 60.3,
+        "samples": 10,
+        "mean_score": 0.949,
+        "mean_engaged_views": 89.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 49.1,
-        "mean_average_view_percentage": 49.1,
+        "mean_mid_retention_pct": 47.4,
+        "mean_average_view_percentage": 47.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.314
+        "weight": 0.3116
       }
     },
     "visual_recipe": {
       "comparison_cards": {
-        "samples": 11,
-        "mean_score": 0.93,
-        "mean_engaged_views": 63.5,
+        "samples": 12,
+        "mean_score": 0.94,
+        "mean_engaged_views": 87.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 54.0,
-        "mean_average_view_percentage": 54.0,
+        "mean_mid_retention_pct": 52.2,
+        "mean_average_view_percentage": 52.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3232
+        "weight": 0.3203
       },
       "shelf_props": {
         "samples": 3,
-        "mean_score": 0.973,
+        "mean_score": 0.975,
         "mean_engaged_views": 262.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 42.9,
         "mean_average_view_percentage": 42.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.179
+        "weight": 0.1783
       },
       "animated_curve": {
         "samples": 2,
-        "mean_score": 0.979,
+        "mean_score": 0.981,
         "mean_engaged_views": 168.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 28.5,
         "mean_average_view_percentage": 28.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.21
+        "weight": 0.2096
       },
       "receipt_breakdown": {
-        "samples": 10,
-        "mean_score": 0.942,
-        "mean_engaged_views": 52.5,
+        "samples": 11,
+        "mean_score": 0.936,
+        "mean_engaged_views": 48.9,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 55.1,
-        "mean_average_view_percentage": 55.1,
+        "mean_mid_retention_pct": 53.8,
+        "mean_average_view_percentage": 53.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2745
+        "weight": 0.2719
       }
     },
     "thumbnail_archetype": {
@@ -353,6 +353,36 @@
             "variation_type": "longform_series_deep_dive",
             "topic_pillar": "unit_price_math",
             "prompt_hint": "Expand The Bulk-Buy Trap: Why Bigger Packages Can Cost More into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      },
+      {
+        "video_id": "pK23Cl5HF38",
+        "format": "short",
+        "title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+        "topic_id": "money-08",
+        "topic_pillar": "savings_vs_investing",
+        "hook_pattern": "hidden_cost_reveal",
+        "visual_recipe": "comparison_cards",
+        "thumbnail_archetype": "",
+        "views": 355,
+        "channel_median_views": 47.0,
+        "median_multiple": 7.55,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Recast the winning angle (Why $3,000 Cash Can Cost More Than $2,500 Debt) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Escalate the core dilemma (Why $3,000 Cash Can Cost More Than $2,500 Debt) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "savings_vs_investing",
+            "prompt_hint": "Expand Why $3,000 Cash Can Cost More Than $2,500 Debt into an 8-9m 3-act US/UK persona case study to capture session watch hours."
           }
         ]
       },
@@ -1143,6 +1173,79 @@
         ],
         "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Maya’s $5,000 Buffer Isn’t Keeping Pace ($2,800 -> $490).",
         "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "pK23Cl5HF38",
+        "source_title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+        "topic_id": "money-08",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=355 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $6,500 on Student Balance Vs Buffer Costs $740",
+        "scenario": "Comparing student balance vs buffer options at $6,500 versus $740 (4.5% spread) over a 12-month household budget.",
+        "hook_line": "$6,500 on student balance vs buffer quietly turns into $740.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$6,500",
+          "$740",
+          "4.5",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why $3,000 Cash Can Cost More Than $2,500 Debt into a fresh student balance vs buffer scenario with distinct US $ amounts ($6,500 vs $740).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "pK23Cl5HF38",
+        "source_title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+        "topic_id": "money-08",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "short",
+        "trigger_reasons": [
+          "engaged_views=355 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 6% Point Where Personal Loan Vs Emergency Cash W",
+        "scenario": "Inverse break-even test for personal loan vs emergency cash: the exact 6% and $2,800 threshold where $490 flips into a net win.",
+        "hook_line": "Your $2,800 personal loan vs emergency cash habit actually costs $490.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why $3,000 Cash Can Cost More Than $2,500 Debt\" into the exact threshold (6% / $2,800) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "pK23Cl5HF38",
+        "source_title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+        "topic_id": "money-08",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "engaged_views=355 (>=2.5x median 47.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $5,400 Home Repair Reserve Vs Note Traps Snowball to $",
+        "scenario": "Second-order 3-act breakdown of home repair reserve vs note starting at $5,400 and compounding to $690 (3.8% swing).",
+        "hook_line": "Spend $5,400 now or save $690?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$5,400",
+          "$690",
+          "3.8"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why $3,000 Cash Can Cost More Than $2,500 Debt ($5,400 -> $690).",
+        "status": "pending"
       }
     ],
     "cross_format_queue": [
@@ -1234,6 +1337,16 @@
         "topic_pillar": "unit_price_math",
         "reason": "short_hook_to_8_9m_deep_dive",
         "enqueued_at": "2026-12-18T02:30:02.315152+00:00"
+      },
+      {
+        "source_video_id": "pK23Cl5HF38",
+        "source_format": "short",
+        "source_title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "savings_vs_investing",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-20T02:22:34.175083+00:00"
       }
     ]
   },
