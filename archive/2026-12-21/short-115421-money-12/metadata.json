@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-21T11:54:21+00:00",
+  "script": {
+    "title": "When the $19 Detergent Beats the $11 Pack",
+    "description": "You see a big laundry-detergent bag for nineteen dollars and think it's a bargain. But the smaller eleven-dollar pack can actually save you money per gram. This shows why buying bulk isn't always cheaper.",
+    "instagram_caption": "Big packs aren\u2019t always cheaper. Check the unit price before you buy.",
+    "tags": [
+      "unit price",
+      "bulk buying",
+      "detergent",
+      "personal finance"
+    ],
+    "margin_rule": "Margin Rule: price the unit weight, never the bag\u2014which explains why",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Eleven dollars or nineteen? The small bag saves you money.",
+        "badge_text": "11 vs 19",
+        "scene": "grocery_aisle",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "choices": [
+          "$11",
+          "$19"
+        ],
+        "shot_recipe": "deck-deal-fly-in",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$11"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "That big bag feels cheaper, but check the unit price.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "neutral",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "The small bag costs about one dollar twenty cents per hundred grams. The big bag is one dollar fifty cents per hundred grams.",
+        "badge_text": "1.20 vs 1.50",
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "Unit price",
+          "rows": [
+            {
+              "label": "Small Bag",
+              "value": "$1.20"
+            },
+            {
+              "label": "Big Bag",
+              "value": "$1.50"
+            }
+          ],
+          "hero_metric": "$1"
+        },
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "math-focus",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$1"
+        },
+        "chart_hero_metric": "$1"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "You save thirty cents per hundred grams, about twenty-eight percent.",
+        "badge_text": "28% less",
+        "scene": "grocery_aisle",
+        "pose": "confident",
+        "camera_motion": "zoom_out",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "28%"
+        }
+      }
+    ],
+    "topic_pillar": "unit_price_math",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "0% Installment Fees?",
+    "pinned_math_challenge": "Quick math check: $6 for 12 oz vs. $9 for 20 oz\u2014which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?",
+    "closing_line": "Margin Rule: price the unit weight, never the bag\u2014which explains why",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-2_agt5m6/telemetry.json"
+  },
+  "topic": {
+    "id": "money-12",
+    "bucket": "Pricing & Discount Illusions",
+    "idea": "Unit Price vs Package Price: The Bulk-Buy Trap",
+    "opening_scene": "grocery_aisle",
+    "suggested_scenes": [
+      "grocery_aisle",
+      "explainer"
+    ],
+    "topic_pillar": "unit_price_math",
+    "target_hook_pattern": "hidden_cost_reveal",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {},
+      "hook_options": [],
+      "topic_pillar": "unit_price_math",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "-p454Ke_LuQ",
+      "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+      "topic_id": "money-12",
+      "topic_pillar": "unit_price_math",
+      "target_format": "short",
+      "trigger_reasons": [
+        "engaged_views=736 (>=2.5x median 48.0)",
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 28% Point Where Laundry Detergent Wins",
+      "scenario": "Inverse break-even test for laundry detergent: the exact 28% and $11 threshold where $19 flips into a net win.",
+      "hook_line": "$11 on laundry detergent quietly turns into $19.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$11",
+        "$19",
+        "28"
+      ],
+      "prompt_hint": "Variation B: Flip \"The Bulk-Buy Trap: Why Bigger Packages Can Cost More\" into the exact threshold (28% / $11) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Paying off a three percent loan drains two thousand dollars in cash.",
+      "$85 on an appliance warranty turns into $420.",
+      "You're about to pay $1,200 for a new laptop, but the store offers a 0% installment plan\u2014$100 a month for 12 months. That sounds like a great deal, right? But wh",
+      "Checking $7,500 loses to $315 yield.",
+      "A smaller box can cost you more per gram.",
+      "$240 monthly grows to $2,880. $2,880 once earns less.",
+      "That middle coffee bag costs you six dollars.",
+      "Split $500, pay $545 total."
+    ],
+    "blocked_titles": [
+      "0% Installment Fees?",
+      "Why $7,500 in Checking Loses $315",
+      "The Shrinkflation Trap in Your Grocery Cart",
+      "Why $240 Monthly Beats $2,880 Once",
+      "The Middle Tier Trap",
+      "Why Splitting $500 Costs $45 More"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Four payments of $25 feel like $25 to your brain, not a $100 commitment leaving your account. Retail studies consistently show split-pay buttons lift average ba",
+      "Margin Rule: compare potential earnings before parking cash, because",
+      "Margin Rule: price the unit weight, never the bag, because",
+      "Margin Rule: start small now, because the earliest dollar does the most work\u2014which explains why",
+      "Margin Rule: ignore the middle tier and check the price gaps, because",
+      "Margin Rule: check the total fee, not the rate, because"
+    ],
+    "blocked_last_numbers": [
+      "0",
+      "$500",
+      "$45",
+      "$15",
+      "$545"
+    ],
+    "_companion_explainer_title": "0% Installment Fees?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 29,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 26.733,
+    "decoded_frames": 1604,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 141.6,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 26730.0,
+      "pause_count": 6,
+      "pauses_ms": [
+        [
+          6050,
+          6630,
+          580
+        ],
+        [
+          12180,
+          12680,
+          500
+        ],
+        [
+          16180,
+          16670,
+          490
+        ],
+        [
+          19280,
+          19930,
+          650
+        ],
+        [
+          23740,
+          24270,
+          530
+        ],
+        [
+          24860,
+          25390,
+          530
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -36.33,
+        -33.26,
+        -32.87,
+        -33.26,
+        -35.87,
+        -38.37
+      ],
+      "min_pause_dbfs": -38.37,
+      "max_pause_dbfs": -32.87,
+      "trailing_ms": 390.0,
+      "min_rms": 0.0,
+      "median_rms": 0.02022
+    },
+    "video_duration_sec": 26.733,
+    "audio_duration_sec": 26.73,
+    "av_sync_diff_sec": 0.0033,
+    "loop_seam_diff": 0.00234
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-21/short-115421-money-12",
+  "archive_expires_at": "2026-12-24T11:54:21+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-21T11:56:11+00:00",
+  "expires_at": "2026-12-24T11:54:21+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "W3WL6tuXQHs",
+      "title": "When the $19 Detergent Beats the $11 Pack",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "JYdfTZsWkTM",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+      "companion_explainer": {
+        "video_id": "JYdfTZsWkTM",
+        "title": "0% Installment Fees?",
+        "url": "https://youtu.be/JYdfTZsWkTM",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 56.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "JYdfTZsWkTM",
+        "related_video": "JYdfTZsWkTM",
+        "title": "0% Installment Fees?",
+        "url": "https://youtu.be/JYdfTZsWkTM",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+        "studio_edit_url": "https://studio.youtube.com/video/W3WL6tuXQHs/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: $6 for 12 oz vs. $9 for 20 oz\u2014which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-21T12:09:22Z",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 26.73,
+      "analytics_tags": {
+        "video_id": "W3WL6tuXQHs",
+        "publish_timestamp": "2026-12-21T12:09:22Z",
+        "video_format": "short",
+        "topic_pillar": "unit_price_math",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 26.73,
+        "title": "When the $19 Detergent Beats the $11 Pack",
+        "topic_id": "money-12",
+        "companion_video_id": "JYdfTZsWkTM",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/W3WL6tuXQHs/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/W3WL6tuXQHs/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/W3WL6tuXQHs/comments"
+    }
+  }
+}

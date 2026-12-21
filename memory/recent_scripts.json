@@ -1078,5 +1078,42 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
     },
     "bundle_created_at": "2026-12-21T03:22:30+00:00"
+  },
+  {
+    "created_at": "2026-12-21T11:56:11+00:00",
+    "format": "short",
+    "topic_id": "money-12",
+    "topic_idea": "Unit Price vs Package Price: The Bulk-Buy Trap",
+    "premise": "You see a big laundry-detergent bag for nineteen dollars and think it's a bargain. But the smaller eleven-dollar pack can actually save you money per gram. This shows why buying bulk isn't always cheaper.",
+    "scenario": "You see a big laundry-detergent bag for nineteen dollars and think it's a bargain. But the smaller eleven-dollar pack can actually save you money per gram. This shows why buying bulk isn't always cheaper.",
+    "title": "When the $19 Detergent Beats the $11 Pack",
+    "title_pattern": "when:plain",
+    "hook_line": "Eleven dollars or nineteen? The small bag saves you money.",
+    "opening_structure": "binary_choice",
+    "key_numbers": [
+      "$19",
+      "$11",
+      "11",
+      "19",
+      "1.20",
+      "1.50",
+      "$1.20",
+      "$1.50",
+      "28"
+    ],
+    "opening_scene": "grocery_aisle",
+    "closing_line": "Margin Rule: price the unit weight, never the bag\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "neutral",
+        "neutral",
+        "thinking",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:explainer->pause:thinking_pause->revelation:explainer->payoff:grocery_aisle"
+    },
+    "bundle_created_at": "2026-12-21T11:54:21+00:00"
   }
 ]

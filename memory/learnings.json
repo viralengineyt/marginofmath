@@ -113,7 +113,7 @@
     ]
   },
   "history_status": {
-    "scheduled_dates_older_than_48h": 30,
+    "scheduled_dates_older_than_48h": 31,
     "stayed_to_watch_samples": 0
   }
 }

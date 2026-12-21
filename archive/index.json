@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-21T03:24:09+00:00",
+  "updated_at": "2026-12-21T11:56:11+00:00",
   "entries": [
-    {
-      "id": "short-115249-money-30",
-      "archive_rel_dir": "2026-12-18/short-115249-money-30",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-30",
-      "title": "Why a $300 Deductible May Cost You $1,300",
-      "created_at": "2026-12-18T11:52:49+00:00",
-      "archived_at": "2026-12-18T11:54:29+00:00",
-      "expires_at": "2026-12-21T11:52:49+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "664Vx-X3Q0U",
-          "publish_at": "2026-12-18T12:28:40Z"
-        }
-      }
-    },
     {
       "id": "short-201351-money-23",
       "archive_rel_dir": "2026-12-18/short-201351-money-23",
@@ -199,6 +179,26 @@
           "status": "published",
           "video_id": "Qjx71nVD-OM",
           "publish_at": "2026-12-21T04:08:22Z"
+        }
+      }
+    },
+    {
+      "id": "short-115421-money-12",
+      "archive_rel_dir": "2026-12-21/short-115421-money-12",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-12",
+      "title": "When the $19 Detergent Beats the $11 Pack",
+      "created_at": "2026-12-21T11:54:21+00:00",
+      "archived_at": "2026-12-21T11:56:11+00:00",
+      "expires_at": "2026-12-24T11:54:21+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "W3WL6tuXQHs",
+          "publish_at": "2026-12-21T12:09:22Z"
         }
       }
     }

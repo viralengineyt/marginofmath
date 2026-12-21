@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-21T03:24:09+00:00",
+  "updated_at": "2026-12-21T11:56:11+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -864,6 +864,20 @@
       "duration_sec": 26.32,
       "title": "Why Splitting $500 Costs $45 More",
       "topic_id": "money-03",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "W3WL6tuXQHs",
+      "publish_timestamp": "2026-12-21T12:09:22Z",
+      "format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 26.73,
+      "title": "When the $19 Detergent Beats the $11 Pack",
+      "topic_id": "money-12",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"
