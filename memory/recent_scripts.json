@@ -1045,5 +1045,38 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-20T20:33:14+00:00"
+  },
+  {
+    "created_at": "2026-12-21T03:24:09+00:00",
+    "format": "short",
+    "topic_id": "money-03",
+    "topic_idea": "0% Installment Offers: When Split Payments Backfire",
+    "premise": "A $500 purchase split into three 0% installments adds a $15 fee each time. The extra $45 makes the split more expensive than paying cash.",
+    "scenario": "A $500 purchase split into three 0% installments adds a $15 fee each time. The extra $45 makes the split more expensive than paying cash.",
+    "title": "Why Splitting $500 Costs $45 More",
+    "title_pattern": "why:plain",
+    "hook_line": "Split $500, pay $545 total.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "0",
+      "$500",
+      "$45",
+      "$15",
+      "$545"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: check the total fee, not the rate, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-21T03:22:30+00:00"
   }
 ]

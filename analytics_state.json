@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-21T02:43:04+00:00",
+  "updated_at": "2026-12-21T03:24:09+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -850,6 +850,20 @@
       "duration_sec": 35.27,
       "title": "The Middle Tier Trap",
       "topic_id": "money-10",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "Qjx71nVD-OM",
+      "publish_timestamp": "2026-12-21T04:08:22Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 26.32,
+      "title": "Why Splitting $500 Costs $45 More",
+      "topic_id": "money-03",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"

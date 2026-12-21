@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-20T20:34:49+00:00",
+  "updated_at": "2026-12-21T03:24:09+00:00",
   "entries": [
-    {
-      "id": "short-031849-money-08",
-      "archive_rel_dir": "2026-12-18/short-031849-money-08",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-08",
-      "title": "Why $3,000 Cash Can Cost More Than $2,500 Debt",
-      "created_at": "2026-12-18T03:18:49+00:00",
-      "archived_at": "2026-12-18T03:21:08+00:00",
-      "expires_at": "2026-12-21T03:18:49+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "pK23Cl5HF38",
-          "publish_at": "2026-12-18T03:24:10Z"
-        }
-      }
-    },
     {
       "id": "short-115249-money-30",
       "archive_rel_dir": "2026-12-18/short-115249-money-30",
@@ -199,6 +179,26 @@
           "status": "published",
           "video_id": "8y3i4EEvVg8",
           "publish_at": "2026-12-20T21:03:04Z"
+        }
+      }
+    },
+    {
+      "id": "short-032230-money-03",
+      "archive_rel_dir": "2026-12-21/short-032230-money-03",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-03",
+      "title": "Why Splitting $500 Costs $45 More",
+      "created_at": "2026-12-21T03:22:30+00:00",
+      "archived_at": "2026-12-21T03:24:09+00:00",
+      "expires_at": "2026-12-24T03:22:30+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "Qjx71nVD-OM",
+          "publish_at": "2026-12-21T04:08:22Z"
         }
       }
     }
