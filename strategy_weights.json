@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-20T02:22:41+00:00",
+  "updated_at": "2026-12-21T02:43:04+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -27,9 +27,9 @@
   },
   "baseline": {
     "window_days": 30,
-    "sample_count": 28,
-    "mean_engaged_views": 95.99,
-    "mean_average_view_percentage": 50.48,
+    "sample_count": 31,
+    "mean_engaged_views": 93.58,
+    "mean_average_view_percentage": 50.43,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 43,
+      "days_remaining": 42,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 93.02,
+      "required_daily_watch_hours": 95.24,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3322,
-      "inflation_drag": 0.2141,
-      "unit_price_math": 0.3236,
-      "hidden_fees": 0.4086,
-      "savings_vs_investing": 0.3554,
-      "behavioral_trap": 0.1512
+      "compounding": 0.3296,
+      "inflation_drag": 0.2112,
+      "unit_price_math": 0.3253,
+      "hidden_fees": 0.4047,
+      "savings_vs_investing": 0.3551,
+      "behavioral_trap": 0.15
     },
     "hook_pattern": {
-      "binary_choice_question": 0.2879,
-      "contrarian_claim": 0.2219,
+      "binary_choice_question": 0.284,
+      "contrarian_claim": 0.2228,
       "numeric_paradox": 0.1596,
-      "hidden_cost_reveal": 0.3116
+      "hidden_cost_reveal": 0.3094
     },
     "visual_recipe": {
-      "comparison_cards": 0.3203,
-      "shelf_props": 0.1783,
-      "animated_curve": 0.2096,
-      "receipt_breakdown": 0.2719
+      "comparison_cards": 0.3175,
+      "shelf_props": 0.1781,
+      "animated_curve": 0.2074,
+      "receipt_breakdown": 0.2695
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -83,15 +83,15 @@
   "diagnostics": {
     "topic_pillar": {
       "compounding": {
-        "samples": 4,
-        "mean_score": 0.955,
-        "mean_engaged_views": 59.0,
+        "samples": 5,
+        "mean_score": 0.948,
+        "mean_engaged_views": 55.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 54.9,
-        "mean_average_view_percentage": 54.9,
+        "mean_mid_retention_pct": 55.6,
+        "mean_average_view_percentage": 55.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3322
+        "weight": 0.3296
       },
       "inflation_drag": {
         "samples": 1,
@@ -102,79 +102,79 @@
         "mean_mid_retention_pct": 0.0,
         "mean_average_view_percentage": 0.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2141
+        "weight": 0.2112
       },
       "unit_price_math": {
         "samples": 3,
-        "mean_score": 1.032,
+        "mean_score": 1.034,
         "mean_engaged_views": 277.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.3,
         "mean_average_view_percentage": 54.3,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3236
+        "weight": 0.3253
       },
       "hidden_fees": {
-        "samples": 11,
-        "mean_score": 0.943,
-        "mean_engaged_views": 64.3,
+        "samples": 12,
+        "mean_score": 0.937,
+        "mean_engaged_views": 60.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 47.8,
-        "mean_average_view_percentage": 47.8,
+        "mean_mid_retention_pct": 47.4,
+        "mean_average_view_percentage": 47.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.4086
+        "weight": 0.4047
       },
       "savings_vs_investing": {
-        "samples": 6,
-        "mean_score": 0.988,
-        "mean_engaged_views": 139.0,
+        "samples": 7,
+        "mean_score": 0.995,
+        "mean_engaged_views": 139.9,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 62.5,
-        "mean_average_view_percentage": 62.5,
+        "mean_mid_retention_pct": 60.4,
+        "mean_average_view_percentage": 60.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3554
+        "weight": 0.3551
       },
       "behavioral_trap": {
         "samples": 3,
-        "mean_score": 0.838,
+        "mean_score": 0.859,
         "mean_engaged_views": 34.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 40.1,
         "mean_average_view_percentage": 40.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1512
+        "weight": 0.15
       }
     },
     "hook_pattern": {
       "binary_choice_question": {
-        "samples": 12,
-        "mean_score": 0.906,
-        "mean_engaged_views": 66.1,
+        "samples": 15,
+        "mean_score": 0.91,
+        "mean_engaged_views": 65.2,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 38.3,
-        "mean_average_view_percentage": 38.3,
+        "mean_mid_retention_pct": 40.6,
+        "mean_average_view_percentage": 40.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2879
+        "weight": 0.284
       },
       "contrarian_claim": {
         "samples": 4,
-        "mean_score": 1.025,
+        "mean_score": 1.026,
         "mean_engaged_views": 210.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 91.1,
         "mean_average_view_percentage": 91.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2219
+        "weight": 0.2228
       },
       "numeric_paradox": {
         "samples": 2,
-        "mean_score": 0.996,
+        "mean_score": 1.003,
         "mean_engaged_views": 91.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
@@ -185,60 +185,60 @@
       },
       "hidden_cost_reveal": {
         "samples": 10,
-        "mean_score": 0.949,
-        "mean_engaged_views": 89.8,
+        "mean_score": 0.953,
+        "mean_engaged_views": 91.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 47.4,
         "mean_average_view_percentage": 47.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3116
+        "weight": 0.3094
       }
     },
     "visual_recipe": {
       "comparison_cards": {
         "samples": 12,
-        "mean_score": 0.94,
-        "mean_engaged_views": 87.8,
+        "mean_score": 0.941,
+        "mean_engaged_views": 89.4,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 52.2,
         "mean_average_view_percentage": 52.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3203
+        "weight": 0.3175
       },
       "shelf_props": {
-        "samples": 3,
-        "mean_score": 0.975,
-        "mean_engaged_views": 262.0,
+        "samples": 4,
+        "mean_score": 0.994,
+        "mean_engaged_views": 227.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 42.9,
-        "mean_average_view_percentage": 42.9,
+        "mean_mid_retention_pct": 43.9,
+        "mean_average_view_percentage": 43.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1783
+        "weight": 0.1781
       },
       "animated_curve": {
-        "samples": 2,
-        "mean_score": 0.981,
-        "mean_engaged_views": 168.0,
+        "samples": 4,
+        "mean_score": 0.929,
+        "mean_engaged_views": 99.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 28.5,
-        "mean_average_view_percentage": 28.5,
+        "mean_mid_retention_pct": 39.6,
+        "mean_average_view_percentage": 39.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2096
+        "weight": 0.2074
       },
       "receipt_breakdown": {
         "samples": 11,
-        "mean_score": 0.936,
+        "mean_score": 0.94,
         "mean_engaged_views": 48.9,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 53.8,
         "mean_average_view_percentage": 53.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2719
+        "weight": 0.2695
       }
     },
     "thumbnail_archetype": {
@@ -323,7 +323,7 @@
   },
   "streak_winners": {
     "median_multiplier": 3.0,
-    "shorts_median_views": 47.0,
+    "shorts_median_views": 46.0,
     "longform_median_views": 2.0,
     "winners": [
       {
@@ -336,8 +336,8 @@
         "visual_recipe": "shelf_props",
         "thumbnail_archetype": "",
         "views": 737,
-        "channel_median_views": 47.0,
-        "median_multiple": 15.68,
+        "channel_median_views": 46.0,
+        "median_multiple": 16.02,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -365,9 +365,9 @@
         "hook_pattern": "hidden_cost_reveal",
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
-        "views": 355,
-        "channel_median_views": 47.0,
-        "median_multiple": 7.55,
+        "views": 375,
+        "channel_median_views": 46.0,
+        "median_multiple": 8.15,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -396,8 +396,8 @@
         "visual_recipe": "animated_curve",
         "thumbnail_archetype": "",
         "views": 335,
-        "channel_median_views": 47.0,
-        "median_multiple": 7.13,
+        "channel_median_views": 46.0,
+        "median_multiple": 7.28,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -426,8 +426,8 @@
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
         "views": 211,
-        "channel_median_views": 47.0,
-        "median_multiple": 4.49,
+        "channel_median_views": 46.0,
+        "median_multiple": 4.59,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -456,8 +456,8 @@
         "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
         "views": 200,
-        "channel_median_views": 47.0,
-        "median_multiple": 4.26,
+        "channel_median_views": 46.0,
+        "median_multiple": 4.35,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -533,7 +533,7 @@
     "engaged_views_multiplier": 2.5,
     "stayed_to_watch_pct_threshold": 45.0,
     "thumbnail_ctr_pct_threshold": 4.5,
-    "shorts_median_engaged_views": 47.0,
+    "shorts_median_engaged_views": 46.0,
     "longform_median_engaged_views": 2.0,
     "queue": [
       {
@@ -1246,6 +1246,170 @@
         ],
         "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why $3,000 Cash Can Cost More Than $2,500 Debt ($5,400 -> $690).",
         "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "Cfa_BnsPBk4",
+        "source_title": "The BOGO Trap That Doubles Your Spend",
+        "topic_id": "money-11",
+        "topic_pillar": "unit_price_math",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $11 on Laundry Detergent Costs $19",
+        "scenario": "Comparing laundry detergent options at $11 versus $19 (28% spread) over a 12-month household budget.",
+        "hook_line": "$11 on laundry detergent quietly turns into $19.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$11",
+          "$19",
+          "28",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The BOGO Trap That Doubles Your Spend into a fresh laundry detergent scenario with distinct US $ amounts ($11 vs $19).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "Cfa_BnsPBk4",
+        "source_title": "The BOGO Trap That Doubles Your Spend",
+        "topic_id": "money-11",
+        "topic_pillar": "unit_price_math",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 22% Point Where Olive Oil Bottles Wins",
+        "scenario": "Inverse break-even test for olive oil bottles: the exact 22% and $16 threshold where $29 flips into a net win.",
+        "hook_line": "Your $16 olive oil bottles habit actually costs $29.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$16",
+          "$29",
+          "22"
+        ],
+        "prompt_hint": "Variation B: Flip \"The BOGO Trap That Doubles Your Spend\" into the exact threshold (22% / $16) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "Cfa_BnsPBk4",
+        "source_title": "The BOGO Trap That Doubles Your Spend",
+        "topic_id": "money-11",
+        "topic_pillar": "unit_price_math",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $9 Sparkling Water Packs Traps Snowball to $15",
+        "scenario": "Second-order 3-act breakdown of sparkling water packs starting at $9 and compounding to $15 (35% swing).",
+        "hook_line": "Spend $9 now or save $15?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$9",
+          "$15",
+          "35"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The BOGO Trap That Doubles Your Spend ($9 -> $15).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "enEosltqCpI",
+        "source_title": "The $30 Fee That Shrunk My Discount Win",
+        "topic_id": "money-09",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $34 on Unused Bundle Upgrade Costs $408",
+        "scenario": "Comparing unused bundle upgrade options at $34 versus $408 (15% spread) over a 12-month household budget.",
+        "hook_line": "$34 on unused bundle upgrade quietly turns into $408.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$34",
+          "$408",
+          "15",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The $30 Fee That Shrunk My Discount Win into a fresh unused bundle upgrade scenario with distinct US $ amounts ($34 vs $408).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "enEosltqCpI",
+        "source_title": "The $30 Fee That Shrunk My Discount Win",
+        "topic_id": "money-09",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 3% Point Where Loyalty Points Minimum Spend Wins",
+        "scenario": "Inverse break-even test for loyalty points minimum spend: the exact 3% and $44 threshold where $528 flips into a net win.",
+        "hook_line": "Your $44 loyalty points minimum spend habit actually costs $528.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$44",
+          "$528",
+          "3"
+        ],
+        "prompt_hint": "Variation B: Flip \"The $30 Fee That Shrunk My Discount Win\" into the exact threshold (3% / $44) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "enEosltqCpI",
+        "source_title": "The $30 Fee That Shrunk My Discount Win",
+        "topic_id": "money-09",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $29 Cashback Card Impulse Add-On Traps Snowball to $34",
+        "scenario": "Second-order 3-act breakdown of cashback card impulse add-on starting at $29 and compounding to $348 (2% swing).",
+        "hook_line": "Spend $29 now or save $348?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$29",
+          "$348",
+          "2"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The $30 Fee That Shrunk My Discount Win ($29 -> $348).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "9mrPWY7q00Q",
+        "source_title": "Why Your Cash Buffer Beats Low Interest",
+        "topic_id": "money-01",
+        "topic_pillar": "savings_vs_investing",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "engaged_views=125 (>=2.5x median 46.0)",
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $2,800 Personal Loan Vs Emergency Cash Traps Snowball ",
+        "scenario": "Second-order 3-act breakdown of personal loan vs emergency cash starting at $2,800 and compounding to $490 (6% swing).",
+        "hook_line": "Spend $2,800 now or save $490?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$2,800",
+          "$490",
+          "6"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Your Cash Buffer Beats Low Interest ($2,800 -> $490).",
+        "status": "pending"
       }
     ],
     "cross_format_queue": [
@@ -1347,6 +1511,36 @@
         "topic_pillar": "savings_vs_investing",
         "reason": "short_hook_to_8_9m_deep_dive",
         "enqueued_at": "2026-12-20T02:22:34.175083+00:00"
+      },
+      {
+        "source_video_id": "664Vx-X3Q0U",
+        "source_format": "short",
+        "source_title": "Why a $300 Deductible May Cost You $1,300",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-21T02:42:59.392306+00:00"
+      },
+      {
+        "source_video_id": "dRRqbB04ido",
+        "source_format": "short",
+        "source_title": "The $48 Side Bet: Why Weekly Beats Monthly",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-21T02:42:59.392306+00:00"
+      },
+      {
+        "source_video_id": "9mrPWY7q00Q",
+        "source_format": "short",
+        "source_title": "Why Your Cash Buffer Beats Low Interest",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "savings_vs_investing",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2026-12-21T02:42:59.392306+00:00"
       }
     ]
   },

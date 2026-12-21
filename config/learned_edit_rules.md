@@ -184,11 +184,11 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
-- `2026-12-19` [outlier_clone:OZBVzxZY8TM] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 1 deduplicated follow-up variations.
-- `2026-12-20` [topic_pillar:behavioral_trap] Trailing 30d Shorts baseline on trailing retention/conversion (score=0.84, stayed=100.0%, subs_per_1k=0.0, avg_retention=40.1%, n=3; weight=0.15).
-- `2026-12-20` [streak_winner:-p454Ke_LuQ] Hit 15.7x short median views (737 vs median 47); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-20` [streak_winner:pK23Cl5HF38] Hit 7.5x short median views (355 vs median 47); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-20` [streak_winner:wa2beLW99fY] Hit 7.1x short median views (335 vs median 47); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-20` [streak_winner:zVwA5LrKBLA] Hit 4.5x short median views (211 vs median 47); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-20` [streak_winner:muhiQ3Pp020] Hit 4.3x short median views (200 vs median 47); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-20` [outlier_clone:pK23Cl5HF38] Triggered 3x angle cloning (engaged_views=355 (>=2.5x median 47.0); stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-21` [streak_winner:-p454Ke_LuQ] Hit 16.0x short median views (737 vs median 46); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-21` [streak_winner:pK23Cl5HF38] Hit 8.2x short median views (375 vs median 46); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-21` [streak_winner:wa2beLW99fY] Hit 7.3x short median views (335 vs median 46); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-21` [streak_winner:zVwA5LrKBLA] Hit 4.6x short median views (211 vs median 46); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-21` [streak_winner:muhiQ3Pp020] Hit 4.3x short median views (200 vs median 46); queue fresh US/UK currency & escalated follow-up variations.
+- `2026-12-21` [outlier_clone:Cfa_BnsPBk4] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-21` [outlier_clone:enEosltqCpI] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.
+- `2026-12-21` [outlier_clone:9mrPWY7q00Q] Triggered 3x angle cloning (engaged_views=125 (>=2.5x median 46.0); stayed_to_watch=100.0% (>=45.0%)); enqueued 1 deduplicated follow-up variations.
