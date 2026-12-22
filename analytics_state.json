@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-22T03:31:50+00:00",
+  "updated_at": "2026-12-22T12:06:21+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -892,6 +892,20 @@
       "duration_sec": 52.03,
       "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
       "topic_id": "money-19",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "cyY9z0c5R5w",
+      "publish_timestamp": "2026-12-22T13:01:28Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "title": "The $600 split payment trap",
+      "topic_id": "money-44",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"
