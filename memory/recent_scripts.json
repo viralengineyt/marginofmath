@@ -1115,5 +1115,51 @@
       "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:explainer->pause:thinking_pause->revelation:explainer->payoff:grocery_aisle"
     },
     "bundle_created_at": "2026-12-21T11:54:21+00:00"
+  },
+  {
+    "created_at": "2026-12-22T03:31:50+00:00",
+    "format": "short",
+    "topic_id": "money-19",
+    "topic_idea": "Why Idle Cash Quietly Loses Real Value Every Year",
+    "premise": "Alex just landed a new job and, after paying rent and utilities, slides $2,000 into a kitchen drawer, calling it an emergency fund. The cash sits on the countertop, untouched, while Alex plans a weekend bike ride and a quick grocery run.",
+    "scenario": "Alex just landed a new job and, after paying rent and utilities, slides $2,000 into a kitchen drawer, calling it an emergency fund. The cash sits on the countertop, untouched, while Alex plans a weekend bike ride and a quick grocery run.",
+    "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+    "title_pattern": "why:plain",
+    "hook_line": "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$2,000",
+      "0",
+      "3.5",
+      "1.035",
+      "$1,931",
+      "$69",
+      "1",
+      "$1,795",
+      "$205",
+      "$25,000",
+      "$4,450",
+      "5 Years",
+      "4",
+      "$20,548",
+      "$25",
+      "$4,452",
+      "5"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "explaining",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-22T03:29:33+00:00"
   }
 ]

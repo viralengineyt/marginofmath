@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-22T02:35:25+00:00",
+  "updated_at": "2026-12-22T03:31:50+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -878,6 +878,20 @@
       "duration_sec": 26.73,
       "title": "When the $19 Detergent Beats the $11 Pack",
       "topic_id": "money-12",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "gRdxiabJNUY",
+      "publish_timestamp": "2026-12-22T03:43:57Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "shelf_props",
+      "duration_sec": 52.03,
+      "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "topic_id": "money-19",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"

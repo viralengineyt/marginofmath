@@ -182,6 +182,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Beat 4 (revelation) unique spoken words (9) cannot be fewer than on-screen card words (12); deliver original narration beyond card labels.
 - **Files:** `engine/agents/director_gate.py`
 
+### 2026-12-22 08:53 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Use this exact beat order: ['hook', 'escalation', 'pause', 'revelation', 'revelation', 'payoff'].
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-22` [streak_winner:-p454Ke_LuQ] Hit 16.0x short median views (737 vs median 46); queue fresh US/UK currency & escalated follow-up variations.

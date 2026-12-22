@@ -1,47 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-21T11:56:11+00:00",
+  "updated_at": "2026-12-22T03:31:50+00:00",
   "entries": [
-    {
-      "id": "short-201351-money-23",
-      "archive_rel_dir": "2026-12-18/short-201351-money-23",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-23",
-      "title": "The $48 Side Bet: Why Weekly Beats Monthly",
-      "created_at": "2026-12-18T20:13:51+00:00",
-      "archived_at": "2026-12-18T20:15:26+00:00",
-      "expires_at": "2026-12-21T20:13:51+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "dRRqbB04ido",
-          "publish_at": "2026-12-18T20:57:39Z"
-        }
-      }
-    },
-    {
-      "id": "short-031943-money-01",
-      "archive_rel_dir": "2026-12-19/short-031943-money-01",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-01",
-      "title": "Why Your Cash Buffer Beats Low Interest",
-      "created_at": "2026-12-19T03:19:43+00:00",
-      "archived_at": "2026-12-19T03:21:43+00:00",
-      "expires_at": "2026-12-22T03:19:43+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "9mrPWY7q00Q",
-          "publish_at": "2026-12-19T03:37:03Z"
-        }
-      }
-    },
     {
       "id": "short-115646-money-55",
       "archive_rel_dir": "2026-12-19/short-115646-money-55",
@@ -199,6 +159,26 @@
           "status": "published",
           "video_id": "W3WL6tuXQHs",
           "publish_at": "2026-12-21T12:09:22Z"
+        }
+      }
+    },
+    {
+      "id": "short-032933-money-19",
+      "archive_rel_dir": "2026-12-22/short-032933-money-19",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-19",
+      "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "created_at": "2026-12-22T03:29:33+00:00",
+      "archived_at": "2026-12-22T03:31:50+00:00",
+      "expires_at": "2026-12-25T03:29:33+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "gRdxiabJNUY",
+          "publish_at": "2026-12-22T03:43:57Z"
         }
       }
     }

@@ -1515,5 +1515,63 @@
       "explainer",
       "grocery_aisle"
     ]
+  },
+  {
+    "video_id": "gRdxiabJNUY",
+    "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "JYdfTZsWkTM",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"0% Installment Fees?\" (7\u20139 min): https://youtu.be/JYdfTZsWkTM",
+    "companion_explainer": {
+      "video_id": "JYdfTZsWkTM",
+      "title": "0% Installment Fees?",
+      "url": "https://youtu.be/JYdfTZsWkTM",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 62.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "JYdfTZsWkTM",
+      "related_video": "JYdfTZsWkTM",
+      "title": "0% Installment Fees?",
+      "url": "https://youtu.be/JYdfTZsWkTM",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"0% Installment Fees?\" (7\u20139 min): https://youtu.be/JYdfTZsWkTM",
+      "studio_edit_url": "https://studio.youtube.com/video/gRdxiabJNUY/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-22T03:43:57Z",
+    "topic_pillar": "inflation_drag",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "shelf_props",
+    "duration_sec": 52.03,
+    "studio_edit_url": "https://studio.youtube.com/video/gRdxiabJNUY/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/gRdxiabJNUY/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/gRdxiabJNUY/comments",
+    "created_at": "2026-12-22T03:29:33+00:00",
+    "topic_id": "money-19",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+    "closing_line": "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+    "scenes_used": [
+      "checkout_counter",
+      "checkout_counter",
+      "checkout_counter",
+      "thinking_pause",
+      "explainer",
+      "checkout_counter"
+    ]
   }
 ]
