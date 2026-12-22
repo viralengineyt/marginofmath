@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-22T12:06:21+00:00",
+  "updated_at": "2026-12-22T16:15:56+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -909,6 +909,22 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "JYdfTZsWkTM"
+    },
+    {
+      "video_id": "1yxNozyhmrs",
+      "publish_timestamp": "2026-12-22T16:22:59Z",
+      "format": "long",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 407.4,
+      "title": "Does a 6‑Year Car Loan Really Save $2,200?",
+      "topic_id": "money-04",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "duration_tier": "extended_7_9m",
+      "thumbnail_archetype": "split_contrast",
+      "thumbnail_variant": "variant_a"
     }
   ]
 }
