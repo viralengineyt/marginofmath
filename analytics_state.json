@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23T11:52:23+00:00",
+  "updated_at": "2026-12-23T20:27:38+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -936,6 +936,20 @@
       "duration_sec": 36.45,
       "title": "Six-year car loan adds $2,250 hidden cost",
       "topic_id": "money-04",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "1yxNozyhmrs"
+    },
+    {
+      "video_id": "nNzE7v9PpPQ",
+      "publish_timestamp": "2026-12-23T20:56:45Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 51.82,
+      "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "topic_id": "money-33",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "1yxNozyhmrs"

@@ -1327,5 +1327,44 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-23T11:50:46+00:00"
+  },
+  {
+    "created_at": "2026-12-23T20:27:38+00:00",
+    "format": "short",
+    "topic_id": "money-33",
+    "topic_idea": "Why a Bigger Gross Raise Can Mean a Smaller Real Gain",
+    "premise": "Parking $25,000 in zero-yield cash during 4% inflation silently cuts purchasing power to $20,548 in five years.",
+    "scenario": "Parking $25,000 in zero-yield cash during 4% inflation silently cuts purchasing power to $20,548 in five years.",
+    "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+    "title_pattern": "why:plain",
+    "hook_line": "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$25,000",
+      "$4,450",
+      "5 Years",
+      "4",
+      "$20,548",
+      "$25",
+      "0",
+      "$4,452",
+      "5",
+      "1"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-23T20:25:44+00:00"
   }
 ]
