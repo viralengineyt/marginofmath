@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-22T02:35:25+00:00",
+  "updated_at": "2026-12-23T02:33:39+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 41,
+      "days_remaining": 40,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 97.56,
+      "required_daily_watch_hours": 100.0,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3271,
-      "inflation_drag": 0.2083,
-      "unit_price_math": 0.3261,
-      "hidden_fees": 0.4009,
-      "savings_vs_investing": 0.3548,
+      "compounding": 0.3246,
+      "inflation_drag": 0.2055,
+      "unit_price_math": 0.3269,
+      "hidden_fees": 0.3971,
+      "savings_vs_investing": 0.3545,
       "behavioral_trap": 0.15
     },
     "hook_pattern": {
-      "binary_choice_question": 0.2802,
-      "contrarian_claim": 0.2237,
-      "numeric_paradox": 0.1597,
-      "hidden_cost_reveal": 0.3071
+      "binary_choice_question": 0.2764,
+      "contrarian_claim": 0.2246,
+      "numeric_paradox": 0.1598,
+      "hidden_cost_reveal": 0.3048
     },
     "visual_recipe": {
-      "comparison_cards": 0.3147,
-      "shelf_props": 0.178,
-      "animated_curve": 0.2052,
-      "receipt_breakdown": 0.267
+      "comparison_cards": 0.312,
+      "shelf_props": 0.1779,
+      "animated_curve": 0.203,
+      "receipt_breakdown": 0.2645
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -91,7 +91,7 @@
         "mean_mid_retention_pct": 55.6,
         "mean_average_view_percentage": 55.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3271
+        "weight": 0.3246
       },
       "inflation_drag": {
         "samples": 1,
@@ -102,7 +102,7 @@
         "mean_mid_retention_pct": 0.0,
         "mean_average_view_percentage": 0.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2083
+        "weight": 0.2055
       },
       "unit_price_math": {
         "samples": 3,
@@ -113,7 +113,7 @@
         "mean_mid_retention_pct": 54.3,
         "mean_average_view_percentage": 54.3,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3261
+        "weight": 0.3269
       },
       "hidden_fees": {
         "samples": 12,
@@ -124,7 +124,7 @@
         "mean_mid_retention_pct": 47.4,
         "mean_average_view_percentage": 47.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.4009
+        "weight": 0.3971
       },
       "savings_vs_investing": {
         "samples": 7,
@@ -135,7 +135,7 @@
         "mean_mid_retention_pct": 60.4,
         "mean_average_view_percentage": 60.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3548
+        "weight": 0.3545
       },
       "behavioral_trap": {
         "samples": 3,
@@ -159,7 +159,7 @@
         "mean_mid_retention_pct": 40.6,
         "mean_average_view_percentage": 40.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2802
+        "weight": 0.2764
       },
       "contrarian_claim": {
         "samples": 4,
@@ -170,7 +170,7 @@
         "mean_mid_retention_pct": 91.1,
         "mean_average_view_percentage": 91.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2237
+        "weight": 0.2246
       },
       "numeric_paradox": {
         "samples": 2,
@@ -181,7 +181,7 @@
         "mean_mid_retention_pct": 52.9,
         "mean_average_view_percentage": 52.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1597
+        "weight": 0.1598
       },
       "hidden_cost_reveal": {
         "samples": 10,
@@ -192,7 +192,7 @@
         "mean_mid_retention_pct": 47.4,
         "mean_average_view_percentage": 47.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3071
+        "weight": 0.3048
       }
     },
     "visual_recipe": {
@@ -205,7 +205,7 @@
         "mean_mid_retention_pct": 52.2,
         "mean_average_view_percentage": 52.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3147
+        "weight": 0.312
       },
       "shelf_props": {
         "samples": 4,
@@ -216,7 +216,7 @@
         "mean_mid_retention_pct": 43.9,
         "mean_average_view_percentage": 43.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.178
+        "weight": 0.1779
       },
       "animated_curve": {
         "samples": 4,
@@ -227,7 +227,7 @@
         "mean_mid_retention_pct": 39.6,
         "mean_average_view_percentage": 39.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2052
+        "weight": 0.203
       },
       "receipt_breakdown": {
         "samples": 11,
@@ -238,7 +238,7 @@
         "mean_mid_retention_pct": 53.8,
         "mean_average_view_percentage": 53.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.267
+        "weight": 0.2645
       }
     },
     "thumbnail_archetype": {
@@ -1619,6 +1619,76 @@
           "20"
         ],
         "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The $400 Receipt That Wants $900 More ($85 -> $420).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "Gs1mFev8JUI",
+        "source_title": "Why Cheaper Takeout Costs More",
+        "topic_id": "money-14",
+        "topic_pillar": "hidden_fees",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $42 on Split Bnpl Phone Plan Costs $504",
+        "scenario": "Comparing split BNPL phone plan options at $42 versus $504 (18% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 18% off split BNPL phone plan drains $504 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$42",
+          "$504",
+          "18",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why Cheaper Takeout Costs More into a fresh split BNPL phone plan scenario with distinct US $ amounts ($42 vs $504).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "Gs1mFev8JUI",
+        "source_title": "Why Cheaper Takeout Costs More",
+        "topic_id": "money-14",
+        "topic_pillar": "hidden_fees",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 24% Point Where Delivery Surcharge Threshold Win",
+        "scenario": "Inverse break-even test for delivery surcharge threshold: the exact 24% and $13 threshold where $312 flips into a net win.",
+        "hook_line": "$13 on delivery surcharge threshold quietly turns into $312.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$13",
+          "$312",
+          "24"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why Cheaper Takeout Costs More\" into the exact threshold (24% / $13) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "Gs1mFev8JUI",
+        "source_title": "Why Cheaper Takeout Costs More",
+        "topic_id": "money-14",
+        "topic_pillar": "hidden_fees",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $23 Gym And App Renewal Audit Traps Snowball to $276",
+        "scenario": "Second-order 3-act breakdown of gym and app renewal audit starting at $23 and compounding to $276 (30% swing).",
+        "hook_line": "Your $23 gym and app renewal audit habit actually costs $276.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$23",
+          "$276",
+          "30"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why Cheaper Takeout Costs More ($23 -> $276).",
         "status": "pending"
       }
     ],
