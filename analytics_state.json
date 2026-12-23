@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-23T02:33:39+00:00",
+  "updated_at": "2026-12-23T11:52:23+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -925,6 +925,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "v_XDhlh1yqk",
+      "publish_timestamp": "2026-12-23T11:55:34Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "shelf_props",
+      "duration_sec": 36.45,
+      "title": "Six-year car loan adds $2,250 hidden cost",
+      "topic_id": "money-04",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "1yxNozyhmrs"
     }
   ]
 }

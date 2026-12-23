@@ -1293,5 +1293,39 @@
       "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
     },
     "bundle_created_at": "2026-12-22T16:00:10+00:00"
+  },
+  {
+    "created_at": "2026-12-23T11:52:23+00:00",
+    "format": "short",
+    "topic_id": "money-04",
+    "topic_idea": "Longer Loan Terms Lower Monthly Bills but Spike Total Cost",
+    "premise": "Dealers often tout longer car loans because the monthly payment looks smaller. In reality, stretching a $20,000 loan from three to six years adds about $2,250 in interest.",
+    "scenario": "Dealers often tout longer car loans because the monthly payment looks smaller. In reality, stretching a $20,000 loan from three to six years adds about $2,250 in interest.",
+    "title": "Six-year car loan adds $2,250 hidden cost",
+    "title_pattern": "statement_or_gerund:plain",
+    "hook_line": "Six-year loan adds $2,250 cost.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$2,250",
+      "$20,000",
+      "$2,225",
+      "$4,475",
+      "3 years",
+      "6 years"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: compare total interest, not monthly payment, because hidden costs add up\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "shelf_props",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "thinking",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-23T11:50:46+00:00"
   }
 ]

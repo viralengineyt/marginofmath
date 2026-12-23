@@ -1,67 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-22T16:15:56+00:00",
+  "updated_at": "2026-12-23T11:52:23+00:00",
   "entries": [
-    {
-      "id": "short-200856-money-18",
-      "archive_rel_dir": "2026-12-19/short-200856-money-18",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-18",
-      "title": "Why $7,500 in Checking Loses $315",
-      "created_at": "2026-12-19T20:08:56+00:00",
-      "archived_at": "2026-12-19T20:10:52+00:00",
-      "expires_at": "2026-12-22T20:08:56+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "59iYUwuP9DI",
-          "publish_at": "2026-12-19T20:51:10Z"
-        }
-      }
-    },
-    {
-      "id": "short-031530-money-52",
-      "archive_rel_dir": "2026-12-20/short-031530-money-52",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-52",
-      "title": "The Shrinkflation Trap in Your Grocery Cart",
-      "created_at": "2026-12-20T03:15:30+00:00",
-      "archived_at": "2026-12-20T03:17:10+00:00",
-      "expires_at": "2026-12-23T03:15:30+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "PXhbATrJ60I",
-          "publish_at": "2026-12-20T03:56:21Z"
-        }
-      }
-    },
-    {
-      "id": "short-114334-money-17",
-      "archive_rel_dir": "2026-12-20/short-114334-money-17",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-17",
-      "title": "Why $240 Monthly Beats $2,880 Once",
-      "created_at": "2026-12-20T11:43:34+00:00",
-      "archived_at": "2026-12-20T11:45:31+00:00",
-      "expires_at": "2026-12-23T11:43:34+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "_jbZ6eFm8X8",
-          "publish_at": "2026-12-20T12:36:49Z"
-        }
-      }
-    },
     {
       "id": "short-203314-money-10",
       "archive_rel_dir": "2026-12-20/short-203314-money-10",
@@ -179,6 +119,26 @@
           "status": "published",
           "video_id": "1yxNozyhmrs",
           "publish_at": "2026-12-22T16:22:59Z"
+        }
+      }
+    },
+    {
+      "id": "short-115046-money-04",
+      "archive_rel_dir": "2026-12-23/short-115046-money-04",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-04",
+      "title": "Six-year car loan adds $2,250 hidden cost",
+      "created_at": "2026-12-23T11:50:46+00:00",
+      "archived_at": "2026-12-23T11:52:23+00:00",
+      "expires_at": "2026-12-26T11:50:46+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "v_XDhlh1yqk",
+          "publish_at": "2026-12-23T11:55:34Z"
         }
       }
     }
