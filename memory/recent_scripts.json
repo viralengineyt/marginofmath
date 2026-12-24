@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "",
-    "format": "short",
-    "topic_id": "",
-    "topic_idea": "",
-    "scenario": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
-    "title": "Why Safe Insurance Deductibles Cost You Thousands | Margin of Math",
-    "hook_line": "",
-    "key_numbers": [],
-    "opening_scene": "",
-    "closing_line": ""
-  },
-  {
     "created_at": "2026-12-01T20:35:50.208369+00:00",
     "format": "short",
     "topic_id": "money-12",
@@ -1503,5 +1491,38 @@
       "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
     },
     "bundle_created_at": "2026-12-24T15:59:20+00:00"
+  },
+  {
+    "created_at": "2026-12-24T20:23:09+00:00",
+    "format": "short",
+    "topic_id": "shipping-threshold",
+    "topic_idea": "Adding a $14 item to waive $6 shipping raises the checkout total by $8",
+    "premise": "You see free shipping if you add a cheap extra to your order. That extra often costs more than the shipping fee, leaving you worse off. shows how a $14 add\u2011on can increase your total by $8.",
+    "scenario": "You see free shipping if you add a cheap extra to your order. That extra often costs more than the shipping fee, leaving you worse off. shows how a $14 add\u2011on can increase your total by $8.",
+    "title": "Why a $14 Add\u2011On Costs You $8",
+    "title_pattern": "why:plain",
+    "hook_line": "$14 item adds $8 total.",
+    "opening_structure": "number_lead",
+    "key_numbers": [
+      "$14",
+      "$6",
+      "$8",
+      "$26",
+      "$34"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: add hidden fees before you add items, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "confident",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_left",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-24T20:21:19+00:00"
   }
 ]

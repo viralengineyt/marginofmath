@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T16:14:06+00:00",
+  "updated_at": "2026-12-24T20:23:09+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -997,6 +997,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "ID1bad1BoN4",
+      "publish_timestamp": "2026-12-24T20:33:11Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "title": "Why a $14 Add‑On Costs You $8",
+      "topic_id": "shipping-threshold",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "1yxNozyhmrs"
     }
   ]
 }
