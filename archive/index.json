@@ -1,47 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-23T20:27:38+00:00",
+  "updated_at": "2026-12-24T03:32:57+00:00",
   "entries": [
-    {
-      "id": "short-203314-money-10",
-      "archive_rel_dir": "2026-12-20/short-203314-money-10",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-10",
-      "title": "The Middle Tier Trap",
-      "created_at": "2026-12-20T20:33:14+00:00",
-      "archived_at": "2026-12-20T20:34:49+00:00",
-      "expires_at": "2026-12-23T20:33:14+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "8y3i4EEvVg8",
-          "publish_at": "2026-12-20T21:03:04Z"
-        }
-      }
-    },
-    {
-      "id": "short-032230-money-03",
-      "archive_rel_dir": "2026-12-21/short-032230-money-03",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-03",
-      "title": "Why Splitting $500 Costs $45 More",
-      "created_at": "2026-12-21T03:22:30+00:00",
-      "archived_at": "2026-12-21T03:24:09+00:00",
-      "expires_at": "2026-12-24T03:22:30+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "Qjx71nVD-OM",
-          "publish_at": "2026-12-21T04:08:22Z"
-        }
-      }
-    },
     {
       "id": "short-115421-money-12",
       "archive_rel_dir": "2026-12-21/short-115421-money-12",
@@ -159,6 +119,26 @@
           "status": "published",
           "video_id": "nNzE7v9PpPQ",
           "publish_at": "2026-12-23T20:56:45Z"
+        }
+      }
+    },
+    {
+      "id": "short-033107-money-14",
+      "archive_rel_dir": "2026-12-24/short-033107-money-14",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-14",
+      "title": "When $8 Delivery Beats $5 Pickup",
+      "created_at": "2026-12-24T03:31:07+00:00",
+      "archived_at": "2026-12-24T03:32:57+00:00",
+      "expires_at": "2026-12-27T03:31:07+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "s9P3V_CaCXk",
+          "publish_at": "2026-12-24T03:58:13Z"
         }
       }
     }

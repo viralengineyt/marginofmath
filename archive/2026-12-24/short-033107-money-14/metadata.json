@@ -1,0 +1,449 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-24T03:31:07+00:00",
+  "script": {
+    "title": "When $8 Delivery Beats $5 Pickup",
+    "description": "You think picking up a coffee for $5 saves money, but a hidden $4 service fee makes it cost more than the $8 delivery. I show the quick math so you can spot hidden fees before you order.",
+    "instagram_caption": "Watch the hidden fee trap and keep more cash.",
+    "tags": [
+      "delivery fees",
+      "hidden service charge",
+      "cost comparison",
+      "saving money",
+      "budget tips"
+    ],
+    "margin_rule": "Margin Rule: add every hidden fee before comparing prices, \u2014which explains why",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "$8 delivery beats $5 pickup?",
+        "badge_text": "",
+        "scene": "checkout_counter",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 8.0,
+          "interest_val": 5.0,
+          "total_val": 13.0,
+          "principal_pct": 62,
+          "interest_pct": 38,
+          "hero_metric": "$8"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You see the $5 price and think you\u2019ll save two dollars. But the cafe adds a $4 service fee at the register.",
+        "badge_text": "",
+        "scene": "checkout_counter",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 5.0,
+          "interest_val": 4.0,
+          "total_val": 9.0,
+          "principal_pct": 56,
+          "interest_pct": 44,
+          "hero_metric": "$2"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "Pickup total: $5 plus $4 equals $9. Delivery stays $8, so you save $1.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "Cost comparison",
+          "rows": [
+            {
+              "label": "Pickup",
+              "value": "$9"
+            },
+            {
+              "label": "Delivery",
+              "value": "$8"
+            }
+          ],
+          "curve_a": [
+            3.6,
+            4.95,
+            6.84,
+            9.0
+          ],
+          "curve_b": [
+            3.6,
+            5.14,
+            6.77,
+            8.0
+          ],
+          "hero_metric": "$5"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 5.0,
+          "interest_val": 4.0,
+          "total_val": 9.0,
+          "principal_pct": 56,
+          "interest_pct": 44,
+          "hero_metric": "$5"
+        },
+        "chart_hero_metric": "$5"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "Choosing the cheaper headline can cost you extra cash.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.24,
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      }
+    ],
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "numeric_paradox",
+    "visual_recipe": "animated_curve",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "0% Installment Fees?",
+    "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+    "closing_line": "Margin Rule: add every hidden fee before comparing prices, \u2014which explains why",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-1goujyr5/telemetry.json"
+  },
+  "topic": {
+    "id": "money-14",
+    "bucket": "Pricing & Discount Illusions",
+    "idea": "Service, Delivery, and Booking Fees That Flip the Final Price",
+    "opening_scene": "checkout_counter",
+    "suggested_scenes": [
+      "checkout_counter",
+      "cafe",
+      "explainer"
+    ],
+    "topic_pillar": "hidden_fees",
+    "target_hook_pattern": "hidden_cost_reveal",
+    "target_visual_recipe": "animated_curve",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {},
+      "hook_options": [],
+      "topic_pillar": "hidden_fees",
+      "visual_template": "animated_curve",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "TIWe75MukEY",
+      "source_title": "The $4,200 'Quiet' Subscription Trap",
+      "topic_id": "",
+      "topic_pillar": "hidden_fees",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 18% Point Where Split Bnpl Phone Plan Wins",
+      "scenario": "Inverse break-even test for split BNPL phone plan: the exact 18% and $42 threshold where $504 flips into a net win.",
+      "hook_line": "$42 on split BNPL phone plan quietly turns into $504.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$42",
+        "$504",
+        "18"
+      ],
+      "prompt_hint": "Variation B: Flip \"The $4,200 'Quiet' Subscription Trap\" into the exact threshold (18% / $42) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "That middle coffee bag costs you six dollars.",
+      "Split $500, pay $545 total.",
+      "Eleven dollars or nineteen? The small bag saves you money.",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "Six hundred dollars, or fifty a month?",
+      "$12,000 car loan, 72 months at $180 a month lands on the screen\u2014looks cheap, right?",
+      "Six-year loan adds $2,250 cost.",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits."
+    ],
+    "blocked_titles": [
+      "When the $19 Detergent Beats the $11 Pack",
+      "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "The $600 split payment trap",
+      "Does a 6\u2011Year Car Loan Really Save $2,200?",
+      "Six-year car loan adds $2,250 hidden cost",
+      "Why $25,000 Cash Loses $4,450 in 5 Years"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: price the unit weight, never the bag\u2014which explains why",
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+      "Margin Rule: read your total monthly commitments, not the monthly price, because",
+      "Suppose you hold $5,000 in cash earning 4% while carrying a $5,000 loan at 5%. The pure interest spread is only 1%, or $50 a year\u2014less than a dollar a week. If",
+      "Margin Rule: compare total interest, not monthly payment, because hidden costs add up\u2014which explains why",
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why"
+    ],
+    "blocked_last_numbers": [
+      "$25,000",
+      "$4,450",
+      "5 Years",
+      "4",
+      "$20,548",
+      "$25",
+      "0",
+      "$4,452",
+      "5",
+      "1"
+    ],
+    "_companion_explainer_title": "0% Installment Fees?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 30,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 30.983,
+    "decoded_frames": 1859,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 32.65,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 30970.0,
+      "pause_count": 4,
+      "pauses_ms": [
+        [
+          11580,
+          11940,
+          360
+        ],
+        [
+          16930,
+          17310,
+          380
+        ],
+        [
+          26400,
+          26770,
+          370
+        ],
+        [
+          29180,
+          29500,
+          320
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -39.15,
+        -32.67,
+        -36.38,
+        -34.5
+      ],
+      "min_pause_dbfs": -39.15,
+      "max_pause_dbfs": -32.67,
+      "trailing_ms": 440.0,
+      "min_rms": 0.0,
+      "median_rms": 0.04234
+    },
+    "video_duration_sec": 30.983,
+    "audio_duration_sec": 30.976,
+    "av_sync_diff_sec": 0.0073,
+    "loop_seam_diff": 0.00333
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-24/short-033107-money-14",
+  "archive_expires_at": "2026-12-27T03:31:07+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-24T03:32:57+00:00",
+  "expires_at": "2026-12-27T03:31:07+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "s9P3V_CaCXk",
+      "title": "When $8 Delivery Beats $5 Pickup",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "1yxNozyhmrs",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a 6\u2011Year Car Loan Really Save $2,200?\": https://youtu.be/1yxNozyhmrs",
+      "companion_explainer": {
+        "video_id": "1yxNozyhmrs",
+        "title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
+        "url": "https://youtu.be/1yxNozyhmrs",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 180.0,
+        "match_reason": "same_pillar_8_9m"
+      },
+      "related_video_handoff": {
+        "video_id": "1yxNozyhmrs",
+        "related_video": "1yxNozyhmrs",
+        "title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
+        "url": "https://youtu.be/1yxNozyhmrs",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a 6\u2011Year Car Loan Really Save $2,200?\": https://youtu.be/1yxNozyhmrs",
+        "studio_edit_url": "https://studio.youtube.com/video/s9P3V_CaCXk/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-24T03:58:13Z",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 30.98,
+      "analytics_tags": {
+        "video_id": "s9P3V_CaCXk",
+        "publish_timestamp": "2026-12-24T03:58:13Z",
+        "video_format": "short",
+        "topic_pillar": "hidden_fees",
+        "hook_pattern": "numeric_paradox",
+        "visual_recipe": "animated_curve",
+        "duration_sec": 30.98,
+        "title": "When $8 Delivery Beats $5 Pickup",
+        "topic_id": "money-14",
+        "companion_video_id": "1yxNozyhmrs",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/s9P3V_CaCXk/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/s9P3V_CaCXk/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/s9P3V_CaCXk/comments"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T02:34:07+00:00",
+  "updated_at": "2026-12-24T03:32:57+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -950,6 +950,20 @@
       "duration_sec": 51.82,
       "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
       "topic_id": "money-33",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "1yxNozyhmrs"
+    },
+    {
+      "video_id": "s9P3V_CaCXk",
+      "publish_timestamp": "2026-12-24T03:58:13Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 30.98,
+      "title": "When $8 Delivery Beats $5 Pickup",
+      "topic_id": "money-14",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "1yxNozyhmrs"
