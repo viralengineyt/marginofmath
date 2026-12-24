@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T12:02:58+00:00",
+  "updated_at": "2026-12-24T16:14:06+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -981,6 +981,22 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "1yxNozyhmrs"
+    },
+    {
+      "video_id": "_hYoXf_n_-o",
+      "publish_timestamp": "2026-12-24T16:37:09Z",
+      "format": "long",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 412.22,
+      "title": "Does a $0 Transfer Fee Really Save Money?",
+      "topic_id": "money-06",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "duration_tier": "extended_7_9m",
+      "thumbnail_archetype": "split_contrast",
+      "thumbnail_variant": "variant_a"
     }
   ]
 }
