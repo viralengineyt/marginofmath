@@ -1,0 +1,491 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-24T12:01:11+00:00",
+  "script": {
+    "title": "The $500 Salary Gap That Grows to $45,000",
+    "description": "A small difference in starting salary can lead to a massive lifetime earnings gap. See how a $500 base difference compounds into $45,000 over 30 years.",
+    "instagram_caption": "Negotiate your starting salary\u2014your future self will thank you",
+    "tags": [
+      "salary negotiation",
+      "compounding",
+      "lifetime earnings",
+      "career growth",
+      "personal finance"
+    ],
+    "margin_rule": "Margin Rule: negotiate your starting salary, because it locks in every future raise\u2014which explains why",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "A $500 raise, $45k loss later",
+        "badge_text": "Small raise, big loss",
+        "scene": "office_desk",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 500.0,
+          "interest_val": 45.0,
+          "total_val": 545.0,
+          "principal_pct": 92,
+          "interest_pct": 8,
+          "hero_metric": "$500"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "Your first paycheck barely covers rent",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.225,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "A 5% raise on a $50,000 base is $2,500",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "punch_in",
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "5% Raise",
+          "rows": [
+            {
+              "label": "$50,000",
+              "value": "$2,500"
+            },
+            {
+              "label": "$55,000",
+              "value": "$2,750"
+            }
+          ],
+          "hero_metric": "5%"
+        },
+        "pause_after_sec": 0.22499999999999998,
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 50000.0,
+          "interest_val": 2500.0,
+          "total_val": 52500.0,
+          "principal_pct": 95,
+          "interest_pct": 5,
+          "hero_metric": "5%"
+        },
+        "chart_hero_metric": "5%"
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "While a 5% raise on a $55,000 base is $2,750",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.225,
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 55000.0,
+          "interest_val": 2750.0,
+          "total_val": 57750.0,
+          "principal_pct": 95,
+          "interest_pct": 5,
+          "hero_metric": "5%"
+        }
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "That $250 extra per year adds up to $45k over 30 years.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.225,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 250.0,
+          "interest_val": 45.0,
+          "total_val": 295.0,
+          "principal_pct": 85,
+          "interest_pct": 15,
+          "hero_metric": "$250"
+        }
+      }
+    ],
+    "topic_pillar": "compounding",
+    "hook_pattern": "contrarian_claim",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "closing_line": "Margin Rule: negotiate your starting salary, because it locks in every future raise\u2014which explains why",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-d10if6fs/telemetry.json"
+  },
+  "topic": {
+    "id": "money-37",
+    "bucket": "Income, Taxes & Time Value",
+    "idea": "Why Negotiating Early Compounds Across Your Career",
+    "opening_scene": "office_desk",
+    "suggested_scenes": [
+      "office_desk",
+      "explainer"
+    ],
+    "title": "The $500 Salary Gap That Grows to $45,000",
+    "contrarian_objection": "Most people think a small raise today is just enough for a better dinner, but they ignore how that base salary locks in every future percentage increase.",
+    "scenario": "Finley sits at a cluttered office desk, staring at a first paycheck that barely covers the commute and rent. When the manager offers a standard 3% cost-of-living adjustment, Finley is tempted to just say 'thank you' and avoid the awkwardness of asking for more.",
+    "math_insight": "A $500 difference in starting annual salary might seem trivial, but if every future percentage-based raise is calculated off that higher base, that single $500 gap can compound into a $45,000 lifetime earnings difference by year 30.",
+    "human_stake": "Finley wants to feel secure, but accepting the 'easy' path means trading away a future house deposit or a stress-free retirement for the sake of a five-minute uncomfortable conversation today.",
+    "turning_point": "The turning point comes when Finley realizes that a 5% raise on a $50,000 base is $2,500, while a 5% raise on a $55,000 base is $2,750\u2014the math isn't just about the immediate cash, it's about the widening gap of every future percentage.",
+    "topic_pillar": "compounding",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The $500 Salary Gap That Grows to $45,000",
+        "scenario": "Finley sits at a cluttered office desk, staring at a first paycheck that barely covers the commute and rent. When the manager offers a standard 3% cost-of-living adjustment, Finley is tempted to just say 'thank you' and avoid the awkwardness of asking for more.",
+        "human_stake": "Finley wants to feel secure, but accepting the 'easy' path means trading away a future house deposit or a stress-free retirement for the sake of a five-minute uncomfortable conversation today.",
+        "turning_point": "The turning point comes when Finley realizes that a 5% raise on a $50,000 base is $2,500, while a 5% raise on a $55,000 base is $2,750\u2014the math isn't just about the immediate cash, it's about the widening gap of every future percentage.",
+        "math_insight": "A $500 difference in starting annual salary might seem trivial, but if every future percentage-based raise is calculated off that higher base, that single $500 gap can compound into a $45,000 lifetime earnings difference by year 30."
+      },
+      "hook_options": [
+        "Most people think a small raise today is just enough for a better dinner, but they ignore how that base salary locks in every future percentage increase.",
+        "The $500 Salary Gap That Grows to $45,000"
+      ],
+      "topic_pillar": "compounding",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "WKSrSy0-7qU",
+      "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+      "topic_id": "recovery-base",
+      "topic_pillar": "compounding",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $48 on Dividend Auto-Reinvest Costs $2,496",
+      "scenario": "Comparing dividend auto-reinvest options at $48 versus $2,496 (6.5% spread) over a 12-month household budget.",
+      "hook_line": "Chasing 6.5% off dividend auto-reinvest drains $2,496 extra.",
+      "target_opening_structure": "statement",
+      "key_numbers": [
+        "$48",
+        "$2,496",
+        "6.5",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast The Recovery Illusion: Why 50% Down Needs 100% Up into a fresh dividend auto-reinvest scenario with distinct US $ amounts ($48 vs $2,496).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Split $500, pay $545 total.",
+      "Eleven dollars or nineteen? The small bag saves you money.",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "Six hundred dollars, or fifty a month?",
+      "$12,000 car loan, 72 months at $180 a month lands on the screen\u2014looks cheap, right?",
+      "Six-year loan adds $2,250 cost.",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "$8 delivery beats $5 pickup?"
+    ],
+    "blocked_titles": [
+      "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "The $600 split payment trap",
+      "Does a 6\u2011Year Car Loan Really Save $2,200?",
+      "Six-year car loan adds $2,250 hidden cost",
+      "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "When $8 Delivery Beats $5 Pickup"
+    ],
+    "blocked_title_pattern": {
+      "opener": "when",
+      "punct": "plain",
+      "signature": "when:plain"
+    },
+    "blocked_opening_structure": "question",
+    "blocked_closings": [
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+      "Margin Rule: read your total monthly commitments, not the monthly price, because",
+      "Suppose you hold $5,000 in cash earning 4% while carrying a $5,000 loan at 5%. The pure interest spread is only 1%, or $50 a year\u2014less than a dollar a week. If",
+      "Margin Rule: compare total interest, not monthly payment, because hidden costs add up\u2014which explains why",
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+      "Margin Rule: add every hidden fee before comparing prices, \u2014which explains why"
+    ],
+    "blocked_last_numbers": [
+      "$8",
+      "$5",
+      "$4",
+      "$9",
+      "$1"
+    ],
+    "_companion_explainer_title": "Does a 6\u2011Year Car Loan Really Save $2,200?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 30,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 31.283,
+    "decoded_frames": 1877,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 37.47,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 31270.0,
+      "pause_count": 8,
+      "pauses_ms": [
+        [
+          1500,
+          1910,
+          410
+        ],
+        [
+          10110,
+          10650,
+          540
+        ],
+        [
+          11710,
+          12100,
+          390
+        ],
+        [
+          12130,
+          12410,
+          280
+        ],
+        [
+          12430,
+          13030,
+          600
+        ],
+        [
+          18290,
+          18590,
+          300
+        ],
+        [
+          18640,
+          19190,
+          550
+        ],
+        [
+          27480,
+          27920,
+          440
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -36.53,
+        -31.7,
+        -32.17,
+        -35.11,
+        -38.35,
+        -34.75,
+        -41.3,
+        -39.43
+      ],
+      "min_pause_dbfs": -41.3,
+      "max_pause_dbfs": -31.7,
+      "trailing_ms": 440.0,
+      "min_rms": 0.0,
+      "median_rms": 0.03534
+    },
+    "video_duration_sec": 31.283,
+    "audio_duration_sec": 31.274,
+    "av_sync_diff_sec": 0.0093,
+    "loop_seam_diff": 0.00219
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-24/short-120111-money-37",
+  "archive_expires_at": "2026-12-27T12:01:11+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-24T12:02:58+00:00",
+  "expires_at": "2026-12-27T12:01:11+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "5kkpxz9E7EA",
+      "title": "The $500 Salary Gap That Grows to $45,000",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "1yxNozyhmrs",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a 6\u2011Year Car Loan Really Save $2,200?\": https://youtu.be/1yxNozyhmrs",
+      "companion_explainer": {
+        "video_id": "1yxNozyhmrs",
+        "title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
+        "url": "https://youtu.be/1yxNozyhmrs",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 62.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "1yxNozyhmrs",
+        "related_video": "1yxNozyhmrs",
+        "title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
+        "url": "https://youtu.be/1yxNozyhmrs",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a 6\u2011Year Car Loan Really Save $2,200?\": https://youtu.be/1yxNozyhmrs",
+        "studio_edit_url": "https://studio.youtube.com/video/5kkpxz9E7EA/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-24T12:51:10Z",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 31.28,
+      "analytics_tags": {
+        "video_id": "5kkpxz9E7EA",
+        "publish_timestamp": "2026-12-24T12:51:10Z",
+        "video_format": "short",
+        "topic_pillar": "compounding",
+        "hook_pattern": "contrarian_claim",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 31.28,
+        "title": "The $500 Salary Gap That Grows to $45,000",
+        "topic_id": "money-37",
+        "companion_video_id": "1yxNozyhmrs",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/5kkpxz9E7EA/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/5kkpxz9E7EA/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/5kkpxz9E7EA/comments"
+    }
+  }
+}

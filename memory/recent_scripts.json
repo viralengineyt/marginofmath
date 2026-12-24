@@ -1,19 +1,5 @@
 [
   {
-    "created_at": "2026-12-01T12:09:02.755112+00:00",
-    "format": "short",
-    "topic_id": "",
-    "topic_idea": "",
-    "scenario": "The $4,200 'Quiet' Subscription Trap",
-    "title": "The $4,200 'Quiet' Subscription Trap",
-    "hook_line": "",
-    "key_numbers": [
-      "$4,200"
-    ],
-    "opening_scene": "",
-    "closing_line": ""
-  },
-  {
     "created_at": "",
     "format": "short",
     "topic_id": "",
@@ -1399,5 +1385,46 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-24T03:31:07+00:00"
+  },
+  {
+    "created_at": "2026-12-24T12:02:58+00:00",
+    "format": "short",
+    "topic_id": "money-37",
+    "topic_idea": "Why Negotiating Early Compounds Across Your Career",
+    "premise": "Finley sits at a cluttered office desk, staring at a first paycheck that barely covers the commute and rent. When the manager offers a standard 3% cost-of-living adjustment, Finley is tempted to just say 'thank you' and avoid the awkwardness of asking for more.",
+    "scenario": "Finley sits at a cluttered office desk, staring at a first paycheck that barely covers the commute and rent. When the manager offers a standard 3% cost-of-living adjustment, Finley is tempted to just say 'thank you' and avoid the awkwardness of asking for more.",
+    "title": "The $500 Salary Gap That Grows to $45,000",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "A $500 raise, $45k loss later",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$500",
+      "$45,000",
+      "3",
+      "30",
+      "30 years",
+      "$45",
+      "5",
+      "$50,000",
+      "$2,500",
+      "$55,000",
+      "$2,750",
+      "$250"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: negotiate your starting salary, because it locks in every future raise\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "thinking",
+        "explaining_chart_left",
+        "neutral",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:office_desk"
+    },
+    "bundle_created_at": "2026-12-24T12:01:11+00:00"
   }
 ]

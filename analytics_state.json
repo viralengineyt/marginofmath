@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T03:32:57+00:00",
+  "updated_at": "2026-12-24T12:02:58+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -964,6 +964,20 @@
       "duration_sec": 30.98,
       "title": "When $8 Delivery Beats $5 Pickup",
       "topic_id": "money-14",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "1yxNozyhmrs"
+    },
+    {
+      "video_id": "5kkpxz9E7EA",
+      "publish_timestamp": "2026-12-24T12:51:10Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 31.28,
+      "title": "The $500 Salary Gap That Grows to $45,000",
+      "topic_id": "money-37",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "1yxNozyhmrs"

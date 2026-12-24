@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-24T03:32:57+00:00",
+  "updated_at": "2026-12-24T12:02:58+00:00",
   "entries": [
-    {
-      "id": "short-115421-money-12",
-      "archive_rel_dir": "2026-12-21/short-115421-money-12",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-12",
-      "title": "When the $19 Detergent Beats the $11 Pack",
-      "created_at": "2026-12-21T11:54:21+00:00",
-      "archived_at": "2026-12-21T11:56:11+00:00",
-      "expires_at": "2026-12-24T11:54:21+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "W3WL6tuXQHs",
-          "publish_at": "2026-12-21T12:09:22Z"
-        }
-      }
-    },
     {
       "id": "short-032933-money-19",
       "archive_rel_dir": "2026-12-22/short-032933-money-19",
@@ -139,6 +119,26 @@
           "status": "published",
           "video_id": "s9P3V_CaCXk",
           "publish_at": "2026-12-24T03:58:13Z"
+        }
+      }
+    },
+    {
+      "id": "short-120111-money-37",
+      "archive_rel_dir": "2026-12-24/short-120111-money-37",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-37",
+      "title": "The $500 Salary Gap That Grows to $45,000",
+      "created_at": "2026-12-24T12:01:11+00:00",
+      "archived_at": "2026-12-24T12:02:58+00:00",
+      "expires_at": "2026-12-27T12:01:11+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "5kkpxz9E7EA",
+          "publish_at": "2026-12-24T12:51:10Z"
         }
       }
     }
