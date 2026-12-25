@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-24T20:23:09+00:00",
-  "last_sync_status": "fallback_missing_scope",
+  "updated_at": "2026-12-25T02:34:08+00:00",
+  "last_sync_status": "windsor_seeded",
   "videos": [
     {
       "video_id": "TIWe75MukEY",
@@ -23,7 +23,7 @@
         "estimatedMinutesWatched": 2.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "-p454Ke_LuQ",
@@ -37,15 +37,15 @@
       "topic_id": "money-12",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 737,
-        "engagedViews": 737,
+        "views": 738,
+        "engagedViews": 738,
         "averageViewDuration": 22.16,
         "averageViewPercentage": 58.45,
         "subscribersGained": 0,
         "estimatedMinutesWatched": 74.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "O0DKynyLRho",
@@ -80,7 +80,7 @@
         "estimatedMinutesWatched": 8.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "Gs1mFev8JUI",
@@ -102,7 +102,7 @@
         "estimatedMinutesWatched": 8.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "MnntuT3a3CU",
@@ -124,7 +124,7 @@
         "estimatedMinutesWatched": 3.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "zVwA5LrKBLA",
@@ -146,7 +146,7 @@
         "estimatedMinutesWatched": 30.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "Cfa_BnsPBk4",
@@ -168,7 +168,7 @@
         "estimatedMinutesWatched": 5.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "suOcrNSPFOE",
@@ -190,7 +190,7 @@
         "estimatedMinutesWatched": 7.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "rAy7UVJeWCE",
@@ -212,7 +212,7 @@
         "estimatedMinutesWatched": 3.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "WKSrSy0-7qU",
@@ -234,7 +234,7 @@
         "estimatedMinutesWatched": 8.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "jzpWpu5EiKA",
@@ -256,7 +256,7 @@
         "estimatedMinutesWatched": 3.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "muhiQ3Pp020",
@@ -278,7 +278,7 @@
         "estimatedMinutesWatched": 25.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "iXm-CMdR8YQ",
@@ -300,7 +300,7 @@
         "estimatedMinutesWatched": 11.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "8rx-tYq4nOo",
@@ -322,7 +322,7 @@
         "estimatedMinutesWatched": 3.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "wa2beLW99fY",
@@ -344,7 +344,7 @@
         "estimatedMinutesWatched": 35.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00"
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00"
     },
     {
       "video_id": "OJDde2y2x2s",
@@ -366,7 +366,7 @@
         "estimatedMinutesWatched": 2.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -389,7 +389,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -412,7 +412,7 @@
         "estimatedMinutesWatched": 2.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -435,7 +435,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -458,7 +458,7 @@
         "estimatedMinutesWatched": 1.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -481,7 +481,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -504,7 +504,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -527,7 +527,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -540,8 +540,17 @@
       "duration_sec": 47.03,
       "title": "The Salad Pack That Cost Me Four Times More",
       "topic_id": "money-46",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 1,
+        "engagedViews": 1,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 0.0,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -564,7 +573,7 @@
         "estimatedMinutesWatched": 0.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -587,7 +596,7 @@
         "estimatedMinutesWatched": 11.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -602,15 +611,15 @@
       "topic_id": "money-24",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 63,
-        "engagedViews": 63,
-        "averageViewDuration": 19.21,
-        "averageViewPercentage": 46.19,
+        "views": 65,
+        "engagedViews": 65,
+        "averageViewDuration": 18.62,
+        "averageViewPercentage": 46.26,
         "subscribersGained": 0,
         "estimatedMinutesWatched": 11.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -633,7 +642,7 @@
         "estimatedMinutesWatched": 8.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "8rx-tYq4nOo"
     },
     {
@@ -673,7 +682,7 @@
         "estimatedMinutesWatched": 2.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -688,15 +697,15 @@
       "topic_id": "money-08",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 375,
-        "engagedViews": 375,
-        "averageViewDuration": 19.35,
-        "averageViewPercentage": 32.71,
+        "views": 381,
+        "engagedViews": 381,
+        "averageViewDuration": 19.09,
+        "averageViewPercentage": 32.49,
         "subscribersGained": 0,
         "estimatedMinutesWatched": 51.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -711,15 +720,15 @@
       "topic_id": "money-30",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 21,
-        "engagedViews": 21,
-        "averageViewDuration": 20.0,
-        "averageViewPercentage": 42.98,
+        "views": 26,
+        "engagedViews": 26,
+        "averageViewDuration": 16.15,
+        "averageViewPercentage": 38.99,
         "subscribersGained": 0,
         "estimatedMinutesWatched": 3.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -734,15 +743,15 @@
       "topic_id": "money-23",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 39,
-        "engagedViews": 39,
-        "averageViewDuration": 30.0,
-        "averageViewPercentage": 58.43,
+        "views": 46,
+        "engagedViews": 46,
+        "averageViewDuration": 31.3,
+        "averageViewPercentage": 63.58,
         "subscribersGained": 0,
-        "estimatedMinutesWatched": 7.0,
+        "estimatedMinutesWatched": 9.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -757,15 +766,15 @@
       "topic_id": "money-01",
       "metrics": {
         "traffic_source": "SHORTS_FEED",
-        "views": 125,
-        "engagedViews": 125,
-        "averageViewDuration": 14.29,
-        "averageViewPercentage": 47.15,
+        "views": 278,
+        "engagedViews": 278,
+        "averageViewDuration": 15.95,
+        "averageViewPercentage": 57.78,
         "subscribersGained": 0,
-        "estimatedMinutesWatched": 10.0,
+        "estimatedMinutesWatched": 27.0,
         "data_source": "windsor_ai"
       },
-      "last_analytics_fetch": "2026-12-21T02:42:59+00:00",
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -778,8 +787,17 @@
       "duration_sec": 30.98,
       "title": "The $85 Warranty That Actually Costs $420",
       "topic_id": "money-55",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 218,
+        "engagedViews": 218,
+        "averageViewDuration": 21.68,
+        "averageViewPercentage": 60.61,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 21.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "ir5DZFoltIo"
     },
     {
@@ -808,8 +826,17 @@
       "duration_sec": 33.93,
       "title": "Why $7,500 in Checking Loses $315",
       "topic_id": "money-18",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 25,
+        "engagedViews": 25,
+        "averageViewDuration": 20.16,
+        "averageViewPercentage": 70.7,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 2.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -822,8 +849,17 @@
       "duration_sec": 30.98,
       "title": "The Shrinkflation Trap in Your Grocery Cart",
       "topic_id": "money-52",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 167,
+        "engagedViews": 167,
+        "averageViewDuration": 15.9,
+        "averageViewPercentage": 44.39,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 14.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -836,8 +872,17 @@
       "duration_sec": 39.02,
       "title": "Why $240 Monthly Beats $2,880 Once",
       "topic_id": "money-17",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 110,
+        "engagedViews": 110,
+        "averageViewDuration": 20.31,
+        "averageViewPercentage": 51.14,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 13.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -850,8 +895,17 @@
       "duration_sec": 35.27,
       "title": "The Middle Tier Trap",
       "topic_id": "money-10",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 35,
+        "engagedViews": 35,
+        "averageViewDuration": 20.39,
+        "averageViewPercentage": 58.42,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 4.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -864,8 +918,17 @@
       "duration_sec": 26.32,
       "title": "Why Splitting $500 Costs $45 More",
       "topic_id": "money-03",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 52,
+        "engagedViews": 52,
+        "averageViewDuration": 14.38,
+        "averageViewPercentage": 46.28,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 4.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -878,8 +941,17 @@
       "duration_sec": 26.73,
       "title": "When the $19 Detergent Beats the $11 Pack",
       "topic_id": "money-12",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 8,
+        "engagedViews": 8,
+        "averageViewDuration": 0.0,
+        "averageViewPercentage": 41.2,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 0.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -892,8 +964,17 @@
       "duration_sec": 52.03,
       "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
       "topic_id": "money-19",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 10,
+        "engagedViews": 10,
+        "averageViewDuration": 32.4,
+        "averageViewPercentage": 44.83,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 3.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
@@ -906,8 +987,17 @@
       "duration_sec": 30.98,
       "title": "The $600 split payment trap",
       "topic_id": "money-44",
-      "metrics": null,
-      "last_analytics_fetch": null,
+      "metrics": {
+        "traffic_source": "SHORTS_FEED",
+        "views": 53,
+        "engagedViews": 53,
+        "averageViewDuration": 22.5,
+        "averageViewPercentage": 68.19,
+        "subscribersGained": 0,
+        "estimatedMinutesWatched": 9.0,
+        "data_source": "windsor_ai"
+      },
+      "last_analytics_fetch": "2026-12-25T02:34:02+00:00",
       "companion_video_id": "JYdfTZsWkTM"
     },
     {
