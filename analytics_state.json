@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T02:34:08+00:00",
+  "updated_at": "2026-12-25T03:31:09+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1101,6 +1101,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "1yxNozyhmrs"
+    },
+    {
+      "video_id": "iIWtk0sbNmM",
+      "publish_timestamp": "2026-12-25T03:43:23Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "title": "The $19 Hidden Cost of Cheaper Commutes",
+      "topic_id": "money-35",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "_hYoXf_n_-o"
     }
   ]
 }

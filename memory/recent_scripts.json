@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-01T20:35:50.208369+00:00",
-    "format": "short",
-    "topic_id": "money-12",
-    "topic_idea": "",
-    "scenario": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
-    "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
-    "hook_line": "Big bags can cost more per gram.",
-    "key_numbers": [],
-    "opening_scene": "grocery_aisle",
-    "closing_line": ""
-  },
-  {
     "created_at": "2026-12-02T04:42:12.557765+00:00",
     "format": "short",
     "topic_id": "money-12",
@@ -1524,5 +1512,39 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
     },
     "bundle_created_at": "2026-12-24T20:21:19+00:00"
+  },
+  {
+    "created_at": "2026-12-25T03:31:09+00:00",
+    "format": "short",
+    "topic_id": "money-35",
+    "topic_idea": "Your Real Hourly Rate After Commute and Work Overhead",
+    "premise": "A cheaper monthly commute pass can actually drain your budget. You have to factor in the unpaid time spent getting to the station to see the real price.",
+    "scenario": "A cheaper monthly commute pass can actually drain your budget. You have to factor in the unpaid time spent getting to the station to see the real price.",
+    "title": "The $19 Hidden Cost of Cheaper Commutes",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "A twenty-seven dollar pass drains nineteen dollars extra.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$19",
+      "$27",
+      "$47",
+      "$324",
+      "$2,376"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: calculate your total time cost, not just the fare, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "stressed",
+        "looking_right",
+        "thinking",
+        "explaining_chart_left",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-25T03:29:26+00:00"
   }
 ]
