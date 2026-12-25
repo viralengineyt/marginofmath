@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T03:31:09+00:00",
+  "updated_at": "2026-12-25T12:17:40+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1115,6 +1115,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "_hYoXf_n_-o"
+    },
+    {
+      "video_id": "rWh57z5l_dQ",
+      "publish_timestamp": "2026-12-25T13:03:35Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 48.67,
+      "title": "Paying a 5% Loan Early Can Cost $5,300",
+      "topic_id": "money-01",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
     }
   ]
 }

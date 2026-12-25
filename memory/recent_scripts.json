@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-02T04:42:12.557765+00:00",
-    "format": "short",
-    "topic_id": "money-12",
-    "topic_idea": "",
-    "scenario": "Why Bulk Packs Can Cost More",
-    "title": "Why Bulk Packs Can Cost More",
-    "hook_line": "These oats cost a quarter more.",
-    "key_numbers": [],
-    "opening_scene": "grocery_aisle",
-    "closing_line": ""
-  },
-  {
     "created_at": "2026-12-03T03:48:10.979768+00:00",
     "format": "short",
     "topic_id": "money-14",
@@ -1546,5 +1534,45 @@
       "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-25T03:29:26+00:00"
+  },
+  {
+    "created_at": "2026-12-25T12:17:40+00:00",
+    "format": "short",
+    "topic_id": "money-01",
+    "topic_idea": "When paying off low-rate debt reduces the cash buffer",
+    "premise": "Pouring $10,000 into a 5% loan instead of 8% compounding gives up $5,300 in net spread over 10 years.",
+    "scenario": "Pouring $10,000 into a 5% loan instead of 8% compounding gives up $5,300 in net spread over 10 years.",
+    "title": "Paying a 5% Loan Early Can Cost $5,300",
+    "title_pattern": "statement_or_gerund:plain",
+    "hook_line": "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+    "opening_structure": "binary_choice",
+    "key_numbers": [
+      "5",
+      "$5,300",
+      "$10,000",
+      "8",
+      "10 years",
+      "$6,289",
+      "$11,589",
+      "10",
+      "$16,289",
+      "$21,589",
+      "3"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: compare net rate spread and cash buffer\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->payoff:office_desk"
+    },
+    "bundle_created_at": "2026-12-25T12:15:29+00:00"
   }
 ]
