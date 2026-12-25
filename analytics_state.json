@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-25T12:17:40+00:00",
+  "updated_at": "2026-12-25T20:15:52+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1129,6 +1129,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "dx2s1SQcHhU",
+      "publish_timestamp": "2026-12-25T20:50:05Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "title": "Why a 50% gain won't fix a 50% loss",
+      "topic_id": "recovery-base",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "_hYoXf_n_-o"
     }
   ]
 }

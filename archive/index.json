@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-25T12:17:40+00:00",
+  "updated_at": "2026-12-25T20:15:52+00:00",
   "entries": [
-    {
-      "id": "longform-160010-money-04",
-      "archive_rel_dir": "2026-12-22/longform-160010-money-04",
-      "content_mode": "longform",
-      "video_format": "long",
-      "sample": false,
-      "topic_id": "money-04",
-      "title": "Does a 6\u2011Year Car Loan Really Save $2,200?",
-      "created_at": "2026-12-22T16:00:10+00:00",
-      "archived_at": "2026-12-22T16:15:56+00:00",
-      "expires_at": "2026-12-25T16:00:10+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "1yxNozyhmrs",
-          "publish_at": "2026-12-22T16:22:59Z"
-        }
-      }
-    },
     {
       "id": "short-115046-money-04",
       "archive_rel_dir": "2026-12-23/short-115046-money-04",
@@ -179,6 +159,26 @@
           "status": "published",
           "video_id": "rWh57z5l_dQ",
           "publish_at": "2026-12-25T13:03:35Z"
+        }
+      }
+    },
+    {
+      "id": "short-201413-recovery-base",
+      "archive_rel_dir": "2026-12-25/short-201413-recovery-base",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "recovery-base",
+      "title": "Why a 50% gain won't fix a 50% loss",
+      "created_at": "2026-12-25T20:14:13+00:00",
+      "archived_at": "2026-12-25T20:15:52+00:00",
+      "expires_at": "2026-12-28T20:14:13+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "dx2s1SQcHhU",
+          "publish_at": "2026-12-25T20:50:05Z"
         }
       }
     }

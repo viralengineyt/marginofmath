@@ -1,0 +1,507 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-25T20:14:13+00:00",
+  "script": {
+    "title": "Why a 50% gain won't fix a 50% loss",
+    "description": "If your hundred dollars drops to fifty, a fifty percent gain doesn't get you back to even. You actually need a hundred percent increase to recover that original balance.",
+    "instagram_caption": "Percentages are relative to your current balance, not your starting point. Don't let the math fool you.",
+    "tags": [
+      "money math",
+      "investing basics",
+      "percentage math",
+      "financial literacy"
+    ],
+    "margin_rule": "Margin Rule: calculate gains from your current balance, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "A fifty percent gain won't bring one hundred dollars back to even.",
+        "badge_text": "The recovery illusion",
+        "scene": "office_desk",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "50%"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "Say you start with one hundred dollars in your account. After a bad month, you only have fifty dollars left.",
+        "badge_text": "Fifty percent loss",
+        "scene": "office_desk",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$100"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.7,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "You might think a fifty percent gain fixes it. But fifty percent of fifty dollars is only twenty-five dollars.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "Recovery Math",
+          "rows": [
+            {
+              "label": "50% Gain",
+              "value": "$75"
+            },
+            {
+              "label": "100% Gain",
+              "value": "$100"
+            }
+          ],
+          "hero_metric": "50%"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "50%"
+        },
+        "chart_hero_metric": "50%"
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "To get back to one hundred, you need a full one hundred percent increase.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "compound_area_curve",
+          "side": "left",
+          "title": "Required Gain",
+          "rows": [
+            {
+              "label": "Current",
+              "value": "$50"
+            },
+            {
+              "label": "Target",
+              "value": "$100"
+            }
+          ],
+          "hero_metric": "100%"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "100%"
+        },
+        "chart_hero_metric": "100%"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "Always track your math from the new starting point.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "confident_rule",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      }
+    ],
+    "topic_pillar": "compounding",
+    "hook_pattern": "contrarian_claim",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Does a $0 Transfer Fee Really Save Money?",
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "closing_line": "Margin Rule: calculate gains from your current balance, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-qb777ohn/telemetry.json"
+  },
+  "topic": {
+    "id": "recovery-base",
+    "bucket": "Compounding, Cash & Time Math",
+    "idea": "A hypothetical $100 balance falls to $50: does a 50% or 100% gain restore it?",
+    "opening_scene": "office_desk",
+    "suggested_scenes": [
+      "office_desk",
+      "explainer"
+    ],
+    "title": "50% gain won't bring $100 back to $100",
+    "contrarian_objection": "Many think a 50% gain will recover a 50% loss, but the percentage is relative to the new amount, not the original.",
+    "scenario": "Maya sits at her office desk, staring at the $50 left in her petty cash after a last\u2011minute client lunch. She wonders if saving $25 next week will bring her back to the $100 she started with.",
+    "math_insight": "From $100 to $50 is a 50% drop. To recover to $100 you need a 100% increase of the current $50, i.e., $50 more, not $25. 50% of $50 = $25; 100% of $50 = $50.",
+    "human_stake": "If she can\u2019t reach $100, she may have to dip into her emergency fund to cover next month\u2019s rent.",
+    "turning_point": "When Maya checks the finance app, it shows a \u201c50% gain\u201d icon next to the balance, and she suddenly realizes that 50% of $50 is only $25\u2014she needs $50 to get back to $100.",
+    "topic_pillar": "compounding",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "50% gain won't bring $100 back to $100",
+        "scenario": "Maya sits at her office desk, staring at the $50 left in her petty cash after a last\u2011minute client lunch. She wonders if saving $25 next week will bring her back to the $100 she started with.",
+        "human_stake": "If she can\u2019t reach $100, she may have to dip into her emergency fund to cover next month\u2019s rent.",
+        "turning_point": "When Maya checks the finance app, it shows a \u201c50% gain\u201d icon next to the balance, and she suddenly realizes that 50% of $50 is only $25\u2014she needs $50 to get back to $100.",
+        "math_insight": "From $100 to $50 is a 50% drop. To recover to $100 you need a 100% increase of the current $50, i.e., $50 more, not $25. 50% of $50 = $25; 100% of $50 = $50."
+      },
+      "hook_options": [
+        "Many think a 50% gain will recover a 50% loss, but the percentage is relative to the new amount, not the original.",
+        "50% gain won't bring $100 back to $100"
+      ],
+      "topic_pillar": "compounding",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "WKSrSy0-7qU",
+      "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+      "topic_id": "recovery-base",
+      "topic_pillar": "compounding",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $48 on Dividend Auto-Reinvest Costs $2,496",
+      "scenario": "Comparing dividend auto-reinvest options at $48 versus $2,496 (6.5% spread) over a 12-month household budget.",
+      "hook_line": "Chasing 6.5% off dividend auto-reinvest drains $2,496 extra.",
+      "target_opening_structure": "statement",
+      "key_numbers": [
+        "$48",
+        "$2,496",
+        "6.5",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast The Recovery Illusion: Why 50% Down Needs 100% Up into a fresh dividend auto-reinvest scenario with distinct US $ amounts ($48 vs $2,496).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Six-year loan adds $2,250 cost.",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "$8 delivery beats $5 pickup?",
+      "A $500 raise, $45k loss later",
+      "It's Tuesday, my checking sits at five hundred dollars and the app flashes a $0 transfer fee for moving the whole balance to a new account\u2014instant, no charge, l",
+      "$14 item adds $8 total.",
+      "A twenty-seven dollar pass drains nineteen dollars extra.",
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?"
+    ],
+    "blocked_titles": [
+      "When $8 Delivery Beats $5 Pickup",
+      "The $500 Salary Gap That Grows to $45,000",
+      "Does a $0 Transfer Fee Really Save Money?",
+      "Why a $14 Add\u2011On Costs You $8",
+      "The $19 Hidden Cost of Cheaper Commutes",
+      "Paying a 5% Loan Early Can Cost $5,300"
+    ],
+    "blocked_title_pattern": {
+      "opener": "statement_or_gerund",
+      "punct": "plain",
+      "signature": "statement_or_gerund:plain"
+    },
+    "blocked_opening_structure": "binary_choice",
+    "blocked_closings": [
+      "Margin Rule: add every hidden fee before comparing prices, \u2014which explains why",
+      "Margin Rule: negotiate your starting salary, because it locks in every future raise\u2014which explains why",
+      "Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. Paying the $6 shipping fee beats adding $14 of filler soap ever",
+      "Margin Rule: add hidden fees before you add items, because",
+      "Margin Rule: calculate your total time cost, not just the fare, because",
+      "Margin Rule: compare net rate spread and cash buffer\u2014which explains why"
+    ],
+    "blocked_last_numbers": [
+      "5",
+      "$5,300",
+      "$10,000",
+      "8",
+      "10 years",
+      "$6,289",
+      "$11,589",
+      "10",
+      "$16,289",
+      "$21,589",
+      "3"
+    ],
+    "_companion_explainer_title": "Does a $0 Transfer Fee Really Save Money?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 30,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 30.983,
+    "decoded_frames": 1859,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 11.15,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 30970.0,
+      "pause_count": 7,
+      "pauses_ms": [
+        [
+          7990,
+          8490,
+          500
+        ],
+        [
+          17350,
+          17690,
+          340
+        ],
+        [
+          19860,
+          20390,
+          530
+        ],
+        [
+          21520,
+          21840,
+          320
+        ],
+        [
+          22100,
+          22390,
+          290
+        ],
+        [
+          27190,
+          27780,
+          590
+        ],
+        [
+          29660,
+          30260,
+          600
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -37.15,
+        -32.3,
+        -33.72,
+        -32.01,
+        -36.55,
+        -36.19,
+        -37.19
+      ],
+      "min_pause_dbfs": -37.19,
+      "max_pause_dbfs": -32.01,
+      "trailing_ms": 390.0,
+      "min_rms": 0.0,
+      "median_rms": 0.017
+    },
+    "video_duration_sec": 30.983,
+    "audio_duration_sec": 30.976,
+    "av_sync_diff_sec": 0.0073,
+    "loop_seam_diff": 0.00212
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-25/short-201413-recovery-base",
+  "archive_expires_at": "2026-12-28T20:14:13+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-25T20:15:52+00:00",
+  "expires_at": "2026-12-28T20:14:13+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "dx2s1SQcHhU",
+      "title": "Why a 50% gain won't fix a 50% loss",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "_hYoXf_n_-o",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a $0 Transfer Fee Really Save Money?\": https://youtu.be/_hYoXf_n_-o",
+      "companion_explainer": {
+        "video_id": "_hYoXf_n_-o",
+        "title": "Does a $0 Transfer Fee Really Save Money?",
+        "url": "https://youtu.be/_hYoXf_n_-o",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 62.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "_hYoXf_n_-o",
+        "related_video": "_hYoXf_n_-o",
+        "title": "Does a $0 Transfer Fee Really Save Money?",
+        "url": "https://youtu.be/_hYoXf_n_-o",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Does a $0 Transfer Fee Really Save Money?\": https://youtu.be/_hYoXf_n_-o",
+        "studio_edit_url": "https://studio.youtube.com/video/dx2s1SQcHhU/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-25T20:50:05Z",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "analytics_tags": {
+        "video_id": "dx2s1SQcHhU",
+        "publish_timestamp": "2026-12-25T20:50:05Z",
+        "video_format": "short",
+        "topic_pillar": "compounding",
+        "hook_pattern": "contrarian_claim",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 30.98,
+        "title": "Why a 50% gain won't fix a 50% loss",
+        "topic_id": "recovery-base",
+        "companion_video_id": "_hYoXf_n_-o",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/dx2s1SQcHhU/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/dx2s1SQcHhU/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/dx2s1SQcHhU/comments"
+    }
+  }
+}
