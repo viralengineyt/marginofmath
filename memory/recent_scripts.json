@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-03T20:41:30.539489+00:00",
-    "format": "short",
-    "topic_id": "money-35",
-    "topic_idea": "",
-    "scenario": "Why Higher Pay Can Mean Less Per Hour",
-    "title": "Why Higher Pay Can Mean Less Per Hour",
-    "hook_line": "Higher pay, less per hour.",
-    "key_numbers": [],
-    "opening_scene": "office_desk",
-    "closing_line": "Share this with a friend who only looks at the headline paycheck."
-  },
-  {
     "created_at": "2026-12-04T04:04:48.604877+00:00",
     "format": "short",
     "topic_id": "money-35",
@@ -1617,5 +1605,41 @@
       "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:grocery_aisle"
     },
     "bundle_created_at": "2026-12-26T03:23:57+00:00"
+  },
+  {
+    "created_at": "2026-12-26T11:44:16+00:00",
+    "format": "short",
+    "topic_id": "money-49",
+    "topic_idea": "Why Small Percentage Shifts Beat Big Dollar Headlines",
+    "premise": "Leo is standing in his kitchen, staring at a shiny new high-efficiency appliance. The salesperson just handed him a 'limited time' voucher for $500 off the total price. It feels like a huge win, especially since he's been saving for months to upgrade his old, clunky unit.",
+    "scenario": "Leo is standing in his kitchen, staring at a shiny new high-efficiency appliance. The salesperson just handed him a 'limited time' voucher for $500 off the total price. It feels like a huge win, especially since he's been saving for months to upgrade his old, clunky unit.",
+    "title": "Why a $500 Discount Can Cost You $1,200",
+    "title_pattern": "why:plain",
+    "hook_line": "A five hundred dollar discount can cost you twelve hundred dollars.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$500",
+      "$1,200",
+      "12",
+      "8",
+      "33",
+      "4",
+      "$700",
+      "5"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: price the long-term efficiency, not the upfront discount, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "stressed",
+        "neutral",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:explainer->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-26T11:42:38+00:00"
   }
 ]

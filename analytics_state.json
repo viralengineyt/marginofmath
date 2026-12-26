@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-26T03:25:32+00:00",
+  "updated_at": "2026-12-26T11:44:16+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1181,6 +1181,20 @@
       "duration_sec": 25.1,
       "title": "$40 for two, $20 alone: the BOGO trap",
       "topic_id": "money-11",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "_hYoXf_n_-o"
+    },
+    {
+      "video_id": "L1PWARvZw5Q",
+      "publish_timestamp": "2026-12-26T11:59:32Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 27.78,
+      "title": "Why a $500 Discount Can Cost You $1,200",
+      "topic_id": "money-49",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "_hYoXf_n_-o"

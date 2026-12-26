@@ -1,0 +1,439 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-26T11:42:38+00:00",
+  "script": {
+    "title": "Why a $500 Discount Can Cost You $1,200",
+    "description": "A big upfront discount on a new appliance might feel like a win. But check the energy rating before you pay, because a small efficiency gap adds up fast.",
+    "instagram_caption": "Don't let a one-time voucher distract you from permanent monthly costs. Always check the efficiency rating.",
+    "tags": [
+      "saving money",
+      "smart shopping",
+      "household budget",
+      "energy efficiency"
+    ],
+    "margin_rule": "Margin Rule: price the long-term efficiency, not the upfront discount, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "A five hundred dollar discount can cost you twelve hundred dollars.",
+        "badge_text": "The $500 discount trap",
+        "scene": "checkout_counter",
+        "pose": "stressed",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.4,
+        "shot_recipe": "deck-deal-fly-in",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$500"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You see a massive voucher for a new appliance. It feels like a huge win for your budget.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "But that model uses twelve percent more energy than the efficient one. Over five years, that gap costs you twelve hundred dollars.",
+        "badge_text": "Efficiency vs. Discount",
+        "scene": "explainer",
+        "pose": "explaining_chart_right",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "right",
+          "title": "5-Year Total Cost",
+          "rows": [
+            {
+              "label": "With Discount",
+              "value": "$1,200"
+            },
+            {
+              "label": "Efficient Model",
+              "value": "$700"
+            }
+          ],
+          "hero_metric": "12%"
+        },
+        "shot_recipe": "math-focus",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "12%"
+        },
+        "chart_hero_metric": "12%"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "You save seven hundred dollars by ignoring the coupon.",
+        "badge_text": "$700 net savings",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$700"
+        }
+      }
+    ],
+    "topic_pillar": "compounding",
+    "hook_pattern": "contrarian_claim",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Does a $0 Transfer Fee Really Save Money?",
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "closing_line": "Margin Rule: price the long-term efficiency, not the upfront discount, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-i1nt9v_y/telemetry.json"
+  },
+  "topic": {
+    "id": "money-49",
+    "bucket": "Everyday Trade-Off Math",
+    "idea": "Why Small Percentage Shifts Beat Big Dollar Headlines",
+    "opening_scene": "explainer",
+    "suggested_scenes": [
+      "explainer",
+      "checkout_counter"
+    ],
+    "title": "The $500 Win That Costs $1,200",
+    "contrarian_objection": "A massive upfront discount is often a distraction from a much smaller, permanent percentage shift in your ongoing costs.",
+    "scenario": "Leo is standing in his kitchen, staring at a shiny new high-efficiency appliance. The salesperson just handed him a 'limited time' voucher for $500 off the total price. It feels like a huge win, especially since he's been saving for months to upgrade his old, clunky unit.",
+    "math_insight": "The $500 discount is a one-time event, but switching from a 12% energy-rated model to an 8% rated model reduces his monthly utility impact by 33%. Over five years, that 4% efficiency gap saves him $1,200, making the 'cheaper' upfront option $700 more expensive in total.",
+    "human_stake": "Leo is trying to balance his monthly grocery budget with rising utility bills; every dollar saved on a recurring bill is a dollar he doesn't have to scramble for next month.",
+    "turning_point": "The excitement of the $500 coupon fades when Leo stops looking at the sticker price and starts looking at the annual kilowatt-hour consumption label on the back.",
+    "topic_pillar": "compounding",
+    "target_hook_pattern": "contrarian_claim",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The $500 Win That Costs $1,200",
+        "scenario": "Leo is standing in his kitchen, staring at a shiny new high-efficiency appliance. The salesperson just handed him a 'limited time' voucher for $500 off the total price. It feels like a huge win, especially since he's been saving for months to upgrade his old, clunky unit.",
+        "human_stake": "Leo is trying to balance his monthly grocery budget with rising utility bills; every dollar saved on a recurring bill is a dollar he doesn't have to scramble for next month.",
+        "turning_point": "The excitement of the $500 coupon fades when Leo stops looking at the sticker price and starts looking at the annual kilowatt-hour consumption label on the back.",
+        "math_insight": "The $500 discount is a one-time event, but switching from a 12% energy-rated model to an 8% rated model reduces his monthly utility impact by 33%. Over five years, that 4% efficiency gap saves him $1,200, making the 'cheaper' upfront option $700 more expensive in total."
+      },
+      "hook_options": [
+        "A massive upfront discount is often a distraction from a much smaller, permanent percentage shift in your ongoing costs.",
+        "The $500 Win That Costs $1,200"
+      ],
+      "topic_pillar": "compounding",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "WKSrSy0-7qU",
+      "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+      "topic_id": "recovery-base",
+      "topic_pillar": "compounding",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $48 on Dividend Auto-Reinvest Costs $2,496",
+      "scenario": "Comparing dividend auto-reinvest options at $48 versus $2,496 (6.5% spread) over a 12-month household budget.",
+      "hook_line": "Chasing 6.5% off dividend auto-reinvest drains $2,496 extra.",
+      "target_opening_structure": "statement",
+      "key_numbers": [
+        "$48",
+        "$2,496",
+        "6.5",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast The Recovery Illusion: Why 50% Down Needs 100% Up into a fresh dividend auto-reinvest scenario with distinct US $ amounts ($48 vs $2,496).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "$8 delivery beats $5 pickup?",
+      "A $500 raise, $45k loss later",
+      "It's Tuesday, my checking sits at five hundred dollars and the app flashes a $0 transfer fee for moving the whole balance to a new account\u2014instant, no charge, l",
+      "$14 item adds $8 total.",
+      "A twenty-seven dollar pass drains nineteen dollars extra.",
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+      "A fifty percent gain won't bring one hundred dollars back to even.",
+      "Two jars for $40, or one for $20?"
+    ],
+    "blocked_titles": [
+      "Does a $0 Transfer Fee Really Save Money?",
+      "Why a $14 Add\u2011On Costs You $8",
+      "The $19 Hidden Cost of Cheaper Commutes",
+      "Paying a 5% Loan Early Can Cost $5,300",
+      "Why a 50% gain won't fix a 50% loss",
+      "$40 for two, $20 alone: the BOGO trap"
+    ],
+    "blocked_title_pattern": {
+      "opener": "number_lead",
+      "punct": "colon",
+      "signature": "number_lead:colon"
+    },
+    "blocked_opening_structure": "binary_choice",
+    "blocked_closings": [
+      "Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. Paying the $6 shipping fee beats adding $14 of filler soap ever",
+      "Margin Rule: add hidden fees before you add items, because",
+      "Margin Rule: calculate your total time cost, not just the fare, because",
+      "Margin Rule: compare net rate spread and cash buffer\u2014which explains why",
+      "Margin Rule: calculate gains from your current balance, because",
+      "Margin Rule: compare total cost, not just per-item price, because"
+    ],
+    "blocked_last_numbers": [
+      "$40",
+      "$20",
+      "100"
+    ],
+    "_companion_explainer_title": "Does a $0 Transfer Fee Really Save Money?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 30,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 27.783,
+    "decoded_frames": 1667,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 30.81,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 27770.0,
+      "pause_count": 4,
+      "pauses_ms": [
+        [
+          15480,
+          15810,
+          330
+        ],
+        [
+          22420,
+          22910,
+          490
+        ],
+        [
+          24700,
+          25010,
+          310
+        ],
+        [
+          26390,
+          26780,
+          390
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -34.91,
+        -37.91,
+        -36.49,
+        -38.15
+      ],
+      "min_pause_dbfs": -38.15,
+      "max_pause_dbfs": -34.91,
+      "trailing_ms": 460.0,
+      "min_rms": 0.0,
+      "median_rms": 0.05599
+    },
+    "video_duration_sec": 27.783,
+    "audio_duration_sec": 27.776,
+    "av_sync_diff_sec": 0.0073,
+    "loop_seam_diff": 0.00306
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-26/short-114238-money-49",
+  "archive_expires_at": "2026-12-29T11:42:38+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-26T11:44:16+00:00",
+  "expires_at": "2026-12-29T11:42:38+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "L1PWARvZw5Q",
+      "title": "Why a $500 Discount Can Cost You $1,200",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "_hYoXf_n_-o",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Does a $0 Transfer Fee Really Save Money?\" (7\u20139 min): https://youtu.be/_hYoXf_n_-o",
+      "companion_explainer": {
+        "video_id": "_hYoXf_n_-o",
+        "title": "Does a $0 Transfer Fee Really Save Money?",
+        "url": "https://youtu.be/_hYoXf_n_-o",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 74.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "_hYoXf_n_-o",
+        "related_video": "_hYoXf_n_-o",
+        "title": "Does a $0 Transfer Fee Really Save Money?",
+        "url": "https://youtu.be/_hYoXf_n_-o",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Does a $0 Transfer Fee Really Save Money?\" (7\u20139 min): https://youtu.be/_hYoXf_n_-o",
+        "studio_edit_url": "https://studio.youtube.com/video/L1PWARvZw5Q/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-26T11:59:32Z",
+      "topic_pillar": "compounding",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 27.78,
+      "analytics_tags": {
+        "video_id": "L1PWARvZw5Q",
+        "publish_timestamp": "2026-12-26T11:59:32Z",
+        "video_format": "short",
+        "topic_pillar": "compounding",
+        "hook_pattern": "contrarian_claim",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 27.78,
+        "title": "Why a $500 Discount Can Cost You $1,200",
+        "topic_id": "money-49",
+        "companion_video_id": "_hYoXf_n_-o",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/L1PWARvZw5Q/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/L1PWARvZw5Q/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/L1PWARvZw5Q/comments"
+    }
+  }
+}

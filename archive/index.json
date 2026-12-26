@@ -1,6 +1,6 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-26T03:25:32+00:00",
+  "updated_at": "2026-12-26T11:44:16+00:00",
   "entries": [
     {
       "id": "short-115046-money-04",
@@ -199,6 +199,26 @@
           "status": "published",
           "video_id": "UfJZUGys0LA",
           "publish_at": "2026-12-26T04:07:48Z"
+        }
+      }
+    },
+    {
+      "id": "short-114238-money-49",
+      "archive_rel_dir": "2026-12-26/short-114238-money-49",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-49",
+      "title": "Why a $500 Discount Can Cost You $1,200",
+      "created_at": "2026-12-26T11:42:38+00:00",
+      "archived_at": "2026-12-26T11:44:16+00:00",
+      "expires_at": "2026-12-29T11:42:38+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "L1PWARvZw5Q",
+          "publish_at": "2026-12-26T11:59:32Z"
         }
       }
     }
