@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-04T11:36:42.935880+00:00",
-    "format": "short",
-    "topic_id": "money-11",
-    "topic_idea": "",
-    "scenario": "The BOGO Trap That Doubles Your Spend",
-    "title": "The BOGO Trap That Doubles Your Spend",
-    "hook_line": "Do bogo deals save money?",
-    "key_numbers": [],
-    "opening_scene": "grocery_aisle",
-    "closing_line": "Share this with a friend who always grabs the giant pack so they save too!"
-  },
-  {
     "created_at": "2026-12-04T19:51:26.866232+00:00",
     "format": "short",
     "topic_id": "money-26",
@@ -1729,5 +1717,49 @@
       "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
     },
     "bundle_created_at": "2026-12-26T15:59:11+00:00"
+  },
+  {
+    "created_at": "2026-12-26T20:19:51+00:00",
+    "format": "short",
+    "topic_id": "money-18",
+    "topic_idea": "The Rule of 72: Doubling vs Shrinking Purchasing Power",
+    "premise": "Sam sits at the kitchen table, looking at a $10,000 emergency fund sitting in a standard savings account. It feels like a solid safety net, a mountain of security for any rainy day.",
+    "scenario": "Sam sits at the kitchen table, looking at a $10,000 emergency fund sitting in a standard savings account. It feels like a solid safety net, a mountain of security for any rainy day.",
+    "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+    "title_pattern": "why:plain",
+    "hook_line": "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "3",
+      "72",
+      "$10,000",
+      "24 years",
+      "$5,000",
+      "$25,000",
+      "$4,450",
+      "5 Years",
+      "4",
+      "$20,548",
+      "$25",
+      "0",
+      "$4,452",
+      "5",
+      "1"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "confident",
+        "pointing_right",
+        "thinking",
+        "thinking",
+        "explaining_chart_right",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-26T20:17:50+00:00"
   }
 ]

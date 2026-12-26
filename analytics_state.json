@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-26T16:14:33+00:00",
+  "updated_at": "2026-12-26T20:19:51+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1214,6 +1214,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "5aR9r65SFwI",
+      "publish_timestamp": "2026-12-26T20:43:08Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 51.75,
+      "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "topic_id": "money-18",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "0JuIitj5egY"
     }
   ]
 }
