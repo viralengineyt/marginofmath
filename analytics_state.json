@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-26T11:44:16+00:00",
+  "updated_at": "2026-12-26T16:14:33+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1198,6 +1198,22 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "_hYoXf_n_-o"
+    },
+    {
+      "video_id": "0JuIitj5egY",
+      "publish_timestamp": "2026-12-26T17:01:43Z",
+      "format": "long",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 427.15,
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "topic_id": "money-07",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "duration_tier": "extended_7_9m",
+      "thumbnail_archetype": "split_contrast",
+      "thumbnail_variant": "variant_a"
     }
   ]
 }

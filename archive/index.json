@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-26T11:44:16+00:00",
+  "updated_at": "2026-12-26T16:14:33+00:00",
   "entries": [
-    {
-      "id": "short-115046-money-04",
-      "archive_rel_dir": "2026-12-23/short-115046-money-04",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-04",
-      "title": "Six-year car loan adds $2,250 hidden cost",
-      "created_at": "2026-12-23T11:50:46+00:00",
-      "archived_at": "2026-12-23T11:52:23+00:00",
-      "expires_at": "2026-12-26T11:50:46+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "v_XDhlh1yqk",
-          "publish_at": "2026-12-23T11:55:34Z"
-        }
-      }
-    },
     {
       "id": "short-202544-money-33",
       "archive_rel_dir": "2026-12-23/short-202544-money-33",
@@ -219,6 +199,26 @@
           "status": "published",
           "video_id": "L1PWARvZw5Q",
           "publish_at": "2026-12-26T11:59:32Z"
+        }
+      }
+    },
+    {
+      "id": "longform-155911-money-07",
+      "archive_rel_dir": "2026-12-26/longform-155911-money-07",
+      "content_mode": "longform",
+      "video_format": "long",
+      "sample": false,
+      "topic_id": "money-07",
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "created_at": "2026-12-26T15:59:11+00:00",
+      "archived_at": "2026-12-26T16:14:33+00:00",
+      "expires_at": "2026-12-29T15:59:11+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "0JuIitj5egY",
+          "publish_at": "2026-12-26T17:01:43Z"
         }
       }
     }
