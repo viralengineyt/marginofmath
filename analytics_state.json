@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-26T02:30:16+00:00",
+  "updated_at": "2026-12-26T03:25:32+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1167,6 +1167,20 @@
       "duration_sec": 30.98,
       "title": "Why a 50% gain won't fix a 50% loss",
       "topic_id": "recovery-base",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "_hYoXf_n_-o"
+    },
+    {
+      "video_id": "UfJZUGys0LA",
+      "publish_timestamp": "2026-12-26T04:07:48Z",
+      "format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 25.1,
+      "title": "$40 for two, $20 alone: the BOGO trap",
+      "topic_id": "money-11",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "_hYoXf_n_-o"
