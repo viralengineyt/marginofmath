@@ -2384,5 +2384,63 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "QoO1rBjwZ6s",
+    "title": "Why Free Shipping Costs You $320 a Year",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "0JuIitj5egY",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
+    "companion_explainer": {
+      "video_id": "0JuIitj5egY",
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "url": "https://youtu.be/0JuIitj5egY",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 62.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "0JuIitj5egY",
+      "related_video": "0JuIitj5egY",
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "url": "https://youtu.be/0JuIitj5egY",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
+      "studio_edit_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-27T21:02:24Z",
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 45.48,
+    "studio_edit_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/comments",
+    "created_at": "2026-12-27T20:13:29+00:00",
+    "topic_id": "money-13",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "grocery_aisle",
+    "opening_hook": "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+    "closing_line": "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+    "scenes_used": [
+      "grocery_aisle",
+      "grocery_aisle",
+      "grocery_aisle",
+      "thinking_pause",
+      "explainer",
+      "grocery_aisle"
+    ]
   }
 ]

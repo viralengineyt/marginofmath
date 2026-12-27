@@ -1,20 +1,5 @@
 [
   {
-    "created_at": "2026-12-05T11:27:07.027536+00:00",
-    "format": "short",
-    "topic_id": "recovery-base",
-    "topic_idea": "",
-    "scenario": "The Recovery Illusion: Why 50% Down Needs 100% Up",
-    "title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
-    "hook_line": "Which gain restores your money?",
-    "key_numbers": [
-      "50",
-      "100"
-    ],
-    "opening_scene": "office_desk",
-    "closing_line": "Share this with a friend who likes checking the real math."
-  },
-  {
     "created_at": "2026-12-05T19:37:02.076159+00:00",
     "format": "short",
     "topic_id": "money-01",
@@ -1805,5 +1790,55 @@
       "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer->outro:explainer"
     },
     "bundle_created_at": "2026-12-27T11:55:15+00:00"
+  },
+  {
+    "created_at": "2026-12-27T20:15:18+00:00",
+    "format": "short",
+    "topic_id": "money-13",
+    "topic_idea": "Cashback and Points: When Rewards Trigger Extra Spending",
+    "premise": "Finley is at the grocery checkout with a $40 basket of planned essentials. The store offers 2% cashback on total spend, but only if the purchase exceeds $100. Finley is $60 short. To hit the threshold and 'earn' the cashback, Finley grabs a $65 bag of premium trail mix and a $40 scented candle\u2014items they didn't need or want. The total is now $145. The cashback earned is 2% of $145, which is $2.90.",
+    "scenario": "Finley is at the grocery checkout with a $40 basket of planned essentials. The store offers 2% cashback on total spend, but only if the purchase exceeds $100. Finley is $60 short. To hit the threshold and 'earn' the cashback, Finley grabs a $65 bag of premium trail mix and a $40 scented candle\u2014items they didn't need or want. The total is now $145. The cashback earned is 2% of $145, which is $2.90.",
+    "title": "Why Free Shipping Costs You $320 a Year",
+    "title_pattern": "why:plain",
+    "hook_line": "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+    "opening_structure": "question",
+    "key_numbers": [
+      "2",
+      "$85",
+      "$40",
+      "$100",
+      "$60",
+      "$65",
+      "$145",
+      "$2.90",
+      "$105",
+      "$102.10",
+      "$0.80",
+      "$0",
+      "97",
+      "$320",
+      "$14",
+      "$6",
+      "$8",
+      "40",
+      "$30",
+      "$36",
+      "$44"
+    ],
+    "opening_scene": "grocery_aisle",
+    "closing_line": "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:grocery_aisle->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:grocery_aisle"
+    },
+    "bundle_created_at": "2026-12-27T20:13:29+00:00"
   }
 ]

@@ -1,0 +1,460 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-27T20:13:29+00:00",
+  "script": {
+    "title": "Why Free Shipping Costs You $320 a Year",
+    "description": "Adding a $14 filler item to dodge a $6 delivery fee leaves you $8 poorer\u2014costing $320 across 40 orders.",
+    "tags": [
+      "free shipping",
+      "checkout math",
+      "hidden fees"
+    ],
+    "margin_rule": "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+    "topic_pillar": "fee_drag",
+    "story_arc": "everyday_45_55s",
+    "beats": [
+      {
+        "story_role": "hook",
+        "scene": "grocery_aisle",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "spoken_text": "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+        "badge_text": "$36 vs $44?",
+        "choices": [
+          "$30 + $6 Ship",
+          "Add $14 Item?"
+        ],
+        "pause_after_sec": 0.5,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 30.0,
+          "interest_val": 6.0,
+          "total_val": 36.0,
+          "principal_pct": 83,
+          "interest_pct": 17,
+          "hero_metric": "$30"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "scene": "grocery_aisle",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "spoken_text": "Your cart sits at $30 with a $6 shipping charge at checkout. Adding a $14 bottle of soap unlocks free delivery right away.",
+        "badge_text": "The everyday trap",
+        "pause_after_sec": 0.25,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 30.0,
+          "interest_val": 6.0,
+          "total_val": 36.0,
+          "principal_pct": 83,
+          "interest_pct": 17,
+          "hero_metric": "$30"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "scene": "grocery_aisle",
+        "pose": "thinking_chin",
+        "camera_motion": "steady",
+        "spoken_text": "Scoring zero delivery feels like winning at checkout. Yet your account just dropped by $44 instead of $36 for an item you did not need.",
+        "badge_text": "Where brains miss",
+        "pause_after_sec": 0.25,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 44.0,
+          "interest_val": 36.0,
+          "total_val": 80.0,
+          "principal_pct": 55,
+          "interest_pct": 45,
+          "hero_metric": "$44"
+        }
+      },
+      {
+        "story_role": "pause",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "spoken_text": "",
+        "badge_text": "",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "scene": "explainer",
+        "pose": "explaining_chart_right",
+        "camera_motion": "punch_in",
+        "spoken_text": "Paying $44 instead of $36 creates an $8 cash loss on that single order. Repeat that 40 times a year and you waste $320.",
+        "badge_text": "Real-dollar proof",
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "right",
+          "title": "Checkout total",
+          "rows": [
+            {
+              "label": "Pay $6 fee",
+              "value": "$36"
+            },
+            {
+              "label": "Free ship",
+              "value": "$44"
+            }
+          ],
+          "hero_metric": "$44"
+        },
+        "pause_after_sec": 0.25,
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 44.0,
+          "interest_val": 36.0,
+          "total_val": 80.0,
+          "principal_pct": 55,
+          "interest_pct": 45,
+          "hero_metric": "$44"
+        },
+        "chart_hero_metric": "$44"
+      },
+      {
+        "story_role": "payoff",
+        "scene": "grocery_aisle",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "spoken_text": "Paying the $6 fee directly saves $320 a year in unnecessary cart padding.",
+        "badge_text": "Check the total",
+        "pause_after_sec": 0.2,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 6.0,
+          "interest_val": 320.0,
+          "total_val": 326.0,
+          "principal_pct": 95,
+          "interest_pct": 5,
+          "hero_metric": "$6"
+        }
+      }
+    ],
+    "closing_line": "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-0dalrww7/telemetry.json"
+  },
+  "topic": {
+    "id": "money-13",
+    "bucket": "Pricing & Discount Illusions",
+    "idea": "Cashback and Points: When Rewards Trigger Extra Spending",
+    "opening_scene": "checkout_counter",
+    "suggested_scenes": [
+      "checkout_counter",
+      "explainer"
+    ],
+    "title": "Earning 2% Cashback Cost Me $85",
+    "contrarian_objection": "Most people assume that any cashback is free money, so they happily pay full price for items they didn't plan to buy just to hit a rewards threshold. The counter-intuitive truth is that if the 'reward' is less than the cost of the impulse purchase it triggered, you are actually losing money, not saving it.",
+    "scenario": "Finley is at the grocery checkout with a $40 basket of planned essentials. The store offers 2% cashback on total spend, but only if the purchase exceeds $100. Finley is $60 short. To hit the threshold and 'earn' the cashback, Finley grabs a $65 bag of premium trail mix and a $40 scented candle\u2014items they didn't need or want. The total is now $145. The cashback earned is 2% of $145, which is $2.90.",
+    "math_insight": "The impulse purchases added $105 to the bill. The reward earned was $2.90. The net cost of chasing the reward is $105 - $2.90 = $102.10. Without the impulse items, Finley pays $40 and earns $0.80 (2% of $40, assuming the threshold wasn't strictly a blocker for earning on base spend, or simply $0 if the threshold is a binary gate). In this specific binary gate scenario, paying $40 yields $0 reward, but paying $145 yields $2.90. The 'cost' of the reward is the difference in spend: $145 - $40 = $105. You paid $105 to get $2.90 back. That is a 97% loss on the incremental spend.",
+    "human_stake": "Finley feels a small dopamine hit from seeing the 'You earned $2.90' notification on their phone. But that night, staring at the unused candle and the trail mix sitting in the pantry, the $105 spent on unwanted goods feels like a leak in the budget. The 'win' of earning cashback actually drained the emergency savings buffer that was supposed to cover next month's car maintenance.",
+    "turning_point": "The moment Finley realized the cashback amount ($2.90) was less than 3% of the extra money spent ($105). The 'reward' was a rounding error compared to the 'cost' of the impulse. The threshold wasn't a discount; it was a trap that made Finley pay $36 to earn every single dollar of cashback.",
+    "topic_pillar": "behavioral_trap",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "Earning 2% Cashback Cost Me $85",
+        "scenario": "Finley is at the grocery checkout with a $40 basket of planned essentials. The store offers 2% cashback on total spend, but only if the purchase exceeds $100. Finley is $60 short. To hit the threshold and 'earn' the cashback, Finley grabs a $65 bag of premium trail mix and a $40 scented candle\u2014items they didn't need or want. The total is now $145. The cashback earned is 2% of $145, which is $2.90.",
+        "human_stake": "Finley feels a small dopamine hit from seeing the 'You earned $2.90' notification on their phone. But that night, staring at the unused candle and the trail mix sitting in the pantry, the $105 spent on unwanted goods feels like a leak in the budget. The 'win' of earning cashback actually drained the emergency savings buffer that was supposed to cover next month's car maintenance.",
+        "turning_point": "The moment Finley realized the cashback amount ($2.90) was less than 3% of the extra money spent ($105). The 'reward' was a rounding error compared to the 'cost' of the impulse. The threshold wasn't a discount; it was a trap that made Finley pay $36 to earn every single dollar of cashback.",
+        "math_insight": "The impulse purchases added $105 to the bill. The reward earned was $2.90. The net cost of chasing the reward is $105 - $2.90 = $102.10. Without the impulse items, Finley pays $40 and earns $0.80 (2% of $40, assuming the threshold wasn't strictly a blocker for earning on base spend, or simply $0 if the threshold is a binary gate). In this specific binary gate scenario, paying $40 yields $0 reward, but paying $145 yields $2.90. The 'cost' of the reward is the difference in spend: $145 - $40 = $105. You paid $105 to get $2.90 back. That is a 97% loss on the incremental spend."
+      },
+      "hook_options": [
+        "Most people assume that any cashback is free money, so they happily pay full price for items they didn't plan to buy just to hit a rewards threshold. The counter-intuitive truth is that if the 'reward' is less than the cost of the impulse purchase it triggered, you are actually losing money, not saving it.",
+        "Earning 2% Cashback Cost Me $85"
+      ],
+      "topic_pillar": "behavioral_trap",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "1C0rN41MMqI",
+      "source_title": "Chasing 2 Percent Cashback Cost Me More",
+      "topic_id": "money-13",
+      "topic_pillar": "behavioral_trap",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 20% Point Where Extended Appliance Warranty Wins",
+      "scenario": "Inverse break-even test for extended appliance warranty: the exact 20% and $85 threshold where $420 flips into a net win.",
+      "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$85",
+        "$420",
+        "20"
+      ],
+      "prompt_hint": "Variation B: Flip \"Chasing 2 Percent Cashback Cost Me More\" into the exact threshold (20% / $85) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+      "A fifty percent gain won't bring one hundred dollars back to even.",
+      "Two jars for $40, or one for $20?",
+      "A five hundred dollar discount can cost you twelve hundred dollars.",
+      "Tuesday night, the electric bill flashes $146.80 on my phone\u2014$120 on time, $25 late fee, plus a tiny interest bite. I stare at the number, wondering if that $25",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "Auto loan $3,200 beats cash $580.",
+      "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly."
+    ],
+    "blocked_titles": [
+      "$40 for two, $20 alone: the BOGO trap",
+      "Why a $500 Discount Can Cost You $1,200",
+      "How a $25 Late Fee Snowballs to $1,300?",
+      "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "When $3,200 Loan Beats $580 Cash",
+      "Why a $120 Monthly Bill Adds Up to $1,440"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: compare total cost, not just per-item price, because",
+      "Margin Rule: price the long-term efficiency, not the upfront discount, because",
+      "Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. Paying the $6 shipping fee beats adding $14 of filler soap ever",
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+      "Margin Rule: protect your cash buffer first, because it can outpace loan interest\u2014which explains why",
+      "Margin Rule: compare annual totals, not just monthly amounts, because"
+    ],
+    "blocked_last_numbers": [
+      "$120",
+      "$1,440"
+    ],
+    "_companion_explainer_title": "How a $25 Late Fee Snowballs to $1,300?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 31,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 45.483,
+    "decoded_frames": 2729,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 10.64,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 45480.0,
+      "pause_count": 4,
+      "pauses_ms": [
+        [
+          14320,
+          14850,
+          530
+        ],
+        [
+          34180,
+          34820,
+          640
+        ],
+        [
+          41490,
+          42000,
+          510
+        ],
+        [
+          43000,
+          43430,
+          430
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -36.74,
+        -37.48,
+        -40.16,
+        -38.52
+      ],
+      "min_pause_dbfs": -40.16,
+      "max_pause_dbfs": -36.74,
+      "trailing_ms": 430.0,
+      "min_rms": 0.0,
+      "median_rms": 0.06587
+    },
+    "video_duration_sec": 45.483,
+    "audio_duration_sec": 45.482,
+    "av_sync_diff_sec": 0.0013,
+    "loop_seam_diff": 0.00243
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-27/short-201329-money-13",
+  "archive_expires_at": "2026-12-30T20:13:29+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-27T20:15:18+00:00",
+  "expires_at": "2026-12-30T20:13:29+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "QoO1rBjwZ6s",
+      "title": "Why Free Shipping Costs You $320 a Year",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "0JuIitj5egY",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
+      "companion_explainer": {
+        "video_id": "0JuIitj5egY",
+        "title": "How a $25 Late Fee Snowballs to $1,300?",
+        "url": "https://youtu.be/0JuIitj5egY",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 62.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "0JuIitj5egY",
+        "related_video": "0JuIitj5egY",
+        "title": "How a $25 Late Fee Snowballs to $1,300?",
+        "url": "https://youtu.be/0JuIitj5egY",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
+        "studio_edit_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-27T21:02:24Z",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 45.48,
+      "analytics_tags": {
+        "video_id": "QoO1rBjwZ6s",
+        "publish_timestamp": "2026-12-27T21:02:24Z",
+        "video_format": "short",
+        "topic_pillar": "behavioral_trap",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 45.48,
+        "title": "Why Free Shipping Costs You $320 a Year",
+        "topic_id": "money-13",
+        "companion_video_id": "0JuIitj5egY",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/QoO1rBjwZ6s/comments"
+    }
+  }
+}

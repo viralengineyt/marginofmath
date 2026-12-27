@@ -1,47 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-27T11:56:53+00:00",
+  "updated_at": "2026-12-27T20:15:18+00:00",
   "entries": [
-    {
-      "id": "short-120111-money-37",
-      "archive_rel_dir": "2026-12-24/short-120111-money-37",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-37",
-      "title": "The $500 Salary Gap That Grows to $45,000",
-      "created_at": "2026-12-24T12:01:11+00:00",
-      "archived_at": "2026-12-24T12:02:58+00:00",
-      "expires_at": "2026-12-27T12:01:11+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "5kkpxz9E7EA",
-          "publish_at": "2026-12-24T12:51:10Z"
-        }
-      }
-    },
-    {
-      "id": "longform-155920-money-06",
-      "archive_rel_dir": "2026-12-24/longform-155920-money-06",
-      "content_mode": "longform",
-      "video_format": "long",
-      "sample": false,
-      "topic_id": "money-06",
-      "title": "Does a $0 Transfer Fee Really Save Money?",
-      "created_at": "2026-12-24T15:59:20+00:00",
-      "archived_at": "2026-12-24T16:14:06+00:00",
-      "expires_at": "2026-12-27T15:59:20+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "_hYoXf_n_-o",
-          "publish_at": "2026-12-24T16:37:09Z"
-        }
-      }
-    },
     {
       "id": "short-202119-shipping-threshold",
       "archive_rel_dir": "2026-12-24/short-202119-shipping-threshold",
@@ -239,6 +199,26 @@
           "status": "published",
           "video_id": "DRfUPB_J0gE",
           "publish_at": "2026-12-27T12:43:00Z"
+        }
+      }
+    },
+    {
+      "id": "short-201329-money-13",
+      "archive_rel_dir": "2026-12-27/short-201329-money-13",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-13",
+      "title": "Why Free Shipping Costs You $320 a Year",
+      "created_at": "2026-12-27T20:13:29+00:00",
+      "archived_at": "2026-12-27T20:15:18+00:00",
+      "expires_at": "2026-12-30T20:13:29+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "QoO1rBjwZ6s",
+          "publish_at": "2026-12-27T21:02:24Z"
         }
       }
     }
