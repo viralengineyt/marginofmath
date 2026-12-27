@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated_at": "2026-12-26T20:19:51+00:00",
-  "last_sync_status": "windsor_seeded",
+  "updated_at": "2026-12-27T02:31:13+00:00",
+  "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
       "video_id": "TIWe75MukEY",
