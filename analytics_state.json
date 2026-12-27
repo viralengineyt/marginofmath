@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-27T03:30:50+00:00",
+  "updated_at": "2026-12-27T11:56:53+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1242,6 +1242,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "DRfUPB_J0gE",
+      "publish_timestamp": "2026-12-27T12:43:00Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 39.0,
+      "title": "Why a $120 Monthly Bill Adds Up to $1,440",
+      "topic_id": "money-29",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "0JuIitj5egY"
     }
   ]
 }

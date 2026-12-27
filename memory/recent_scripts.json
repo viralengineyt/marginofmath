@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-05T03:37:18.611784+00:00",
-    "format": "short",
-    "topic_id": "shipping-threshold",
-    "topic_idea": "",
-    "scenario": "The Shipping Threshold Trap",
-    "title": "The Shipping Threshold Trap",
-    "hook_line": "Which option would you pick?",
-    "key_numbers": [],
-    "opening_scene": "checkout_counter",
-    "closing_line": "Share this with a friend who always pads their cart for free shipping."
-  },
-  {
     "created_at": "2026-12-05T11:27:07.027536+00:00",
     "format": "short",
     "topic_id": "recovery-base",
@@ -1785,5 +1773,37 @@
       "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:office_desk"
     },
     "bundle_created_at": "2026-12-27T03:29:10+00:00"
+  },
+  {
+    "created_at": "2026-12-27T11:56:53+00:00",
+    "format": "short",
+    "topic_id": "money-29",
+    "topic_idea": "Annualizing Monthly Bills to See Their True Weight",
+    "premise": "A $120 monthly expense feels small, but over a year it becomes a big chunk of your budget. I break down the numbers so you can see the true weight and decide where to cut.",
+    "scenario": "A $120 monthly expense feels small, but over a year it becomes a big chunk of your budget. I break down the numbers so you can see the true weight and decide where to cut.",
+    "title": "Why a $120 Monthly Bill Adds Up to $1,440",
+    "title_pattern": "why:plain",
+    "hook_line": "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$120",
+      "$1,440"
+    ],
+    "opening_scene": "living_room_storm",
+    "closing_line": "Margin Rule: compare annual totals, not just monthly amounts, because",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "stressed",
+        "thinking_chin",
+        "thinking",
+        "explaining_chart_left",
+        "explaining_chart_right",
+        "confident_rule",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer->outro:explainer"
+    },
+    "bundle_created_at": "2026-12-27T11:55:15+00:00"
   }
 ]

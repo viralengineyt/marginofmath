@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-27T03:30:50+00:00",
+  "updated_at": "2026-12-27T11:56:53+00:00",
   "entries": [
-    {
-      "id": "short-033107-money-14",
-      "archive_rel_dir": "2026-12-24/short-033107-money-14",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-14",
-      "title": "When $8 Delivery Beats $5 Pickup",
-      "created_at": "2026-12-24T03:31:07+00:00",
-      "archived_at": "2026-12-24T03:32:57+00:00",
-      "expires_at": "2026-12-27T03:31:07+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "s9P3V_CaCXk",
-          "publish_at": "2026-12-24T03:58:13Z"
-        }
-      }
-    },
     {
       "id": "short-120111-money-37",
       "archive_rel_dir": "2026-12-24/short-120111-money-37",
@@ -239,6 +219,26 @@
           "status": "published",
           "video_id": "RhBL-cDsyl4",
           "publish_at": "2026-12-27T04:08:00Z"
+        }
+      }
+    },
+    {
+      "id": "short-115515-money-29",
+      "archive_rel_dir": "2026-12-27/short-115515-money-29",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-29",
+      "title": "Why a $120 Monthly Bill Adds Up to $1,440",
+      "created_at": "2026-12-27T11:55:15+00:00",
+      "archived_at": "2026-12-27T11:56:53+00:00",
+      "expires_at": "2026-12-30T11:55:15+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "DRfUPB_J0gE",
+          "publish_at": "2026-12-27T12:43:00Z"
         }
       }
     }
