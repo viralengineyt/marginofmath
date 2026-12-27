@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-26T20:19:51+00:00",
+  "updated_at": "2026-12-27T03:30:50+00:00",
   "entries": [
-    {
-      "id": "short-202544-money-33",
-      "archive_rel_dir": "2026-12-23/short-202544-money-33",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-33",
-      "title": "Why $25,000 Cash Loses $4,450 in 5 Years",
-      "created_at": "2026-12-23T20:25:44+00:00",
-      "archived_at": "2026-12-23T20:27:38+00:00",
-      "expires_at": "2026-12-26T20:25:44+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "nNzE7v9PpPQ",
-          "publish_at": "2026-12-23T20:56:45Z"
-        }
-      }
-    },
     {
       "id": "short-033107-money-14",
       "archive_rel_dir": "2026-12-24/short-033107-money-14",
@@ -239,6 +219,26 @@
           "status": "published",
           "video_id": "5aR9r65SFwI",
           "publish_at": "2026-12-26T20:43:08Z"
+        }
+      }
+    },
+    {
+      "id": "short-032910-money-05",
+      "archive_rel_dir": "2026-12-27/short-032910-money-05",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-05",
+      "title": "When $3,200 Loan Beats $580 Cash",
+      "created_at": "2026-12-27T03:29:10+00:00",
+      "archived_at": "2026-12-27T03:30:50+00:00",
+      "expires_at": "2026-12-30T03:29:10+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "RhBL-cDsyl4",
+          "publish_at": "2026-12-27T04:08:00Z"
         }
       }
     }

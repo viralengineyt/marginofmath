@@ -1,17 +1,5 @@
 [
   {
-    "created_at": "2026-12-04T19:51:26.866232+00:00",
-    "format": "short",
-    "topic_id": "money-26",
-    "topic_idea": "",
-    "scenario": "The Hidden Cost of Cheaper Condos",
-    "title": "The Hidden Cost of Cheaper Condos",
-    "hook_line": "Which condo actually costs less?",
-    "key_numbers": [],
-    "opening_scene": "living_room_storm",
-    "closing_line": "Share this with a friend who checks the final total before tapping buy."
-  },
-  {
     "created_at": "2026-12-05T03:37:18.611784+00:00",
     "format": "short",
     "topic_id": "shipping-threshold",
@@ -1761,5 +1749,41 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
     },
     "bundle_created_at": "2026-12-26T20:17:50+00:00"
+  },
+  {
+    "created_at": "2026-12-27T03:30:50+00:00",
+    "format": "short",
+    "topic_id": "money-05",
+    "topic_idea": "Debt Snowball vs Avalanche: Why Math and Motivation Clash",
+    "premise": "Deciding between paying off a $3,200 auto loan at 5% and keeping a $580 emergency fund can change your net money after five years. The choice affects your cash buffer and interest savings. Consider the long-term impact on your finances.",
+    "scenario": "Deciding between paying off a $3,200 auto loan at 5% and keeping a $580 emergency fund can change your net money after five years. The choice affects your cash buffer and interest savings. Consider the long-term impact on your finances.",
+    "title": "When $3,200 Loan Beats $580 Cash",
+    "title_pattern": "when:plain",
+    "hook_line": "Auto loan $3,200 beats cash $580.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$3,200",
+      "$580",
+      "5",
+      "5 years",
+      "$700",
+      "$800"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: protect your cash buffer first, because it can outpace loan interest\u2014which explains why",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "confident",
+        "thinking_chin",
+        "pointing_right",
+        "thinking",
+        "explaining_chart_left",
+        "explaining",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:office_desk"
+    },
+    "bundle_created_at": "2026-12-27T03:29:10+00:00"
   }
 ]

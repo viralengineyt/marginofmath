@@ -188,6 +188,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Use this exact beat order: ['hook', 'escalation', 'pause', 'revelation', 'revelation', 'payoff'].
 - **Files:** `engine/agents/director_gate.py`
 
+### 2026-12-27 08:53 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Expected five or six beat objects.
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-27` [streak_winner:wa2beLW99fY] Hit 7.9x short median views (335 vs median 42); queue fresh US/UK currency & escalated follow-up variations.

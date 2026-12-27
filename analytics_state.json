@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-27T02:31:13+00:00",
+  "updated_at": "2026-12-27T03:30:50+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1228,6 +1228,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "0JuIitj5egY"
+    },
+    {
+      "video_id": "RhBL-cDsyl4",
+      "publish_timestamp": "2026-12-27T04:08:00Z",
+      "format": "short",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 33.92,
+      "title": "When $3,200 Loan Beats $580 Cash",
+      "topic_id": "money-05",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "ir5DZFoltIo"
     }
   ]
 }
