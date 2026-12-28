@@ -1,0 +1,478 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-28T12:02:00+00:00",
+  "script": {
+    "title": "The $25 Dividend That Becomes $42",
+    "description": "Spending a small dividend on a coffee treat feels free, but it costs you more in the long run. Reinvesting even small payouts lets compounding do the heavy lifting for your future self.",
+    "instagram_caption": "That 'free' snack might actually cost you seventeen dollars in future growth. Reinvest the small wins.",
+    "tags": [
+      "dividend investing",
+      "compound interest",
+      "money habits",
+      "financial growth"
+    ],
+    "margin_rule": "Margin Rule: reinvest the small payouts, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Spending twenty-five dollars today costs you forty-two later.",
+        "badge_text": "Small payout, big cost",
+        "scene": "cafe",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.4,
+        "choices": [
+          "Spend the $25 now",
+          "Reinvest the $25"
+        ],
+        "shot_recipe": "deck-deal-fly-in",
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$25"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You get a twenty-five dollar dividend notification. It feels like free money for a fancy latte.",
+        "badge_text": "",
+        "scene": "cafe",
+        "pose": "looking_right",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$25"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "If you reinvest that twenty-five dollars at seven percent, it grows to about forty-two dollars in ten years.",
+        "badge_text": "7% annual return",
+        "scene": "explainer",
+        "pose": "explaining_chart_right",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "right",
+          "title": "10-Year Growth",
+          "rows": [
+            {
+              "label": "Spend today",
+              "value": "$0"
+            },
+            {
+              "label": "Reinvested",
+              "value": "$42"
+            }
+          ],
+          "hero_metric": "$25"
+        },
+        "shot_recipe": "math-focus",
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$25"
+        },
+        "chart_hero_metric": "$25"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "That pastry isn't just five dollars, it's seventeen dollars of lost growth.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$5"
+        }
+      }
+    ],
+    "topic_pillar": "compounding",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "How a $25 Late Fee Snowballs to $1,300?",
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "closing_line": "Margin Rule: reinvest the small payouts, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-9glh354u/telemetry.json"
+  },
+  "topic": {
+    "id": "money-21",
+    "bucket": "Compounding, Cash & Time Math",
+    "idea": "Reinvesting Small Gains vs Spending Every Payout",
+    "opening_scene": "explainer",
+    "suggested_scenes": [
+      "explainer",
+      "cafe"
+    ],
+    "title": "The $25 Dividend That Becomes $42",
+    "contrarian_objection": "Treating small payouts as 'found money' for coffee or snacks actually costs more than the snack itself.",
+    "scenario": "At a quiet cafe, Alex stares at a notification for a $25 dividend payout. It feels like a free lunch, a tiny reward for a month of discipline. The instinct is to treat it as a bonus\u2014a reason to upgrade the usual latte to a fancy seasonal brew or grab a pastry.",
+    "math_insight": "Reinvesting that $25 at a 7% annual return means it grows to roughly $42 in 10 years, whereas spending it today leaves a $0 balance and a $0 future return.",
+    "human_stake": "Alex wants to feel the immediate gratification of 'winning' at money, but every small treat is a tiny withdrawal from a future version of themselves.",
+    "turning_point": "The moment Alex realizes the 'free' $25 isn't just $25; it's the seed for a $42 future, making the pastry feel surprisingly expensive.",
+    "topic_pillar": "compounding",
+    "target_hook_pattern": "numeric_paradox",
+    "target_visual_recipe": "comparison_cards",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The $25 Dividend That Becomes $42",
+        "scenario": "At a quiet cafe, Alex stares at a notification for a $25 dividend payout. It feels like a free lunch, a tiny reward for a month of discipline. The instinct is to treat it as a bonus\u2014a reason to upgrade the usual latte to a fancy seasonal brew or grab a pastry.",
+        "human_stake": "Alex wants to feel the immediate gratification of 'winning' at money, but every small treat is a tiny withdrawal from a future version of themselves.",
+        "turning_point": "The moment Alex realizes the 'free' $25 isn't just $25; it's the seed for a $42 future, making the pastry feel surprisingly expensive.",
+        "math_insight": "Reinvesting that $25 at a 7% annual return means it grows to roughly $42 in 10 years, whereas spending it today leaves a $0 balance and a $0 future return."
+      },
+      "hook_options": [
+        "Treating small payouts as 'found money' for coffee or snacks actually costs more than the snack itself.",
+        "The $25 Dividend That Becomes $42"
+      ],
+      "topic_pillar": "compounding",
+      "visual_template": "comparison_cards",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "WKSrSy0-7qU",
+      "source_title": "The Recovery Illusion: Why 50% Down Needs 100% Up",
+      "topic_id": "recovery-base",
+      "topic_pillar": "compounding",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $48 on Dividend Auto-Reinvest Costs $2,496",
+      "scenario": "Comparing dividend auto-reinvest options at $48 versus $2,496 (6.5% spread) over a 12-month household budget.",
+      "hook_line": "Chasing 6.5% off dividend auto-reinvest drains $2,496 extra.",
+      "target_opening_structure": "statement",
+      "key_numbers": [
+        "$48",
+        "$2,496",
+        "6.5",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast The Recovery Illusion: Why 50% Down Needs 100% Up into a fresh dividend auto-reinvest scenario with distinct US $ amounts ($48 vs $2,496).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Two jars for $40, or one for $20?",
+      "A five hundred dollar discount can cost you twelve hundred dollars.",
+      "Tuesday night, the electric bill flashes $146.80 on my phone\u2014$120 on time, $25 late fee, plus a tiny interest bite. I stare at the number, wondering if that $25",
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "Auto loan $3,200 beats cash $580.",
+      "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly.",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?"
+    ],
+    "blocked_titles": [
+      "How a $25 Late Fee Snowballs to $1,300?",
+      "Why $25,000 Cash Loses $4,450 in 5 Years",
+      "When $3,200 Loan Beats $580 Cash",
+      "Why a $120 Monthly Bill Adds Up to $1,440",
+      "Why Free Shipping Costs You $320 a Year",
+      "Why Free Shipping Costs You $320 a Year"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "question",
+    "blocked_closings": [
+      "Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. Paying the $6 shipping fee beats adding $14 of filler soap ever",
+      "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
+      "Margin Rule: protect your cash buffer first, because it can outpace loan interest\u2014which explains why",
+      "Margin Rule: compare annual totals, not just monthly amounts, because",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why"
+    ],
+    "blocked_last_numbers": [
+      "$320",
+      "$14",
+      "$6",
+      "$8",
+      "40",
+      "$30",
+      "$36",
+      "$44"
+    ],
+    "_companion_explainer_title": "How a $25 Late Fee Snowballs to $1,300?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 31,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 26.55,
+    "decoded_frames": 1593,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 11.12,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 26530.0,
+      "pause_count": 9,
+      "pauses_ms": [
+        [
+          5730,
+          6250,
+          520
+        ],
+        [
+          12730,
+          13100,
+          370
+        ],
+        [
+          13300,
+          13640,
+          340
+        ],
+        [
+          13770,
+          14180,
+          410
+        ],
+        [
+          15960,
+          16420,
+          460
+        ],
+        [
+          16500,
+          16890,
+          390
+        ],
+        [
+          19320,
+          19950,
+          630
+        ],
+        [
+          21060,
+          21360,
+          300
+        ],
+        [
+          23280,
+          23760,
+          480
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -34.2,
+        -31.19,
+        -30.98,
+        -38.17,
+        -33.16,
+        -33.19,
+        -34.37,
+        -32.63,
+        -35.81
+      ],
+      "min_pause_dbfs": -38.17,
+      "max_pause_dbfs": -30.98,
+      "trailing_ms": 400.0,
+      "min_rms": 0.0,
+      "median_rms": 0.02337
+    },
+    "video_duration_sec": 26.55,
+    "audio_duration_sec": 26.538,
+    "av_sync_diff_sec": 0.012,
+    "loop_seam_diff": 0.00317
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-28/short-120200-money-21",
+  "archive_expires_at": "2026-12-31T12:02:00+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-28T12:09:03+00:00",
+  "expires_at": "2026-12-31T12:02:00+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "FlG9DsgT6hs",
+      "title": "The $25 Dividend That Becomes $42",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "0JuIitj5egY",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"How a $25 Late Fee Snowballs to $1,300?\": https://youtu.be/0JuIitj5egY",
+      "companion_explainer": {
+        "video_id": "0JuIitj5egY",
+        "title": "How a $25 Late Fee Snowballs to $1,300?",
+        "url": "https://youtu.be/0JuIitj5egY",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 74.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "0JuIitj5egY",
+        "related_video": "0JuIitj5egY",
+        "title": "How a $25 Late Fee Snowballs to $1,300?",
+        "url": "https://youtu.be/0JuIitj5egY",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"How a $25 Late Fee Snowballs to $1,300?\": https://youtu.be/0JuIitj5egY",
+        "studio_edit_url": "https://studio.youtube.com/video/FlG9DsgT6hs/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-28T13:01:18Z",
+      "topic_pillar": "compounding",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 26.55,
+      "analytics_tags": {
+        "video_id": "FlG9DsgT6hs",
+        "publish_timestamp": "2026-12-28T13:01:18Z",
+        "video_format": "short",
+        "topic_pillar": "compounding",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 26.55,
+        "title": "The $25 Dividend That Becomes $42",
+        "topic_id": "money-21",
+        "companion_video_id": "0JuIitj5egY",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/FlG9DsgT6hs/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/FlG9DsgT6hs/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/FlG9DsgT6hs/comments"
+    }
+  }
+}

@@ -2500,5 +2500,62 @@
       "explainer",
       "grocery_aisle"
     ]
+  },
+  {
+    "video_id": "FlG9DsgT6hs",
+    "title": "The $25 Dividend That Becomes $42",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "0JuIitj5egY",
+    "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"How a $25 Late Fee Snowballs to $1,300?\": https://youtu.be/0JuIitj5egY",
+    "companion_explainer": {
+      "video_id": "0JuIitj5egY",
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "url": "https://youtu.be/0JuIitj5egY",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 74.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "0JuIitj5egY",
+      "related_video": "0JuIitj5egY",
+      "title": "How a $25 Late Fee Snowballs to $1,300?",
+      "url": "https://youtu.be/0JuIitj5egY",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"How a $25 Late Fee Snowballs to $1,300?\": https://youtu.be/0JuIitj5egY",
+      "studio_edit_url": "https://studio.youtube.com/video/FlG9DsgT6hs/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Starting $300/mo at age 25 vs. age 35 at 8%\u2014is the age-25 lead closer to (A) $120k or (B) $380k by age 65?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-28T13:01:18Z",
+    "topic_pillar": "compounding",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "duration_sec": 26.55,
+    "studio_edit_url": "https://studio.youtube.com/video/FlG9DsgT6hs/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/FlG9DsgT6hs/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/FlG9DsgT6hs/comments",
+    "created_at": "2026-12-28T12:02:00+00:00",
+    "topic_id": "money-21",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "cafe",
+    "opening_hook": "Spending twenty-five dollars today costs you forty-two later.",
+    "closing_line": "Margin Rule: reinvest the small payouts, because",
+    "scenes_used": [
+      "cafe",
+      "cafe",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ]
   }
 ]

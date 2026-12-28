@@ -1,19 +1,5 @@
 [
   {
-    "created_at": "2026-12-06T03:21:07.342653+00:00",
-    "format": "short",
-    "topic_id": "money-03",
-    "topic_idea": "",
-    "scenario": "Why 0% Installment Plans Can Cost More Than Cash",
-    "title": "Why 0% Installment Plans Can Cost More Than Cash",
-    "hook_line": "Which payment option costs less?",
-    "key_numbers": [
-      "0"
-    ],
-    "opening_scene": "checkout_counter",
-    "closing_line": "Share this with a friend who checks the final total before tapping buy."
-  },
-  {
     "created_at": "2026-12-06T11:31:42.620880+00:00",
     "format": "short",
     "topic_id": "recovery-base",
@@ -1865,5 +1851,39 @@
       "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:grocery_aisle->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:grocery_aisle"
     },
     "bundle_created_at": "2026-12-28T03:49:40+00:00"
+  },
+  {
+    "created_at": "2026-12-28T12:09:03+00:00",
+    "format": "short",
+    "topic_id": "money-21",
+    "topic_idea": "Reinvesting Small Gains vs Spending Every Payout",
+    "premise": "At a quiet cafe, Alex stares at a notification for a $25 dividend payout. It feels like a free lunch, a tiny reward for a month of discipline. The instinct is to treat it as a bonus\u2014a reason to upgrade the usual latte to a fancy seasonal brew or grab a pastry.",
+    "scenario": "At a quiet cafe, Alex stares at a notification for a $25 dividend payout. It feels like a free lunch, a tiny reward for a month of discipline. The instinct is to treat it as a bonus\u2014a reason to upgrade the usual latte to a fancy seasonal brew or grab a pastry.",
+    "title": "The $25 Dividend That Becomes $42",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "Spending twenty-five dollars today costs you forty-two later.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$25",
+      "$42",
+      "7",
+      "10 years",
+      "$0",
+      "10"
+    ],
+    "opening_scene": "cafe",
+    "closing_line": "Margin Rule: reinvest the small payouts, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "looking_right",
+        "thinking",
+        "explaining_chart_right",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:cafe->escalation:cafe->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-28T12:02:00+00:00"
   }
 ]

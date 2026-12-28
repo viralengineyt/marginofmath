@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28T03:51:45+00:00",
+  "updated_at": "2026-12-28T12:09:03+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1284,6 +1284,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "_hYoXf_n_-o"
+    },
+    {
+      "video_id": "FlG9DsgT6hs",
+      "publish_timestamp": "2026-12-28T13:01:18Z",
+      "format": "short",
+      "topic_pillar": "compounding",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 26.55,
+      "title": "The $25 Dividend That Becomes $42",
+      "topic_id": "money-21",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "0JuIitj5egY"
     }
   ]
 }
