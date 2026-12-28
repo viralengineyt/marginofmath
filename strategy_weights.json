@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-27T02:31:13+00:00",
+  "updated_at": "2026-12-28T02:36:28+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -28,8 +28,8 @@
   "baseline": {
     "window_days": 30,
     "sample_count": 44,
-    "mean_engaged_views": 91.81,
-    "mean_average_view_percentage": 49.64,
+    "mean_engaged_views": 92.07,
+    "mean_average_view_percentage": 49.67,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 36,
+      "days_remaining": 35,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 111.11,
+      "required_daily_watch_hours": 114.28,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3183,
-      "inflation_drag": 0.1876,
-      "unit_price_math": 0.3301,
-      "hidden_fees": 0.381,
-      "savings_vs_investing": 0.3591,
+      "compounding": 0.317,
+      "inflation_drag": 0.1831,
+      "unit_price_math": 0.3313,
+      "hidden_fees": 0.3766,
+      "savings_vs_investing": 0.3612,
       "behavioral_trap": 0.15
     },
     "hook_pattern": {
-      "binary_choice_question": 0.2633,
-      "contrarian_claim": 0.2275,
-      "numeric_paradox": 0.1577,
-      "hidden_cost_reveal": 0.299
+      "binary_choice_question": 0.2606,
+      "contrarian_claim": 0.2281,
+      "numeric_paradox": 0.1565,
+      "hidden_cost_reveal": 0.2978
     },
     "visual_recipe": {
-      "comparison_cards": 0.3021,
-      "shelf_props": 0.178,
-      "animated_curve": 0.1967,
-      "receipt_breakdown": 0.2554
+      "comparison_cards": 0.2999,
+      "shelf_props": 0.1781,
+      "animated_curve": 0.1953,
+      "receipt_breakdown": 0.2533
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -84,47 +84,47 @@
     "topic_pillar": {
       "compounding": {
         "samples": 6,
-        "mean_score": 0.97,
+        "mean_score": 0.974,
         "mean_engaged_views": 65.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 55.7,
         "mean_average_view_percentage": 55.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3183
+        "weight": 0.317
       },
       "inflation_drag": {
         "samples": 4,
-        "mean_score": 0.84,
+        "mean_score": 0.839,
         "mean_engaged_views": 13.2,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 42.5,
         "mean_average_view_percentage": 42.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1876
+        "weight": 0.1831
       },
       "unit_price_math": {
         "samples": 5,
-        "mean_score": 1.014,
+        "mean_score": 1.024,
         "mean_engaged_views": 201.4,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 49.7,
         "mean_average_view_percentage": 49.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3301
+        "weight": 0.3313
       },
       "hidden_fees": {
         "samples": 15,
-        "mean_score": 0.924,
+        "mean_score": 0.923,
         "mean_engaged_views": 55.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 46.8,
         "mean_average_view_percentage": 46.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.381
+        "weight": 0.3766
       },
       "savings_vs_investing": {
         "samples": 7,
@@ -135,11 +135,11 @@
         "mean_mid_retention_pct": 61.9,
         "mean_average_view_percentage": 61.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3591
+        "weight": 0.3612
       },
       "behavioral_trap": {
         "samples": 7,
-        "mean_score": 0.948,
+        "mean_score": 0.945,
         "mean_engaged_views": 75.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
@@ -152,93 +152,93 @@
     "hook_pattern": {
       "binary_choice_question": {
         "samples": 21,
-        "mean_score": 0.928,
+        "mean_score": 0.932,
         "mean_engaged_views": 73.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 40.5,
         "mean_average_view_percentage": 40.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2633
+        "weight": 0.2606
       },
       "contrarian_claim": {
         "samples": 6,
-        "mean_score": 1.016,
+        "mean_score": 1.018,
         "mean_engaged_views": 162.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 81.0,
         "mean_average_view_percentage": 81.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2275
+        "weight": 0.2281
       },
       "numeric_paradox": {
         "samples": 4,
-        "mean_score": 0.948,
+        "mean_score": 0.947,
         "mean_engaged_views": 54.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 52.2,
         "mean_average_view_percentage": 52.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1577
+        "weight": 0.1565
       },
       "hidden_cost_reveal": {
         "samples": 13,
-        "mean_score": 0.976,
+        "mean_score": 0.974,
         "mean_engaged_views": 92.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 48.9,
         "mean_average_view_percentage": 48.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.299
+        "weight": 0.2978
       }
     },
     "visual_recipe": {
       "comparison_cards": {
         "samples": 16,
-        "mean_score": 0.953,
+        "mean_score": 0.951,
         "mean_engaged_views": 86.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 49.5,
         "mean_average_view_percentage": 49.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3021
+        "weight": 0.2999
       },
       "shelf_props": {
         "samples": 7,
-        "mean_score": 1.003,
+        "mean_score": 1.005,
         "mean_engaged_views": 173.1,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 46.4,
         "mean_average_view_percentage": 46.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.178
+        "weight": 0.1781
       },
       "animated_curve": {
         "samples": 7,
-        "mean_score": 0.94,
+        "mean_score": 0.951,
         "mean_engaged_views": 87.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 43.9,
         "mean_average_view_percentage": 43.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1967
+        "weight": 0.1953
       },
       "receipt_breakdown": {
         "samples": 14,
-        "mean_score": 0.947,
+        "mean_score": 0.946,
         "mean_engaged_views": 52.6,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.1,
         "mean_average_view_percentage": 54.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2554
+        "weight": 0.2533
       }
     },
     "thumbnail_archetype": {
