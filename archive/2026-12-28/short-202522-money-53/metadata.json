@@ -3,7 +3,7 @@
   "content_mode": "short",
   "video_format": "short",
   "sample": false,
-  "created_at": "2026-12-25T12:15:29+00:00",
+  "created_at": "2026-12-28T20:25:22+00:00",
   "script": {
     "title": "Paying a 5% Loan Early Can Cost $5,300",
     "description": "Pouring $10,000 into a 5% loan instead of 8% compounding gives up $5,300 in net spread over 10 years.",
@@ -19,7 +19,7 @@
       {
         "story_role": "hook",
         "scene": "office_desk",
-        "pose": "neutral",
+        "pose": "confident",
         "camera_motion": "steady",
         "spoken_text": "Should you pay off a $10,000 loan at 5% or invest at 8%?",
         "badge_text": "5% vs 8%?",
@@ -30,27 +30,7 @@
         "pause_after_sec": 0.5,
         "shot_recipe": "deck-deal-fly-in",
         "transition_sec": 0.24,
-        "visual_recipe": "animated_curve",
-        "_math_model": {
-          "principal_val": 10000.0,
-          "interest_val": 2500.0,
-          "total_val": 12500.0,
-          "principal_pct": 95,
-          "interest_pct": 5,
-          "hero_metric": "5%"
-        }
-      },
-      {
-        "story_role": "escalation",
-        "scene": "office_desk",
-        "pose": "thinking",
-        "camera_motion": "steady",
-        "spoken_text": "Wiping out a $10,000 balance at 5% feels responsible on payday. Yet draining your cash also strips away your emergency cushion.",
-        "badge_text": "The everyday trap",
-        "pause_after_sec": 0.25,
-        "shot_recipe": "card-stack",
-        "transition_sec": 0.52,
-        "visual_recipe": "animated_curve",
+        "visual_recipe": "comparison_cards",
         "_math_model": {
           "principal_val": 10000.0,
           "interest_val": 2500.0,
@@ -64,13 +44,33 @@
         "story_role": "escalation",
         "scene": "office_desk",
         "pose": "thinking_chin",
+        "camera_motion": "zoom_in",
+        "spoken_text": "Wiping out a $10,000 balance at 5% feels responsible on payday. Yet draining your cash also strips away your emergency cushion.",
+        "badge_text": "The everyday trap",
+        "pause_after_sec": 0.25,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 10000.0,
+          "interest_val": 2500.0,
+          "total_val": 12500.0,
+          "principal_pct": 95,
+          "interest_pct": 5,
+          "hero_metric": "5%"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "scene": "office_desk",
+        "pose": "pointing_right",
         "camera_motion": "steady",
         "spoken_text": "Every extra dollar locked inside a fixed 5% loan can no longer compound at 8% or cover a surprise car repair.",
         "badge_text": "Where brains miss",
         "pause_after_sec": 0.25,
         "shot_recipe": "card-stack",
         "transition_sec": 0.52,
-        "visual_recipe": "animated_curve",
+        "visual_recipe": "comparison_cards",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
@@ -90,7 +90,7 @@
         "pause_after_sec": 0.6,
         "shot_recipe": "directional-paper-wipe",
         "transition_sec": 0.52,
-        "visual_recipe": "animated_curve",
+        "visual_recipe": "comparison_cards",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
@@ -104,7 +104,7 @@
         "story_role": "revelation",
         "scene": "explainer",
         "pose": "explaining_chart_right",
-        "camera_motion": "steady",
+        "camera_motion": "punch_in",
         "spoken_text": "Over ten years, $10,000 clearing 5% saves $6,289 in interest, while investing at 8% grows by $11,589\u2014leaving $5,300 more net worth.",
         "badge_text": "Real-dollar proof",
         "chart": {
@@ -121,24 +121,12 @@
               "value": "$21,589"
             }
           ],
-          "curve_a": [
-            7330.05,
-            9569.79,
-            12705.42,
-            16289.0
-          ],
-          "curve_b": [
-            7330.05,
-            12320.68,
-            17596.49,
-            21589.0
-          ],
           "hero_metric": "5%"
         },
         "pause_after_sec": 0.25,
         "shot_recipe": "math-focus",
         "transition_sec": 0.24,
-        "visual_recipe": "animated_curve",
+        "visual_recipe": "comparison_cards",
         "_math_model": {
           "principal_val": 10000.0,
           "interest_val": 6289.0,
@@ -152,14 +140,14 @@
       {
         "story_role": "payoff",
         "scene": "office_desk",
-        "pose": "confident",
+        "pose": "confident_rule",
         "camera_motion": "steady",
         "spoken_text": "Respecting the 3% rate spread keeps $5,300 working for you plus cash safety.",
         "badge_text": "Check the total",
         "pause_after_sec": 0.2,
         "shot_recipe": "payoff-hold",
         "transition_sec": 0.24,
-        "visual_recipe": "animated_curve",
+        "visual_recipe": "comparison_cards",
         "_math_model": {
           "principal_val": 5300.0,
           "interest_val": 1325.0,
@@ -172,20 +160,26 @@
     ],
     "closing_line": "Margin Rule: compare net rate spread and cash buffer\u2014which explains why",
     "trailing_silence_ms": 45.0,
-    "_telemetry_path": "/tmp/marginofmath-57_t52tm/telemetry.json"
+    "_telemetry_path": "/tmp/marginofmath-5j7cjjfr/telemetry.json"
   },
   "topic": {
-    "id": "money-01",
-    "bucket": "Contrarian Debt & Rate Math",
-    "idea": "When paying off low-rate debt reduces the cash buffer",
-    "opening_scene": "living_room_storm",
+    "id": "money-53",
+    "bucket": "Everyday Trade-Off Math",
+    "idea": "Extended Warranties: When Self-Insuring Wins the Math",
+    "opening_scene": "checkout_counter",
     "suggested_scenes": [
-      "living_room_storm",
+      "checkout_counter",
       "explainer"
     ],
+    "title": "Why the $199 Protection Plan Backfires",
+    "contrarian_objection": "Most people assume the extended warranty is the 'safe' choice because it feels like insurance, but for the majority of reliable electronics, it is actually a premium paid for a risk that statistically almost never materializes.",
+    "scenario": "Finley is at the electronics store checkout with a new $800 laptop. The register screen shows a $199 'Total Protection Plan' for three years. Finley's old laptop died in year four, so the instinct is to buy the peace of mind. The cashier highlights that the plan covers accidental damage, which makes it feel like a must-have safety net for a high-value purchase.",
+    "math_insight": "The base failure rate for a mid-range laptop in the first three years is roughly 4-5%. If the laptop breaks, the repair or replacement cost is high, but the probability is low. The cost of the plan is $199. If you self-insure, you set aside $199 in a savings account. If the laptop breaks (5% chance), you spend that $199 on a repair (which is often less than a full replacement). If it doesn't break (95% chance), you still have that $199 cash in your pocket. The expected value of the warranty is negative because you are paying a fixed fee for a low-probability event, whereas self-insuring only costs you money if the event actually happens, and you retain the capital in the likely scenario.",
+    "human_stake": "Finley is trying to build a $500 emergency buffer for upcoming car maintenance. Spending $199 on a warranty drains nearly 40% of that target buffer in one transaction, leaving Finley exposed to the exact kind of unexpected expense the buffer was meant to cover.",
+    "turning_point": "Finley looks at the fine print on the warranty card. It requires a $50 deductible for any claim. This means the maximum payout is effectively lower, and the probability of a claim being denied due to 'wear and tear' vs. 'accidental damage' is high. The turning point is realizing that the $199 fee is not just a premium; it is a sunk cost that disappears if the laptop survives, whereas the self-insured cash remains usable for any other emergency.",
     "topic_pillar": "savings_vs_investing",
-    "target_hook_pattern": "contrarian_claim",
-    "target_visual_recipe": "animated_curve",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "comparison_cards",
     "retention_guidance": {
       "status": "fallback_error: HttpError",
       "mcp_sources": [],
@@ -201,10 +195,19 @@
       "format": "short",
       "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
       "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
-      "angle": {},
-      "hook_options": [],
+      "angle": {
+        "title": "Why the $199 Protection Plan Backfires",
+        "scenario": "Finley is at the electronics store checkout with a new $800 laptop. The register screen shows a $199 'Total Protection Plan' for three years. Finley's old laptop died in year four, so the instinct is to buy the peace of mind. The cashier highlights that the plan covers accidental damage, which makes it feel like a must-have safety net for a high-value purchase.",
+        "human_stake": "Finley is trying to build a $500 emergency buffer for upcoming car maintenance. Spending $199 on a warranty drains nearly 40% of that target buffer in one transaction, leaving Finley exposed to the exact kind of unexpected expense the buffer was meant to cover.",
+        "turning_point": "Finley looks at the fine print on the warranty card. It requires a $50 deductible for any claim. This means the maximum payout is effectively lower, and the probability of a claim being denied due to 'wear and tear' vs. 'accidental damage' is high. The turning point is realizing that the $199 fee is not just a premium; it is a sunk cost that disappears if the laptop survives, whereas the self-insured cash remains usable for any other emergency.",
+        "math_insight": "The base failure rate for a mid-range laptop in the first three years is roughly 4-5%. If the laptop breaks, the repair or replacement cost is high, but the probability is low. The cost of the plan is $199. If you self-insure, you set aside $199 in a savings account. If the laptop breaks (5% chance), you spend that $199 on a repair (which is often less than a full replacement). If it doesn't break (95% chance), you still have that $199 cash in your pocket. The expected value of the warranty is negative because you are paying a fixed fee for a low-probability event, whereas self-insuring only costs you money if the event actually happens, and you retain the capital in the likely scenario."
+      },
+      "hook_options": [
+        "Most people assume the extended warranty is the 'safe' choice because it feels like insurance, but for the majority of reliable electronics, it is actually a premium paid for a risk that statistically almost never materializes.",
+        "Why the $199 Protection Plan Backfires"
+      ],
       "topic_pillar": "savings_vs_investing",
-      "visual_template": "animated_curve",
+      "visual_template": "comparison_cards",
       "proven_on_this_channel": [
         {
           "title": "Why 0% Installment Plans Can Cost More Than Cash",
@@ -276,22 +279,22 @@
       "status": "pending"
     },
     "blocked_hooks": [
-      "$12,000 car loan, 72 months at $180 a month lands on the screen\u2014looks cheap, right?",
-      "Six-year loan adds $2,250 cost.",
+      "A five hundred dollar discount can cost you twelve hundred dollars.",
+      "Tuesday night, the electric bill flashes $146.80 on my phone\u2014$120 on time, $25 late fee, plus a tiny interest bite. I stare at the number, wondering if that $25",
       "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
-      "$8 delivery beats $5 pickup?",
-      "A $500 raise, $45k loss later",
-      "It's Tuesday, my checking sits at five hundred dollars and the app flashes a $0 transfer fee for moving the whole balance to a new account\u2014instant, no charge, l",
-      "$14 item adds $8 total.",
-      "A twenty-seven dollar pass drains nineteen dollars extra."
+      "Auto loan $3,200 beats cash $580.",
+      "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly.",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Spending twenty-five dollars today costs you forty-two later."
     ],
     "blocked_titles": [
       "Why $25,000 Cash Loses $4,450 in 5 Years",
-      "When $8 Delivery Beats $5 Pickup",
-      "The $500 Salary Gap That Grows to $45,000",
-      "Does a $0 Transfer Fee Really Save Money?",
-      "Why a $14 Add\u2011On Costs You $8",
-      "The $19 Hidden Cost of Cheaper Commutes"
+      "When $3,200 Loan Beats $580 Cash",
+      "Why a $120 Monthly Bill Adds Up to $1,440",
+      "Why Free Shipping Costs You $320 a Year",
+      "Why Free Shipping Costs You $320 a Year",
+      "The $25 Dividend That Becomes $42"
     ],
     "blocked_title_pattern": {
       "opener": "the_noun",
@@ -301,39 +304,41 @@
     "blocked_opening_structure": "statement",
     "blocked_closings": [
       "Margin Rule: measure real buying power, never the nominal balance\u2014which explains why",
-      "Margin Rule: add every hidden fee before comparing prices, \u2014which explains why",
-      "Margin Rule: negotiate your starting salary, because it locks in every future raise\u2014which explains why",
-      "Welcome to Act 3, where we stress-test the edge cases so you never follow a blind rule of thumb. Paying the $6 shipping fee beats adding $14 of filler soap ever",
-      "Margin Rule: add hidden fees before you add items, because",
-      "Margin Rule: calculate your total time cost, not just the fare, because"
+      "Margin Rule: protect your cash buffer first, because it can outpace loan interest\u2014which explains why",
+      "Margin Rule: compare annual totals, not just monthly amounts, because",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+      "Margin Rule: reinvest the small payouts, because"
     ],
     "blocked_last_numbers": [
-      "$19",
-      "$27",
-      "$47",
-      "$324",
-      "$2,376"
+      "$25",
+      "$42",
+      "7",
+      "10 years",
+      "$0",
+      "10"
     ],
     "_companion_explainer_title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer"
   },
   "assignment": null,
   "video_file": "video.mp4",
   "thumbnail_file": "",
+  "pre_publish_gate_warning": "Pre-publish deduplication gate blocked duplicate title: 'Paying a 5% Loan Early Can Cost $5,300'.",
   "mp4_qa_metrics": {
     "content_mode": "short",
     "video_path": "tmp/bundle/video.mp4",
-    "learned_rules_count": 30,
+    "learned_rules_count": 31,
     "width": 1080,
     "height": 1920,
     "fps": 60.0,
     "r_frame_rate": "60/1",
     "avg_frame_rate": "60/1",
-    "duration_sec": 48.667,
-    "decoded_frames": 2920,
+    "duration_sec": 48.217,
+    "decoded_frames": 2893,
     "anti_statue_ok": true,
     "inward_pointing_ok": true,
     "max_joint_jump_limit_deg": 11.0,
-    "max_joint_jump_deg": 37.44,
+    "max_joint_jump_deg": 10.34,
     "center_stage_symmetry_ok": true,
     "center_stage_zero_occlusion_ok": true,
     "caption_centering_ok": true,
@@ -345,7 +350,7 @@
     "isolated_margin_rule_pill": true,
     "audio": {
       "ok": true,
-      "total_ms": 48660.0,
+      "total_ms": 48210.0,
       "pause_count": 7,
       "pauses_ms": [
         [
@@ -359,69 +364,69 @@
           380
         ],
         [
-          19530,
-          19810,
-          280
+          13390,
+          14040,
+          650
         ],
         [
-          23470,
-          23910,
-          440
-        ],
-        [
-          29270,
-          29640,
+          23050,
+          23420,
           370
         ],
         [
-          36540,
-          37010,
+          28830,
+          29210,
+          380
+        ],
+        [
+          36230,
+          36700,
           470
         ],
         [
-          44340,
-          44670,
-          330
+          43800,
+          44110,
+          310
         ]
       ],
       "pause_rms_dbfs": [
         -35.79,
-        -32.49,
-        -36.95,
-        -33.92,
-        -37.53,
-        -39.48,
-        -37.44
+        -32.47,
+        -36.82,
+        -33.36,
+        -35.94,
+        -40.17,
+        -38.29
       ],
-      "min_pause_dbfs": -39.48,
-      "max_pause_dbfs": -32.49,
-      "trailing_ms": 430.0,
+      "min_pause_dbfs": -40.17,
+      "max_pause_dbfs": -32.47,
+      "trailing_ms": 440.0,
       "min_rms": 0.0,
-      "median_rms": 0.06104
+      "median_rms": 0.05562
     },
-    "video_duration_sec": 48.667,
-    "audio_duration_sec": 48.661,
-    "av_sync_diff_sec": 0.0057,
-    "loop_seam_diff": 0.00211
+    "video_duration_sec": 48.217,
+    "audio_duration_sec": 48.213,
+    "av_sync_diff_sec": 0.0037,
+    "loop_seam_diff": 0.00207
   },
   "theme_name": "money_psychology",
   "palette": null,
-  "archive_rel_dir": "2026-12-25/short-121529-money-01",
-  "archive_expires_at": "2026-12-28T12:15:29+00:00",
+  "archive_rel_dir": "2026-12-28/short-202522-money-53",
+  "archive_expires_at": "2026-12-31T20:25:22+00:00",
   "retention_days": 3,
-  "archived_at": "2026-12-25T12:17:40+00:00",
-  "expires_at": "2026-12-28T12:15:29+00:00",
+  "archived_at": "2026-12-28T20:27:23+00:00",
+  "expires_at": "2026-12-31T20:25:22+00:00",
   "publish_results": {
     "youtube": {
       "platform": "youtube",
       "status": "published",
-      "video_id": "rWh57z5l_dQ",
+      "video_id": "Od_K0XHFYBw",
       "title": "Paying a 5% Loan Early Can Cost $5,300",
       "playlist_id": "PLNdyhYmnc7dM",
       "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
       "playlist_added": true,
       "related_video": "ir5DZFoltIo",
-      "pinned_comment": "See the exact numbers where the opposite side wins in the 8\u20139 min deep dive \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 8\u20139 min breakdown in \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
       "companion_explainer": {
         "video_id": "ir5DZFoltIo",
         "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
@@ -432,7 +437,7 @@
         "is_8_9m": true,
         "average_view_percentage": 0.0,
         "average_view_duration": 0.0,
-        "match_score": 210.0,
+        "match_score": 204.0,
         "match_reason": "same_pillar_8_9m"
       },
       "related_video_handoff": {
@@ -441,38 +446,38 @@
         "title": "Why Paying a 3% $5K Loan Drains Your $2K Buffer",
         "url": "https://youtu.be/ir5DZFoltIo",
         "duration_label": "8\u20139 min",
-        "pinned_comment": "See the exact numbers where the opposite side wins in the 8\u20139 min deep dive \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
-        "studio_edit_url": "https://studio.youtube.com/video/rWh57z5l_dQ/edit",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 8\u20139 min breakdown in \"Why Paying a 3% $5K Loan Drains Your $2K Buffer\": https://youtu.be/ir5DZFoltIo",
+        "studio_edit_url": "https://studio.youtube.com/video/Od_K0XHFYBw/edit",
         "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
       },
       "pinned_math_challenge": "Quick math check: $10,000 debt at 7% vs. $10,000 cash earning 4%\u2014which side wins after 12 months, (A) paying the 7% debt or (B) holding 4% cash?",
       "comment_id": "",
       "comment_posted": false,
       "pinned_comment_posted": false,
-      "publish_at": "2026-12-25T13:03:35Z",
+      "publish_at": "2026-12-28T20:41:33Z",
       "topic_pillar": "savings_vs_investing",
-      "hook_pattern": "contrarian_claim",
-      "visual_recipe": "animated_curve",
-      "duration_sec": 48.67,
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 48.22,
       "analytics_tags": {
-        "video_id": "rWh57z5l_dQ",
-        "publish_timestamp": "2026-12-25T13:03:35Z",
+        "video_id": "Od_K0XHFYBw",
+        "publish_timestamp": "2026-12-28T20:41:33Z",
         "video_format": "short",
         "topic_pillar": "savings_vs_investing",
-        "hook_pattern": "contrarian_claim",
-        "visual_recipe": "animated_curve",
-        "duration_sec": 48.67,
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 48.22,
         "title": "Paying a 5% Loan Early Can Cost $5,300",
-        "topic_id": "money-01",
+        "topic_id": "money-53",
         "companion_video_id": "ir5DZFoltIo",
         "duration_tier": "",
         "pilot_id": "",
         "thumbnail_archetype": "",
         "thumbnail_variant": ""
       },
-      "studio_edit_url": "https://studio.youtube.com/video/rWh57z5l_dQ/edit",
-      "studio_editor_url": "https://studio.youtube.com/video/rWh57z5l_dQ/editor",
-      "studio_comments_url": "https://studio.youtube.com/video/rWh57z5l_dQ/comments"
+      "studio_edit_url": "https://studio.youtube.com/video/Od_K0XHFYBw/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/Od_K0XHFYBw/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/Od_K0XHFYBw/comments"
     }
   }
 }
