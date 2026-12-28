@@ -1,47 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-27T20:15:18+00:00",
+  "updated_at": "2026-12-28T03:51:45+00:00",
   "entries": [
-    {
-      "id": "short-202119-shipping-threshold",
-      "archive_rel_dir": "2026-12-24/short-202119-shipping-threshold",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "shipping-threshold",
-      "title": "Why a $14 Add\u2011On Costs You $8",
-      "created_at": "2026-12-24T20:21:19+00:00",
-      "archived_at": "2026-12-24T20:23:09+00:00",
-      "expires_at": "2026-12-27T20:21:19+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "ID1bad1BoN4",
-          "publish_at": "2026-12-24T20:33:11Z"
-        }
-      }
-    },
-    {
-      "id": "short-032926-money-35",
-      "archive_rel_dir": "2026-12-25/short-032926-money-35",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-35",
-      "title": "The $19 Hidden Cost of Cheaper Commutes",
-      "created_at": "2026-12-25T03:29:26+00:00",
-      "archived_at": "2026-12-25T03:31:09+00:00",
-      "expires_at": "2026-12-28T03:29:26+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "iIWtk0sbNmM",
-          "publish_at": "2026-12-25T03:43:23Z"
-        }
-      }
-    },
     {
       "id": "short-121529-money-01",
       "archive_rel_dir": "2026-12-25/short-121529-money-01",
@@ -219,6 +179,26 @@
           "status": "published",
           "video_id": "QoO1rBjwZ6s",
           "publish_at": "2026-12-27T21:02:24Z"
+        }
+      }
+    },
+    {
+      "id": "short-034940-money-28",
+      "archive_rel_dir": "2026-12-28/short-034940-money-28",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-28",
+      "title": "Why Free Shipping Costs You $320 a Year",
+      "created_at": "2026-12-28T03:49:40+00:00",
+      "archived_at": "2026-12-28T03:51:45+00:00",
+      "expires_at": "2026-12-31T03:49:40+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "mq9vuw9mMIA",
+          "publish_at": "2026-12-28T04:35:00Z"
         }
       }
     }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-28T02:36:28+00:00",
+  "updated_at": "2026-12-28T03:51:45+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1270,6 +1270,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "0JuIitj5egY"
+    },
+    {
+      "video_id": "mq9vuw9mMIA",
+      "publish_timestamp": "2026-12-28T04:35:00Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 46.12,
+      "title": "Why Free Shipping Costs You $320 a Year",
+      "topic_id": "money-28",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "_hYoXf_n_-o"
     }
   ]
 }

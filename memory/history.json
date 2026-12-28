@@ -2442,5 +2442,63 @@
       "explainer",
       "grocery_aisle"
     ]
+  },
+  {
+    "video_id": "mq9vuw9mMIA",
+    "title": "Why Free Shipping Costs You $320 a Year",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "_hYoXf_n_-o",
+    "pinned_comment": "See the exact numbers where the opposite side wins in the 7\u20139 min deep dive \"Does a $0 Transfer Fee Really Save Money?\": https://youtu.be/_hYoXf_n_-o",
+    "companion_explainer": {
+      "video_id": "_hYoXf_n_-o",
+      "title": "Does a $0 Transfer Fee Really Save Money?",
+      "url": "https://youtu.be/_hYoXf_n_-o",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 168.0,
+      "match_reason": "same_pillar_8_9m"
+    },
+    "related_video_handoff": {
+      "video_id": "_hYoXf_n_-o",
+      "related_video": "_hYoXf_n_-o",
+      "title": "Does a $0 Transfer Fee Really Save Money?",
+      "url": "https://youtu.be/_hYoXf_n_-o",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "See the exact numbers where the opposite side wins in the 7\u20139 min deep dive \"Does a $0 Transfer Fee Really Save Money?\": https://youtu.be/_hYoXf_n_-o",
+      "studio_edit_url": "https://studio.youtube.com/video/mq9vuw9mMIA/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-28T04:35:00Z",
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "numeric_paradox",
+    "visual_recipe": "animated_curve",
+    "duration_sec": 46.12,
+    "studio_edit_url": "https://studio.youtube.com/video/mq9vuw9mMIA/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/mq9vuw9mMIA/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/mq9vuw9mMIA/comments",
+    "created_at": "2026-12-28T03:49:40+00:00",
+    "topic_id": "money-28",
+    "bucket": "Housing, Assets & Ownership Math",
+    "opening_scene": "grocery_aisle",
+    "opening_hook": "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+    "closing_line": "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+    "scenes_used": [
+      "grocery_aisle",
+      "grocery_aisle",
+      "grocery_aisle",
+      "thinking_pause",
+      "explainer",
+      "grocery_aisle"
+    ]
   }
 ]
