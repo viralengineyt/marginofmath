@@ -1,26 +1,5 @@
 [
   {
-    "created_at": "2026-12-08T19:44:36+00:00",
-    "format": "short",
-    "topic_id": "money-13",
-    "topic_idea": "Cashback and Points: When Rewards Trigger Extra Spending",
-    "scenario": "At the London grocery checkout, Liam swipes his rewards credit card to earn 2 percent cashback on a \u00a3150 weekly shop, justifying an extra \u00a330 of luxury items because 'it's practically discounted'.",
-    "title": "Chasing 2 Percent Cashback Cost Me More",
-    "hook_line": "Spend thirty pounds for two percent?",
-    "key_numbers": [
-      "2 Percent",
-      "\u00a3150",
-      "\u00a330",
-      "\u00a3180",
-      "\u00a33.60",
-      "\u00a326.40",
-      "\u00a3150.00",
-      "\u00a3176.40"
-    ],
-    "opening_scene": "checkout_counter",
-    "closing_line": "Margin Rule: never spend extra cash just to earn pennies back in points."
-  },
-  {
     "created_at": "2026-12-09T04:07:02+00:00",
     "format": "short",
     "topic_id": "money-05",
@@ -1944,5 +1923,66 @@
       "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-29T12:03:24+00:00"
+  },
+  {
+    "created_at": "2026-12-29T16:16:24+00:00",
+    "format": "longform",
+    "topic_id": "money-14",
+    "topic_idea": "Service, Delivery, and Booking Fees That Flip the Final Price",
+    "premise": "A simple lunch order can balloon when service fees and delivery surcharges hit the final total. We track how small percentage-based add-ons flip on your actual spending.",
+    "scenario": "A simple lunch order can balloon when service fees and delivery surcharges hit the final total. We track how small percentage-based add-ons flip on your actual spending.",
+    "title": "Why a $12 Meal Costs $19 at Checkout",
+    "title_pattern": "why:plain",
+    "hook_line": "Twelve dollars for a sandwich becomes nineteen dollars the moment you tap 'place order.' It's a seven-dollar gap that feels like a glitch, but it's actually a p",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$12",
+      "$19",
+      "$12.00",
+      "$7.00",
+      "$19.00",
+      "$2.50",
+      "0",
+      "$2.40",
+      "$1.80",
+      "$2.80",
+      "58",
+      "$864",
+      "$0",
+      "$60",
+      "$15",
+      "$7",
+      "1.25",
+      "$14",
+      "$23,600",
+      "$35,000",
+      "$11,400",
+      "$14,000"
+    ],
+    "opening_scene": "landscape",
+    "closing_line": "You look at $35,000 on the screen, pause for two seconds, and take the option that looks safer\u2014quietly locking in $23,600 instead. That tiny $11,400 spread look",
+    "visual_fingerprint": {
+      "chart_archetype": "split_contrast",
+      "finley_pose_sequence": [
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining",
+        "explaining"
+      ],
+      "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
+    },
+    "bundle_created_at": "2026-12-29T15:59:56+00:00"
   }
 ]
