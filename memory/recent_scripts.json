@@ -1,27 +1,5 @@
 [
   {
-    "created_at": "2026-12-09T04:07:02+00:00",
-    "format": "short",
-    "topic_id": "money-05",
-    "topic_idea": "Debt Snowball vs Avalanche: Why Math and Motivation Clash",
-    "scenario": "Sitting at his office desk late at night, Mark stares at two credit balances: a $500 store card at 24% interest and a $5,000 personal loan at 8% interest. His natural instinct screams to knock out the $500 card first to feel accomplished.",
-    "title": "Why Clearing Small Debts Kills Momentum",
-    "hook_line": "$500 card win costs $280 extra.",
-    "key_numbers": [
-      "$500",
-      "24",
-      "$5,000",
-      "8",
-      "$120",
-      "$400",
-      "$280",
-      "$820",
-      "$540"
-    ],
-    "opening_scene": "office_desk",
-    "closing_line": "Margin Rule: higher interest rates cost more than psychological wins."
-  },
-  {
     "created_at": "2026-12-09T12:07:54+00:00",
     "format": "short",
     "topic_id": "money-29",
@@ -1984,5 +1962,37 @@
       "palette_act_signature": "warm_ivory|setup_and_trap->math_simulation->edge_cases_and_rule"
     },
     "bundle_created_at": "2026-12-29T15:59:56+00:00"
+  },
+  {
+    "created_at": "2026-12-29T20:49:02+00:00",
+    "format": "short",
+    "topic_id": "money-09",
+    "topic_idea": "Why a 40% Off Tag Can Still Be a Bad Deal",
+    "premise": "At the grocery checkout, Maya eyes a large pack of premium laundry pods marked '40% Off.' The single-bottle price is $15, but this 'value size' is $21. It feels like a steal, especially since she was already planning to restock her supplies.",
+    "scenario": "At the grocery checkout, Maya eyes a large pack of premium laundry pods marked '40% Off.' The single-bottle price is $15, but this 'value size' is $21. It feels like a steal, especially since she was already planning to restock her supplies.",
+    "title": "The 40% Off Tag That Costs More",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "A forty percent discount can cost you more.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "40",
+      "$15",
+      "$21",
+      "1.4"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: price the total cash exit, not the discount percentage, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "pointing_right",
+        "thinking",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
+    },
+    "bundle_created_at": "2026-12-29T20:47:03+00:00"
   }
 ]

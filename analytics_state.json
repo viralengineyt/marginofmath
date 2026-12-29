@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T16:16:24+00:00",
+  "updated_at": "2026-12-29T20:49:02+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1356,6 +1356,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "D5yZ8Nb0w38",
+      "publish_timestamp": "2026-12-29T21:06:49Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 33.68,
+      "title": "The 40% Off Tag That Costs More",
+      "topic_id": "money-09",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "W4o3gn0fgO8"
     }
   ]
 }
