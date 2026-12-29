@@ -1,0 +1,447 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-29T12:03:24+00:00",
+  "script": {
+    "title": "Free Trials Cost $144?",
+    "description": "A free trial can quickly turn into a costly subscription. If you forget to cancel, your annual cost can jump significantly. Always check the renewal rate before signing up.",
+    "instagram_caption": "Don't let a free trial turn into a permanent habit. Check the renewal rate before you sign up.",
+    "tags": [
+      "subscription trap",
+      "hidden fees",
+      "budgeting tips"
+    ],
+    "margin_rule": "Margin Rule: check the renewal rate, not just the trial length, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Twelve dollars for thirty days or twenty-four for sixty?",
+        "badge_text": "$12 vs $24",
+        "scene": "living_room_storm",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.4,
+        "choices": [
+          "$12 for 30 days",
+          "$24 for 60 days"
+        ],
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$12"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You sign up for a free trial, but forget to cancel.",
+        "badge_text": "Forgot to cancel",
+        "scene": "living_room_storm",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "That's one hundred forty-four dollars a year, or two hundred eighty-eight if you don't cancel.",
+        "badge_text": "Annual cost",
+        "scene": "explainer",
+        "pose": "explaining_chart_right",
+        "camera_motion": "punch_in",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "right",
+          "title": "Annual",
+          "rows": [
+            {
+              "label": "On time",
+              "value": "$144"
+            },
+            {
+              "label": "Forgot",
+              "value": "$288"
+            }
+          ],
+          "hero_metric": "$144"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$144"
+        },
+        "chart_hero_metric": "$144"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "You pay double if you don't cancel on time.",
+        "badge_text": "$288 per year",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      }
+    ],
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "0% Installment Fees?",
+    "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+    "closing_line": "Margin Rule: check the renewal rate, not just the trial length, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-cj3j2ahu/telemetry.json"
+  },
+  "topic": {
+    "id": "money-15",
+    "bucket": "Pricing & Discount Illusions",
+    "idea": "Free Trials That Rely on Human Inertia to Bill You",
+    "opening_scene": "living_room_storm",
+    "suggested_scenes": [
+      "living_room_storm",
+      "explainer"
+    ],
+    "title": "$12 for 30 days or $24 for 60? The hidden cost of free trials",
+    "contrarian_objection": "Free trials aren't always free if you forget to cancel.",
+    "scenario": "Finley signs up for a streaming service offering a 30-day free trial. The plan is to binge a few shows and cancel before getting charged. But in the hustle of daily life, Finley forgets to cancel and is charged $12 for the first month. The next month, Finley decides to keep the service but notices the charge is now $24 for 60 days.",
+    "math_insight": "The monthly cost doubles from $12 to $24 if you don't cancel in time. Over a year, that's $288 instead of $144.",
+    "human_stake": "Finley's forgetfulness leads to unexpected charges, turning a seemingly free trial into a costly habit.",
+    "turning_point": "Finley realizes the service costs $12 for the first 30 days and $24 for the next 60, making the annual cost double if not managed properly.",
+    "topic_pillar": "hidden_fees",
+    "target_hook_pattern": "numeric_paradox",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "$12 for 30 days or $24 for 60? The hidden cost of free trials",
+        "scenario": "Finley signs up for a streaming service offering a 30-day free trial. The plan is to binge a few shows and cancel before getting charged. But in the hustle of daily life, Finley forgets to cancel and is charged $12 for the first month. The next month, Finley decides to keep the service but notices the charge is now $24 for 60 days.",
+        "human_stake": "Finley's forgetfulness leads to unexpected charges, turning a seemingly free trial into a costly habit.",
+        "turning_point": "Finley realizes the service costs $12 for the first 30 days and $24 for the next 60, making the annual cost double if not managed properly.",
+        "math_insight": "The monthly cost doubles from $12 to $24 if you don't cancel in time. Over a year, that's $288 instead of $144."
+      },
+      "hook_options": [
+        "Free trials aren't always free if you forget to cancel.",
+        "$12 for 30 days or $24 for 60? The hidden cost of free trials"
+      ],
+      "topic_pillar": "hidden_fees",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "TIWe75MukEY",
+      "source_title": "The $4,200 'Quiet' Subscription Trap",
+      "topic_id": "",
+      "topic_pillar": "hidden_fees",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 18% Point Where Split Bnpl Phone Plan Wins",
+      "scenario": "Inverse break-even test for split BNPL phone plan: the exact 18% and $42 threshold where $504 flips into a net win.",
+      "hook_line": "$42 on split BNPL phone plan quietly turns into $504.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$42",
+        "$504",
+        "18"
+      ],
+      "prompt_hint": "Variation B: Flip \"The $4,200 'Quiet' Subscription Trap\" into the exact threshold (18% / $42) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
+      "Auto loan $3,200 beats cash $580.",
+      "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly.",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Spending twenty-five dollars today costs you forty-two later.",
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+      "That twenty-nine dollar cashback add-on drains three hundred forty-eight dollars yearly."
+    ],
+    "blocked_titles": [
+      "Why a $120 Monthly Bill Adds Up to $1,440",
+      "Why Free Shipping Costs You $320 a Year",
+      "Why Free Shipping Costs You $320 a Year",
+      "The $25 Dividend That Becomes $42",
+      "Paying a 5% Loan Early Can Cost $5,300",
+      "Why a $29 Cashback Add-on Costs $348"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: compare annual totals, not just monthly amounts, because",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
+      "Margin Rule: reinvest the small payouts, because",
+      "Margin Rule: compare net rate spread and cash buffer\u2014which explains why",
+      "Margin Rule: calculate the annual cost, not just the monthly fee, because"
+    ],
+    "blocked_last_numbers": [
+      "$29",
+      "$348",
+      "$200",
+      "$148"
+    ],
+    "_companion_explainer_title": "0% Installment Fees?"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 31,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 20.817,
+    "decoded_frames": 1249,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 37.47,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 20800.0,
+      "pause_count": 4,
+      "pauses_ms": [
+        [
+          4940,
+          5530,
+          590
+        ],
+        [
+          16510,
+          16940,
+          430
+        ],
+        [
+          17960,
+          18270,
+          310
+        ],
+        [
+          19350,
+          19850,
+          500
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -36.66,
+        -35.33,
+        -38.14,
+        -36.17
+      ],
+      "min_pause_dbfs": -38.14,
+      "max_pause_dbfs": -35.33,
+      "trailing_ms": 460.0,
+      "min_rms": 0.0,
+      "median_rms": 0.03599
+    },
+    "video_duration_sec": 20.817,
+    "audio_duration_sec": 20.8,
+    "av_sync_diff_sec": 0.0167,
+    "loop_seam_diff": 0.00271
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-29/short-120324-money-15",
+  "archive_expires_at": "2027-01-01T12:03:24+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-29T12:05:20+00:00",
+  "expires_at": "2027-01-01T12:03:24+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "AtJwjfI025w",
+      "title": "Free Trials Cost $144?",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "JYdfTZsWkTM",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+      "companion_explainer": {
+        "video_id": "JYdfTZsWkTM",
+        "title": "0% Installment Fees?",
+        "url": "https://youtu.be/JYdfTZsWkTM",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 180.0,
+        "match_reason": "same_pillar_8_9m"
+      },
+      "related_video_handoff": {
+        "video_id": "JYdfTZsWkTM",
+        "related_video": "JYdfTZsWkTM",
+        "title": "0% Installment Fees?",
+        "url": "https://youtu.be/JYdfTZsWkTM",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"0% Installment Fees?\": https://youtu.be/JYdfTZsWkTM",
+        "studio_edit_url": "https://studio.youtube.com/video/AtJwjfI025w/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-29T12:42:37Z",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 20.82,
+      "analytics_tags": {
+        "video_id": "AtJwjfI025w",
+        "publish_timestamp": "2026-12-29T12:42:37Z",
+        "video_format": "short",
+        "topic_pillar": "hidden_fees",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 20.82,
+        "title": "Free Trials Cost $144?",
+        "topic_id": "money-15",
+        "companion_video_id": "JYdfTZsWkTM",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/AtJwjfI025w/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/AtJwjfI025w/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/AtJwjfI025w/comments"
+    }
+  }
+}

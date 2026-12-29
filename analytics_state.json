@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T04:45:59+00:00",
+  "updated_at": "2026-12-29T12:05:20+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1326,6 +1326,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "0JuIitj5egY"
+    },
+    {
+      "video_id": "AtJwjfI025w",
+      "publish_timestamp": "2026-12-29T12:42:37Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 20.82,
+      "title": "Free Trials Cost $144?",
+      "topic_id": "money-15",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "JYdfTZsWkTM"
     }
   ]
 }
