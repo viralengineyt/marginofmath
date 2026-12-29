@@ -1,28 +1,28 @@
 # Margin of Math growth report
 
-- **Snapshot (UTC):** 2026-12-28T02:36:28+00:00
+- **Snapshot (UTC):** 2026-12-29T03:30:45+00:00
 - **Subscribers:** 0 / 5,000 target
-- **Total channel views:** 5900
-- **Public videos:** 64
+- **Total channel views:** 6133
+- **Public videos:** 67
 - **Watch hours, last 28 days (Windsor/Analytics):** long-form 0.1 h (counts toward YPP), Shorts 7.4 h (does not count) / 10,000 target
-- **Days to 2027-01-31:** 34
-- **Subscribers needed per day:** 147
-- **Change over last day:** subscribers +0, views +778
-- **Change over last 7 days:** subscribers +0, views +2364
+- **Days to 2027-01-31:** 33
+- **Subscribers needed per day:** 152
+- **Change over last day:** subscribers +0, views +233
+- **Change over last 7 days:** subscribers +0, views +2349
 
 ## Monetisation pace before 2027-02-01 (bar rises after that)
 
-- **Days left:** 35
-- **Long-form watch hours:** 0.1 / 4,000; needs 114.3 hours a day from now
-- **Subscribers:** 0 / 1,000; needs 28.6 a day
-- **All views, last 7 days:** 338 a day; the Shorts route needs about 111,111 Shorts views a day for 90 days
+- **Days left:** 34
+- **Long-form watch hours:** 0.1 / 4,000; needs 117.6 hours a day from now
+- **Subscribers:** 0 / 1,000; needs 29.4 a day
+- **All views, last 7 days:** 336 a day; the Shorts route needs about 111,111 Shorts views a day for 90 days
 
 ## Top videos by public views
 
 - The $500 Salary Gap That Grows to $45,000 (short, `5kkpxz9E7EA`): 925 views, 3 likes, 0 comments
 - The Bulk-Buy Trap: Why Bigger Packages Can Cost More (short, `-p454Ke_LuQ`): 740 views, 6 likes, 2 comments
 - Why a 50% gain won't fix a 50% loss (short, `dx2s1SQcHhU`): 574 views, 3 likes, 0 comments
-- Why $3,000 Cash Can Cost More Than $2,500 Debt (short, `pK23Cl5HF38`): 376 views, 1 likes, 0 comments
+- Why $3,000 Cash Can Cost More Than $2,500 Debt (short, `pK23Cl5HF38`): 379 views, 1 likes, 0 comments
 - Why wiping out cheap car debt drains your cash (short, `wa2beLW99fY`): 335 views, 0 likes, 0 comments
 - Why Your Cash Buffer Beats Low Interest (short, `9mrPWY7q00Q`): 277 views, 1 likes, 0 comments
 - The $85 Warranty That Actually Costs $420 (short, `7UueiCp02YY`): 216 views, 0 likes, 0 comments
