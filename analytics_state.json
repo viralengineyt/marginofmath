@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-30T03:57:03+00:00",
+  "updated_at": "2026-12-30T11:56:57+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1381,6 +1381,20 @@
       "duration_sec": 40.22,
       "title": "The 4% Gain That Actually Costs You",
       "topic_id": "money-20",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "W4o3gn0fgO8"
+    },
+    {
+      "video_id": "jlmplfR0ZG8",
+      "publish_timestamp": "2026-12-30T12:42:10Z",
+      "format": "short",
+      "topic_pillar": "hidden_fees",
+      "hook_pattern": "hidden_cost_reveal",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 21.85,
+      "title": "Food Delivery Fees Add Up",
+      "topic_id": "money-14",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "W4o3gn0fgO8"

@@ -194,6 +194,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Expected five or six beat objects.
 - **Files:** `engine/agents/director_gate.py`
 
+### 2026-12-30 17:22 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Beat 4 (revelation) unique spoken words (6) cannot be fewer than on-screen card words (7); deliver original narration beyond card labels.
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-30` [streak_winner:7UueiCp02YY] Hit 5.2x short median views (219 vs median 42); queue fresh US/UK currency & escalated follow-up variations.

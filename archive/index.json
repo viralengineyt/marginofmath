@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-30T03:57:03+00:00",
+  "updated_at": "2026-12-30T11:56:57+00:00",
   "entries": [
-    {
-      "id": "short-115515-money-29",
-      "archive_rel_dir": "2026-12-27/short-115515-money-29",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-29",
-      "title": "Why a $120 Monthly Bill Adds Up to $1,440",
-      "created_at": "2026-12-27T11:55:15+00:00",
-      "archived_at": "2026-12-27T11:56:53+00:00",
-      "expires_at": "2026-12-30T11:55:15+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "DRfUPB_J0gE",
-          "publish_at": "2026-12-27T12:43:00Z"
-        }
-      }
-    },
     {
       "id": "short-201329-money-13",
       "archive_rel_dir": "2026-12-27/short-201329-money-13",
@@ -199,6 +179,26 @@
           "status": "published",
           "video_id": "AeSALVP-OBc",
           "publish_at": "2026-12-30T03:59:14Z"
+        }
+      }
+    },
+    {
+      "id": "short-115517-money-14",
+      "archive_rel_dir": "2026-12-30/short-115517-money-14",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-14",
+      "title": "Food Delivery Fees Add Up",
+      "created_at": "2026-12-30T11:55:17+00:00",
+      "archived_at": "2026-12-30T11:56:57+00:00",
+      "expires_at": "2027-01-02T11:55:17+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "jlmplfR0ZG8",
+          "publish_at": "2026-12-30T12:42:10Z"
         }
       }
     }

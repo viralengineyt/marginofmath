@@ -2844,5 +2844,64 @@
       "explainer",
       "office_desk"
     ]
+  },
+  {
+    "video_id": "jlmplfR0ZG8",
+    "title": "Food Delivery Fees Add Up",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "W4o3gn0fgO8",
+    "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $12 Meal Costs $19 at Checkout\": https://youtu.be/W4o3gn0fgO8",
+    "companion_explainer": {
+      "video_id": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 1000.0,
+      "match_reason": "episode_teaser"
+    },
+    "related_video_handoff": {
+      "video_id": "W4o3gn0fgO8",
+      "related_video": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $12 Meal Costs $19 at Checkout\": https://youtu.be/W4o3gn0fgO8",
+      "studio_edit_url": "https://studio.youtube.com/video/jlmplfR0ZG8/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: A 1.5% annual fee on $100k over 25 years\u2014does it cost closer to (A) $37,500 or (B) $185,000 in lost growth?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-30T12:42:10Z",
+    "topic_pillar": "hidden_fees",
+    "hook_pattern": "hidden_cost_reveal",
+    "visual_recipe": "animated_curve",
+    "duration_sec": 21.85,
+    "studio_edit_url": "https://studio.youtube.com/video/jlmplfR0ZG8/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/jlmplfR0ZG8/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/jlmplfR0ZG8/comments",
+    "created_at": "2026-12-30T11:55:17+00:00",
+    "topic_id": "money-14",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "checkout_counter",
+    "opening_hook": "Twelve dollar meals hit nineteen at checkout.",
+    "closing_line": "Margin Rule: price the total checkout cost, because",
+    "scenes_used": [
+      "checkout_counter",
+      "cafe",
+      "thinking_pause",
+      "checkout_counter",
+      "explainer",
+      "cafe"
+    ],
+    "teaser_for": "W4o3gn0fgO8"
   }
 ]

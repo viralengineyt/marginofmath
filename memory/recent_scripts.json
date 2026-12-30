@@ -1,25 +1,5 @@
 [
   {
-    "created_at": "2026-12-09T19:50:51+00:00",
-    "format": "short",
-    "topic_id": "money-21",
-    "topic_idea": "Reinvesting Small Gains vs Spending Every Payout",
-    "scenario": "Sitting at his kitchen table in Manchester, Liam receives a routine \u00a35 weekly dividend payout from a small fractional share portfolio and instinctively reaches for his delivery app to buy a takeaway coffee and pastry.",
-    "title": "Why Reinvesting \u00a35 Weekly Payouts Beats Spending",
-    "hook_line": "Spend five pounds or invest it?",
-    "key_numbers": [
-      "\u00a35",
-      "8",
-      "10 years",
-      "\u00a33,521",
-      "\u00a30",
-      "\u00a32,600",
-      "10"
-    ],
-    "opening_scene": "cafe",
-    "closing_line": "Margin Rule: reinvesting small weekly payouts builds thousands over a decade."
-  },
-  {
     "created_at": "2026-12-10T04:11:34+00:00",
     "format": "short",
     "topic_id": "money-28",
@@ -2017,5 +1997,39 @@
       "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->second_revelation:explainer->payoff:office_desk"
     },
     "bundle_created_at": "2026-12-30T03:55:17+00:00"
+  },
+  {
+    "created_at": "2026-12-30T11:56:57+00:00",
+    "format": "short",
+    "topic_id": "money-14",
+    "topic_idea": "Service, Delivery, and Booking Fees That Flip the Final Price",
+    "premise": "A twelve dollar meal can quickly jump to nineteen dollars once delivery and service fees are added. Seeing the final total before you tap order changes your perspective on convenience. You save seven dollars by picking it up.",
+    "scenario": "A twelve dollar meal can quickly jump to nineteen dollars once delivery and service fees are added. Seeing the final total before you tap order changes your perspective on convenience. You save seven dollars by picking it up.",
+    "title": "Food Delivery Fees Add Up",
+    "title_pattern": "statement_or_gerund:plain",
+    "hook_line": "Twelve dollar meals hit nineteen at checkout.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$12",
+      "$19",
+      "$3",
+      "$2",
+      "$7"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: price the total checkout cost, because",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "neutral",
+        "thinking",
+        "thinking",
+        "explaining",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:cafe->pause:thinking_pause->revelation:checkout_counter->revelation:explainer->payoff:cafe"
+    },
+    "bundle_created_at": "2026-12-30T11:55:17+00:00"
   }
 ]
