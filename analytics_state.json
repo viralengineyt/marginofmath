@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-30T02:34:36+00:00",
+  "updated_at": "2026-12-30T03:57:03+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1367,6 +1367,20 @@
       "duration_sec": 33.68,
       "title": "The 40% Off Tag That Costs More",
       "topic_id": "money-09",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "W4o3gn0fgO8"
+    },
+    {
+      "video_id": "AeSALVP-OBc",
+      "publish_timestamp": "2026-12-30T03:59:14Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 40.22,
+      "title": "The 4% Gain That Actually Costs You",
+      "topic_id": "money-20",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "W4o3gn0fgO8"

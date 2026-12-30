@@ -2786,5 +2786,63 @@
       "explainer",
       "checkout_counter"
     ]
+  },
+  {
+    "video_id": "AeSALVP-OBc",
+    "title": "The 4% Gain That Actually Costs You",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "W4o3gn0fgO8",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+    "companion_explainer": {
+      "video_id": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 56.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "W4o3gn0fgO8",
+      "related_video": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+      "studio_edit_url": "https://studio.youtube.com/video/AeSALVP-OBc/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-30T03:59:14Z",
+    "topic_pillar": "inflation_drag",
+    "hook_pattern": "numeric_paradox",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 40.22,
+    "studio_edit_url": "https://studio.youtube.com/video/AeSALVP-OBc/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/AeSALVP-OBc/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/AeSALVP-OBc/comments",
+    "created_at": "2026-12-30T03:55:17+00:00",
+    "topic_id": "money-20",
+    "bucket": "Compounding, Cash & Time Math",
+    "opening_scene": "office_desk",
+    "opening_hook": "Your $104 balance can\u2019t buy $105.",
+    "closing_line": "Margin Rule: compare nominal returns to inflation, because",
+    "scenes_used": [
+      "office_desk",
+      "office_desk",
+      "thinking_pause",
+      "explainer",
+      "explainer",
+      "office_desk"
+    ]
   }
 ]

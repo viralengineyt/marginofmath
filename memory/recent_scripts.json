@@ -1,23 +1,5 @@
 [
   {
-    "created_at": "2026-12-09T12:07:54+00:00",
-    "format": "short",
-    "topic_id": "money-29",
-    "topic_idea": "Annualizing Monthly Bills to See Their True Weight",
-    "scenario": "Sitting on his living room sofa during a sudden spring storm, Oliver looks at his banking app and scrolls past a seemingly harmless \u00a3150 monthly broadband and streaming bundle, thinking it is just a minor utility cost easily absorbed by his paycheck.",
-    "title": "That \u00a3150 Monthly Bill Is Actually \u00a31,800 Per Year",
-    "hook_line": "One fifty monthly or eighteen hundred yearly?",
-    "key_numbers": [
-      "150",
-      "1,800",
-      "\u00a3150",
-      "12 months",
-      "\u00a31,800"
-    ],
-    "opening_scene": "living_room_storm",
-    "closing_line": "Margin Rule: annualize monthly bills to reveal their true capital weight."
-  },
-  {
     "created_at": "2026-12-09T19:50:51+00:00",
     "format": "short",
     "topic_id": "money-21",
@@ -1994,5 +1976,46 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:checkout_counter"
     },
     "bundle_created_at": "2026-12-29T20:47:03+00:00"
+  },
+  {
+    "created_at": "2026-12-30T03:57:03+00:00",
+    "format": "short",
+    "topic_id": "money-20",
+    "topic_idea": "Nominal Return vs Real Return: The Math Most People Skip",
+    "premise": "Finley sits at a cluttered office desk, coffee going cold, scrolling through a savings app. The balance shows a 4% annual return, a nice little bump. But next to the laptop, a crumpled receipt from the morning's grocery run sits face down. Finley flips it over. The total is $120. Last month, the exact same basket of staples cost $115. The instinct is to feel good about the 4% gain, but the math on the receipt tells a different story about what that money can actually buy.",
+    "scenario": "Finley sits at a cluttered office desk, coffee going cold, scrolling through a savings app. The balance shows a 4% annual return, a nice little bump. But next to the laptop, a crumpled receipt from the morning's grocery run sits face down. Finley flips it over. The total is $120. Last month, the exact same basket of staples cost $115. The instinct is to feel good about the 4% gain, but the math on the receipt tells a different story about what that money can actually buy.",
+    "title": "The 4% Gain That Actually Costs You",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "Your $104 balance can\u2019t buy $105.",
+    "opening_structure": "second_person",
+    "key_numbers": [
+      "4",
+      "$120",
+      "$115",
+      "5",
+      "$100",
+      "$104",
+      "$105",
+      "$1",
+      "$1,000",
+      "$1,216",
+      "$1,276",
+      "$60"
+    ],
+    "opening_scene": "office_desk",
+    "closing_line": "Margin Rule: compare nominal returns to inflation, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "explaining_chart_left",
+        "neutral",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:office_desk->escalation:office_desk->pause:thinking_pause->revelation:explainer->second_revelation:explainer->payoff:office_desk"
+    },
+    "bundle_created_at": "2026-12-30T03:55:17+00:00"
   }
 ]

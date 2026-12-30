@@ -1,0 +1,490 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-30T03:55:17+00:00",
+  "script": {
+    "title": "The 4% Gain That Actually Costs You",
+    "description": "Your savings show a 4% gain, but groceries cost more. Real returns matter more than the green number.",
+    "instagram_caption": "A 4% gain isn\u2019t a win if inflation outpaces it. Look at real returns.",
+    "tags": [
+      "inflation",
+      "real return",
+      "savings",
+      "personal finance",
+      "money math"
+    ],
+    "margin_rule": "Margin Rule: compare nominal returns to inflation, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Your $104 balance can\u2019t buy $105.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 104.0,
+          "interest_val": 105.0,
+          "total_val": 209.0,
+          "principal_pct": 50,
+          "interest_pct": 50,
+          "hero_metric": "$104"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "Your app shows a 4% gain. Last month you paid $115, today $120.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "explaining",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 115.0,
+          "interest_val": 120.0,
+          "total_val": 235.0,
+          "principal_pct": 96,
+          "interest_pct": 4,
+          "hero_metric": "4%"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "A $100 baseline becomes $104 with 4% interest. But 5% inflation pushes the basket to $105, leaving a $1 shortfall.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "receipt_autopsy",
+          "side": "left",
+          "title": "Grocery price change",
+          "rows": [
+            {
+              "label": "Last month",
+              "value": "$115"
+            },
+            {
+              "label": "Today",
+              "value": "$120"
+            }
+          ],
+          "hero_metric": "4%"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 100.0,
+          "interest_val": 104.0,
+          "total_val": 204.0,
+          "principal_pct": 96,
+          "interest_pct": 4,
+          "hero_metric": "4%"
+        },
+        "chart_hero_metric": "4%"
+      },
+      {
+        "story_role": "second_revelation",
+        "spoken_text": "Over five years, the $1 gap compounds. You lose about $60 in real purchasing power.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 1.0,
+          "interest_val": 60.0,
+          "total_val": 61.0,
+          "principal_pct": 95,
+          "interest_pct": 5,
+          "hero_metric": "$1"
+        }
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "So, your savings aren't growing as fast as you think. Check real returns.",
+        "badge_text": "",
+        "scene": "office_desk",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      }
+    ],
+    "topic_pillar": "inflation_drag",
+    "hook_pattern": "numeric_paradox",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout",
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "closing_line": "Margin Rule: compare nominal returns to inflation, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-o2kxodmb/telemetry.json"
+  },
+  "topic": {
+    "id": "money-20",
+    "bucket": "Compounding, Cash & Time Math",
+    "idea": "Nominal Return vs Real Return: The Math Most People Skip",
+    "opening_scene": "office_desk",
+    "suggested_scenes": [
+      "office_desk",
+      "explainer"
+    ],
+    "title": "The 4% Gain That Actually Costs You",
+    "contrarian_objection": "Most people stare at the green number on their savings screen and call it a win, ignoring the red number printed on their grocery receipt.",
+    "scenario": "Finley sits at a cluttered office desk, coffee going cold, scrolling through a savings app. The balance shows a 4% annual return, a nice little bump. But next to the laptop, a crumpled receipt from the morning's grocery run sits face down. Finley flips it over. The total is $120. Last month, the exact same basket of staples cost $115. The instinct is to feel good about the 4% gain, but the math on the receipt tells a different story about what that money can actually buy.",
+    "math_insight": "If your savings grow by 4% but the price of your essential goods rises by 5%, your real purchasing power is shrinking. To see the loss, look at a $100 baseline. A 4% gain turns it into $104. But if inflation runs at 5%, that same $100 of goods now costs $105. You have $104 in the account, but you need $105 to buy the same items. The difference is a $1 real loss. Over five years, this gap compounds in reverse. Starting with $1,000, a 4% nominal return gets you to $1,216. But if the cost of living rises 5% per year, the $1,000 worth of goods becomes $1,276. You are $60 poorer in real terms, despite the 'profit' on the screen.",
+    "human_stake": "Finley is saving for a home down payment. The 4% return feels like progress, but if the price of the house and the cost of living rise faster, the target keeps moving away. The stakes are whether that savings goal is actually getting closer or if Finley is running on a treadmill that speeds up every year.",
+    "turning_point": "The overlooked label is the inflation rate hidden in the grocery prices. The turning point is realizing that the 4% return is a nominal figure, not a real one. The specific flip happens when Finley compares the $104 in the account to the $105 cost of the same goods, revealing that the 'gain' is actually a loss in purchasing power.",
+    "topic_pillar": "inflation_drag",
+    "target_hook_pattern": "contrarian_claim",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The 4% Gain That Actually Costs You",
+        "scenario": "Finley sits at a cluttered office desk, coffee going cold, scrolling through a savings app. The balance shows a 4% annual return, a nice little bump. But next to the laptop, a crumpled receipt from the morning's grocery run sits face down. Finley flips it over. The total is $120. Last month, the exact same basket of staples cost $115. The instinct is to feel good about the 4% gain, but the math on the receipt tells a different story about what that money can actually buy.",
+        "human_stake": "Finley is saving for a home down payment. The 4% return feels like progress, but if the price of the house and the cost of living rise faster, the target keeps moving away. The stakes are whether that savings goal is actually getting closer or if Finley is running on a treadmill that speeds up every year.",
+        "turning_point": "The overlooked label is the inflation rate hidden in the grocery prices. The turning point is realizing that the 4% return is a nominal figure, not a real one. The specific flip happens when Finley compares the $104 in the account to the $105 cost of the same goods, revealing that the 'gain' is actually a loss in purchasing power.",
+        "math_insight": "If your savings grow by 4% but the price of your essential goods rises by 5%, your real purchasing power is shrinking. To see the loss, look at a $100 baseline. A 4% gain turns it into $104. But if inflation runs at 5%, that same $100 of goods now costs $105. You have $104 in the account, but you need $105 to buy the same items. The difference is a $1 real loss. Over five years, this gap compounds in reverse. Starting with $1,000, a 4% nominal return gets you to $1,216. But if the cost of living rises 5% per year, the $1,000 worth of goods becomes $1,276. You are $60 poorer in real terms, despite the 'profit' on the screen."
+      },
+      "hook_options": [
+        "Most people stare at the green number on their savings screen and call it a win, ignoring the red number printed on their grocery receipt.",
+        "The 4% Gain That Actually Costs You"
+      ],
+      "topic_pillar": "inflation_drag",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "2x7RNXg2Ims",
+      "source_title": "Why a 5% Savings Gain Can Still Feel Like Losing",
+      "topic_id": "money-20",
+      "topic_pillar": "inflation_drag",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $7,500 on Checking Vs Treasury Yield Costs $315",
+      "scenario": "Comparing checking vs treasury yield options at $7,500 versus $315 (4.2% spread) over a 12-month household budget.",
+      "hook_line": "$7,500 on checking vs treasury yield quietly turns into $315.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$7,500",
+        "$315",
+        "4.2",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast Why a 5% Savings Gain Can Still Feel Like Losing into a fresh checking vs treasury yield scenario with distinct US $ amounts ($7,500 vs $315).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
+      "Spending twenty-five dollars today costs you forty-two later.",
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+      "That twenty-nine dollar cashback add-on drains three hundred forty-eight dollars yearly.",
+      "Twelve dollars for thirty days or twenty-four for sixty?",
+      "Twelve dollars for a sandwich becomes nineteen dollars the moment you tap 'place order.' It's a seven-dollar gap that feels like a glitch, but it's actually a p",
+      "A forty percent discount can cost you more."
+    ],
+    "blocked_titles": [
+      "The $25 Dividend That Becomes $42",
+      "Paying a 5% Loan Early Can Cost $5,300",
+      "Why a $29 Cashback Add-on Costs $348",
+      "Free Trials Cost $144?",
+      "Why a $12 Meal Costs $19 at Checkout",
+      "The 40% Off Tag That Costs More"
+    ],
+    "blocked_title_pattern": {
+      "opener": "the_noun",
+      "punct": "plain",
+      "signature": "the_noun:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: reinvest the small payouts, because",
+      "Margin Rule: compare net rate spread and cash buffer\u2014which explains why",
+      "Margin Rule: calculate the annual cost, not just the monthly fee, because",
+      "Margin Rule: check the renewal rate, not just the trial length, because",
+      "You look at $35,000 on the screen, pause for two seconds, and take the option that looks safer\u2014quietly locking in $23,600 instead. That tiny $11,400 spread look",
+      "Margin Rule: price the total cash exit, not the discount percentage, because"
+    ],
+    "blocked_last_numbers": [
+      "40",
+      "$15",
+      "$21",
+      "1.4"
+    ],
+    "_companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 31,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 40.217,
+    "decoded_frames": 2413,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 40.07,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 40210.0,
+      "pause_count": 8,
+      "pauses_ms": [
+        [
+          3280,
+          3740,
+          460
+        ],
+        [
+          9330,
+          9740,
+          410
+        ],
+        [
+          21140,
+          21600,
+          460
+        ],
+        [
+          23040,
+          23630,
+          590
+        ],
+        [
+          24470,
+          24780,
+          310
+        ],
+        [
+          29870,
+          30500,
+          630
+        ],
+        [
+          36640,
+          36950,
+          310
+        ],
+        [
+          38950,
+          39260,
+          310
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -32.76,
+        -36.46,
+        -33.82,
+        -40.33,
+        -35.74,
+        -37.62,
+        -38.03,
+        -39.06
+      ],
+      "min_pause_dbfs": -40.33,
+      "max_pause_dbfs": -32.76,
+      "trailing_ms": 440.0,
+      "min_rms": 0.0,
+      "median_rms": 0.04783
+    },
+    "video_duration_sec": 40.217,
+    "audio_duration_sec": 40.213,
+    "av_sync_diff_sec": 0.0037,
+    "loop_seam_diff": 0.00232
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-30/short-035517-money-20",
+  "archive_expires_at": "2027-01-02T03:55:17+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-30T03:57:03+00:00",
+  "expires_at": "2027-01-02T03:55:17+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "AeSALVP-OBc",
+      "title": "The 4% Gain That Actually Costs You",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "W4o3gn0fgO8",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+      "companion_explainer": {
+        "video_id": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 56.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "W4o3gn0fgO8",
+        "related_video": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+        "studio_edit_url": "https://studio.youtube.com/video/AeSALVP-OBc/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-30T03:59:14Z",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "numeric_paradox",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 40.22,
+      "analytics_tags": {
+        "video_id": "AeSALVP-OBc",
+        "publish_timestamp": "2026-12-30T03:59:14Z",
+        "video_format": "short",
+        "topic_pillar": "inflation_drag",
+        "hook_pattern": "numeric_paradox",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 40.22,
+        "title": "The 4% Gain That Actually Costs You",
+        "topic_id": "money-20",
+        "companion_video_id": "W4o3gn0fgO8",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/AeSALVP-OBc/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/AeSALVP-OBc/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/AeSALVP-OBc/comments"
+    }
+  }
+}

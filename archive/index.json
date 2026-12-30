@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-29T20:49:02+00:00",
+  "updated_at": "2026-12-30T03:57:03+00:00",
   "entries": [
-    {
-      "id": "short-032910-money-05",
-      "archive_rel_dir": "2026-12-27/short-032910-money-05",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-05",
-      "title": "When $3,200 Loan Beats $580 Cash",
-      "created_at": "2026-12-27T03:29:10+00:00",
-      "archived_at": "2026-12-27T03:30:50+00:00",
-      "expires_at": "2026-12-30T03:29:10+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "RhBL-cDsyl4",
-          "publish_at": "2026-12-27T04:08:00Z"
-        }
-      }
-    },
     {
       "id": "short-115515-money-29",
       "archive_rel_dir": "2026-12-27/short-115515-money-29",
@@ -199,6 +179,26 @@
           "status": "published",
           "video_id": "D5yZ8Nb0w38",
           "publish_at": "2026-12-29T21:06:49Z"
+        }
+      }
+    },
+    {
+      "id": "short-035517-money-20",
+      "archive_rel_dir": "2026-12-30/short-035517-money-20",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-20",
+      "title": "The 4% Gain That Actually Costs You",
+      "created_at": "2026-12-30T03:55:17+00:00",
+      "archived_at": "2026-12-30T03:57:03+00:00",
+      "expires_at": "2027-01-02T03:55:17+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "AeSALVP-OBc",
+          "publish_at": "2026-12-30T03:59:14Z"
         }
       }
     }
