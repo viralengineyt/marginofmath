@@ -1,34 +1,5 @@
 [
   {
-    "created_at": "2026-12-10T04:11:34+00:00",
-    "format": "short",
-    "topic_id": "money-28",
-    "topic_idea": "Commute Costs: Fuel, Maintenance, and Hours Lost Weekly",
-    "scenario": "Sitting at his office desk in Chicago, Marcus calculates his $25-an-hour salary and thinks his $800 monthly rent savings on a distant suburban townhouse is a massive win.",
-    "title": "Does a Cheaper Commuter Town Actually Save Money?",
-    "hook_line": "Save four hundred or commute daily?",
-    "key_numbers": [
-      "45",
-      "$25",
-      "$800",
-      "40",
-      "10 hours",
-      "$300",
-      "$16.25",
-      "20",
-      "$400",
-      "2 hours",
-      "$6",
-      "$1,000",
-      "40 hrs",
-      "$950",
-      "50 hrs",
-      "$19"
-    ],
-    "opening_scene": "office_desk",
-    "closing_line": "Margin Rule: subtract transit expenses and travel time from your hourly earnings."
-  },
-  {
     "created_at": "2026-12-11T04:06:49+00:00",
     "format": "short",
     "topic_id": "money-53",
@@ -2031,5 +2002,40 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:cafe->pause:thinking_pause->revelation:checkout_counter->revelation:explainer->payoff:cafe"
     },
     "bundle_created_at": "2026-12-30T11:55:17+00:00"
+  },
+  {
+    "created_at": "2026-12-30T20:32:11+00:00",
+    "format": "short",
+    "topic_id": "money-41",
+    "topic_idea": "Sunk Cost Fallacy: Why Past Spend Should Not Dictate Future Cash",
+    "premise": "Sam sits in a dim garage, staring at a rusted engine part. They just spent $600 last month on a new transmission for their aging car, and now the radiator is leaking. The mechanic says a quick $450 fix will get them through the summer, but the car is a constant drain.",
+    "scenario": "Sam sits in a dim garage, staring at a rusted engine part. They just spent $600 last month on a new transmission for their aging car, and now the radiator is leaking. The mechanic says a quick $450 fix will get them through the summer, but the car is a constant drain.",
+    "title": "The $500 Repair: Why It Costs $2,000",
+    "title_pattern": "the_noun:colon",
+    "hook_line": "Why would a five hundred dollar repair cost you two thousand dollars?",
+    "opening_structure": "question",
+    "key_numbers": [
+      "$500",
+      "$2,000",
+      "$600",
+      "$450",
+      "$0",
+      "$1,400"
+    ],
+    "opening_scene": "checkout_counter",
+    "closing_line": "Margin Rule: count only the next dollar, never the ones already gone, because",
+    "visual_fingerprint": {
+      "chart_archetype": "comparison_cards",
+      "finley_pose_sequence": [
+        "neutral",
+        "explaining",
+        "thinking",
+        "explaining_chart_left",
+        "neutral",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-30T20:30:17+00:00"
   }
 ]

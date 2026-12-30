@@ -1,0 +1,488 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-30T20:30:17+00:00",
+  "script": {
+    "title": "The $500 Repair: Why It Costs $2,000",
+    "description": "You already put $600 into an old car, and now the radiator needs a $500 fix. That $600 is gone no matter what you do next, so the only question is how much fresh money each choice demands. Here's the two-month math that turns a $500 repair into a $2,000 total loss.",
+    "instagram_caption": "The $600 you already spent is gone either way. Only the next dollar counts, and that's the dollar that turns a repair into a loss.",
+    "tags": [
+      "sunk cost fallacy",
+      "car repair math",
+      "money decisions",
+      "behavioral finance",
+      "when to stop spending"
+    ],
+    "margin_rule": "Margin Rule: count only the next dollar, never the ones already gone, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "Why would a five hundred dollar repair cost you two thousand dollars?",
+        "badge_text": "The $500 repair trap",
+        "choices": [
+          "Fix it: $500",
+          "Walk away: $0"
+        ],
+        "scene": "checkout_counter",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$500"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You dropped six hundred dollars on a transmission last month. Now the radiator's leaking, and fixing it feels like saving that money.",
+        "badge_text": "",
+        "scene": "checkout_counter",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$600"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.7,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "That six hundred is gone either way. The five hundred buys two months, then the engine lets go for nine hundred more.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "Total loss",
+          "rows": [
+            {
+              "label": "Keep fixing",
+              "value": "$2,000"
+            },
+            {
+              "label": "Walk away",
+              "value": "$600"
+            }
+          ],
+          "hero_metric": "$4,000"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        },
+        "chart_hero_metric": "$4,000"
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "So the repair path loses two thousand dollars total. Walking away today loses six hundred.",
+        "badge_text": "$1,400 extra gone",
+        "scene": "explainer",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$2,000"
+        }
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "The old bill isn't a reason to stay. It's fourteen hundred fresh dollars chasing a dead engine.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.52,
+        "visual_recipe": "comparison_cards",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      }
+    ],
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "comparison_cards",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout",
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "closing_line": "Margin Rule: count only the next dollar, never the ones already gone, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-mvd12nnd/telemetry.json"
+  },
+  "topic": {
+    "id": "money-41",
+    "bucket": "Behavioral Money Objections",
+    "idea": "Sunk Cost Fallacy: Why Past Spend Should Not Dictate Future Cash",
+    "opening_scene": "checkout_counter",
+    "suggested_scenes": [
+      "checkout_counter",
+      "explainer"
+    ],
+    "title": "The $500 Repair That Costs $2,000",
+    "contrarian_objection": "Throwing good money after bad just because you already spent a lot is a math error, not a loyalty test.",
+    "scenario": "Sam sits in a dim garage, staring at a rusted engine part. They just spent $600 last month on a new transmission for their aging car, and now the radiator is leaking. The mechanic says a quick $450 fix will get them through the summer, but the car is a constant drain.",
+    "math_insight": "The $600 spent last month is gone regardless of what Sam does today. Choosing the $450 repair to 'save' the $600 investment actually leads to a $2,000 total loss when the engine fails in two months anyway.",
+    "human_stake": "Sam is choosing between a temporary fix that keeps them commuting to work or accepting the loss of the previous repair to pivot to a reliable vehicle.",
+    "turning_point": "Sam realizes the $600 isn't a reason to stay; it's a sunk cost. The real question isn't 'how much have I spent?' but 'how much more will I lose if I continue?'",
+    "topic_pillar": "behavioral_trap",
+    "target_hook_pattern": "numeric_paradox",
+    "target_visual_recipe": "comparison_cards",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The $500 Repair That Costs $2,000",
+        "scenario": "Sam sits in a dim garage, staring at a rusted engine part. They just spent $600 last month on a new transmission for their aging car, and now the radiator is leaking. The mechanic says a quick $450 fix will get them through the summer, but the car is a constant drain.",
+        "human_stake": "Sam is choosing between a temporary fix that keeps them commuting to work or accepting the loss of the previous repair to pivot to a reliable vehicle.",
+        "turning_point": "Sam realizes the $600 isn't a reason to stay; it's a sunk cost. The real question isn't 'how much have I spent?' but 'how much more will I lose if I continue?'",
+        "math_insight": "The $600 spent last month is gone regardless of what Sam does today. Choosing the $450 repair to 'save' the $600 investment actually leads to a $2,000 total loss when the engine fails in two months anyway."
+      },
+      "hook_options": [
+        "Throwing good money after bad just because you already spent a lot is a math error, not a loyalty test.",
+        "The $500 Repair That Costs $2,000"
+      ],
+      "topic_pillar": "behavioral_trap",
+      "visual_template": "comparison_cards",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "1C0rN41MMqI",
+      "source_title": "Chasing 2 Percent Cashback Cost Me More",
+      "topic_id": "money-13",
+      "topic_pillar": "behavioral_trap",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 20% Point Where Extended Appliance Warranty Wins",
+      "scenario": "Inverse break-even test for extended appliance warranty: the exact 20% and $85 threshold where $420 flips into a net win.",
+      "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$85",
+        "$420",
+        "20"
+      ],
+      "prompt_hint": "Variation B: Flip \"Chasing 2 Percent Cashback Cost Me More\" into the exact threshold (20% / $85) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Spending twenty-five dollars today costs you forty-two later.",
+      "Should you pay off a $10,000 loan at 5% or invest at 8%?",
+      "That twenty-nine dollar cashback add-on drains three hundred forty-eight dollars yearly.",
+      "Twelve dollars for thirty days or twenty-four for sixty?",
+      "Twelve dollars for a sandwich becomes nineteen dollars the moment you tap 'place order.' It's a seven-dollar gap that feels like a glitch, but it's actually a p",
+      "A forty percent discount can cost you more.",
+      "Your $104 balance can\u2019t buy $105.",
+      "Twelve dollar meals hit nineteen at checkout."
+    ],
+    "blocked_titles": [
+      "Why a $29 Cashback Add-on Costs $348",
+      "Free Trials Cost $144?",
+      "Why a $12 Meal Costs $19 at Checkout",
+      "The 40% Off Tag That Costs More",
+      "The 4% Gain That Actually Costs You",
+      "Food Delivery Fees Add Up"
+    ],
+    "blocked_title_pattern": {
+      "opener": "statement_or_gerund",
+      "punct": "plain",
+      "signature": "statement_or_gerund:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: calculate the annual cost, not just the monthly fee, because",
+      "Margin Rule: check the renewal rate, not just the trial length, because",
+      "You look at $35,000 on the screen, pause for two seconds, and take the option that looks safer\u2014quietly locking in $23,600 instead. That tiny $11,400 spread look",
+      "Margin Rule: price the total cash exit, not the discount percentage, because",
+      "Margin Rule: compare nominal returns to inflation, because",
+      "Margin Rule: price the total checkout cost, because"
+    ],
+    "blocked_last_numbers": [
+      "$12",
+      "$19",
+      "$3",
+      "$2",
+      "$7"
+    ],
+    "_companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 32,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 36.75,
+    "decoded_frames": 2205,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 23.73,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 36730.0,
+      "pause_count": 7,
+      "pauses_ms": [
+        [
+          2910,
+          3230,
+          320
+        ],
+        [
+          5460,
+          5910,
+          450
+        ],
+        [
+          8970,
+          9590,
+          620
+        ],
+        [
+          16740,
+          17140,
+          400
+        ],
+        [
+          25210,
+          25790,
+          580
+        ],
+        [
+          32440,
+          32870,
+          430
+        ],
+        [
+          33960,
+          34280,
+          320
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -32.61,
+        -29.92,
+        -36.73,
+        -38.77,
+        -40.87,
+        -39.16,
+        -35.67
+      ],
+      "min_pause_dbfs": -40.87,
+      "max_pause_dbfs": -29.92,
+      "trailing_ms": 420.0,
+      "min_rms": 0.0,
+      "median_rms": 0.03615
+    },
+    "video_duration_sec": 36.75,
+    "audio_duration_sec": 36.736,
+    "av_sync_diff_sec": 0.014,
+    "loop_seam_diff": 0.00286
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-30/short-203017-money-41",
+  "archive_expires_at": "2027-01-02T20:30:17+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-30T20:32:11+00:00",
+  "expires_at": "2027-01-02T20:30:17+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "F3_ZrWah6bY",
+      "title": "The $500 Repair: Why It Costs $2,000",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "W4o3gn0fgO8",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $12 Meal Costs $19 at Checkout\": https://youtu.be/W4o3gn0fgO8",
+      "companion_explainer": {
+        "video_id": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 62.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "W4o3gn0fgO8",
+        "related_video": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $12 Meal Costs $19 at Checkout\": https://youtu.be/W4o3gn0fgO8",
+        "studio_edit_url": "https://studio.youtube.com/video/F3_ZrWah6bY/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-30T21:15:23Z",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 36.75,
+      "analytics_tags": {
+        "video_id": "F3_ZrWah6bY",
+        "publish_timestamp": "2026-12-30T21:15:23Z",
+        "video_format": "short",
+        "topic_pillar": "behavioral_trap",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "comparison_cards",
+        "duration_sec": 36.75,
+        "title": "The $500 Repair: Why It Costs $2,000",
+        "topic_id": "money-41",
+        "companion_video_id": "W4o3gn0fgO8",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/F3_ZrWah6bY/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/F3_ZrWah6bY/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/F3_ZrWah6bY/comments"
+    }
+  }
+}

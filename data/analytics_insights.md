@@ -1,7 +1,7 @@
 # YouTube Analytics Insights
 
 - **Status:** `fallback_error: HttpError`
-- **Updated (UTC):** `2026-12-30T11:39:56+00:00`
+- **Updated (UTC):** `2026-12-30T20:14:45+00:00`
 - **Window:** `2026-11-15` to `2026-12-13`
 - **Videos analyzed:** 23 (Shorts: 20, Long-form: 1, Curves: 9)
 

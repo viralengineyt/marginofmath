@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-30T11:56:57+00:00",
+  "updated_at": "2026-12-30T20:32:11+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1395,6 +1395,20 @@
       "duration_sec": 21.85,
       "title": "Food Delivery Fees Add Up",
       "topic_id": "money-14",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "W4o3gn0fgO8"
+    },
+    {
+      "video_id": "F3_ZrWah6bY",
+      "publish_timestamp": "2026-12-30T21:15:23Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 36.75,
+      "title": "The $500 Repair: Why It Costs $2,000",
+      "topic_id": "money-41",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "W4o3gn0fgO8"
