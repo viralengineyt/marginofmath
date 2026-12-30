@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29T03:30:45+00:00",
+  "updated_at": "2026-12-30T02:34:35+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -28,8 +28,8 @@
   "baseline": {
     "window_days": 30,
     "sample_count": 44,
-    "mean_engaged_views": 91.2,
-    "mean_average_view_percentage": 49.59,
+    "mean_engaged_views": 91.16,
+    "mean_average_view_percentage": 49.58,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
@@ -44,34 +44,34 @@
     "qualified_longform_watch_hours": 0.05,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 34,
+      "days_remaining": 33,
       "target_watch_hours": 4000.0,
       "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 117.65,
+      "required_daily_watch_hours": 121.21,
       "shorts_feed_excluded": true
     },
     "pilot_evaluation": null
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3158,
-      "inflation_drag": 0.1787,
-      "unit_price_math": 0.332,
-      "hidden_fees": 0.3723,
-      "savings_vs_investing": 0.3633,
+      "compounding": 0.3147,
+      "inflation_drag": 0.1744,
+      "unit_price_math": 0.3327,
+      "hidden_fees": 0.368,
+      "savings_vs_investing": 0.3655,
       "behavioral_trap": 0.15
     },
     "hook_pattern": {
-      "binary_choice_question": 0.2579,
-      "contrarian_claim": 0.2287,
-      "numeric_paradox": 0.1553,
-      "hidden_cost_reveal": 0.2967
+      "binary_choice_question": 0.2553,
+      "contrarian_claim": 0.2293,
+      "numeric_paradox": 0.1541,
+      "hidden_cost_reveal": 0.2956
     },
     "visual_recipe": {
-      "comparison_cards": 0.2977,
+      "comparison_cards": 0.2955,
       "shelf_props": 0.1783,
-      "animated_curve": 0.1939,
-      "receipt_breakdown": 0.2512
+      "animated_curve": 0.1925,
+      "receipt_breakdown": 0.2493
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -91,18 +91,18 @@
         "mean_mid_retention_pct": 55.7,
         "mean_average_view_percentage": 55.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3158
+        "weight": 0.3147
       },
       "inflation_drag": {
         "samples": 4,
-        "mean_score": 0.84,
+        "mean_score": 0.839,
         "mean_engaged_views": 13.2,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 42.5,
         "mean_average_view_percentage": 42.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1787
+        "weight": 0.1744
       },
       "unit_price_math": {
         "samples": 5,
@@ -113,7 +113,7 @@
         "mean_mid_retention_pct": 49.7,
         "mean_average_view_percentage": 49.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.332
+        "weight": 0.3327
       },
       "hidden_fees": {
         "samples": 15,
@@ -124,7 +124,7 @@
         "mean_mid_retention_pct": 46.8,
         "mean_average_view_percentage": 46.8,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3723
+        "weight": 0.368
       },
       "savings_vs_investing": {
         "samples": 7,
@@ -135,11 +135,11 @@
         "mean_mid_retention_pct": 61.9,
         "mean_average_view_percentage": 61.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3633
+        "weight": 0.3655
       },
       "behavioral_trap": {
         "samples": 7,
-        "mean_score": 0.946,
+        "mean_score": 0.958,
         "mean_engaged_views": 75.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
@@ -152,14 +152,14 @@
     "hook_pattern": {
       "binary_choice_question": {
         "samples": 21,
-        "mean_score": 0.93,
+        "mean_score": 0.933,
         "mean_engaged_views": 73.8,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 40.5,
         "mean_average_view_percentage": 40.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2579
+        "weight": 0.2553
       },
       "contrarian_claim": {
         "samples": 6,
@@ -170,7 +170,7 @@
         "mean_mid_retention_pct": 81.0,
         "mean_average_view_percentage": 81.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2287
+        "weight": 0.2293
       },
       "numeric_paradox": {
         "samples": 4,
@@ -181,7 +181,7 @@
         "mean_mid_retention_pct": 52.2,
         "mean_average_view_percentage": 52.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1553
+        "weight": 0.1541
       },
       "hidden_cost_reveal": {
         "samples": 13,
@@ -192,7 +192,7 @@
         "mean_mid_retention_pct": 48.9,
         "mean_average_view_percentage": 48.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2967
+        "weight": 0.2956
       }
     },
     "visual_recipe": {
@@ -205,11 +205,11 @@
         "mean_mid_retention_pct": 49.5,
         "mean_average_view_percentage": 49.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2977
+        "weight": 0.2955
       },
       "shelf_props": {
         "samples": 7,
-        "mean_score": 1.006,
+        "mean_score": 0.998,
         "mean_engaged_views": 173.1,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
@@ -227,18 +227,18 @@
         "mean_mid_retention_pct": 43.9,
         "mean_average_view_percentage": 43.9,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1939
+        "weight": 0.1925
       },
       "receipt_breakdown": {
         "samples": 14,
-        "mean_score": 0.945,
+        "mean_score": 0.951,
         "mean_engaged_views": 52.6,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 54.1,
         "mean_average_view_percentage": 54.1,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2512
+        "weight": 0.2493
       }
     },
     "thumbnail_archetype": {
@@ -1908,6 +1908,146 @@
           "3.9"
         ],
         "prompt_hint": "Variation B: Flip \"Why $25,000 Cash Loses $4,450 in 5 Years\" into the exact threshold (3.9% / $4,800) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "OJDde2y2x2s",
+        "source_title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
+        "topic_id": "money-49",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $175 on Early Retirement Contribution Costs $2,100",
+        "scenario": "Comparing early retirement contribution options at $175 versus $2,100 (8% spread) over a 12-month household budget.",
+        "hook_line": "$175 on early retirement contribution quietly turns into $2,100.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$175",
+          "$2,100",
+          "8",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus into a fresh early retirement contribution scenario with distinct US $ amounts ($175 vs $2,100).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "OJDde2y2x2s",
+        "source_title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
+        "topic_id": "money-49",
+        "topic_pillar": "compounding",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 6.5% Point Where Dividend Auto-Reinvest Wins",
+        "scenario": "Inverse break-even test for dividend auto-reinvest: the exact 6.5% and $48 threshold where $2,496 flips into a net win.",
+        "hook_line": "Your $48 dividend auto-reinvest habit actually costs $2,496.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$48",
+          "$2,496",
+          "6.5"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus\" into the exact threshold (6.5% / $48) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "OJDde2y2x2s",
+        "source_title": "Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus",
+        "topic_id": "money-49",
+        "topic_pillar": "compounding",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $240 Mid-Career Catch-Up Plan Traps Snowball to $2,880",
+        "scenario": "Second-order 3-act breakdown of mid-career catch-up plan starting at $240 and compounding to $2,880 (7.5% swing).",
+        "hook_line": "Spend $240 now or save $2,880?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$240",
+          "$2,880",
+          "7.5"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why a 1 Percent Mortgage Rate Drop Beats a Cash Bonus ($240 -> $2,880).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "h3vBStEsJd8",
+        "source_title": "The Salad Pack That Cost Me Four Times More",
+        "topic_id": "money-46",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $85 on Extended Appliance Warranty Costs $420",
+        "scenario": "Comparing extended appliance warranty options at $85 versus $420 (20% spread) over a 12-month household budget.",
+        "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$85",
+          "$420",
+          "20",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast The Salad Pack That Cost Me Four Times More into a fresh extended appliance warranty scenario with distinct US $ amounts ($85 vs $420).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "h3vBStEsJd8",
+        "source_title": "The Salad Pack That Cost Me Four Times More",
+        "topic_id": "money-46",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 15% Point Where Unused Bundle Upgrade Wins",
+        "scenario": "Inverse break-even test for unused bundle upgrade: the exact 15% and $34 threshold where $408 flips into a net win.",
+        "hook_line": "Your $34 unused bundle upgrade habit actually costs $408.",
+        "target_opening_structure": "second_person",
+        "key_numbers": [
+          "$34",
+          "$408",
+          "15"
+        ],
+        "prompt_hint": "Variation B: Flip \"The Salad Pack That Cost Me Four Times More\" into the exact threshold (15% / $34) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "h3vBStEsJd8",
+        "source_title": "The Salad Pack That Cost Me Four Times More",
+        "topic_id": "money-46",
+        "topic_pillar": "behavioral_trap",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $44 Loyalty Points Minimum Spend Traps Snowball to $52",
+        "scenario": "Second-order 3-act breakdown of loyalty points minimum spend starting at $44 and compounding to $528 (3% swing).",
+        "hook_line": "Spend $44 now or save $528?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$44",
+          "$528",
+          "3"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The Salad Pack That Cost Me Four Times More ($44 -> $528).",
         "status": "pending"
       }
     ],

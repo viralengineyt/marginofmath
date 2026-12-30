@@ -1,21 +1,21 @@
 # Margin of Math growth report
 
-- **Snapshot (UTC):** 2026-12-29T03:30:45+00:00
+- **Snapshot (UTC):** 2026-12-30T02:34:36+00:00
 - **Subscribers:** 0 / 5,000 target
-- **Total channel views:** 6133
-- **Public videos:** 67
+- **Total channel views:** 6221
+- **Public videos:** 71
 - **Watch hours, last 28 days (Windsor/Analytics):** long-form 0.1 h (counts toward YPP), Shorts 7.4 h (does not count) / 10,000 target
-- **Days to 2027-01-31:** 33
-- **Subscribers needed per day:** 152
-- **Change over last day:** subscribers +0, views +233
-- **Change over last 7 days:** subscribers +0, views +2349
+- **Days to 2027-01-31:** 32
+- **Subscribers needed per day:** 156
+- **Change over last day:** subscribers +0, views +88
+- **Change over last 7 days:** subscribers +0, views +2400
 
 ## Monetisation pace before 2027-02-01 (bar rises after that)
 
-- **Days left:** 34
-- **Long-form watch hours:** 0.1 / 4,000; needs 117.6 hours a day from now
-- **Subscribers:** 0 / 1,000; needs 29.4 a day
-- **All views, last 7 days:** 336 a day; the Shorts route needs about 111,111 Shorts views a day for 90 days
+- **Days left:** 33
+- **Long-form watch hours:** 0.1 / 4,000; needs 121.2 hours a day from now
+- **Subscribers:** 0 / 1,000; needs 30.3 a day
+- **All views, last 7 days:** 343 a day; the Shorts route needs about 111,111 Shorts views a day for 90 days
 
 ## Top videos by public views
 
