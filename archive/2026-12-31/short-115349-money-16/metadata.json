@@ -1,0 +1,448 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2026-12-31T11:53:49+00:00",
+  "script": {
+    "title": "The $9.99 Trap in the Grocery Aisle",
+    "description": "A larger jar of almond butter can actually cost you more per ounce. Watch how the bulk price illusion works against your weekly budget.",
+    "instagram_caption": "Don't let the 'family size' label fool you. Always check the unit price to save more on your groceries.",
+    "tags": [
+      "grocery hacks",
+      "saving money",
+      "unit price math",
+      "budgeting tips"
+    ],
+    "margin_rule": "Margin Rule: price the unit weight, never the bag, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "That nine ninety-nine jar costs more per ounce.",
+        "badge_text": "Bulk price trap",
+        "scene": "grocery_aisle",
+        "pose": "neutral",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.5,
+        "choices": [
+          "$4.99 jar",
+          "$9.99 jar"
+        ],
+        "shot_recipe": "deck-deal-fly-in",
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You see a small jar for four ninety-nine. It's ten ounces.",
+        "scene": "grocery_aisle",
+        "pose": "looking_left",
+        "camera_motion": "zoom_in",
+        "pause_after_sec": 0.35,
+        "badge_text": "",
+        "shot_recipe": "card-stack",
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.7,
+        "shot_recipe": "directional-paper-wipe",
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "The fifteen ounce jar is sixty-six cents per ounce. The small one is fifty cents.",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "chart": {
+          "chart_type": "versus_dossier",
+          "side": "left",
+          "title": "Cost per ounce",
+          "rows": [
+            {
+              "label": "Small",
+              "value": "$0.50"
+            },
+            {
+              "label": "Large",
+              "value": "$0.66"
+            }
+          ],
+          "curve_a": [
+            0.23,
+            0.29,
+            0.39,
+            0.5
+          ],
+          "curve_b": [
+            0.23,
+            0.38,
+            0.54,
+            0.66
+          ],
+          "hero_metric": "$4,000"
+        },
+        "badge_text": "",
+        "shot_recipe": "math-focus",
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        },
+        "chart_hero_metric": "$4,000"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "You're paying thirty-two percent more for the bulk size.",
+        "scene": "explainer",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "badge_text": "",
+        "shot_recipe": "payoff-hold",
+        "visual_recipe": "animated_curve",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "32%"
+        }
+      }
+    ],
+    "topic_pillar": "unit_price_math",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "animated_curve",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout",
+    "pinned_math_challenge": "Quick math check: $6 for 12 oz vs. $9 for 20 oz\u2014which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?",
+    "closing_line": "Margin Rule: price the unit weight, never the bag, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-074vch4e/telemetry.json"
+  },
+  "topic": {
+    "id": "money-16",
+    "bucket": "Pricing & Discount Illusions",
+    "idea": "Why Round-Number Prices Trick Your Spending Instincts",
+    "opening_scene": "grocery_aisle",
+    "suggested_scenes": [
+      "grocery_aisle",
+      "explainer"
+    ],
+    "title": "The $9.99 Trap in the Grocery Aisle",
+    "contrarian_objection": "A lower ending digit doesn't mean a lower cost per ounce.",
+    "scenario": "Sam stands in the pantry aisle, comparing two jars of almond butter. One is a sleek, small jar priced at $4.99, and the other is a larger, 'family size' jar priced at $9.99. The $9.99 price feels substantial and 'worth it' for a bulk purchase, especially since it looks like a clean, premium value.",
+    "math_insight": "The $4.99 jar contains 10 ounces ($0.50 per ounce), while the $9.99 jar contains only 15 ounces ($0.66 per ounce). Spending $5.00 more actually increases the unit cost by 32%.",
+    "human_stake": "Sam is trying to stick to a strict weekly grocery budget to save for a new laptop, and every extra dollar spent on 'value' sizes eats into that goal.",
+    "turning_point": "Sam looks past the $9.99 sticker to the tiny 'price per ounce' text on the shelf tag, realizing the 'bulk' option is actually a 32% markup per ounce.",
+    "topic_pillar": "unit_price_math",
+    "target_hook_pattern": "binary_choice_question",
+    "target_visual_recipe": "animated_curve",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "The $9.99 Trap in the Grocery Aisle",
+        "scenario": "Sam stands in the pantry aisle, comparing two jars of almond butter. One is a sleek, small jar priced at $4.99, and the other is a larger, 'family size' jar priced at $9.99. The $9.99 price feels substantial and 'worth it' for a bulk purchase, especially since it looks like a clean, premium value.",
+        "human_stake": "Sam is trying to stick to a strict weekly grocery budget to save for a new laptop, and every extra dollar spent on 'value' sizes eats into that goal.",
+        "turning_point": "Sam looks past the $9.99 sticker to the tiny 'price per ounce' text on the shelf tag, realizing the 'bulk' option is actually a 32% markup per ounce.",
+        "math_insight": "The $4.99 jar contains 10 ounces ($0.50 per ounce), while the $9.99 jar contains only 15 ounces ($0.66 per ounce). Spending $5.00 more actually increases the unit cost by 32%."
+      },
+      "hook_options": [
+        "A lower ending digit doesn't mean a lower cost per ounce.",
+        "The $9.99 Trap in the Grocery Aisle"
+      ],
+      "topic_pillar": "unit_price_math",
+      "visual_template": "animated_curve",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "A",
+      "variation_type": "distinct_scenario_numbers",
+      "source_video_id": "-p454Ke_LuQ",
+      "source_title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+      "topic_id": "money-12",
+      "topic_pillar": "unit_price_math",
+      "target_format": "short",
+      "trigger_reasons": [
+        "engaged_views=736 (>=2.5x median 48.0)",
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "Why $18 on Pantry Coffee Costs $27",
+      "scenario": "Comparing pantry coffee options at $18 versus $27 (33% spread) over a 12-month household budget.",
+      "hook_line": "Chasing 33% off pantry coffee drains $27 extra.",
+      "target_opening_structure": "statement",
+      "key_numbers": [
+        "$18",
+        "$27",
+        "33",
+        "12 months"
+      ],
+      "prompt_hint": "Variation A: Recast The Bulk-Buy Trap: Why Bigger Packages Can Cost More into a fresh pantry coffee scenario with distinct US $ amounts ($18 vs $27).",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "That twenty-nine dollar cashback add-on drains three hundred forty-eight dollars yearly.",
+      "Twelve dollars for thirty days or twenty-four for sixty?",
+      "Twelve dollars for a sandwich becomes nineteen dollars the moment you tap 'place order.' It's a seven-dollar gap that feels like a glitch, but it's actually a p",
+      "A forty percent discount can cost you more.",
+      "Your $104 balance can\u2019t buy $105.",
+      "Twelve dollar meals hit nineteen at checkout.",
+      "Why would a five hundred dollar repair cost you two thousand dollars?",
+      "Your safe cash costs about forty-five a month."
+    ],
+    "blocked_titles": [
+      "Why a $12 Meal Costs $19 at Checkout",
+      "The 40% Off Tag That Costs More",
+      "The 4% Gain That Actually Costs You",
+      "Food Delivery Fees Add Up",
+      "The $500 Repair: Why It Costs $2,000",
+      "Your $2,500 Safety Net Costs $525 a Year"
+    ],
+    "blocked_title_pattern": {
+      "opener": "statement_or_gerund",
+      "punct": "plain",
+      "signature": "statement_or_gerund:plain"
+    },
+    "blocked_opening_structure": "second_person",
+    "blocked_closings": [
+      "You look at $35,000 on the screen, pause for two seconds, and take the option that looks safer\u2014quietly locking in $23,600 instead. That tiny $11,400 spread look",
+      "Margin Rule: price the total cash exit, not the discount percentage, because",
+      "Margin Rule: compare nominal returns to inflation, because",
+      "Margin Rule: price the total checkout cost, because",
+      "Margin Rule: count only the next dollar, never the ones already gone, because",
+      "Margin Rule: pay the interest spread, not the balance, because"
+    ],
+    "blocked_last_numbers": [
+      "$2,500",
+      "1",
+      "22",
+      "$25",
+      "$550",
+      "$525",
+      "$45"
+    ],
+    "_companion_explainer_title": "Why a $12 Meal Costs $19 at Checkout"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 33,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 23.1,
+    "decoded_frames": 1386,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 10.64,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 23080.0,
+      "pause_count": 2,
+      "pauses_ms": [
+        [
+          19480,
+          19960,
+          480
+        ],
+        [
+          20820,
+          21170,
+          350
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -37.35,
+        -39.16
+      ],
+      "min_pause_dbfs": -39.16,
+      "max_pause_dbfs": -37.35,
+      "trailing_ms": 450.0,
+      "min_rms": 0.0,
+      "median_rms": 0.03688
+    },
+    "video_duration_sec": 23.1,
+    "audio_duration_sec": 23.082,
+    "av_sync_diff_sec": 0.018,
+    "loop_seam_diff": 0.00255
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2026-12-31/short-115349-money-16",
+  "archive_expires_at": "2027-01-03T11:53:49+00:00",
+  "retention_days": 3,
+  "archived_at": "2026-12-31T11:55:23+00:00",
+  "expires_at": "2027-01-03T11:53:49+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "j_rjhv2KA-k",
+      "title": "The $9.99 Trap in the Grocery Aisle",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "W4o3gn0fgO8",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+      "companion_explainer": {
+        "video_id": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "topic_pillar": "hidden_fees",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 74.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "W4o3gn0fgO8",
+        "related_video": "W4o3gn0fgO8",
+        "title": "Why a $12 Meal Costs $19 at Checkout",
+        "url": "https://youtu.be/W4o3gn0fgO8",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+        "studio_edit_url": "https://studio.youtube.com/video/j_rjhv2KA-k/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: $6 for 12 oz vs. $9 for 20 oz\u2014which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2026-12-31T12:33:36Z",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 23.1,
+      "analytics_tags": {
+        "video_id": "j_rjhv2KA-k",
+        "publish_timestamp": "2026-12-31T12:33:36Z",
+        "video_format": "short",
+        "topic_pillar": "unit_price_math",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "animated_curve",
+        "duration_sec": 23.1,
+        "title": "The $9.99 Trap in the Grocery Aisle",
+        "topic_id": "money-16",
+        "companion_video_id": "W4o3gn0fgO8",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/j_rjhv2KA-k/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/j_rjhv2KA-k/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/j_rjhv2KA-k/comments"
+    }
+  }
+}

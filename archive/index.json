@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-31T03:32:22+00:00",
+  "updated_at": "2026-12-31T11:55:23+00:00",
   "entries": [
-    {
-      "id": "short-034940-money-28",
-      "archive_rel_dir": "2026-12-28/short-034940-money-28",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-28",
-      "title": "Why Free Shipping Costs You $320 a Year",
-      "created_at": "2026-12-28T03:49:40+00:00",
-      "archived_at": "2026-12-28T03:51:45+00:00",
-      "expires_at": "2026-12-31T03:49:40+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "mq9vuw9mMIA",
-          "publish_at": "2026-12-28T04:35:00Z"
-        }
-      }
-    },
     {
       "id": "short-120200-money-21",
       "archive_rel_dir": "2026-12-28/short-120200-money-21",
@@ -219,6 +199,26 @@
           "status": "published",
           "video_id": "0epR08tMhFE",
           "publish_at": "2026-12-31T04:22:23Z"
+        }
+      }
+    },
+    {
+      "id": "short-115349-money-16",
+      "archive_rel_dir": "2026-12-31/short-115349-money-16",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-16",
+      "title": "The $9.99 Trap in the Grocery Aisle",
+      "created_at": "2026-12-31T11:53:49+00:00",
+      "archived_at": "2026-12-31T11:55:23+00:00",
+      "expires_at": "2027-01-03T11:53:49+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "j_rjhv2KA-k",
+          "publish_at": "2026-12-31T12:33:36Z"
         }
       }
     }

@@ -1,24 +1,5 @@
 [
   {
-    "created_at": "2026-12-11T12:00:56+00:00",
-    "format": "short",
-    "topic_id": "money-15",
-    "topic_idea": "Free Trials That Rely on Human Inertia to Bill You",
-    "scenario": "Sitting in his living room during a rainy evening, Leo spots a \u00a349 yearly subscription charge on his banking app for a niche productivity app he downloaded for a 7-day free trial six months ago and used exactly once.",
-    "title": "That Free Trial Just Billed \u00a349",
-    "hook_line": "That free trial cost forty-nine pounds?",
-    "key_numbers": [
-      "\u00a349",
-      "7",
-      "\u00a34.99",
-      "\u00a359.88",
-      "\u00a30",
-      "1"
-    ],
-    "opening_scene": "living_room_storm",
-    "closing_line": "Margin Rule: cancel subscription trials immediately to stop expensive inertia traps."
-  },
-  {
     "created_at": "2026-12-11T16:08:42+00:00",
     "format": "short",
     "topic_id": "money-46",
@@ -2056,5 +2037,41 @@
       "palette_act_signature": "warm_ivory|hook:living_room_storm->escalation:living_room_storm->pause:thinking_pause->revelation:explainer->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2026-12-31T03:30:31+00:00"
+  },
+  {
+    "created_at": "2026-12-31T11:55:23+00:00",
+    "format": "short",
+    "topic_id": "money-16",
+    "topic_idea": "Why Round-Number Prices Trick Your Spending Instincts",
+    "premise": "Sam stands in the pantry aisle, comparing two jars of almond butter. One is a sleek, small jar priced at $4.99, and the other is a larger, 'family size' jar priced at $9.99. The $9.99 price feels substantial and 'worth it' for a bulk purchase, especially since it looks like a clean, premium value.",
+    "scenario": "Sam stands in the pantry aisle, comparing two jars of almond butter. One is a sleek, small jar priced at $4.99, and the other is a larger, 'family size' jar priced at $9.99. The $9.99 price feels substantial and 'worth it' for a bulk purchase, especially since it looks like a clean, premium value.",
+    "title": "The $9.99 Trap in the Grocery Aisle",
+    "title_pattern": "the_noun:plain",
+    "hook_line": "That nine ninety-nine jar costs more per ounce.",
+    "opening_structure": "statement",
+    "key_numbers": [
+      "$9.99",
+      "$4.99",
+      "10",
+      "$0.50",
+      "15",
+      "$0.66",
+      "$5.00",
+      "32"
+    ],
+    "opening_scene": "grocery_aisle",
+    "closing_line": "Margin Rule: price the unit weight, never the bag, because",
+    "visual_fingerprint": {
+      "chart_archetype": "animated_curve",
+      "finley_pose_sequence": [
+        "neutral",
+        "looking_left",
+        "thinking",
+        "explaining_chart_left",
+        "confident"
+      ],
+      "palette_act_signature": "warm_ivory|hook:grocery_aisle->escalation:grocery_aisle->pause:thinking_pause->revelation:explainer->payoff:explainer"
+    },
+    "bundle_created_at": "2026-12-31T11:53:49+00:00"
   }
 ]

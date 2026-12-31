@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-31T03:32:22+00:00",
+  "updated_at": "2026-12-31T11:55:23+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1426,6 +1426,20 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "ir5DZFoltIo"
+    },
+    {
+      "video_id": "j_rjhv2KA-k",
+      "publish_timestamp": "2026-12-31T12:33:36Z",
+      "format": "short",
+      "topic_pillar": "unit_price_math",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "animated_curve",
+      "duration_sec": 23.1,
+      "title": "The $9.99 Trap in the Grocery Aisle",
+      "topic_id": "money-16",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "W4o3gn0fgO8"
     }
   ]
 }

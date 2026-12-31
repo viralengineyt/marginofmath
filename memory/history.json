@@ -3019,5 +3019,62 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "j_rjhv2KA-k",
+    "title": "The $9.99 Trap in the Grocery Aisle",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "W4o3gn0fgO8",
+    "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+    "companion_explainer": {
+      "video_id": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "topic_pillar": "hidden_fees",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 74.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "W4o3gn0fgO8",
+      "related_video": "W4o3gn0fgO8",
+      "title": "Why a $12 Meal Costs $19 at Checkout",
+      "url": "https://youtu.be/W4o3gn0fgO8",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $12 Meal Costs $19 at Checkout\" (7\u20139 min): https://youtu.be/W4o3gn0fgO8",
+      "studio_edit_url": "https://studio.youtube.com/video/j_rjhv2KA-k/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: $6 for 12 oz vs. $9 for 20 oz\u2014which lowers your cost per oz, (A) the $6 pack or (B) the $9 pack?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2026-12-31T12:33:36Z",
+    "topic_pillar": "unit_price_math",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "animated_curve",
+    "duration_sec": 23.1,
+    "studio_edit_url": "https://studio.youtube.com/video/j_rjhv2KA-k/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/j_rjhv2KA-k/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/j_rjhv2KA-k/comments",
+    "created_at": "2026-12-31T11:53:49+00:00",
+    "topic_id": "money-16",
+    "bucket": "Pricing & Discount Illusions",
+    "opening_scene": "grocery_aisle",
+    "opening_hook": "That nine ninety-nine jar costs more per ounce.",
+    "closing_line": "Margin Rule: price the unit weight, never the bag, because",
+    "scenes_used": [
+      "grocery_aisle",
+      "grocery_aisle",
+      "thinking_pause",
+      "explainer",
+      "explainer"
+    ]
   }
 ]
