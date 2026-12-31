@@ -1,6 +1,6 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-30T20:32:11+00:00",
+  "updated_at": "2026-12-31T03:32:22+00:00",
   "entries": [
     {
       "id": "short-034940-money-28",
@@ -199,6 +199,26 @@
           "status": "published",
           "video_id": "F3_ZrWah6bY",
           "publish_at": "2026-12-30T21:15:23Z"
+        }
+      }
+    },
+    {
+      "id": "short-033031-money-08",
+      "archive_rel_dir": "2026-12-31/short-033031-money-08",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-08",
+      "title": "Your $2,500 Safety Net Costs $525 a Year",
+      "created_at": "2026-12-31T03:30:31+00:00",
+      "archived_at": "2026-12-31T03:32:22+00:00",
+      "expires_at": "2027-01-03T03:30:31+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "0epR08tMhFE",
+          "publish_at": "2026-12-31T04:22:23Z"
         }
       }
     }
