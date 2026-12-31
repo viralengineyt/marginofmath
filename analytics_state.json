@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-31T11:55:23+00:00",
+  "updated_at": "2026-12-31T16:12:11+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1440,6 +1440,22 @@
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "W4o3gn0fgO8"
+    },
+    {
+      "video_id": "PXpIfV1N9Pw",
+      "publish_timestamp": "2026-12-31T16:37:23Z",
+      "format": "long",
+      "topic_pillar": "savings_vs_investing",
+      "hook_pattern": "contrarian_claim",
+      "visual_recipe": "comparison_cards",
+      "duration_sec": 432.73,
+      "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+      "topic_id": "money-02",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "duration_tier": "extended_7_9m",
+      "thumbnail_archetype": "split_contrast",
+      "thumbnail_variant": "variant_a"
     }
   ]
 }
