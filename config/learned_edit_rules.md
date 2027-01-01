@@ -206,6 +206,12 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 - **Permanent Rule:** Short spoken-to-onscreen unique word ratio 1.36x is below 1.8x (anti-template commentary density check).
 - **Files:** `engine/agents/director_gate.py`
 
+### 2027-01-01 06:32 IST — Recurring script gate failure
+- **Scope:** `Shorts`
+- **Trigger / Symptom:** Recurring script gate failure
+- **Permanent Rule:** Beat 3 (revelation) unique spoken words (7) cannot be fewer than on-screen card words (9); deliver original narration beyond card labels.
+- **Files:** `engine/agents/director_gate.py`
+
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
 - `2026-12-31` [streak_winner:wa2beLW99fY] Hit 7.9x short median views (335 vs median 42); queue fresh US/UK currency & escalated follow-up variations.

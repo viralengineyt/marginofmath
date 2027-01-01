@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-31T16:12:11+00:00",
+  "updated_at": "2027-01-01T01:08:41+00:00",
   "last_sync_status": "fallback_missing_scope",
   "videos": [
     {
@@ -1456,6 +1456,20 @@
       "duration_tier": "extended_7_9m",
       "thumbnail_archetype": "split_contrast",
       "thumbnail_variant": "variant_a"
+    },
+    {
+      "video_id": "2TGCJzCbsko",
+      "publish_timestamp": "2027-01-01T02:02:48Z",
+      "format": "short",
+      "topic_pillar": "inflation_drag",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 30.98,
+      "title": "The $315 Checking Gap",
+      "topic_id": "money-18",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "PXpIfV1N9Pw"
     }
   ]
 }

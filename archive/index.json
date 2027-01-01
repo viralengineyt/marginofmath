@@ -1,27 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2026-12-31T16:12:11+00:00",
+  "updated_at": "2027-01-01T01:08:41+00:00",
   "entries": [
-    {
-      "id": "short-202522-money-53",
-      "archive_rel_dir": "2026-12-28/short-202522-money-53",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-53",
-      "title": "Paying a 5% Loan Early Can Cost $5,300",
-      "created_at": "2026-12-28T20:25:22+00:00",
-      "archived_at": "2026-12-28T20:27:23+00:00",
-      "expires_at": "2026-12-31T20:25:22+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "Od_K0XHFYBw",
-          "publish_at": "2026-12-28T20:41:33Z"
-        }
-      }
-    },
     {
       "id": "short-044414-money-46",
       "archive_rel_dir": "2026-12-29/short-044414-money-46",
@@ -219,6 +199,26 @@
           "status": "published",
           "video_id": "PXpIfV1N9Pw",
           "publish_at": "2026-12-31T16:37:23Z"
+        }
+      }
+    },
+    {
+      "id": "short-010643-money-18",
+      "archive_rel_dir": "2027-01-01/short-010643-money-18",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-18",
+      "title": "The $315 Checking Gap",
+      "created_at": "2027-01-01T01:06:43+00:00",
+      "archived_at": "2027-01-01T01:08:41+00:00",
+      "expires_at": "2027-01-04T01:06:43+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "2TGCJzCbsko",
+          "publish_at": "2027-01-01T02:02:48Z"
         }
       }
     }
