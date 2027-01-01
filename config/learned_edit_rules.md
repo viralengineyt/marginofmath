@@ -214,11 +214,11 @@ Whenever a timestamped fix or correction is requested, append a permanent rule b
 
 ## Performance Loop Observations
 <!-- Automated SHORTS_FEED performance summaries; locked visual/brand/schedule rules above are immutable. -->
-- `2026-12-31` [streak_winner:wa2beLW99fY] Hit 7.9x short median views (335 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:9mrPWY7q00Q] Hit 6.5x short median views (278 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:7UueiCp02YY] Hit 5.2x short median views (219 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:zVwA5LrKBLA] Hit 5.0x short median views (211 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:muhiQ3Pp020] Hit 4.7x short median views (200 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:PXhbATrJ60I] Hit 3.9x short median views (167 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:cyY9z0c5R5w] Hit 3.9x short median views (166 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
-- `2026-12-31` [streak_winner:iXm-CMdR8YQ] Hit 3.1x short median views (134 vs median 42); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:zVwA5LrKBLA] Hit 5.7x short median views (211 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:muhiQ3Pp020] Hit 5.4x short median views (200 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:iIWtk0sbNmM] Hit 5.3x short median views (198 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:cyY9z0c5R5w] Hit 4.6x short median views (169 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:PXhbATrJ60I] Hit 4.5x short median views (167 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:iXm-CMdR8YQ] Hit 3.6x short median views (134 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [streak_winner:AtJwjfI025w] Hit 3.2x short median views (119 vs median 37); queue fresh US/UK currency & escalated follow-up variations.
+- `2027-01-01` [outlier_clone:5aR9r65SFwI] Triggered 3x angle cloning (stayed_to_watch=100.0% (>=45.0%)); enqueued 3 deduplicated follow-up variations.

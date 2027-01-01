@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-31T02:33:51+00:00",
+  "updated_at": "2027-01-01T08:56:55+00:00",
   "guardrails": {
     "weight_floor": 0.15,
     "weight_ceiling": 0.45,
@@ -27,51 +27,60 @@
   },
   "baseline": {
     "window_days": 30,
-    "sample_count": 44,
-    "mean_engaged_views": 90.2,
-    "mean_average_view_percentage": 49.57,
+    "sample_count": 60,
+    "mean_engaged_views": 93.91,
+    "mean_average_view_percentage": 49.85,
     "mean_stayed_to_watch_rate": 1.0,
     "mean_subs_per_1k_engaged": 0.0
   },
   "longform_baseline": {
     "window_days": 30,
-    "sample_count": 1,
+    "sample_count": 3,
     "mean_views": 2.0,
-    "mean_average_view_duration_sec": 90.0,
-    "mean_average_view_duration_formatted": "1m 30s",
-    "mean_average_view_percentage": 52.63,
+    "mean_average_view_duration_sec": 40.0,
+    "mean_average_view_duration_formatted": "0m 40s",
+    "mean_average_view_percentage": 20.84,
     "mean_subs_per_1k_views": 0.0,
-    "qualified_longform_watch_hours": 0.05,
+    "qualified_longform_watch_hours": 0.07,
     "watch_hour_sprint": {
       "target_date": "2027-02-01",
-      "days_remaining": 32,
+      "days_remaining": 31,
       "target_watch_hours": 4000.0,
-      "remaining_watch_hours": 3999.95,
-      "required_daily_watch_hours": 125.0,
+      "remaining_watch_hours": 3999.93,
+      "required_daily_watch_hours": 129.03,
       "shorts_feed_excluded": true
     },
-    "pilot_evaluation": null
+    "pilot_evaluation": {
+      "pilot_video_id": "JYdfTZsWkTM",
+      "pilot_id": "pilot_8_9m",
+      "average_view_duration_sec": 0.0,
+      "average_view_duration_formatted": "0m 00s",
+      "average_view_percentage": 0.0,
+      "subscribers_gained": 0,
+      "meets_rollout_threshold": false,
+      "rollout_threshold_sec": 240.0
+    }
   },
   "weights": {
     "topic_pillar": {
-      "compounding": 0.3136,
-      "inflation_drag": 0.1702,
-      "unit_price_math": 0.3335,
-      "hidden_fees": 0.3637,
-      "savings_vs_investing": 0.3677,
+      "compounding": 0.314,
+      "inflation_drag": 0.1658,
+      "unit_price_math": 0.3307,
+      "hidden_fees": 0.3605,
+      "savings_vs_investing": 0.3686,
       "behavioral_trap": 0.15
     },
     "hook_pattern": {
-      "binary_choice_question": 0.2528,
-      "contrarian_claim": 0.23,
-      "numeric_paradox": 0.1528,
-      "hidden_cost_reveal": 0.2944
+      "binary_choice_question": 0.2504,
+      "contrarian_claim": 0.2288,
+      "numeric_paradox": 0.1504,
+      "hidden_cost_reveal": 0.2941
     },
     "visual_recipe": {
-      "comparison_cards": 0.2934,
-      "shelf_props": 0.1781,
-      "animated_curve": 0.191,
-      "receipt_breakdown": 0.2475
+      "comparison_cards": 0.2911,
+      "shelf_props": 0.1765,
+      "animated_curve": 0.189,
+      "receipt_breakdown": 0.2465
     },
     "thumbnail_archetype": {
       "split_contrast": 0.25,
@@ -83,162 +92,162 @@
   "diagnostics": {
     "topic_pillar": {
       "compounding": {
-        "samples": 6,
-        "mean_score": 0.978,
-        "mean_engaged_views": 65.3,
+        "samples": 10,
+        "mean_score": 1.008,
+        "mean_engaged_views": 196.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 55.7,
-        "mean_average_view_percentage": 55.7,
+        "mean_mid_retention_pct": 54.6,
+        "mean_average_view_percentage": 54.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3136
+        "weight": 0.314
       },
       "inflation_drag": {
-        "samples": 4,
-        "mean_score": 0.841,
-        "mean_engaged_views": 13.2,
+        "samples": 6,
+        "mean_score": 0.828,
+        "mean_engaged_views": 15.3,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 42.5,
-        "mean_average_view_percentage": 42.5,
+        "mean_mid_retention_pct": 40.7,
+        "mean_average_view_percentage": 40.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1702
+        "weight": 0.1658
       },
       "unit_price_math": {
         "samples": 5,
-        "mean_score": 1.015,
-        "mean_engaged_views": 201.4,
+        "mean_score": 0.944,
+        "mean_engaged_views": 69.4,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 49.7,
-        "mean_average_view_percentage": 49.7,
+        "mean_mid_retention_pct": 48.7,
+        "mean_average_view_percentage": 48.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3335
+        "weight": 0.3307
       },
       "hidden_fees": {
-        "samples": 15,
-        "mean_score": 0.922,
-        "mean_engaged_views": 55.3,
+        "samples": 19,
+        "mean_score": 0.941,
+        "mean_engaged_views": 67.5,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 46.8,
-        "mean_average_view_percentage": 46.8,
+        "mean_mid_retention_pct": 46.7,
+        "mean_average_view_percentage": 46.7,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3637
+        "weight": 0.3605
       },
       "savings_vs_investing": {
-        "samples": 7,
-        "mean_score": 1.04,
-        "mean_engaged_views": 163.0,
+        "samples": 10,
+        "mean_score": 1.016,
+        "mean_engaged_views": 124.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 61.9,
-        "mean_average_view_percentage": 61.9,
+        "mean_mid_retention_pct": 65.0,
+        "mean_average_view_percentage": 65.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.3677
+        "weight": 0.3686
       },
       "behavioral_trap": {
-        "samples": 7,
-        "mean_score": 0.959,
-        "mean_engaged_views": 75.0,
+        "samples": 10,
+        "mean_score": 0.933,
+        "mean_engaged_views": 61.4,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 41.8,
-        "mean_average_view_percentage": 41.8,
+        "mean_mid_retention_pct": 44.1,
+        "mean_average_view_percentage": 44.1,
         "mean_subs_per_1k_engaged": 0.0,
         "weight": 0.15
       }
     },
     "hook_pattern": {
       "binary_choice_question": {
-        "samples": 21,
-        "mean_score": 0.934,
-        "mean_engaged_views": 73.8,
+        "samples": 27,
+        "mean_score": 0.936,
+        "mean_engaged_views": 69.6,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 40.5,
-        "mean_average_view_percentage": 40.5,
+        "mean_mid_retention_pct": 45.5,
+        "mean_average_view_percentage": 45.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2528
+        "weight": 0.2504
       },
       "contrarian_claim": {
-        "samples": 6,
-        "mean_score": 1.02,
-        "mean_engaged_views": 162.7,
+        "samples": 13,
+        "mean_score": 0.966,
+        "mean_engaged_views": 153.4,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 81.0,
-        "mean_average_view_percentage": 81.0,
+        "mean_mid_retention_pct": 62.0,
+        "mean_average_view_percentage": 62.0,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.23
+        "weight": 0.2288
       },
       "numeric_paradox": {
-        "samples": 4,
-        "mean_score": 0.944,
-        "mean_engaged_views": 54.0,
+        "samples": 6,
+        "mean_score": 0.896,
+        "mean_engaged_views": 44.7,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 52.2,
-        "mean_average_view_percentage": 52.2,
+        "mean_mid_retention_pct": 47.6,
+        "mean_average_view_percentage": 47.6,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1528
+        "weight": 0.1504
       },
       "hidden_cost_reveal": {
-        "samples": 13,
-        "mean_score": 0.972,
-        "mean_engaged_views": 92.7,
-        "mean_stayed_to_watch_pct": 100.0,
-        "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 48.9,
-        "mean_average_view_percentage": 48.9,
-        "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2944
-      }
-    },
-    "visual_recipe": {
-      "comparison_cards": {
-        "samples": 16,
-        "mean_score": 0.952,
-        "mean_engaged_views": 86.8,
+        "samples": 14,
+        "mean_score": 0.993,
+        "mean_engaged_views": 100.1,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
         "mean_mid_retention_pct": 49.5,
         "mean_average_view_percentage": 49.5,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2934
+        "weight": 0.2941
+      }
+    },
+    "visual_recipe": {
+      "comparison_cards": {
+        "samples": 21,
+        "mean_score": 0.947,
+        "mean_engaged_views": 74.0,
+        "mean_stayed_to_watch_pct": 100.0,
+        "mean_hook_survival_pct": 100.0,
+        "mean_mid_retention_pct": 53.8,
+        "mean_average_view_percentage": 53.8,
+        "mean_subs_per_1k_engaged": 0.0,
+        "weight": 0.2911
       },
       "shelf_props": {
-        "samples": 7,
-        "mean_score": 0.991,
-        "mean_engaged_views": 173.1,
+        "samples": 6,
+        "mean_score": 0.939,
+        "mean_engaged_views": 80.0,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 46.4,
-        "mean_average_view_percentage": 46.4,
+        "mean_mid_retention_pct": 44.4,
+        "mean_average_view_percentage": 44.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.1781
+        "weight": 0.1765
       },
       "animated_curve": {
-        "samples": 7,
-        "mean_score": 0.949,
-        "mean_engaged_views": 87.0,
+        "samples": 11,
+        "mean_score": 0.929,
+        "mean_engaged_views": 71.9,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 43.9,
-        "mean_average_view_percentage": 43.9,
+        "mean_mid_retention_pct": 48.4,
+        "mean_average_view_percentage": 48.4,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.191
+        "weight": 0.189
       },
       "receipt_breakdown": {
-        "samples": 14,
-        "mean_score": 0.952,
-        "mean_engaged_views": 52.6,
+        "samples": 22,
+        "mean_score": 0.972,
+        "mean_engaged_views": 123.5,
         "mean_stayed_to_watch_pct": 100.0,
         "mean_hook_survival_pct": 100.0,
-        "mean_mid_retention_pct": 54.1,
-        "mean_average_view_percentage": 54.1,
+        "mean_mid_retention_pct": 49.2,
+        "mean_average_view_percentage": 49.2,
         "mean_subs_per_1k_engaged": 0.0,
-        "weight": 0.2475
+        "weight": 0.2465
       }
     },
     "thumbnail_archetype": {
@@ -268,7 +277,7 @@
       }
     },
     "longform": {
-      "sample_count": 1,
+      "sample_count": 3,
       "videos": [
         {
           "video_id": "8rx-tYq4nOo",
@@ -283,10 +292,49 @@
           "subscribersGained": 0,
           "subs_per_1k_views": 0.0,
           "maturity_weight": 1.0,
-          "score": 1.0
+          "score": 1.7
+        },
+        {
+          "video_id": "JYdfTZsWkTM",
+          "title": "0% Installment Fees?",
+          "topic_pillar": "hidden_fees",
+          "duration_tier": "extended_7_9m",
+          "pilot_id": "",
+          "views": 1,
+          "averageViewDuration": 0.0,
+          "averageViewDurationFormatted": "0m 00s",
+          "averageViewPercentage": 0.0,
+          "subscribersGained": 0,
+          "subs_per_1k_views": 0.0,
+          "maturity_weight": 1.0,
+          "score": 0.53
+        },
+        {
+          "video_id": "_hYoXf_n_-o",
+          "title": "Does a $0 Transfer Fee Really Save Money?",
+          "topic_pillar": "hidden_fees",
+          "duration_tier": "extended_7_9m",
+          "pilot_id": "",
+          "views": 3,
+          "averageViewDuration": 30.0,
+          "averageViewDurationFormatted": "0m 30s",
+          "averageViewPercentage": 9.88,
+          "subscribersGained": 0,
+          "subs_per_1k_views": 0.0,
+          "maturity_weight": 1.0,
+          "score": 0.7922
         }
       ],
-      "pilot_evaluation": null
+      "pilot_evaluation": {
+        "pilot_video_id": "JYdfTZsWkTM",
+        "pilot_id": "pilot_8_9m",
+        "average_view_duration_sec": 0.0,
+        "average_view_duration_formatted": "0m 00s",
+        "average_view_percentage": 0.0,
+        "subscribers_gained": 0,
+        "meets_rollout_threshold": false,
+        "rollout_threshold_sec": 240.0
+      }
     }
   },
   "thumbnail_experiments": {
@@ -323,36 +371,66 @@
   },
   "streak_winners": {
     "median_multiplier": 3.0,
-    "shorts_median_views": 42.5,
+    "shorts_median_views": 37.0,
     "longform_median_views": 2.0,
     "winners": [
       {
-        "video_id": "-p454Ke_LuQ",
+        "video_id": "5kkpxz9E7EA",
         "format": "short",
-        "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
-        "topic_id": "money-12",
-        "topic_pillar": "unit_price_math",
+        "title": "The $500 Salary Gap That Grows to $45,000",
+        "topic_id": "money-37",
+        "topic_pillar": "compounding",
         "hook_pattern": "contrarian_claim",
-        "visual_recipe": "shelf_props",
+        "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
-        "views": 738,
-        "channel_median_views": 42.5,
-        "median_multiple": 17.36,
+        "views": 926,
+        "channel_median_views": 37.0,
+        "median_multiple": 25.03,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Recast the winning angle (The Bulk-Buy Trap: Why Bigger Packages Can Cost More) in fresh US/UK currency & household numbers without reusing old figures."
+            "topic_pillar": "compounding",
+            "prompt_hint": "Recast the winning angle (The $500 Salary Gap That Grows to $45,000) in fresh US/UK currency & household numbers without reusing old figures."
           },
           {
             "variation_type": "stakes_rung_escalation",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Escalate the core dilemma (The Bulk-Buy Trap: Why Bigger Packages Can Cost More) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+            "topic_pillar": "compounding",
+            "prompt_hint": "Escalate the core dilemma (The $500 Salary Gap That Grows to $45,000) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
           },
           {
             "variation_type": "longform_series_deep_dive",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Expand The Bulk-Buy Trap: Why Bigger Packages Can Cost More into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+            "topic_pillar": "compounding",
+            "prompt_hint": "Expand The $500 Salary Gap That Grows to $45,000 into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+          }
+        ]
+      },
+      {
+        "video_id": "dx2s1SQcHhU",
+        "format": "short",
+        "title": "Why a 50% gain won't fix a 50% loss",
+        "topic_id": "recovery-base",
+        "topic_pillar": "compounding",
+        "hook_pattern": "contrarian_claim",
+        "visual_recipe": "receipt_breakdown",
+        "thumbnail_archetype": "",
+        "views": 577,
+        "channel_median_views": 37.0,
+        "median_multiple": 15.59,
+        "followup_variations": [
+          {
+            "variation_type": "us_uk_currency_flip",
+            "topic_pillar": "compounding",
+            "prompt_hint": "Recast the winning angle (Why a 50% gain won't fix a 50% loss) in fresh US/UK currency & household numbers without reusing old figures."
+          },
+          {
+            "variation_type": "stakes_rung_escalation",
+            "topic_pillar": "compounding",
+            "prompt_hint": "Escalate the core dilemma (Why a 50% gain won't fix a 50% loss) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+          },
+          {
+            "variation_type": "longform_series_deep_dive",
+            "topic_pillar": "compounding",
+            "prompt_hint": "Expand Why a 50% gain won't fix a 50% loss into an 8-9m 3-act US/UK persona case study to capture session watch hours."
           }
         ]
       },
@@ -365,9 +443,9 @@
         "hook_pattern": "hidden_cost_reveal",
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
-        "views": 382,
-        "channel_median_views": 42.5,
-        "median_multiple": 8.99,
+        "views": 385,
+        "channel_median_views": 37.0,
+        "median_multiple": 10.41,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -396,8 +474,8 @@
         "visual_recipe": "animated_curve",
         "thumbnail_archetype": "",
         "views": 335,
-        "channel_median_views": 42.5,
-        "median_multiple": 7.88,
+        "channel_median_views": 37.0,
+        "median_multiple": 9.05,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -425,9 +503,9 @@
         "hook_pattern": "binary_choice_question",
         "visual_recipe": "shelf_props",
         "thumbnail_archetype": "",
-        "views": 278,
-        "channel_median_views": 42.5,
-        "median_multiple": 6.54,
+        "views": 281,
+        "channel_median_views": 37.0,
+        "median_multiple": 7.59,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -456,8 +534,8 @@
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
         "views": 219,
-        "channel_median_views": 42.5,
-        "median_multiple": 5.15,
+        "channel_median_views": 37.0,
+        "median_multiple": 5.92,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -486,8 +564,8 @@
         "visual_recipe": "comparison_cards",
         "thumbnail_archetype": "",
         "views": 211,
-        "channel_median_views": 42.5,
-        "median_multiple": 4.96,
+        "channel_median_views": 37.0,
+        "median_multiple": 5.7,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -516,8 +594,8 @@
         "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
         "views": 200,
-        "channel_median_views": 42.5,
-        "median_multiple": 4.71,
+        "channel_median_views": 37.0,
+        "median_multiple": 5.41,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -537,32 +615,32 @@
         ]
       },
       {
-        "video_id": "PXhbATrJ60I",
+        "video_id": "iIWtk0sbNmM",
         "format": "short",
-        "title": "The Shrinkflation Trap in Your Grocery Cart",
-        "topic_id": "money-52",
-        "topic_pillar": "unit_price_math",
-        "hook_pattern": "binary_choice_question",
-        "visual_recipe": "animated_curve",
+        "title": "The $19 Hidden Cost of Cheaper Commutes",
+        "topic_id": "money-35",
+        "topic_pillar": "hidden_fees",
+        "hook_pattern": "hidden_cost_reveal",
+        "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
-        "views": 167,
-        "channel_median_views": 42.5,
-        "median_multiple": 3.93,
+        "views": 198,
+        "channel_median_views": 37.0,
+        "median_multiple": 5.35,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Recast the winning angle (The Shrinkflation Trap in Your Grocery Cart) in fresh US/UK currency & household numbers without reusing old figures."
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Recast the winning angle (The $19 Hidden Cost of Cheaper Commutes) in fresh US/UK currency & household numbers without reusing old figures."
           },
           {
             "variation_type": "stakes_rung_escalation",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Escalate the core dilemma (The Shrinkflation Trap in Your Grocery Cart) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Escalate the core dilemma (The $19 Hidden Cost of Cheaper Commutes) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
           },
           {
             "variation_type": "longform_series_deep_dive",
-            "topic_pillar": "unit_price_math",
-            "prompt_hint": "Expand The Shrinkflation Trap in Your Grocery Cart into an 8-9m 3-act US/UK persona case study to capture session watch hours."
+            "topic_pillar": "hidden_fees",
+            "prompt_hint": "Expand The $19 Hidden Cost of Cheaper Commutes into an 8-9m 3-act US/UK persona case study to capture session watch hours."
           }
         ]
       },
@@ -575,9 +653,9 @@
         "hook_pattern": "binary_choice_question",
         "visual_recipe": "receipt_breakdown",
         "thumbnail_archetype": "",
-        "views": 166,
-        "channel_median_views": 42.5,
-        "median_multiple": 3.91,
+        "views": 169,
+        "channel_median_views": 37.0,
+        "median_multiple": 4.57,
         "followup_variations": [
           {
             "variation_type": "us_uk_currency_flip",
@@ -593,36 +671,6 @@
             "variation_type": "longform_series_deep_dive",
             "topic_pillar": "behavioral_trap",
             "prompt_hint": "Expand The $600 split payment trap into an 8-9m 3-act US/UK persona case study to capture session watch hours."
-          }
-        ]
-      },
-      {
-        "video_id": "iXm-CMdR8YQ",
-        "format": "short",
-        "title": "The Recovery Illusion",
-        "topic_id": "recovery-base",
-        "topic_pillar": "compounding",
-        "hook_pattern": "numeric_paradox",
-        "visual_recipe": "comparison_cards",
-        "thumbnail_archetype": "",
-        "views": 134,
-        "channel_median_views": 42.5,
-        "median_multiple": 3.15,
-        "followup_variations": [
-          {
-            "variation_type": "us_uk_currency_flip",
-            "topic_pillar": "compounding",
-            "prompt_hint": "Recast the winning angle (The Recovery Illusion) in fresh US/UK currency & household numbers without reusing old figures."
-          },
-          {
-            "variation_type": "stakes_rung_escalation",
-            "topic_pillar": "compounding",
-            "prompt_hint": "Escalate the core dilemma (The Recovery Illusion) across progressive multi-year rungs (1 yr -> 5 yr -> 10 yr -> 20 yr)."
-          },
-          {
-            "variation_type": "longform_series_deep_dive",
-            "topic_pillar": "compounding",
-            "prompt_hint": "Expand The Recovery Illusion into an 8-9m 3-act US/UK persona case study to capture session watch hours."
           }
         ]
       }
@@ -683,33 +731,9 @@
     "engaged_views_multiplier": 2.5,
     "stayed_to_watch_pct_threshold": 45.0,
     "thumbnail_ctr_pct_threshold": 4.5,
-    "shorts_median_engaged_views": 42.5,
+    "shorts_median_engaged_views": 37.0,
     "longform_median_engaged_views": 2.0,
     "queue": [
-      {
-        "variation_slot": "A",
-        "variation_type": "distinct_scenario_numbers",
-        "source_video_id": "TIWe75MukEY",
-        "source_title": "The $4,200 'Quiet' Subscription Trap",
-        "topic_id": "",
-        "topic_pillar": "hidden_fees",
-        "target_format": "short",
-        "trigger_reasons": [
-          "stayed_to_watch=100.0% (>=45.0%)"
-        ],
-        "title": "Why $27 on Commute Pass And Unpaid Prep Costs $19",
-        "scenario": "Comparing commute pass and unpaid prep options at $27 versus $19 (55% spread) over a 12-month household budget.",
-        "hook_line": "Chasing 55% off commute pass and unpaid prep drains $19 extra.",
-        "target_opening_structure": "statement",
-        "key_numbers": [
-          "$27",
-          "$19",
-          "55",
-          "12 months"
-        ],
-        "prompt_hint": "Variation A: Recast The $4,200 'Quiet' Subscription Trap into a fresh commute pass and unpaid prep scenario with distinct US $ amounts ($27 vs $19).",
-        "status": "pending"
-      },
       {
         "variation_slot": "B",
         "variation_type": "inverse_threshold_framing",
@@ -2049,6 +2073,76 @@
         ],
         "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of The Salad Pack That Cost Me Four Times More ($44 -> $528).",
         "status": "pending"
+      },
+      {
+        "variation_slot": "A",
+        "variation_type": "distinct_scenario_numbers",
+        "source_video_id": "5aR9r65SFwI",
+        "source_title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+        "topic_id": "money-18",
+        "topic_pillar": "inflation_drag",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "Why $4,800 on Bonus Cash Losing Buying Power Costs $192",
+        "scenario": "Comparing bonus cash losing buying power options at $4,800 versus $192 (3.9% spread) over a 12-month household budget.",
+        "hook_line": "Chasing 3.9% off bonus cash losing buying power drains $192 extra.",
+        "target_opening_structure": "statement",
+        "key_numbers": [
+          "$4,800",
+          "$192",
+          "3.9",
+          "12 months"
+        ],
+        "prompt_hint": "Variation A: Recast Why $25,000 Cash Loses $4,450 in 5 Years into a fresh bonus cash losing buying power scenario with distinct US $ amounts ($4,800 vs $192).",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "B",
+        "variation_type": "inverse_threshold_framing",
+        "source_video_id": "5aR9r65SFwI",
+        "source_title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+        "topic_id": "money-18",
+        "topic_pillar": "inflation_drag",
+        "target_format": "short",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "The Exact 4.5% Point Where Emergency Tier Split Wins",
+        "scenario": "Inverse break-even test for emergency tier split: the exact 4.5% and $8,200 threshold where $369 flips into a net win.",
+        "hook_line": "$8,200 on emergency tier split quietly turns into $369.",
+        "target_opening_structure": "number_lead",
+        "key_numbers": [
+          "$8,200",
+          "$369",
+          "4.5"
+        ],
+        "prompt_hint": "Variation B: Flip \"Why $25,000 Cash Loses $4,450 in 5 Years\" into the exact threshold (4.5% / $8,200) where the opposite choice wins.",
+        "status": "pending"
+      },
+      {
+        "variation_slot": "C",
+        "variation_type": "companion_deep_dive",
+        "source_video_id": "5aR9r65SFwI",
+        "source_title": "Why $25,000 Cash Loses $4,450 in 5 Years",
+        "topic_id": "money-18",
+        "topic_pillar": "inflation_drag",
+        "target_format": "longform",
+        "trigger_reasons": [
+          "stayed_to_watch=100.0% (>=45.0%)"
+        ],
+        "title": "How $6,400 Idle Savings Rate Check Traps Snowball to $256",
+        "scenario": "Second-order 3-act breakdown of idle savings rate check starting at $6,400 and compounding to $256 (4.0% swing).",
+        "hook_line": "Spend $6,400 now or save $256?",
+        "target_opening_structure": "binary_choice",
+        "key_numbers": [
+          "$6,400",
+          "$256",
+          "4.0"
+        ],
+        "prompt_hint": "Variation C: Companion 8-9m deep-dive or follow-up Short unpacking second-order consequences of Why $25,000 Cash Loses $4,450 in 5 Years ($6,400 -> $256).",
+        "status": "pending"
       }
     ],
     "cross_format_queue": [
@@ -2260,6 +2354,126 @@
         "topic_pillar": "hidden_fees",
         "reason": "short_hook_to_8_9m_deep_dive",
         "enqueued_at": "2026-12-26T02:30:11.320123+00:00"
+      },
+      {
+        "source_video_id": "5kkpxz9E7EA",
+        "source_format": "short",
+        "source_title": "The $500 Salary Gap That Grows to $45,000",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "ID1bad1BoN4",
+        "source_format": "short",
+        "source_title": "Why a $14 Add‑On Costs You $8",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "iIWtk0sbNmM",
+        "source_format": "short",
+        "source_title": "The $19 Hidden Cost of Cheaper Commutes",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "dx2s1SQcHhU",
+        "source_format": "short",
+        "source_title": "Why a 50% gain won't fix a 50% loss",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "UfJZUGys0LA",
+        "source_format": "short",
+        "source_title": "$40 for two, $20 alone: the BOGO trap",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "unit_price_math",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "L1PWARvZw5Q",
+        "source_format": "short",
+        "source_title": "Why a $500 Discount Can Cost You $1,200",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "DRfUPB_J0gE",
+        "source_format": "short",
+        "source_title": "Why a $120 Monthly Bill Adds Up to $1,440",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "FlG9DsgT6hs",
+        "source_format": "short",
+        "source_title": "The $25 Dividend That Becomes $42",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "compounding",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "Od_K0XHFYBw",
+        "source_format": "short",
+        "source_title": "Paying a 5% Loan Early Can Cost $5,300",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "savings_vs_investing",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "py9RQohzNq8",
+        "source_format": "short",
+        "source_title": "Why a $29 Cashback Add-on Costs $348",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "behavioral_trap",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "AtJwjfI025w",
+        "source_format": "short",
+        "source_title": "Free Trials Cost $144?",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "hidden_fees",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
+      },
+      {
+        "source_video_id": "D5yZ8Nb0w38",
+        "source_format": "short",
+        "source_title": "The 40% Off Tag That Costs More",
+        "target_format": "longform",
+        "target_tier": "pilot_8_9m",
+        "topic_pillar": "behavioral_trap",
+        "reason": "short_hook_to_8_9m_deep_dive",
+        "enqueued_at": "2027-01-01T08:56:49.499273+00:00"
       }
     ]
   },
@@ -2278,7 +2492,7 @@
     "target_monetization_date": "2027-02-01",
     "target_public_watch_hours": 4000.0,
     "shorts_feed_counts_for_watch_hours": false,
-    "qualified_longform_watch_hours": 0.05,
+    "qualified_longform_watch_hours": 0.07,
     "two_step_verification_studio_earn_tab": "manual_check_required",
     "originality_non_repetitive_hygiene": false
   }
