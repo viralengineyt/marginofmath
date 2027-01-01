@@ -3,51 +3,34 @@
   "content_mode": "short",
   "video_format": "short",
   "sample": false,
-  "created_at": "2026-12-29T04:44:14+00:00",
+  "created_at": "2027-01-01T10:11:24+00:00",
   "script": {
-    "title": "Why a $29 Cashback Add-on Costs $348",
-    "description": "A small monthly fee for extra cashback looks like a win. But when you do over a year, it actually drains your budget.",
-    "instagram_caption": "Don't let small monthly fees trick you into thinking you're saving. Always check the annual total.",
+    "title": "Why a $29 Cashback Card Add-on Costs $348",
+    "description": "That small fee for extra cashback might actually drain your budget. We look at how a tiny monthly cost adds up over a full year.",
+    "instagram_caption": "Small monthly fees are often just hidden annual drains. Always check the yearly total.",
     "tags": [
-      "cashback traps",
-      "monthly fees",
+      "cashback math",
+      "hidden fees",
       "budgeting tips",
-      "money math",
-      "saving money"
+      "money habits"
     ],
-    "margin_rule": "Margin Rule: calculate the annual cost, not just the monthly fee, because",
+    "margin_rule": "Margin Rule: calculate the annual fee drag, because",
     "beats": [
       {
         "story_role": "hook",
-        "spoken_text": "That twenty-nine dollar cashback add-on drains three hundred forty-eight dollars yearly.",
-        "badge_text": "$348 annual drain",
-        "scene": "office_desk",
-        "pose": "confident",
+        "spoken_text": "Chasing two percent extra cashback drains three hundred forty-eight dollars.",
+        "badge_text": "$348 extra per year",
+        "scene": "checkout_counter",
+        "pose": "neutral",
         "camera_motion": "steady",
         "pause_after_sec": 0.6,
+        "choices": [
+          "$29 add-on",
+          "$348 extra cost"
+        ],
         "shot_recipe": "deck-deal-fly-in",
         "transition_sec": 0.24,
-        "visual_recipe": "comparison_cards",
-        "_math_model": {
-          "principal_val": 4000.0,
-          "interest_val": 1000.0,
-          "total_val": 5000.0,
-          "principal_pct": 80,
-          "interest_pct": 20,
-          "hero_metric": "$29"
-        }
-      },
-      {
-        "story_role": "escalation",
-        "spoken_text": "You see a small monthly fee to get two percent more back. It feels like free money.",
-        "badge_text": "",
-        "scene": "office_desk",
-        "pose": "thinking_chin",
-        "camera_motion": "steady",
-        "pause_after_sec": 0.3,
-        "shot_recipe": "card-stack",
-        "transition_sec": 0.52,
-        "visual_recipe": "comparison_cards",
+        "visual_recipe": "receipt_breakdown",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
@@ -55,6 +38,26 @@
           "principal_pct": 80,
           "interest_pct": 20,
           "hero_metric": "2%"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You see a twenty-nine dollar monthly fee for better rewards. It feels like a small win for your shopping.",
+        "badge_text": "",
+        "scene": "checkout_counter",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.35,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$29"
         }
       },
       {
@@ -67,7 +70,7 @@
         "pause_after_sec": 0.7,
         "shot_recipe": "directional-paper-wipe",
         "transition_sec": 0.52,
-        "visual_recipe": "comparison_cards",
+        "visual_recipe": "receipt_breakdown",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
@@ -79,84 +82,84 @@
       },
       {
         "story_role": "revelation",
-        "spoken_text": "Twelve months of fees is three hundred forty-eight. Your extra cashback is only two hundred.",
-        "badge_text": "",
+        "spoken_text": "But twenty-nine times twelve months is three hundred forty-eight dollars. That fee likely eats your entire two percent gain.",
+        "badge_text": "Annual fee total",
         "scene": "explainer",
         "pose": "explaining_chart_left",
         "camera_motion": "steady",
-        "pause_after_sec": 0.3,
+        "pause_after_sec": 0.35,
         "chart": {
           "chart_type": "versus_dossier",
           "side": "left",
-          "title": "Annual impact",
+          "title": "The Cost Gap",
           "rows": [
             {
-              "label": "Fees paid",
-              "value": "$348"
+              "label": "Monthly fee",
+              "value": "$29"
             },
             {
-              "label": "Cashback",
-              "value": "$200"
+              "label": "Yearly total",
+              "value": "$348"
             }
           ],
-          "hero_metric": "$4,000"
+          "hero_metric": "$348"
         },
         "shot_recipe": "math-focus",
-        "transition_sec": 0.52,
-        "visual_recipe": "comparison_cards",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
           "total_val": 5000.0,
           "principal_pct": 80,
           "interest_pct": 20,
-          "hero_metric": "$4,000"
+          "hero_metric": "$348"
         },
-        "chart_hero_metric": "$4,000"
+        "chart_hero_metric": "$348"
       },
       {
         "story_role": "payoff",
-        "spoken_text": "You lose one hundred forty-eight dollars by chasing that two percent.",
-        "badge_text": "Net loss: $148",
-        "scene": "office_desk",
-        "pose": "confident_rule",
+        "spoken_text": "You end up paying more for the privilege of saving.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "confident",
         "camera_motion": "steady",
-        "pause_after_sec": 0.2,
+        "pause_after_sec": 0.3,
         "shot_recipe": "payoff-hold",
-        "transition_sec": 0.24,
-        "visual_recipe": "comparison_cards",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
         "_math_model": {
           "principal_val": 4000.0,
           "interest_val": 1000.0,
           "total_val": 5000.0,
           "principal_pct": 80,
           "interest_pct": 20,
-          "hero_metric": "$148"
+          "hero_metric": "$4,000"
         }
       }
     ],
     "topic_pillar": "behavioral_trap",
-    "hook_pattern": "contrarian_claim",
-    "visual_recipe": "comparison_cards",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
     "story_arc": "everyday_45_55s",
-    "companion_explainer_title": "How a $25 Late Fee Snowballs to $1,300?",
-    "pinned_math_challenge": "Quick math check: If you save $10 a week, how much do you have after 3 years?",
-    "closing_line": "Margin Rule: calculate the annual cost, not just the monthly fee, because",
+    "companion_explainer_title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "closing_line": "Margin Rule: calculate the annual fee drag, because",
     "trailing_silence_ms": 45.0,
-    "_telemetry_path": "/tmp/marginofmath-xhbp5yvm/telemetry.json"
+    "_telemetry_path": "/tmp/marginofmath-zdofrvyg/telemetry.json"
   },
   "topic": {
-    "id": "money-46",
+    "id": "money-44",
     "bucket": "Behavioral Money Objections",
-    "idea": "Decision Fatigue and Late-Day Impulse Choices",
-    "opening_scene": "grocery_aisle",
+    "idea": "When paying later makes spending feel smaller",
+    "opening_scene": "checkout_counter",
     "suggested_scenes": [
-      "grocery_aisle",
+      "checkout_counter",
       "explainer"
     ],
     "topic_pillar": "behavioral_trap",
-    "target_hook_pattern": "binary_choice_question",
-    "target_visual_recipe": "comparison_cards",
+    "target_hook_pattern": "hidden_cost_reveal",
+    "target_visual_recipe": "receipt_breakdown",
     "retention_guidance": {
       "status": "fallback_error: HttpError",
       "mcp_sources": [],
@@ -175,7 +178,7 @@
       "angle": {},
       "hook_options": [],
       "topic_pillar": "behavioral_trap",
-      "visual_template": "comparison_cards",
+      "visual_template": "receipt_breakdown",
       "proven_on_this_channel": [
         {
           "title": "Why 0% Installment Plans Can Cost More Than Cash",
@@ -248,55 +251,45 @@
       "status": "pending"
     },
     "blocked_hooks": [
-      "Tuesday night, the electric bill flashes $146.80 on my phone\u2014$120 on time, $25 late fee, plus a tiny interest bite. I stare at the number, wondering if that $25",
-      "Keeping $25,000 in cash feels safe\u2014until 4% inflation hits.",
-      "Auto loan $3,200 beats cash $580.",
-      "A one hundred twenty dollar monthly bill becomes one thousand four hundred forty dollars yearly.",
-      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
-      "Your cart is $30 with $6 shipping\u2014add a $14 item for free delivery?",
-      "Spending twenty-five dollars today costs you forty-two later.",
-      "Should you pay off a $10,000 loan at 5% or invest at 8%?"
+      "A forty percent discount can cost you more.",
+      "Your $104 balance can\u2019t buy $105.",
+      "Twelve dollar meals hit nineteen at checkout.",
+      "Why would a five hundred dollar repair cost you two thousand dollars?",
+      "Your safe cash costs about forty-five a month.",
+      "That nine ninety-nine jar costs more per ounce.",
+      "Rain pours, the TV flickers, and the app flashes a $500 credit card balance on my phone.",
+      "You have $7,500 in checking. It loses $315."
     ],
     "blocked_titles": [
-      "When $3,200 Loan Beats $580 Cash",
-      "Why a $120 Monthly Bill Adds Up to $1,440",
-      "Why Free Shipping Costs You $320 a Year",
-      "Why Free Shipping Costs You $320 a Year",
-      "The $25 Dividend That Becomes $42",
-      "Paying a 5% Loan Early Can Cost $5,300"
+      "Food Delivery Fees Add Up",
+      "The $500 Repair: Why It Costs $2,000",
+      "Your $2,500 Safety Net Costs $525 a Year",
+      "The $9.99 Trap in the Grocery Aisle",
+      "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+      "The $315 Checking Gap"
     ],
     "blocked_title_pattern": {
-      "opener": "statement_or_gerund",
+      "opener": "the_noun",
       "punct": "plain",
-      "signature": "statement_or_gerund:plain"
+      "signature": "the_noun:plain"
     },
-    "blocked_opening_structure": "binary_choice",
+    "blocked_opening_structure": "second_person",
     "blocked_closings": [
-      "Margin Rule: protect your cash buffer first, because it can outpace loan interest\u2014which explains why",
-      "Margin Rule: compare annual totals, not just monthly amounts, because",
-      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
-      "Margin Rule: price the final receipt, never the fee\u2014which explains why",
-      "Margin Rule: reinvest the small payouts, because",
-      "Margin Rule: compare net rate spread and cash buffer\u2014which explains why"
+      "Margin Rule: price the total checkout cost, because",
+      "Margin Rule: count only the next dollar, never the ones already gone, because",
+      "Margin Rule: pay the interest spread, not the balance, because",
+      "Margin Rule: price the unit weight, never the bag, because",
+      "Suppose you hold $5,000 in cash earning 4% while carrying a $5,000 loan at 5%. The pure interest spread is only 1%, or $50 a year\u2014less than a dollar a week. If",
+      "Margin Rule: account for the interest spread, because"
     ],
     "blocked_last_numbers": [
-      "$199",
-      "$800",
-      "4",
-      "5",
-      "95",
-      "$5,300",
-      "$10,000",
-      "8",
-      "10 years",
-      "$6,289",
-      "$11,589",
-      "10",
-      "$16,289",
-      "$21,589",
-      "3"
+      "72",
+      "$315",
+      "$7,500",
+      "4.2",
+      "$0"
     ],
-    "_companion_explainer_title": "How a $25 Late Fee Snowballs to $1,300?"
+    "_companion_explainer_title": "Why a $500 Credit Card Balance Costs $850 with Minimum P"
   },
   "assignment": null,
   "video_file": "video.mp4",
@@ -304,18 +297,18 @@
   "mp4_qa_metrics": {
     "content_mode": "short",
     "video_path": "tmp/bundle/video.mp4",
-    "learned_rules_count": 31,
+    "learned_rules_count": 34,
     "width": 1080,
     "height": 1920,
     "fps": 60.0,
     "r_frame_rate": "60/1",
     "avg_frame_rate": "60/1",
-    "duration_sec": 27.85,
-    "decoded_frames": 1671,
+    "duration_sec": 27.833,
+    "decoded_frames": 1670,
     "anti_statue_ok": true,
     "inward_pointing_ok": true,
     "max_joint_jump_limit_deg": 11.0,
-    "max_joint_jump_deg": 31.8,
+    "max_joint_jump_deg": 30.94,
     "center_stage_symmetry_ok": true,
     "center_stage_zero_occlusion_ok": true,
     "caption_centering_ok": true,
@@ -327,116 +320,128 @@
     "isolated_margin_rule_pill": true,
     "audio": {
       "ok": true,
-      "total_ms": 27840.0,
-      "pause_count": 4,
+      "total_ms": 27810.0,
+      "pause_count": 6,
       "pauses_ms": [
         [
-          17700,
-          18270,
-          570
+          3980,
+          4270,
+          290
         ],
         [
-          23090,
-          23480,
-          390
+          6830,
+          7210,
+          380
         ],
         [
-          24770,
-          25210,
+          14070,
+          14630,
+          560
+        ],
+        [
+          15410,
+          16030,
+          620
+        ],
+        [
+          24360,
+          24800,
           440
         ],
         [
-          26480,
-          26830,
-          350
+          26510,
+          26810,
+          300
         ]
       ],
       "pause_rms_dbfs": [
-        -37.71,
-        -40.49,
-        -35.96,
-        -38.91
+        -33.74,
+        -31.95,
+        -33.11,
+        -32.06,
+        -39.49,
+        -41.27
       ],
-      "min_pause_dbfs": -40.49,
-      "max_pause_dbfs": -35.96,
-      "trailing_ms": 450.0,
+      "min_pause_dbfs": -41.27,
+      "max_pause_dbfs": -31.95,
+      "trailing_ms": 430.0,
       "min_rms": 0.0,
-      "median_rms": 0.03791
+      "median_rms": 0.02901
     },
-    "video_duration_sec": 27.85,
-    "audio_duration_sec": 27.84,
-    "av_sync_diff_sec": 0.01,
-    "loop_seam_diff": 0.00222
+    "video_duration_sec": 27.833,
+    "audio_duration_sec": 27.818,
+    "av_sync_diff_sec": 0.0153,
+    "loop_seam_diff": 0.00302
   },
   "theme_name": "money_psychology",
   "palette": null,
-  "archive_rel_dir": "2026-12-29/short-044414-money-46",
-  "archive_expires_at": "2027-01-01T04:44:14+00:00",
+  "archive_rel_dir": "2027-01-01/short-101124-money-44",
+  "archive_expires_at": "2027-01-04T10:11:24+00:00",
   "retention_days": 3,
-  "archived_at": "2026-12-29T04:45:59+00:00",
-  "expires_at": "2027-01-01T04:44:14+00:00",
+  "archived_at": "2027-01-01T10:12:56+00:00",
+  "expires_at": "2027-01-04T10:11:24+00:00",
   "publish_results": {
     "youtube": {
       "platform": "youtube",
       "status": "published",
-      "video_id": "py9RQohzNq8",
-      "title": "Why a $29 Cashback Add-on Costs $348",
+      "video_id": "fXaYeyNgPGo",
+      "title": "Why a $29 Cashback Card Add-on Costs $348",
       "playlist_id": "PLNdyhYmnc7dM",
       "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
       "playlist_added": true,
-      "related_video": "0JuIitj5egY",
-      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
+      "related_video": "PXpIfV1N9Pw",
+      "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $500 Credit Card Balance Costs $850 with Minimum P\" (7\u20139 min): https://youtu.be/PXpIfV1N9Pw",
       "companion_explainer": {
-        "video_id": "0JuIitj5egY",
-        "title": "How a $25 Late Fee Snowballs to $1,300?",
-        "url": "https://youtu.be/0JuIitj5egY",
-        "topic_pillar": "hidden_fees",
+        "video_id": "PXpIfV1N9Pw",
+        "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+        "url": "https://youtu.be/PXpIfV1N9Pw",
+        "topic_pillar": "savings_vs_investing",
         "duration_tier": "extended_7_9m",
         "duration_label": "7\u20139 min",
         "is_8_9m": true,
         "average_view_percentage": 0.0,
         "average_view_duration": 0.0,
-        "match_score": 74.0,
+        "match_score": 56.0,
         "match_reason": "latest_8_9m_fallback"
       },
       "related_video_handoff": {
-        "video_id": "0JuIitj5egY",
-        "related_video": "0JuIitj5egY",
-        "title": "How a $25 Late Fee Snowballs to $1,300?",
-        "url": "https://youtu.be/0JuIitj5egY",
+        "video_id": "PXpIfV1N9Pw",
+        "related_video": "PXpIfV1N9Pw",
+        "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+        "url": "https://youtu.be/PXpIfV1N9Pw",
         "duration_label": "7\u20139 min",
-        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"How a $25 Late Fee Snowballs to $1,300?\" (7\u20139 min): https://youtu.be/0JuIitj5egY",
-        "studio_edit_url": "https://studio.youtube.com/video/py9RQohzNq8/edit",
+        "pinned_comment": "Want the full 3-act numbers and break-even point behind this trade-off? Watch \"Why a $500 Credit Card Balance Costs $850 with Minimum P\" (7\u20139 min): https://youtu.be/PXpIfV1N9Pw",
+        "studio_edit_url": "https://studio.youtube.com/video/fXaYeyNgPGo/edit",
         "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
       },
-      "pinned_math_challenge": "Quick math check: If you save $10 a week, how much do you have after 3 years?",
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
       "comment_id": "",
       "comment_posted": false,
       "pinned_comment_posted": false,
-      "publish_at": "2026-12-29T05:44:08Z",
+      "publish_at": "2027-01-01T11:03:15Z",
       "topic_pillar": "behavioral_trap",
-      "hook_pattern": "contrarian_claim",
-      "visual_recipe": "comparison_cards",
-      "duration_sec": 27.85,
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 27.83,
       "analytics_tags": {
-        "video_id": "py9RQohzNq8",
-        "publish_timestamp": "2026-12-29T05:44:08Z",
+        "video_id": "fXaYeyNgPGo",
+        "publish_timestamp": "2027-01-01T11:03:15Z",
         "video_format": "short",
         "topic_pillar": "behavioral_trap",
-        "hook_pattern": "contrarian_claim",
-        "visual_recipe": "comparison_cards",
-        "duration_sec": 27.85,
-        "title": "Why a $29 Cashback Add-on Costs $348",
-        "topic_id": "money-46",
-        "companion_video_id": "0JuIitj5egY",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 27.83,
+        "title": "Why a $29 Cashback Card Add-on Costs $348",
+        "topic_id": "money-44",
+        "companion_video_id": "PXpIfV1N9Pw",
         "duration_tier": "",
         "pilot_id": "",
         "thumbnail_archetype": "",
         "thumbnail_variant": ""
       },
-      "studio_edit_url": "https://studio.youtube.com/video/py9RQohzNq8/edit",
-      "studio_editor_url": "https://studio.youtube.com/video/py9RQohzNq8/editor",
-      "studio_comments_url": "https://studio.youtube.com/video/py9RQohzNq8/comments"
+      "studio_edit_url": "https://studio.youtube.com/video/fXaYeyNgPGo/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/fXaYeyNgPGo/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/fXaYeyNgPGo/comments"
     }
   }
 }
