@@ -1,32 +1,5 @@
 [
   {
-    "created_at": "2026-12-13T11:49:55+00:00",
-    "format": "short",
-    "topic_id": "money-24",
-    "topic_idea": "Emergency Funds: Safety Buffer vs Opportunity Cost",
-    "premise": "Sitting in a quiet living room during a heavy thunderstorm, Maya stares at her $5,000 emergency fund sitting in a standard savings account earning 0.01% interest. She feels secure knowing that if the roof leaks or the car breaks, she is covered, but she feels a nagging guilt about the $2,000 she could have put toward her high-interest student loan or a growing index fund.",
-    "scenario": "Sitting in a quiet living room during a heavy thunderstorm, Maya stares at her $5,000 emergency fund sitting in a standard savings account earning 0.01% interest. She feels secure knowing that if the roof leaks or the car breaks, she is covered, but she feels a nagging guilt about the $2,000 she could have put toward her high-interest student loan or a growing index fund.",
-    "title": "Why Maya\u2019s $5,000 Buffer Isn\u2019t Keeping Pace",
-    "title_pattern": "why:plain",
-    "hook_line": "Five thousand dollars in savings, but just fifty cents earned this year.",
-    "opening_structure": "statement",
-    "key_numbers": [
-      "$5,000",
-      "0.01",
-      "$2,000",
-      "$0.50",
-      "4.5",
-      "$225",
-      "6",
-      "$300",
-      "$120",
-      "1"
-    ],
-    "opening_scene": "living_room_storm",
-    "closing_line": "Margin Rule: keep essential cash, then compare rates on every extra dollar.",
-    "bundle_created_at": "2026-12-13T11:48:40+00:00"
-  },
-  {
     "created_at": "2026-12-14T17:41:30+00:00",
     "format": "short",
     "topic_id": "money-16",
@@ -2150,5 +2123,36 @@
       "palette_act_signature": "warm_ivory|hook:checkout_counter->escalation:checkout_counter->pause:thinking_pause->revelation:explainer->payoff:explainer"
     },
     "bundle_created_at": "2027-01-01T10:11:24+00:00"
+  },
+  {
+    "created_at": "2027-01-02T01:09:24+00:00",
+    "format": "short",
+    "topic_id": "money-55",
+    "topic_idea": "Opportunity Cost: Every Dollar Chosen Blocks Another",
+    "premise": "Finley sits at a cafe, staring at a rent increase notice for $200 a month. She has a cashback card that offers 2% back on all purchases, and she's considering switching to it to offset the rent hike.",
+    "scenario": "Finley sits at a cafe, staring at a rent increase notice for $200 a month. She has a cashback card that offers 2% back on all purchases, and she's considering switching to it to offset the rent hike.",
+    "title": "$200 Rent Hike vs. 2% Cashback",
+    "title_pattern": "number_lead:plain",
+    "hook_line": "$200 rent hike beats 2% cashback.",
+    "opening_structure": "number_lead",
+    "key_numbers": [
+      "$200",
+      "2",
+      "$10,000"
+    ],
+    "opening_scene": "cafe",
+    "closing_line": "Margin Rule: compare the spend needed for the reward, not just the percentage, because",
+    "visual_fingerprint": {
+      "chart_archetype": "receipt_breakdown",
+      "finley_pose_sequence": [
+        "confident",
+        "explaining",
+        "thinking",
+        "explaining_chart_left",
+        "confident_rule"
+      ],
+      "palette_act_signature": "warm_ivory|hook:cafe->escalation:cafe->pause:thinking_pause->revelation:explainer->payoff:cafe"
+    },
+    "bundle_created_at": "2027-01-02T01:07:15+00:00"
   }
 ]

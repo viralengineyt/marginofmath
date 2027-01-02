@@ -1,0 +1,476 @@
+{
+  "version": 1,
+  "content_mode": "short",
+  "video_format": "short",
+  "sample": false,
+  "created_at": "2027-01-02T01:07:15+00:00",
+  "script": {
+    "title": "$200 Rent Hike vs. 2% Cashback",
+    "description": "A $200 monthly rent increase shows up just as a 2% cashback card tempts you. I break down why the cashback would require unrealistic spending and why paying the rent is the smarter move.",
+    "instagram_caption": "Chasing 2% cashback forces you to spend far more than you save.",
+    "tags": [
+      "rent increase",
+      "cashback card",
+      "budgeting",
+      "opportunity cost"
+    ],
+    "margin_rule": "Margin Rule: compare the spend needed for the reward, not just the percentage, because",
+    "beats": [
+      {
+        "story_role": "hook",
+        "spoken_text": "$200 rent hike beats 2% cashback.",
+        "badge_text": "",
+        "choices": [
+          "$200 rent",
+          "2% cashback"
+        ],
+        "scene": "cafe",
+        "pose": "confident",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "deck-deal-fly-in",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 200.0,
+          "interest_val": 160.0,
+          "total_val": 360.0,
+          "principal_pct": 98,
+          "interest_pct": 2,
+          "hero_metric": "2%"
+        }
+      },
+      {
+        "story_role": "escalation",
+        "spoken_text": "You got a $200 rent increase and a 2% cashback card.",
+        "badge_text": "",
+        "scene": "cafe",
+        "pose": "explaining",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "card-stack",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 200.0,
+          "interest_val": 160.0,
+          "total_val": 360.0,
+          "principal_pct": 98,
+          "interest_pct": 2,
+          "hero_metric": "2%"
+        }
+      },
+      {
+        "story_role": "pause",
+        "spoken_text": "",
+        "badge_text": "",
+        "scene": "thinking_pause",
+        "pose": "thinking",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.6,
+        "shot_recipe": "directional-paper-wipe",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$4,000"
+        }
+      },
+      {
+        "story_role": "revelation",
+        "spoken_text": "At two percent, you'd need to spend ten thousand dollars to earn two hundred back. Your current monthly spend is about two thousand dollars.",
+        "badge_text": "",
+        "scene": "explainer",
+        "pose": "explaining_chart_left",
+        "camera_motion": "punch_in",
+        "pause_after_sec": 0.3,
+        "chart": {
+          "chart_type": "receipt_autopsy",
+          "side": "left",
+          "title": "Cashback math",
+          "rows": [
+            {
+              "label": "Spend needed",
+              "value": "$10,000"
+            },
+            {
+              "label": "Cashback earned",
+              "value": "$200"
+            }
+          ],
+          "hero_metric": "2%"
+        },
+        "shot_recipe": "math-focus",
+        "transition_sec": 0.24,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "2%"
+        },
+        "chart_hero_metric": "2%"
+      },
+      {
+        "story_role": "payoff",
+        "spoken_text": "Sticking with the rent hike avoids spending eight thousand dollars extra each month.",
+        "badge_text": "",
+        "scene": "cafe",
+        "pose": "confident_rule",
+        "camera_motion": "steady",
+        "pause_after_sec": 0.3,
+        "shot_recipe": "payoff-hold",
+        "transition_sec": 0.52,
+        "visual_recipe": "receipt_breakdown",
+        "_math_model": {
+          "principal_val": 4000.0,
+          "interest_val": 1000.0,
+          "total_val": 5000.0,
+          "principal_pct": 80,
+          "interest_pct": 20,
+          "hero_metric": "$8,000"
+        }
+      }
+    ],
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "story_arc": "everyday_45_55s",
+    "companion_explainer_title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "closing_line": "Margin Rule: compare the spend needed for the reward, not just the percentage, because",
+    "trailing_silence_ms": 45.0,
+    "_telemetry_path": "/tmp/marginofmath-es8lsyu7/telemetry.json"
+  },
+  "topic": {
+    "id": "money-55",
+    "bucket": "Everyday Trade-Off Math",
+    "idea": "Opportunity Cost: Every Dollar Chosen Blocks Another",
+    "opening_scene": "cafe",
+    "suggested_scenes": [
+      "cafe",
+      "explainer"
+    ],
+    "title": "$200 Rent Hike vs. 2% Cashback",
+    "contrarian_objection": "Why Finley chose to keep paying the rent hike instead of chasing cashback rewards.",
+    "scenario": "Finley sits at a cafe, staring at a rent increase notice for $200 a month. She has a cashback card that offers 2% back on all purchases, and she's considering switching to it to offset the rent hike.",
+    "math_insight": "Finley would need to spend $10,000 a month to earn $200 in cashback, which is unrealistic for her current lifestyle. The rent hike is a fixed cost, while the cashback is a variable reward that requires additional spending.",
+    "human_stake": "Finley is trying to make ends meet and is considering taking on more debt to chase cashback rewards, which could put her in a worse financial position.",
+    "turning_point": "Finley realizes that the cashback card would require her to spend significantly more money than she currently does, and the potential rewards would not outweigh the costs. She decides to keep paying the rent hike and look for other ways to save money.",
+    "topic_pillar": "behavioral_trap",
+    "target_hook_pattern": "hidden_cost_reveal",
+    "target_visual_recipe": "receipt_breakdown",
+    "retention_guidance": {
+      "status": "fallback_error: HttpError",
+      "mcp_sources": [],
+      "videos_analyzed": 23,
+      "hook_guidance": "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+      "pacing_guidance": "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line.",
+      "ending_guidance": "Ending retention averages 18.5%. Land the payoff calculation faster and match the closing line directly to the story setting.",
+      "avg_hook_retention_pct": 109.6,
+      "avg_mid_retention_pct": 45.9,
+      "avg_end_retention_pct": 18.5
+    },
+    "video_brief": {
+      "format": "short",
+      "promise": "One everyday money decision, worked out with real numbers, in under a minute.",
+      "audience": "Global English-speaking adults in any country; behavioral money math and everyday finance strategies.",
+      "angle": {
+        "title": "$200 Rent Hike vs. 2% Cashback",
+        "scenario": "Finley sits at a cafe, staring at a rent increase notice for $200 a month. She has a cashback card that offers 2% back on all purchases, and she's considering switching to it to offset the rent hike.",
+        "human_stake": "Finley is trying to make ends meet and is considering taking on more debt to chase cashback rewards, which could put her in a worse financial position.",
+        "turning_point": "Finley realizes that the cashback card would require her to spend significantly more money than she currently does, and the potential rewards would not outweigh the costs. She decides to keep paying the rent hike and look for other ways to save money.",
+        "math_insight": "Finley would need to spend $10,000 a month to earn $200 in cashback, which is unrealistic for her current lifestyle. The rent hike is a fixed cost, while the cashback is a variable reward that requires additional spending."
+      },
+      "hook_options": [
+        "Why Finley chose to keep paying the rent hike instead of chasing cashback rewards.",
+        "$200 Rent Hike vs. 2% Cashback"
+      ],
+      "topic_pillar": "behavioral_trap",
+      "visual_template": "receipt_breakdown",
+      "proven_on_this_channel": [
+        {
+          "title": "Why 0% Installment Plans Can Cost More Than Cash",
+          "views": 194,
+          "avg_viewed_pct": 74.4
+        },
+        {
+          "title": "The Bulk-Buy Trap: Why Bigger Packages Can Cost More",
+          "views": 736,
+          "avg_viewed_pct": 59.1
+        },
+        {
+          "title": "Your True Hourly Rate After Commute and Time",
+          "views": 211,
+          "avg_viewed_pct": 57.5
+        }
+      ],
+      "held_viewers_least": [
+        {
+          "title": "Why Paying Off Cheap Debt Can Drain Your Cash Buffer",
+          "views": 71,
+          "avg_viewed_pct": 31.5
+        },
+        {
+          "title": "The $4,200 'Quiet' Subscription Trap",
+          "views": 26,
+          "avg_viewed_pct": 40.3
+        }
+      ],
+      "pacing": [
+        "Only about 18% of viewers reach the end, so reveal the key number within the first third and keep the ending to one short rule.",
+        "Early hook retention is 109.6%. Keep opening hooks tight (4-7 words) with immediate visual contrast.",
+        "Mid-video retention averages 45.9%. Tighten escalation before the pause and surface the hidden variable on the first setup line."
+      ],
+      "must_include": [
+        "One concrete comparison with exact example inputs and the worked result.",
+        "The moment the first instinct flips, tied to one named everyday object, fee, rate or hour.",
+        "A closing one-line rule viewers can reuse."
+      ],
+      "must_avoid": [
+        "Naming any bank, card issuer, lender, payment app, broker, fund house, insurer, regulator or central bank.",
+        "Citing any country's tax code, tax section, tax regime or tax/retirement account.",
+        "Statistics about people or markets (\"studies show\", \"70% of adults\") unless the brief supplies a checked source; use worked arithmetic from stated example inputs instead.",
+        "Guaranteed returns, get-rich claims, stock or fund picks, or advice aimed at the viewer personally.",
+        "Asking viewers to subscribe, like or comment."
+      ]
+    },
+    "outlier_variation": {
+      "variation_slot": "B",
+      "variation_type": "inverse_threshold_framing",
+      "source_video_id": "1C0rN41MMqI",
+      "source_title": "Chasing 2 Percent Cashback Cost Me More",
+      "topic_id": "money-13",
+      "topic_pillar": "behavioral_trap",
+      "target_format": "short",
+      "trigger_reasons": [
+        "stayed_to_watch=100.0% (>=45.0%)"
+      ],
+      "title": "The Exact 20% Point Where Extended Appliance Warranty Wins",
+      "scenario": "Inverse break-even test for extended appliance warranty: the exact 20% and $85 threshold where $420 flips into a net win.",
+      "hook_line": "$85 on extended appliance warranty quietly turns into $420.",
+      "target_opening_structure": "number_lead",
+      "key_numbers": [
+        "$85",
+        "$420",
+        "20"
+      ],
+      "prompt_hint": "Variation B: Flip \"Chasing 2 Percent Cashback Cost Me More\" into the exact threshold (20% / $85) where the opposite choice wins.",
+      "status": "pending"
+    },
+    "blocked_hooks": [
+      "Your $104 balance can\u2019t buy $105.",
+      "Twelve dollar meals hit nineteen at checkout.",
+      "Why would a five hundred dollar repair cost you two thousand dollars?",
+      "Your safe cash costs about forty-five a month.",
+      "That nine ninety-nine jar costs more per ounce.",
+      "Rain pours, the TV flickers, and the app flashes a $500 credit card balance on my phone.",
+      "You have $7,500 in checking. It loses $315.",
+      "Chasing two percent extra cashback drains three hundred forty-eight dollars."
+    ],
+    "blocked_titles": [
+      "The $500 Repair: Why It Costs $2,000",
+      "Your $2,500 Safety Net Costs $525 a Year",
+      "The $9.99 Trap in the Grocery Aisle",
+      "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+      "The $315 Checking Gap",
+      "Why a $29 Cashback Card Add-on Costs $348"
+    ],
+    "blocked_title_pattern": {
+      "opener": "why",
+      "punct": "plain",
+      "signature": "why:plain"
+    },
+    "blocked_opening_structure": "statement",
+    "blocked_closings": [
+      "Margin Rule: count only the next dollar, never the ones already gone, because",
+      "Margin Rule: pay the interest spread, not the balance, because",
+      "Margin Rule: price the unit weight, never the bag, because",
+      "Suppose you hold $5,000 in cash earning 4% while carrying a $5,000 loan at 5%. The pure interest spread is only 1%, or $50 a year\u2014less than a dollar a week. If",
+      "Margin Rule: account for the interest spread, because",
+      "Margin Rule: calculate the annual fee drag, because"
+    ],
+    "blocked_last_numbers": [
+      "$29",
+      "$348"
+    ],
+    "_companion_explainer_title": "Why a $500 Credit Card Balance Costs $850 with Minimum P"
+  },
+  "assignment": null,
+  "video_file": "video.mp4",
+  "thumbnail_file": "",
+  "mp4_qa_metrics": {
+    "content_mode": "short",
+    "video_path": "tmp/bundle/video.mp4",
+    "learned_rules_count": 34,
+    "width": 1080,
+    "height": 1920,
+    "fps": 60.0,
+    "r_frame_rate": "60/1",
+    "avg_frame_rate": "60/1",
+    "duration_sec": 28.217,
+    "decoded_frames": 1693,
+    "anti_statue_ok": true,
+    "inward_pointing_ok": true,
+    "max_joint_jump_limit_deg": 11.0,
+    "max_joint_jump_deg": 10.12,
+    "center_stage_symmetry_ok": true,
+    "center_stage_zero_occlusion_ok": true,
+    "caption_centering_ok": true,
+    "spoken_chart_consistency_ok": true,
+    "max_sub_beat_interval_sec": 3.8,
+    "pattern_interrupt_4s_ok": true,
+    "anti_ai_slop_ok": true,
+    "universal_math_purity_ok": true,
+    "isolated_margin_rule_pill": true,
+    "audio": {
+      "ok": true,
+      "total_ms": 28200.0,
+      "pause_count": 9,
+      "pauses_ms": [
+        [
+          1630,
+          1930,
+          300
+        ],
+        [
+          5660,
+          6030,
+          370
+        ],
+        [
+          10060,
+          10450,
+          390
+        ],
+        [
+          16380,
+          16990,
+          610
+        ],
+        [
+          20660,
+          21020,
+          360
+        ],
+        [
+          23220,
+          23720,
+          500
+        ],
+        [
+          25390,
+          25910,
+          520
+        ],
+        [
+          26350,
+          26650,
+          300
+        ],
+        [
+          26760,
+          27320,
+          560
+        ]
+      ],
+      "pause_rms_dbfs": [
+        -34.94,
+        -32.38,
+        -40.3,
+        -33.31,
+        -31.23,
+        -38.06,
+        -35.84,
+        -31.15,
+        -36.29
+      ],
+      "min_pause_dbfs": -40.3,
+      "max_pause_dbfs": -31.15,
+      "trailing_ms": 400.0,
+      "min_rms": 0.0,
+      "median_rms": 0.02446
+    },
+    "video_duration_sec": 28.217,
+    "audio_duration_sec": 28.202,
+    "av_sync_diff_sec": 0.0147,
+    "loop_seam_diff": 0.00266
+  },
+  "theme_name": "money_psychology",
+  "palette": null,
+  "archive_rel_dir": "2027-01-02/short-010715-money-55",
+  "archive_expires_at": "2027-01-05T01:07:15+00:00",
+  "retention_days": 3,
+  "archived_at": "2027-01-02T01:09:24+00:00",
+  "expires_at": "2027-01-05T01:07:15+00:00",
+  "publish_results": {
+    "youtube": {
+      "platform": "youtube",
+      "status": "published",
+      "video_id": "Eao-n5q3FhM",
+      "title": "$200 Rent Hike vs. 2% Cashback",
+      "playlist_id": "PLNdyhYmnc7dM",
+      "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+      "playlist_added": true,
+      "related_video": "PXpIfV1N9Pw",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $500 Credit Card Balance Costs $850 with Minimum P\": https://youtu.be/PXpIfV1N9Pw",
+      "companion_explainer": {
+        "video_id": "PXpIfV1N9Pw",
+        "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+        "url": "https://youtu.be/PXpIfV1N9Pw",
+        "topic_pillar": "savings_vs_investing",
+        "duration_tier": "extended_7_9m",
+        "duration_label": "7\u20139 min",
+        "is_8_9m": true,
+        "average_view_percentage": 0.0,
+        "average_view_duration": 0.0,
+        "match_score": 68.0,
+        "match_reason": "latest_8_9m_fallback"
+      },
+      "related_video_handoff": {
+        "video_id": "PXpIfV1N9Pw",
+        "related_video": "PXpIfV1N9Pw",
+        "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+        "url": "https://youtu.be/PXpIfV1N9Pw",
+        "duration_label": "7\u20139 min",
+        "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $500 Credit Card Balance Costs $850 with Minimum P\": https://youtu.be/PXpIfV1N9Pw",
+        "studio_edit_url": "https://studio.youtube.com/video/Eao-n5q3FhM/edit",
+        "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+      },
+      "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+      "comment_id": "",
+      "comment_posted": false,
+      "pinned_comment_posted": false,
+      "publish_at": "2027-01-02T02:06:37Z",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 28.22,
+      "analytics_tags": {
+        "video_id": "Eao-n5q3FhM",
+        "publish_timestamp": "2027-01-02T02:06:37Z",
+        "video_format": "short",
+        "topic_pillar": "behavioral_trap",
+        "hook_pattern": "binary_choice_question",
+        "visual_recipe": "receipt_breakdown",
+        "duration_sec": 28.22,
+        "title": "$200 Rent Hike vs. 2% Cashback",
+        "topic_id": "money-55",
+        "companion_video_id": "PXpIfV1N9Pw",
+        "duration_tier": "",
+        "pilot_id": "",
+        "thumbnail_archetype": "",
+        "thumbnail_variant": ""
+      },
+      "studio_edit_url": "https://studio.youtube.com/video/Eao-n5q3FhM/edit",
+      "studio_editor_url": "https://studio.youtube.com/video/Eao-n5q3FhM/editor",
+      "studio_comments_url": "https://studio.youtube.com/video/Eao-n5q3FhM/comments"
+    }
+  }
+}

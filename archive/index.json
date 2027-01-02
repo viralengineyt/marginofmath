@@ -1,67 +1,7 @@
 {
   "retention_days": 3,
-  "updated_at": "2027-01-01T10:12:56+00:00",
+  "updated_at": "2027-01-02T01:09:24+00:00",
   "entries": [
-    {
-      "id": "short-120324-money-15",
-      "archive_rel_dir": "2026-12-29/short-120324-money-15",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-15",
-      "title": "Free Trials Cost $144?",
-      "created_at": "2026-12-29T12:03:24+00:00",
-      "archived_at": "2026-12-29T12:05:20+00:00",
-      "expires_at": "2027-01-01T12:03:24+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "AtJwjfI025w",
-          "publish_at": "2026-12-29T12:42:37Z"
-        }
-      }
-    },
-    {
-      "id": "longform-155956-money-14",
-      "archive_rel_dir": "2026-12-29/longform-155956-money-14",
-      "content_mode": "longform",
-      "video_format": "long",
-      "sample": false,
-      "topic_id": "money-14",
-      "title": "Why a $12 Meal Costs $19 at Checkout",
-      "created_at": "2026-12-29T15:59:56+00:00",
-      "archived_at": "2026-12-29T16:16:24+00:00",
-      "expires_at": "2027-01-01T15:59:56+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "W4o3gn0fgO8",
-          "publish_at": "2026-12-29T16:21:24Z"
-        }
-      }
-    },
-    {
-      "id": "short-204703-money-09",
-      "archive_rel_dir": "2026-12-29/short-204703-money-09",
-      "content_mode": "short",
-      "video_format": "short",
-      "sample": false,
-      "topic_id": "money-09",
-      "title": "The 40% Off Tag That Costs More",
-      "created_at": "2026-12-29T20:47:03+00:00",
-      "archived_at": "2026-12-29T20:49:02+00:00",
-      "expires_at": "2027-01-01T20:47:03+00:00",
-      "retention_days": 3,
-      "platforms": {
-        "youtube": {
-          "status": "published",
-          "video_id": "D5yZ8Nb0w38",
-          "publish_at": "2026-12-29T21:06:49Z"
-        }
-      }
-    },
     {
       "id": "short-035517-money-20",
       "archive_rel_dir": "2026-12-30/short-035517-money-20",
@@ -219,6 +159,26 @@
           "status": "published",
           "video_id": "fXaYeyNgPGo",
           "publish_at": "2027-01-01T11:03:15Z"
+        }
+      }
+    },
+    {
+      "id": "short-010715-money-55",
+      "archive_rel_dir": "2027-01-02/short-010715-money-55",
+      "content_mode": "short",
+      "video_format": "short",
+      "sample": false,
+      "topic_id": "money-55",
+      "title": "$200 Rent Hike vs. 2% Cashback",
+      "created_at": "2027-01-02T01:07:15+00:00",
+      "archived_at": "2027-01-02T01:09:24+00:00",
+      "expires_at": "2027-01-05T01:07:15+00:00",
+      "retention_days": 3,
+      "platforms": {
+        "youtube": {
+          "status": "published",
+          "video_id": "Eao-n5q3FhM",
+          "publish_at": "2027-01-02T02:06:37Z"
         }
       }
     }

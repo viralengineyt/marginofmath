@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2027-01-01T10:12:56+00:00",
+  "updated_at": "2027-01-02T01:09:24+00:00",
   "last_sync_status": "windsor_seeded",
   "videos": [
     {
@@ -1661,6 +1661,20 @@
       "duration_sec": 27.83,
       "title": "Why a $29 Cashback Card Add-on Costs $348",
       "topic_id": "money-44",
+      "metrics": null,
+      "last_analytics_fetch": null,
+      "companion_video_id": "PXpIfV1N9Pw"
+    },
+    {
+      "video_id": "Eao-n5q3FhM",
+      "publish_timestamp": "2027-01-02T02:06:37Z",
+      "format": "short",
+      "topic_pillar": "behavioral_trap",
+      "hook_pattern": "binary_choice_question",
+      "visual_recipe": "receipt_breakdown",
+      "duration_sec": 28.22,
+      "title": "$200 Rent Hike vs. 2% Cashback",
+      "topic_id": "money-55",
       "metrics": null,
       "last_analytics_fetch": null,
       "companion_video_id": "PXpIfV1N9Pw"

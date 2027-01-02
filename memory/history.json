@@ -3191,5 +3191,62 @@
       "explainer",
       "explainer"
     ]
+  },
+  {
+    "video_id": "Eao-n5q3FhM",
+    "title": "$200 Rent Hike vs. 2% Cashback",
+    "playlist_id": "PLNdyhYmnc7dM",
+    "playlist_url": "https://www.youtube.com/playlist?list=PLNdyhYmnc7dM",
+    "playlist_added": true,
+    "related_video": "PXpIfV1N9Pw",
+    "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $500 Credit Card Balance Costs $850 with Minimum P\": https://youtu.be/PXpIfV1N9Pw",
+    "companion_explainer": {
+      "video_id": "PXpIfV1N9Pw",
+      "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+      "url": "https://youtu.be/PXpIfV1N9Pw",
+      "topic_pillar": "savings_vs_investing",
+      "duration_tier": "extended_7_9m",
+      "duration_label": "7\u20139 min",
+      "is_8_9m": true,
+      "average_view_percentage": 0.0,
+      "average_view_duration": 0.0,
+      "match_score": 68.0,
+      "match_reason": "latest_8_9m_fallback"
+    },
+    "related_video_handoff": {
+      "video_id": "PXpIfV1N9Pw",
+      "related_video": "PXpIfV1N9Pw",
+      "title": "Why a $500 Credit Card Balance Costs $850 with Minimum P",
+      "url": "https://youtu.be/PXpIfV1N9Pw",
+      "duration_label": "7\u20139 min",
+      "pinned_comment": "Curious where this math flips once real edge cases hit? Full 7\u20139 min breakdown in \"Why a $500 Credit Card Balance Costs $850 with Minimum P\": https://youtu.be/PXpIfV1N9Pw",
+      "studio_edit_url": "https://studio.youtube.com/video/Eao-n5q3FhM/edit",
+      "studio_action": "Set as Related Video in YouTube Studio Shorts editor"
+    },
+    "pinned_math_challenge": "Quick math check: Would you rather take (A) $500 guaranteed today or (B) a 50% shot at $1,200\u2014and why?",
+    "comment_id": "",
+    "comment_posted": false,
+    "pinned_comment_posted": false,
+    "publish_at": "2027-01-02T02:06:37Z",
+    "topic_pillar": "behavioral_trap",
+    "hook_pattern": "binary_choice_question",
+    "visual_recipe": "receipt_breakdown",
+    "duration_sec": 28.22,
+    "studio_edit_url": "https://studio.youtube.com/video/Eao-n5q3FhM/edit",
+    "studio_editor_url": "https://studio.youtube.com/video/Eao-n5q3FhM/editor",
+    "studio_comments_url": "https://studio.youtube.com/video/Eao-n5q3FhM/comments",
+    "created_at": "2027-01-02T01:07:15+00:00",
+    "topic_id": "money-55",
+    "bucket": "Everyday Trade-Off Math",
+    "opening_scene": "cafe",
+    "opening_hook": "$200 rent hike beats 2% cashback.",
+    "closing_line": "Margin Rule: compare the spend needed for the reward, not just the percentage, because",
+    "scenes_used": [
+      "cafe",
+      "cafe",
+      "thinking_pause",
+      "explainer",
+      "cafe"
+    ]
   }
 ]
